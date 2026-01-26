@@ -59,6 +59,7 @@
                 <!-- 登录表单 -->
                 <div v-show="activeTab === 'login'" class="form-container">
                   <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form">
+
                     <el-form-item prop="username">
                       <label class="input-label">账号</label>
                       <el-input
@@ -310,14 +311,31 @@ function handleLogin() {
         Cookies.remove("rememberMe")
       }
       userStore.login(loginForm.value).then(() => {
-        const query = route.query
-        const otherQueryParams = Object.keys(query).reduce((acc, cur) => {
-          if (cur !== "redirect") {
-            acc[cur] = query[cur]
+        // 获取用户信息以决定跳转
+        userStore.getInfo().then((res) => {
+          const roles = res.roles || []
+          let path = "/"
+          
+          if (roles.includes("student")) {
+            path = "/student"
+          } else if (roles.includes("teacher")) {
+            path = "/teacher"
+          } else if (roles.includes("sys_admin") || roles.includes("sys admin")) {
+             path = "/sys-admin"
+          } else {
+             // admin 或其他角色，默认去 redirect 或 /
+             path = (redirect.value && redirect.value !== '/') ? redirect.value : "/"
           }
-          return acc
-        }, {})
-        router.push({ path: redirect.value || "/", query: otherQueryParams })
+          
+          const query = route.query
+          const otherQueryParams = Object.keys(query).reduce((acc, cur) => {
+            if (cur !== "redirect") {
+              acc[cur] = query[cur]
+            }
+            return acc
+          }, {})
+          router.push({ path: path, query: otherQueryParams })
+        })
       }).catch(() => {
         loading.value = false
         if (captchaEnabled.value) {

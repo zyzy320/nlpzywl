@@ -11,7 +11,7 @@ import usePermissionStore from '@/store/modules/permission'
 
 NProgress.configure({ showSpinner: false })
 
-const whiteList = ['/login', '/register']
+const whiteList = ['/login', '/register', '/auth-redirect', '/bind', '/404', '/401']
 
 const isWhiteList = (path) => {
   return whiteList.some(pattern => isPathMatch(pattern, path))
@@ -22,34 +22,59 @@ router.beforeEach((to, from, next) => {
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title)
     /* has token*/
-    if (to.path === '/login') {
-      next({ path: '/' })
-      NProgress.done()
-    } else if (isWhiteList(to.path)) {
-      next()
+    if (to.path === '/login' || to.path === '/register') {
+      const userStore = useUserStore()
+      if (userStore.roles.length === 0) {
+        userStore.getInfo().then(() => {
+           redirectBasedOnRole(userStore.roles, next)
+           NProgress.done()
+        })
+      } else {
+         redirectBasedOnRole(userStore.roles, next)
+         NProgress.done()
+      }
     } else {
-      if (useUserStore().roles.length === 0) {
+      const userStore = useUserStore()
+      const permissionStore = usePermissionStore()
+      
+      if (userStore.roles.length === 0) {
         isRelogin.show = true
-        // 判断当前用户是否已拉取完user_info信息
-        useUserStore().getInfo().then(() => {
+        userStore.getInfo().then(() => {
           isRelogin.show = false
-          usePermissionStore().generateRoutes().then(accessRoutes => {
-            // 根据roles权限生成可访问的路由表
+          permissionStore.generateRoutes().then(accessRoutes => {
             accessRoutes.forEach(route => {
               if (!isHttp(route.path)) {
-                router.addRoute(route) // 动态添加可访问路由表
+                router.addRoute(route)
               }
             })
-            next({ ...to, replace: true }) // hack方法 确保addRoutes已完成
+            // check permission after routes generated
+            if (checkRoleAccess(to, userStore.roles, next)) {
+               next({ ...to, replace: true }) 
+            }
           })
         }).catch(err => {
-          useUserStore().logOut().then(() => {
+          userStore.logOut().then(() => {
             ElMessage.error(err)
             next({ path: '/' })
           })
         })
       } else {
-        next()
+        if (permissionStore.sidebarRouters.length === 0) {
+           permissionStore.generateRoutes().then(accessRoutes => {
+             accessRoutes.forEach(route => {
+               if (!isHttp(route.path)) {
+                 router.addRoute(route)
+               }
+             })
+             if (checkRoleAccess(to, userStore.roles, next)) {
+                next({ ...to, replace: true })
+             }
+           })
+        } else {
+           if (checkRoleAccess(to, userStore.roles, next)) {
+              next()
+           }
+        }
       }
     }
   } else {
@@ -63,6 +88,28 @@ router.beforeEach((to, from, next) => {
     }
   }
 })
+
+// 辅助函数：基于角色重定向
+function redirectBasedOnRole(roles, next) {
+  if (roles.includes('student')) next('/student')
+  else if (roles.includes('teacher')) next('/teacher')
+  else if (roles.includes('sys_admin') || roles.includes('sys admin')) next('/sys-admin')
+  else next('/index')
+}
+
+// 辅助函数：检查角色访问权限
+function checkRoleAccess(to, roles, next) {
+  if (to.meta && to.meta.roles && to.meta.roles.length > 0) {
+    const hasRole = roles.some(role => to.meta.roles.includes(role))
+    if (!hasRole) {
+      // 无权限，重定向回自己的主页
+      redirectBasedOnRole(roles, next)
+      NProgress.done()
+      return false
+    }
+  }
+  return true
+}
 
 router.afterEach(() => {
   NProgress.done()

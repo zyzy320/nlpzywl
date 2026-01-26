@@ -83,6 +83,24 @@ export const constantRoutes = [
         meta: { title: '个人中心', icon: 'user' }
       }
     ]
+  },
+  {
+    path: '/student',
+    component: () => import('@/views/student/index'),
+    hidden: true,
+    meta: { roles: ['student'] }
+  },
+  {
+    path: '/teacher',
+    component: () => import('@/views/teacher/index'),
+    hidden: true,
+    meta: { roles: ['teacher'] }
+  },
+  {
+    path: '/sys-admin',
+    component: () => import('@/views/sys-admin/index'),
+    hidden: true,
+    meta: { roles: ['sys_admin', 'sys admin'] }
   }
 ]
 

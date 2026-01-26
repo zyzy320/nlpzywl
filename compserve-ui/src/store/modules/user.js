@@ -81,7 +81,12 @@ const useUserStore = defineStore(
             removeToken()
             resolve()
           }).catch(error => {
-            reject(error)
+            // 即使后端退出失败，前端也要清除缓存
+            this.token = ''
+            this.roles = []
+            this.permissions = []
+            removeToken()
+            resolve()
           })
         })
       }
