@@ -1095,33 +1095,11 @@
 </template>
 
 <script setup name="Index">
-import { ref } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
-import useUserStore from '@/store/modules/user'
-
-const userStore = useUserStore()
 const version = ref('3.9.1')
 
 function goTarget(url) {
   window.open(url, '__blank')
 }
-
-onBeforeRouteLeave((to, from, next) => {
-  ElMessageBox.confirm('确定要退出当前账号吗？', '系统提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    userStore.logOut().then(() => {
-      next('/login')
-    }).catch(() => {
-      next('/login')
-    })
-  }).catch(() => {
-    next(false)
-  })
-})
 </script>
 
 <style scoped lang="scss">
@@ -1187,3 +1165,4 @@ onBeforeRouteLeave((to, from, next) => {
   }
 }
 </style>
+
