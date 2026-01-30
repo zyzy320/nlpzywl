@@ -1,0 +1,168 @@
+package org.iflytek.web.controller.competition;
+
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.iflytek.common.core.controller.BaseController;
+import org.iflytek.common.core.domain.AjaxResult;
+import org.iflytek.system.domain.Competition;
+import org.iflytek.system.domain.CompetitionRegister;
+import org.iflytek.system.service.ICompetitionStudentService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 学生端竞赛相关接口
+ */
+@RestController
+@RequestMapping("/student/competition")
+public class CompetitionStudentController extends BaseController
+{
+    @Autowired
+    private ICompetitionStudentService competitionStudentService;
+
+    /**
+     * 查询竞赛信息（支持分页和筛选），并带上是否在报名期的标识
+     */
+    @GetMapping("/list")
+    public AjaxResult list(Integer pageNum, Integer pageSize, String keyword, 
+                          String filterType, String filterLevel, String filterStatus)
+    {
+        // 默认值：第1页，每页10条
+        if (pageNum == null || pageNum < 1) {
+            pageNum = 1;
+        }
+        if (pageSize == null || pageSize < 1) {
+            pageSize = 10;
+        }
+
+        // 构建筛选条件Map
+        Map<String, String> filters = new HashMap<>();
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            filters.put("keyword", keyword.trim());
+        }
+        if (filterType != null && !filterType.trim().isEmpty()) {
+            filters.put("type", filterType);
+        }
+        if (filterLevel != null && !filterLevel.trim().isEmpty()) {
+            filters.put("level", filterLevel);
+        }
+        if (filterStatus != null && !filterStatus.trim().isEmpty()) {
+            filters.put("status", filterStatus);
+        }
+
+        List<Competition> list = competitionStudentService.selectCompetitionsByPageAndFilters(pageNum, pageSize, filters);
+        Long userId = getUserId();
+        Date now = new Date();
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("list", list.stream().map(c -> {
+            Map<String, Object> m = new HashMap<>();
+            m.put("competitionId", c.getCompetitionId());
+            m.put("competitionName", c.getCompetitionName());
+            m.put("description", c.getDescription());
+            m.put("competitionType", c.getCompetitionType());
+            m.put("registerStartTime", c.getRegisterStartTime());
+            m.put("registerEndTime", c.getRegisterEndTime());
+            boolean inPeriod = c.getRegisterStartTime() != null 
+                    && c.getRegisterEndTime() != null
+                    && c.getRegisterStartTime().compareTo(now) <= 0
+                    && c.getRegisterEndTime().compareTo(now) >= 0;
+            m.put("inRegisterPeriod", inPeriod);
+            // 当前用户是否已报名该竞赛
+            Map<String, Object> status = competitionStudentService.getUserCompetitionStatus(c.getCompetitionId(), userId);
+            m.put("userRegistered", Boolean.TRUE.equals(status.get("registered")));
+            m.put("registerId", status.get("registerId"));
+            return m;
+        }).toList());
+        result.put("pageNum", pageNum);
+        result.put("pageSize", pageSize);
+        result.put("hasMore", list.size() == pageSize); // 如果返回的数量等于pageSize，说明可能还有更多数据
+        
+        return success(result);
+    }
+
+    /**
+     * 获取竞赛的队伍列表
+     */
+    @GetMapping("/{competitionId}/teams")
+    public AjaxResult getTeams(@PathVariable Long competitionId)
+    {
+        List<Map<String, Object>> teams = competitionStudentService.getCompetitionTeams(competitionId);
+        return success(teams);
+    }
+
+    /**
+     * 查询当前用户在指定竞赛下的报名状态
+     */
+    @GetMapping("/{competitionId}/status")
+    public AjaxResult status(@PathVariable Long competitionId)
+    {
+        Long userId = getUserId();
+        Map<String, Object> data = competitionStudentService.getUserCompetitionStatus(competitionId, userId);
+        return success(data);
+    }
+
+    /**
+     * 报名竞赛（支持创建新队伍或加入已有队伍）
+     */
+    @PostMapping("/register")
+    public AjaxResult register(@RequestBody Map<String, Object> body)
+    {
+        Long competitionId = body.get("competitionId") == null ? null
+                : Long.valueOf(body.get("competitionId").toString());
+        Long teamId = body.get("teamId") == null ? null
+                : Long.valueOf(body.get("teamId").toString());
+        String teamName = (String) body.get("teamName");
+        String teamMembers = (String) body.get("teamMembersJson");
+        Long userId = getUserId();
+
+        CompetitionRegister register = competitionStudentService.registerCompetition(competitionId, teamId, teamName, teamMembers, userId);
+        return success(register);
+    }
+
+    /**
+     * 提交材料
+     */
+    /**
+     * 查询已上传的参赛材料信息
+     */
+    @GetMapping("/material/{registerId}")
+    public AjaxResult getMaterials(@PathVariable Long registerId)
+    {
+        Map<String, Object> materials = competitionStudentService.getUploadedMaterials(registerId);
+        return success(materials);
+    }
+
+    /**
+     * 查询当前用户最近N条报名记录
+     */
+    @GetMapping("/recent-registrations")
+    public AjaxResult getRecentRegistrations(@RequestParam(defaultValue = "10") Integer limit)
+    {
+        Long userId = getUserId();
+        List<Map<String, Object>> registrations = competitionStudentService.getRecentRegistrations(userId, limit);
+        return success(registrations);
+    }
+
+    @PostMapping("/material")
+    public AjaxResult material(@RequestBody Map<String, Object> body)
+    {
+        Long registerId = body.get("registerId") == null ? null
+                : Long.valueOf(body.get("registerId").toString());
+        String pptPath = (String) body.get("pptPath");
+        String pdfPath = (String) body.get("pdfPath");
+
+        competitionStudentService.submitMaterials(registerId, pptPath, pdfPath);
+        return success();
+    }
+}
+

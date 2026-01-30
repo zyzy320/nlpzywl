@@ -279,7 +279,24 @@ public class SysUserServiceImpl implements ISysUserService
     @Override
     public boolean registerUser(SysUser user)
     {
-        return userMapper.insertUser(user) > 0;
+        // 1. 默认将注册用户分配为“学生”角色
+        //    这里通过角色权限标识(roleKey) student 查询角色，避免直接写死角色ID
+        SysRole studentRole = roleMapper.checkRoleKeyUnique("student");
+        if (studentRole != null)
+        {
+            user.setRoleIds(new Long[] { studentRole.getRoleId() });
+        }
+
+        // 2. 插入用户基础信息
+        int rows = userMapper.insertUser(user);
+
+        // 3. 绑定用户与角色关系（如果查询到了学生角色）
+        if (rows > 0 && StringUtils.isNotEmpty(user.getRoleIds()))
+        {
+            insertUserRole(user);
+        }
+
+        return rows > 0;
     }
 
     /**

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.CompetitionRegisterMapper">
+
+    <resultMap id="RegisterResult" type="org.iflytek.system.domain.CompetitionRegister">
+        <id     property="registerId"     column="register_id"/>
+        <result property="competitionId"  column="competition_id"/>
+        <result property="teamId"         column="team_id"/>
+        <result property="teamName"       column="team_name"/>
+        <result property="userId"         column="user_id"/>
+        <result property="registerTime"   column="register_time"/>
+    </resultMap>
+
+    <insert id="insertCompetitionRegister"
+            parameterType="org.iflytek.system.domain.CompetitionRegister"
+            useGeneratedKeys="true" keyProperty="registerId">
+        insert into competition_register (competition_id, team_id, team_name, user_id, register_time)
+        values (#{competitionId}, #{teamId}, #{teamName}, #{userId}, #{registerTime})
+    </insert>
+
+    <select id="selectById" parameterType="long" resultMap="RegisterResult">
+        select register_id,
+               competition_id,
+               team_id,
+               team_name,
+               user_id,
+               register_time
+        from competition_register
+        where register_id = #{registerId}
+    </select>
+
+    <select id="selectByCompetitionAndTeam" resultMap="RegisterResult">
+        select register_id,
+               competition_id,
+               team_id,
+               team_name,
+               user_id,
+               register_time
+        from competition_register
+        where competition_id = #{competitionId}
+          and team_id = #{teamId}
+        limit 1
+    </select>
+
+    <select id="selectByCompetitionAndUser" resultMap="RegisterResult">
+        select register_id,
+               competition_id,
+               team_id,
+               team_name,
+               user_id,
+               register_time
+        from competition_register
+        where competition_id = #{competitionId}
+          and user_id = #{userId}
+        limit 1
+    </select>
+
+    <update id="updateCompetitionRegister" parameterType="org.iflytek.system.domain.CompetitionRegister">
+        update competition_register
+        set team_id = #{teamId},
+            team_name = #{teamName}
+        where register_id = #{registerId}
+    </update>
+
+    <select id="selectRecentRegistrationsByUser" resultType="java.util.HashMap">
+        select 
+            cr.register_id as registerId,
+            cr.competition_id as competitionId,
+            cr.team_id as teamId,
+            cr.team_name as teamName,
+            cr.register_time as registerTime,
+            c.competition_name as competitionName
+        from competition_register cr
+        left join competition c on cr.competition_id = c.competition_id
+        where cr.user_id = #{userId}
+        order by cr.register_time desc
+        limit #{limit}
+    </select>
+</mapper>
+

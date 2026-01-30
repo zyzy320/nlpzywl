@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.CompetitionMapper">
+
+    <resultMap id="CompetitionResult" type="org.iflytek.system.domain.Competition">
+        <id     property="competitionId"    column="competition_id"/>
+        <result property="competitionName"  column="competition_name"/>
+        <result property="description"      column="description"/>
+        <result property="competitionType"  column="competition_type"/>
+        <result property="registerStartTime" column="register_start_time"/>
+        <result property="registerEndTime"  column="register_end_time"/>
+        <result property="createTime"       column="create_time"/>
+        <result property="updateTime"       column="update_time"/>
+    </resultMap>
+
+    <select id="selectCompetitionList" resultMap="CompetitionResult">
+        select competition_id,
+               competition_name,
+               description,
+               competition_type,
+               register_start_time,
+               register_end_time,
+               create_time,
+               update_time
+        from competition
+        order by create_time desc
+    </select>
+
+    <select id="selectCompetitionListByPage" resultMap="CompetitionResult">
+        select competition_id,
+               competition_name,
+               description,
+               competition_type,
+               register_start_time,
+               register_end_time,
+               create_time,
+               update_time
+        from competition
+        order by create_time desc
+        limit #{offset}, #{limit}
+    </select>
+
+    <select id="selectCompetitionListByPageAndFilters" resultMap="CompetitionResult">
+        select competition_id,
+               competition_name,
+               description,
+               competition_type,
+               register_start_time,
+               register_end_time,
+               create_time,
+               update_time
+        from competition
+        <where>
+            <if test="filters.keyword != null and filters.keyword != ''">
+                and (competition_name like concat('%', #{filters.keyword}, '%') 
+                or description like concat('%', #{filters.keyword}, '%'))
+            </if>
+            <if test="filters.type != null and filters.type != ''">
+                and competition_type = #{filters.type}
+            </if>
+            <if test="filters.level == 'national'">
+                and (competition_name like '%全国%' 
+                or competition_name like '%国家%' 
+                or competition_name like '%中国%')
+            </if>
+            <if test="filters.level == 'provincial'">
+                and (competition_name like '%省%' 
+                or competition_name like '%市%')
+            </if>
+            <if test="filters.level == 'school'">
+                and (competition_name like '%校%' 
+                or competition_name like '%院%')
+            </if>
+            <if test="filters.status == 'open'">
+                and register_start_time &lt;= NOW() 
+                and register_end_time &gt;= NOW()
+            </if>
+            <if test="filters.status == 'closed'">
+                and (register_start_time &gt; NOW() 
+                or register_end_time &lt; NOW())
+            </if>
+        </where>
+        order by create_time desc
+        limit #{offset}, #{limit}
+    </select>
+
+    <select id="selectCompetitionById" parameterType="long" resultMap="CompetitionResult">
+        select competition_id,
+               competition_name,
+               description,
+               competition_type,
+               register_start_time,
+               register_end_time,
+               create_time,
+               update_time
+        from competition
+        where competition_id = #{competitionId}
+    </select>
+</mapper>
+

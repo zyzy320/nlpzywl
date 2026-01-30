@@ -1,0 +1,116 @@
+package org.iflytek.system.domain;
+
+import java.util.Date;
+
+/**
+ * 竞赛基础信息实体，对应表 competition
+ *
+ * 仅用于学生端竞赛报名相关功能。
+ */
+public class Competition
+{
+    /** 竞赛ID */
+    private Long competitionId;
+
+    /** 竞赛名称 */
+    private String competitionName;
+
+    /** 竞赛说明 */
+    private String description;
+
+    /** 竞赛类型 */
+    private String competitionType;
+
+    /** 报名开始时间 */
+    private Date registerStartTime;
+
+    /** 报名结束时间 */
+    private Date registerEndTime;
+
+    /** 创建时间 */
+    private Date createTime;
+
+    /** 更新时间 */
+    private Date updateTime;
+
+    public Long getCompetitionId()
+    {
+        return competitionId;
+    }
+
+    public void setCompetitionId(Long competitionId)
+    {
+        this.competitionId = competitionId;
+    }
+
+    public String getCompetitionName()
+    {
+        return competitionName;
+    }
+
+    public void setCompetitionName(String competitionName)
+    {
+        this.competitionName = competitionName;
+    }
+
+    public String getDescription()
+    {
+        return description;
+    }
+
+    public void setDescription(String description)
+    {
+        this.description = description;
+    }
+
+    public String getCompetitionType()
+    {
+        return competitionType;
+    }
+
+    public void setCompetitionType(String competitionType)
+    {
+        this.competitionType = competitionType;
+    }
+
+    public Date getRegisterStartTime()
+    {
+        return registerStartTime;
+    }
+
+    public void setRegisterStartTime(Date registerStartTime)
+    {
+        this.registerStartTime = registerStartTime;
+    }
+
+    public Date getRegisterEndTime()
+    {
+        return registerEndTime;
+    }
+
+    public void setRegisterEndTime(Date registerEndTime)
+    {
+        this.registerEndTime = registerEndTime;
+    }
+
+    public Date getCreateTime()
+    {
+        return createTime;
+    }
+
+    public void setCreateTime(Date createTime)
+    {
+        this.createTime = createTime;
+    }
+
+    public Date getUpdateTime()
+    {
+        return updateTime;
+    }
+
+    public void setUpdateTime(Date updateTime)
+    {
+        this.updateTime = updateTime;
+    }
+}
+

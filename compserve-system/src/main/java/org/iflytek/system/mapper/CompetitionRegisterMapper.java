@@ -1,0 +1,31 @@
+package org.iflytek.system.mapper;
+
+import java.util.List;
+import java.util.Map;
+
+import org.iflytek.system.domain.CompetitionRegister;
+
+/**
+ * 竞赛报名 Mapper
+ */
+public interface CompetitionRegisterMapper
+{
+    int insertCompetitionRegister(CompetitionRegister register);
+
+    CompetitionRegister selectById(Long registerId);
+
+    CompetitionRegister selectByCompetitionAndTeam(Long competitionId, Long teamId);
+
+    CompetitionRegister selectByCompetitionAndUser(Long competitionId, Long userId);
+
+    int updateCompetitionRegister(CompetitionRegister register);
+
+    /**
+     * 查询当前用户最近N条报名记录（包含竞赛名称）
+     * @param userId 用户ID
+     * @param limit 限制条数
+     * @return 报名记录列表（包含竞赛名称）
+     */
+    List<Map<String, Object>> selectRecentRegistrationsByUser(Long userId, Integer limit);
+}
+

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.TeamMapper">
+
+    <resultMap id="TeamResult" type="org.iflytek.system.domain.Team">
+        <id     property="teamId"        column="team_id"/>
+        <result property="competitionId" column="competition_id"/>
+        <result property="teamName"      column="team_name"/>
+        <result property="teamMembers"   column="team_members"/>
+        <result property="createTime"    column="create_time"/>
+    </resultMap>
+
+    <insert id="insertTeam" parameterType="org.iflytek.system.domain.Team"
+            useGeneratedKeys="true" keyProperty="teamId">
+        insert into team (competition_id, team_name, team_members, create_time)
+        values (#{competitionId}, #{teamName}, #{teamMembers}, #{createTime})
+    </insert>
+
+    <select id="selectTeamById" parameterType="long" resultMap="TeamResult">
+        select team_id,
+               competition_id,
+               team_name,
+               team_members,
+               create_time
+        from team
+        where team_id = #{teamId}
+    </select>
+
+    <!-- 查询已报名当前竞赛的队伍列表 -->
+    <select id="selectTeamsByCompetitionId" parameterType="long" resultType="map">
+        select t.team_id as teamId,
+               t.team_name as teamName,
+               t.competition_id as competitionId,
+               JSON_LENGTH(t.team_members) as memberCount,
+               t.team_members as teamMembers
+        from team t
+        where t.competition_id = #{competitionId}
+          and exists (
+              select 1
+              from competition_register cr
+              where cr.team_id = t.team_id
+                and cr.competition_id = #{competitionId}
+          )
+        order by t.create_time desc
+    </select>
+
+    <update id="updateTeamMembers" parameterType="org.iflytek.system.domain.Team">
+        update team
+        set team_members = #{teamMembers}
+        where team_id = #{teamId}
+    </update>
+
+</mapper>
+
