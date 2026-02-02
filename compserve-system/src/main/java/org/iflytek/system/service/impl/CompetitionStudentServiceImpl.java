@@ -4,15 +4,19 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionRegister;
+import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.system.domain.Team;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
+import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.TeamMapper;
 import org.iflytek.system.service.ICompetitionStudentService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +40,11 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
     @Autowired
     private CompetitionParticipationMapper competitionParticipationMapper;
+
+    @Autowired
+    private SysUserMapper sysUserMapper;
+
+    // 使用本地 ObjectMapper 以避免在某些环境下缺少 Bean
 
     @Override
     public List<Competition> selectAllCompetitions()
@@ -177,7 +186,71 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
         }
 
+        syncTeamMembersRegistration(competitionId, team.getTeamId(), finalTeamName, teamMembers, now);
+
         return register;
+    }
+
+    private void syncTeamMembersRegistration(Long competitionId, Long teamId, String teamName, String teamMembers, Date now)
+    {
+        if (StringUtils.isEmpty(teamMembers))
+        {
+            return;
+        }
+        List<Map<String, Object>> members;
+        try
+        {
+            ObjectMapper mapper = new ObjectMapper();
+            members = mapper.readValue(teamMembers, new TypeReference<List<Map<String, Object>>>() {});
+        }
+        catch (Exception e)
+        {
+            return;
+        }
+        if (members == null || members.isEmpty())
+        {
+            return;
+        }
+        for (Map<String, Object> m : members)
+        {
+            Object noObj = m.get("studentNo");
+            String studentNo = noObj == null ? null : String.valueOf(noObj);
+            if (StringUtils.isEmpty(studentNo))
+            {
+                continue;
+            }
+            SysUser user = sysUserMapper.selectUserByStudentNo(studentNo);
+            if (user == null)
+            {
+                user = sysUserMapper.selectUserByUserName(studentNo);
+            }
+            if (user == null || user.getUserId() == null)
+            {
+                continue;
+            }
+            if (competitionRegisterMapper.selectByCompetitionAndUser(competitionId, user.getUserId()) != null)
+            {
+                continue;
+            }
+            CompetitionRegister r = new CompetitionRegister();
+            r.setCompetitionId(competitionId);
+            r.setTeamId(teamId);
+            r.setTeamName(teamName);
+            r.setUserId(user.getUserId());
+            r.setRegisterTime(now);
+            try
+            {
+                competitionRegisterMapper.insertCompetitionRegister(r);
+            }
+            catch (Exception ignored)
+            {
+                continue;
+            }
+            CompetitionParticipation p = new CompetitionParticipation();
+            p.setParticipationId(r.getRegisterId());
+            p.setParticipationStatus("未提交");
+            competitionParticipationMapper.insertCompetitionParticipation(p);
+        }
     }
 
     @Override
@@ -252,6 +325,66 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             limit = 10; // 默认10条
         }
         return competitionRegisterMapper.selectRecentRegistrationsByUser(userId, limit);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean cancelRegistration(Long registerId, Long userId)
+    {
+        CompetitionRegister register = competitionRegisterMapper.selectById(registerId);
+        if (register == null)
+        {
+            throw new ServiceException("报名记录不存在");
+        }
+        if (!register.getUserId().equals(userId))
+        {
+            throw new ServiceException("无权取消该报名");
+        }
+        Competition competition = competitionMapper.selectCompetitionById(register.getCompetitionId());
+        Date now = new Date();
+        if (competition != null && competition.getRegisterEndTime() != null && competition.getRegisterEndTime().before(now))
+        {
+            throw new ServiceException("报名已截止，无法取消");
+        }
+
+        Team team = teamMapper.selectTeamById(register.getTeamId());
+        if (team != null && !StringUtils.isEmpty(team.getTeamMembers()))
+        {
+            String studentNo = null;
+            SysUser user = sysUserMapper.selectUserById(userId);
+            if (user != null)
+            {
+                studentNo = StringUtils.isEmpty(user.getStudentNo()) ? user.getUserName() : user.getStudentNo();
+            }
+            try
+            {
+                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                java.util.List<java.util.Map<String, Object>> members = mapper.readValue(team.getTeamMembers(), new com.fasterxml.jackson.core.type.TypeReference<java.util.List<java.util.Map<String, Object>>>() {});
+                if (members != null && !members.isEmpty())
+                {
+                    java.util.List<java.util.Map<String, Object>> filtered = new java.util.ArrayList<>();
+                    for (java.util.Map<String, Object> m : members)
+                    {
+                        Object noObj = m.get("studentNo");
+                        String mNo = noObj == null ? null : String.valueOf(noObj);
+                        if (studentNo != null && studentNo.equals(mNo))
+                        {
+                            continue;
+                        }
+                        filtered.add(m);
+                    }
+                    String newJson = mapper.writeValueAsString(filtered);
+                    team.setTeamMembers(newJson);
+                    teamMapper.updateTeamMembers(team);
+                }
+            }
+            catch (Exception ignore)
+            {
+            }
+        }
+
+        competitionParticipationMapper.deleteById(registerId);
+        return competitionRegisterMapper.deleteById(registerId) > 0;
     }
 }
 

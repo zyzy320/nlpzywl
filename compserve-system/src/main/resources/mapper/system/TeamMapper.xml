@@ -52,5 +52,15 @@
         where team_id = #{teamId}
     </update>
 
+    <select id="selectAllTeams" resultMap="TeamResult">
+        select team_id,
+               competition_id,
+               team_name,
+               team_members,
+               create_time
+        from team
+        order by create_time desc
+    </select>
+
 </mapper>
 

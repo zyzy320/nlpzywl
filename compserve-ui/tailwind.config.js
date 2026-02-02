@@ -7,6 +7,18 @@ export default {
   theme: {
     extend: {
       colors: {
+        admin: {
+          50: '#fff9db',
+          100: '#fff3c2',
+          200: '#ffec99',
+          300: '#ffe066',
+          400: '#ffd43b',
+          500: '#fcc419',
+          600: '#fab005',
+          700: '#f59f00',
+          800: '#f08c00',
+          900: '#e67700',
+        },
         primary: {
           50: '#f5f3ff',
           100: '#ede9fe',

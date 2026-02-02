@@ -2,6 +2,7 @@ package org.iflytek.system.mapper;
 
 import java.util.List;
 import java.util.Map;
+import org.apache.ibatis.annotations.Param;
 import org.iflytek.system.domain.Competition;
 
 /**
@@ -35,5 +36,28 @@ public interface CompetitionMapper
      * 根据ID查询竞赛
      */
     Competition selectCompetitionById(Long competitionId);
+
+    /**
+     * 查询竞赛列表（支持关键词和状态筛选，用于PageHelper分页）
+     *
+     * @param keyword 关键词（竞赛名称或描述）
+     * @param status  状态（not_started/in_progress/ended）
+     */
+    List<Competition> selectCompetitionListWithFilters(@Param("keyword") String keyword, @Param("status") String status);
+
+    /**
+     * 新增竞赛
+     */
+    int insertCompetition(Competition competition);
+
+    /**
+     * 修改竞赛
+     */
+    int updateCompetition(Competition competition);
+
+    /**
+     * 删除竞赛
+     */
+    int deleteCompetitionById(Long competitionId);
 }
 

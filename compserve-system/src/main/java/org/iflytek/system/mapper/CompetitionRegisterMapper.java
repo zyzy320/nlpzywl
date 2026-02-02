@@ -27,5 +27,21 @@ public interface CompetitionRegisterMapper
      * @return 报名记录列表（包含竞赛名称）
      */
     List<Map<String, Object>> selectRecentRegistrationsByUser(Long userId, Integer limit);
+
+    /**
+     * 根据竞赛ID查询所有报名记录
+     * @param competitionId 竞赛ID
+     * @return 报名记录列表
+     */
+    List<CompetitionRegister> selectByCompetitionId(Long competitionId);
+
+    /**
+     * 根据队伍ID查询所有报名记录
+     * @param teamId 队伍ID
+     * @return 报名记录列表
+     */
+    List<CompetitionRegister> selectByTeamId(Long teamId);
+
+    int deleteById(Long registerId);
 }
 

@@ -91,12 +91,24 @@ export const constantRoutes = [
     meta: { roles: ['student'] }
   },
   {
+    path:'/competition',
+    component: () => import('@/views/student/competition'),
+    hidden: true,
+    meta: { roles: ['student']}
+  },
+  {
+    path: '/student-center/profile',
+    component: () => import('@/views/student/profile/index.vue'),
+    hidden: true,
+    meta: { roles: ['student', 'sys_admin', 'sys admin', 'admin'] }
+  },
+  {
     path: '/teacher',
     component: () => import('@/views/teacher/index'),
     hidden: true,
     meta: { roles: ['teacher'] }
   },
-  {
+    {
     path: '/sys-admin',
     component: () => import('@/views/sys-admin/index'),
     hidden: true,

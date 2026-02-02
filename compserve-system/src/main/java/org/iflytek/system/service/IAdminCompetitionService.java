@@ -1,0 +1,53 @@
+package org.iflytek.system.service;
+
+import java.util.List;
+import java.util.Map;
+import org.iflytek.system.domain.Competition;
+
+/**
+ * 管理员端竞赛管理服务接口
+ */
+public interface IAdminCompetitionService
+{
+    /**
+     * 查询竞赛列表（支持分页）
+     * @param competition 竞赛查询条件
+     * @return 竞赛列表
+     */
+    List<Competition> selectCompetitionList(Competition competition);
+
+    /**
+     * 根据ID查询竞赛
+     * @param competitionId 竞赛ID
+     * @return 竞赛信息
+     */
+    Competition selectCompetitionById(Long competitionId);
+
+    /**
+     * 新增竞赛
+     * @param competition 竞赛信息
+     * @return 结果
+     */
+    int insertCompetition(Competition competition);
+
+    /**
+     * 修改竞赛
+     * @param competition 竞赛信息
+     * @return 结果
+     */
+    int updateCompetition(Competition competition);
+
+    /**
+     * 批量删除竞赛
+     * @param competitionIds 需要删除的竞赛ID数组
+     * @return 结果
+     */
+    int deleteCompetitionByIds(Long[] competitionIds);
+
+    /**
+     * 删除竞赛信息
+     * @param competitionId 竞赛ID
+     * @return 结果
+     */
+    int deleteCompetitionById(Long competitionId);
+}

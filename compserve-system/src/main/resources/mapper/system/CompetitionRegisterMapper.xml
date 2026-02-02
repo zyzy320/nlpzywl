@@ -78,5 +78,31 @@
         order by cr.register_time desc
         limit #{limit}
     </select>
+
+    <select id="selectByCompetitionId" parameterType="long" resultMap="RegisterResult">
+        select register_id,
+               competition_id,
+               team_id,
+               team_name,
+               user_id,
+               register_time
+        from competition_register
+        where competition_id = #{competitionId}
+    </select>
+
+    <select id="selectByTeamId" parameterType="long" resultMap="RegisterResult">
+        select register_id,
+               competition_id,
+               team_id,
+               team_name,
+               user_id,
+               register_time
+        from competition_register
+        where team_id = #{teamId}
+    </select>
+
+    <delete id="deleteById" parameterType="long">
+        delete from competition_register where register_id = #{registerId}
+    </delete>
 </mapper>
 

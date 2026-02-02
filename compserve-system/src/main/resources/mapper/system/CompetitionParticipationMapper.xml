@@ -42,5 +42,9 @@
         from competition_participation
         where participation_id = #{participationId}
     </select>
+
+    <delete id="deleteById" parameterType="long">
+        delete from competition_participation where participation_id = #{participationId}
+    </delete>
 </mapper>
 

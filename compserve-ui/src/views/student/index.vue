@@ -1,5 +1,5 @@
 <template>
-  <div class="student-page">
+  <div class="home-container">
     <!-- 顶部导航栏 -->
     <header class="header-nav">
       <div class="nav-container">
@@ -9,7 +9,8 @@
         </div>
 
         <nav class="main-nav">
-          <a href="#" class="nav-item active">首页</a>
+          <router-link to="/student" class="nav-item active">首页</router-link>
+         <!--
           <div class="nav-item dropdown">
             <span>智能功能 <i class="fas fa-angle-down"></i></span>
             <div class="dropdown-menu">
@@ -19,482 +20,162 @@
               </a>
             </div>
           </div>
-          <a href="#" class="nav-item">竞赛</a>
+          -->
+         <router-link to="/competition" class="nav-item">竞赛</router-link>
+          <!--
           <a href="#" class="nav-item">经验圈</a>
           <a href="#" class="nav-item">模拟考试</a>
           <a href="#" class="nav-item">刷题训练</a>
+          -->
         </nav>
 
-        <div class="nav-actions">
-          <div class="search-box">
-            <i class="fas fa-search"></i>
-            <input type="text" placeholder="输入关键词搜索" v-model="searchKeyword" />
-          </div>
-          <button class="btn-logout" @click="logout">退出</button>
-        </div>
+       <div class="nav-actions">
+         <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
+           <div class="avatar-wrapper">
+             <img :src="userStore.avatar" class="user-avatar-circle" />
+           </div>
+           <template #dropdown>
+             <el-dropdown-menu>
+               <router-link to="/student-center/profile">
+                 <el-dropdown-item>个人中心</el-dropdown-item>
+               </router-link>
+               <el-dropdown-item divided command="logout">
+                 <span>退出登录</span>
+               </el-dropdown-item>
+             </el-dropdown-menu>
+           </template>
+         </el-dropdown>
+       </div>
       </div>
     </header>
 
-    <!-- 筛选区域 -->
-    <div class="filter-section">
-      <div class="filter-card">
-        <div class="filter-container">
-        <div class="filter-item">
-          <label>竞赛类型：</label>
-          <el-select 
-            v-model="filterType" 
-            placeholder="全部" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="算法设计" value="算法设计"></el-option>
-            <el-option label="软件开发" value="软件开发"></el-option>
-            <el-option label="创新创业" value="创新创业"></el-option>
-          </el-select>
-        </div>
+    <!-- 轮播图 -->
+    <div class="slider" @mouseenter="pauseSlider" @mouseleave="resumeSlider">
+      <div class="slider-track" :style="{ transform: `translateX(-${currentSlide * 100}%)` }">
         
-        <div class="filter-item">
-          <label>竞赛级别：</label>
-          <el-select 
-            v-model="filterLevel" 
-            placeholder="全部" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="国家级" value="national"></el-option>
-            <el-option label="省级" value="provincial"></el-option>
-            <el-option label="校级" value="school"></el-option>
-          </el-select>
-              </div>
-
-        <div class="filter-item">
-          <label>报名状态：</label>
-          <el-select 
-            v-model="filterStatus" 
-            placeholder="全部" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="报名中" value="open"></el-option>
-            <el-option label="非报名期" value="closed"></el-option>
-          </el-select>
-            </div>
-
-        <div class="filter-item">
-          <label>参与方式：</label>
-          <el-select 
-            v-model="filterParticipants" 
-            placeholder="不限" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="不限" value=""></el-option>
-            <el-option label="个人赛" value="single"></el-option>
-            <el-option label="团队赛" value="team"></el-option>
-          </el-select>
+        <!-- 第一张轮播图 -->
+        <div class="slide">
+          <div class="slide-content slide-1">
+            <span class="slide-badge">热门赛事</span>
+            <h1>高校程序设计训练平台</h1>
+            <p class="subtitle">暨蓝桥杯大赛备赛SaaS平台</p>
+            <p class="description">一站式竞赛学习平台，提供学·练·测·评全流程服务，助力你在编程竞赛中脱颖而出</p>
+          </div>
         </div>
 
-        <div class="filter-actions">
-          <button class="btn-filter" @click="resetFilters">
-            <i class="fas fa-redo"></i> 重置筛选
-          </button>
-          <button class="btn-create" @click="openRegisterDialog(null)">
-            <i class="fas fa-plus"></i> 报名
-                </button>
+        <!-- 第二张轮播图 -->
+        <div class="slide">
+          <div class="slide-content slide-2">
+            <span class="slide-badge">最新赛事</span>
+            <h1>AI创新挑战赛2025</h1>
+            <p class="subtitle">探索人工智能前沿技术</p>
+            <p class="description">与顶尖AI开发者同台竞技，赢取高额奖金和名企实习机会</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 轮播指示器 -->
+      <div class="slider-indicators">
+        <button 
+          v-for="index in 2" 
+          :key="index"
+          :class="['indicator', { 'active': currentSlide === index-1 }]"
+          @click="goToSlide(index-1)"
+        ></button>
+      </div>
+
+      <!-- 导航箭头 -->
+      <button class="slider-nav prev" @click="prevSlide">
+        <i class="fa fa-chevron-left"></i>
+      </button>
+      <button class="slider-nav next" @click="nextSlide">
+        <i class="fa fa-chevron-right"></i>
+      </button>
+    </div>
+
+    <!-- 主要内容区域 -->
+    <main class="main-content">
+      <div class="content-grid">
+        <!-- 竞赛活动流程 -->
+        <div class="card competition-flow">
+          <div class="card-header">
+            <i class="fa fa-calendar-alt"></i>
+            <h2>竞赛活动流程</h2>
+          </div>
+          <div class="flow-steps">
+            <div class="step">
+              <div class="step-icon">
+                <i class="fa fa-user-plus"></i>
+              </div>
+              <div class="step-content">
+                <h3>报名阶段</h3>
+                <p>填写报名信息并提交相关材料，审核通过后获得参赛资格。</p>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-icon">
+                <i class="fa fa-play"></i>
+              </div>
+              <div class="step-content">
+                <h3>竞赛开始</h3>
+                <p>线上竞赛平台开放，参赛者可登录系统开始答题或提交相关资料。</p>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-icon">
+                <i class="fa fa-flag-checkered"></i>
+              </div>
+              <div class="step-content">
+                <h3>竞赛结束</h3>
+                <p>系统自动提交所有答案，停止答题功能或停止提交相关资料。</p>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-icon">
+                <i class="fa fa-trophy"></i>
+              </div>
+              <div class="step-content">
+                <h3>结果公布</h3>
+                <p>官网公布获奖名单，并发送获奖通知至注册邮箱。</p>
               </div>
             </div>
           </div>
         </div>
 
-    <!-- 主体内容区 -->
-    <div class="main-content">
-      <div class="content-wrapper">
-        <!-- 左侧主区域 -->
-        <div class="left-content">
-          <!-- 竞赛统计 -->
-          <div class="comp-header">
-            <h2>共计 {{ competitions.length }} 个符合条件的竞赛</h2>
-      </div>
-
-          <!-- 热门竞赛 -->
-          <div class="section-card">
-            <div class="section-header">
-              <i class="fas fa-fire"></i>
-              <h3>热门竞赛</h3>
-      </div>
-
-            <div class="comp-grid">
-              <div 
-                v-for="comp in competitions" 
-                :key="comp.competitionId" 
-                class="comp-card"
-              >
-                <div class="comp-header">
-                  <div class="comp-icon">
-                    <i class="fas fa-trophy"></i>
-                  </div>
-                  <span class="comp-status-badge" :class="comp.inRegisterPeriod ? 'badge-open' : 'badge-closed'">
-                    {{ comp.inRegisterPeriod ? '报名中' : '非报名期' }}
-                  </span>
-                </div>
-                
-                <h4 class="comp-title">{{ comp.competitionName }}</h4>
-                
-                <div class="comp-tags">
-                  <span class="tag tag-participate">{{ getCompType(comp) }}</span>
-                  <span class="tag tag-category" v-if="comp.competitionType">{{ comp.competitionType }}</span>
-                </div>
-                
-                <div class="comp-time">
-                  <i class="far fa-calendar-alt"></i>
-                  <span>{{ formatDate(comp.registerStartTime) }} - {{ formatDate(comp.registerEndTime) }}</span>
-                </div>
-                
-                <div class="comp-actions">
-                  <a class="link-detail" @click="viewCompDetail(comp)">
-                    查看详情 <i class="fas fa-arrow-right"></i>
-                  </a>
-                  <button 
-                    v-if="!comp.userRegistered"
-                    class="btn-register" 
-                    :disabled="!comp.inRegisterPeriod"
-                    @click="openRegisterDialog(comp)"
-                  >
-                    <i class="fas fa-edit"></i> 立即报名
-      </button>
-                  <button
-                    v-else
-                    class="btn-register"
-                    @click="openUploadDialog(comp)"
-                  >
-                    <i class="fas fa-upload"></i> 上传文件
-      </button>
-    </div>
-              </div>
-              </div>
-            
-            <!-- 加载更多按钮 -->
-            <div v-if="hasMore" class="load-more-container">
-              <button 
-                class="btn-load-more" 
-                :loading="loadingMore"
-                @click="loadMore"
-              >
-                <i v-if="!loadingMore" class="fas fa-angle-down"></i>
-                <i v-else class="fas fa-spinner fa-spin"></i>
-                {{ loadingMore ? '加载中...' : '加载更多' }}
-      </button>
-    </div>
-
-            <!-- 没有更多数据提示 -->
-            <div v-else-if="competitions.length > 0" class="no-more-tip">
-              <i class="fas fa-check-circle"></i> 已加载全部竞赛
-            </div>
-          </div>
-        </div>
-
-        <!-- 右侧边栏 -->
-        <aside class="right-sidebar">
-          <div class="sidebar-card">
         <!-- 近期报名 -->
-            <div class="sidebar-section">
-              <div class="sidebar-header">
-                <i class="fas fa-user-graduate"></i>
-                <h3>近期报名</h3>
+        <div class="card recent-registrations">
+          <div class="card-header">
+            <i class="fa fa-clipboard"></i>
+            <h2>近期报名</h2>
+          </div>
+          <div class="registration-list">
+            <div 
+              v-for="item in registrationItems" 
+              :key="item.id"
+              class="registration-item"
+              :class="`type-${item.type}`"
+              @click="showRegistrationDetails(item.id)"
+            >
+              <div class="item-icon" :class="item.color">
+                <i :class="item.icon"></i>
               </div>
-              <div class="recent-list">
-                <div v-for="(item, idx) in recentRegistrations" :key="idx" class="recent-item">
-                  <div class="recent-dot"></div>
-                  <div class="recent-info">
-                    <h5>{{ item.title }}</h5>
-                    <p>{{ item.date }}</p>
+              <div class="item-content">
+                <h3>{{ item.title }}</h3>
+                <div class="item-meta">
+                  <span><i class="fa fa-calendar-alt"></i> {{ item.date }}</span>
+                  <span><i :class="item.teamIcon"></i> {{ item.teamType }}</span>
                 </div>
               </div>
-            </div>
-          </div>
-
-            <!-- 分隔线 -->
-            <div class="sidebar-divider"></div>
-
-            <!-- 热门标签 -->
-            <div class="sidebar-section">
-              <div class="sidebar-header">
-                <i class="fas fa-tags"></i>
-                <h3>热门标签</h3>
-        </div>
-              <div class="hot-topics">
-                <div class="topic-tags">
-                  <span class="topic-tag">软件设计</span>
-                  <span class="topic-tag">算法设计</span>
-                  <span class="topic-tag">创新创业</span>
-                  <span class="topic-tag">数学建模</span>
-                  <span class="topic-tag">Java开发</span>
-                  <span class="topic-tag">前端技术</span>
-                  <span class="topic-tag">AI算法</span>
-                  <span class="topic-tag">数据结构</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
-      </div>
-    </div>
-
-    <!-- 竞赛详情弹窗 -->
-    <el-dialog 
-      v-model="detailDialogVisible" 
-      title="竞赛详情" 
-      width="700px"
-      :close-on-click-modal="true"
-    >
-      <div v-if="currentCompetition" class="detail-content">
-        <div class="detail-header">
-          <h2>{{ currentCompetition.competitionName }}</h2>
-          <span class="detail-status-badge" :class="currentCompetition.inRegisterPeriod ? 'badge-open' : 'badge-closed'">
-            {{ currentCompetition.inRegisterPeriod ? '报名中' : '非报名期' }}
-          </span>
-          </div>
-
-        <div class="detail-info">
-          <div class="info-item">
-            <label>竞赛类型：</label>
-            <span>{{ currentCompetition.competitionType || '未设置' }}</span>
-          </div>
-          <div class="info-item">
-            <label>报名时间：</label>
-            <span>{{ formatDate(currentCompetition.registerStartTime) }} - {{ formatDate(currentCompetition.registerEndTime) }}</span>
-          </div>
-          <div class="info-item">
-            <label>竞赛描述：</label>
-            <p class="description-text">{{ currentCompetition.description || '暂无描述' }}</p>
-          </div>
-
-          <!-- 已报名提示与队伍信息 -->
-          <div v-if="registerStatus.registered" class="info-item">
-            <label>我的报名：</label>
-            <div class="my-register">
-              <el-alert
-                type="success"
-                show-icon
-                :closable="false"
-                class="my-register-alert"
-              >
-                <template #title>
-                  <span>你已报名本竞赛，队伍：{{ registerStatus.teamName || '未命名队伍' }}</span>
-                </template>
-              </el-alert>
-
-              <div v-if="registerStatus.teamMembers && registerStatus.teamMembers.length" class="my-team-members">
-                <h4>队伍成员</h4>
-                <ul>
-                  <li v-for="(m, idx) in registerStatus.teamMembers" :key="idx">
-                    <span class="member-name">{{ m.name || '未填写姓名' }}</span>
-                    <span v-if="m.major" class="member-major">（{{ m.major }}）</span>
-                    <span v-if="m.studentNo" class="member-no"> - {{ m.studentNo }}</span>
-                  </li>
-            </ul>
+              <div class="item-arrow">
+                <i class="fa fa-chevron-right" :class="item.arrowColor"></i>
               </div>
             </div>
           </div>
         </div>
-        
-        <div v-if="currentCompetition.inRegisterPeriod && !registerStatus.registered" class="detail-actions">
-          <el-button type="primary" size="large" @click="goToRegister">
-            <i class="fas fa-edit"></i> 立即报名
-          </el-button>
-        </div>
       </div>
-    </el-dialog>
+    </main>
 
-    <!-- 报名弹窗 -->
-    <el-dialog 
-      v-model="registerDialogVisible" 
-      title="竞赛报名" 
-      width="700px"
-      :close-on-click-modal="false"
-    >
-      <div v-if="currentCompetition" class="dialog-content">
-        <div class="comp-info-banner">
-          <h3>{{ currentCompetition.competitionName }}</h3>
-          <p>{{ currentCompetition.description }}</p>
-        </div>
-
-        <el-form :model="registerForm" label-width="120px">
-          <el-form-item label="报名方式" required>
-            <el-radio-group v-model="registerForm.registerType" @change="handleRegisterTypeChange">
-              <el-radio label="create">创建新队伍</el-radio>
-              <el-radio label="join">加入已有队伍</el-radio>
-            </el-radio-group>
-          </el-form-item>
-
-          <!-- 加入已有队伍 -->
-          <template v-if="registerForm.registerType === 'join'">
-            <el-form-item label="选择队伍" required>
-              <el-select 
-                v-model="registerForm.selectedTeamId" 
-                placeholder="请选择要加入的队伍"
-                filterable
-                @focus="loadTeams"
-                @change="handleTeamChange"
-                style="width: 100%"
-              >
-                <el-option
-                  v-for="team in availableTeams"
-                  :key="team.teamId"
-                  :label="`${team.teamName} (${team.memberCount}人)`"
-                  :value="team.teamId"
-                >
-          <div>
-                    <div>{{ team.teamName }}</div>
-                    <div style="font-size: 12px; color: #909399;">成员数：{{ team.memberCount }}</div>
-          </div>
-                </el-option>
-              </el-select>
-            </el-form-item>
-          </template>
-
-          <!-- 创建新队伍 -->
-          <template v-if="registerForm.registerType === 'create'">
-            <el-form-item label="队伍名称" required>
-              <el-input v-model="registerForm.teamName" placeholder="请输入队伍名称" />
-            </el-form-item>
-          </template>
-
-          <el-form-item label="队伍成员" required>
-            <div v-if="registerForm.registerType === 'join'" class="join-tip">
-              <el-alert
-                type="info"
-                :closable="false"
-                show-icon
-              >
-                <template #title>
-                  <span>加入已有队伍时，请填写您的个人信息</span>
-                </template>
-              </el-alert>
-          </div>
-            <div class="members-list">
-              <div v-for="(member, index) in registerForm.members" :key="index" class="member-item">
-                <div class="member-header">
-                  <span class="member-label">
-                    {{ registerForm.registerType === 'join' && index < registerForm.existingMemberCount ? `队员 ${index + 1}` : '您的信息' }}
-                  </span>
-                  <el-button 
-                    v-if="registerForm.members.length > 1 && registerForm.registerType === 'create'" 
-                    type="danger" 
-                    size="small" 
-                    text
-                    @click="removeMember(index)"
-                  >删除</el-button>
-                </div>
-                <el-row :gutter="10">
-                  <el-col :span="12">
-                    <el-input 
-                      v-model="member.name" 
-                      placeholder="姓名" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
-                    />
-                  </el-col>
-                  <el-col :span="12">
-                    <el-input 
-                      v-model="member.studentNo" 
-                      placeholder="学号" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
-                    />
-                  </el-col>
-                </el-row>
-                <el-row :gutter="10" style="margin-top: 8px;">
-                  <el-col :span="12">
-                    <el-input 
-                      v-model="member.major" 
-                      placeholder="专业" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
-                    />
-                  </el-col>
-                  <el-col :span="12">
-                    <el-input 
-                      v-model="member.teacherName" 
-                      placeholder="指导老师" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
-                    />
-                  </el-col>
-                </el-row>
-              </div>
-              <el-button 
-                v-if="registerForm.registerType === 'create'"
-                type="primary" 
-                text 
-                @click="addMember" 
-                class="btn-add-member"
-              >
-                <i class="fas fa-plus"></i> 添加成员
-              </el-button>
-            </div>
-          </el-form-item>
-        </el-form>
-      </div>
-
-      <template #footer>
-        <el-button @click="registerDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="registerLoading" @click="submitRegister">
-          提交报名
-        </el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 材料提交弹窗 -->
-    <el-dialog 
-      v-model="materialDialogVisible" 
-      title="提交参赛材料" 
-      width="700px"
-    >
-      <el-form :model="materialForm" label-width="100px">
-        <el-form-item label="报名ID">
-          <el-input v-model="materialForm.registerId" disabled />
-        </el-form-item>
-        <el-form-item label="PPT文件">
-          <FileUpload
-            v-model="materialForm.pptPath"
-            :limit="1"
-            :file-type="['ppt', 'pptx']"
-            :file-size="20"
-            :drag="false"
-          />
-        </el-form-item>
-        <el-form-item label="PDF文件">
-          <FileUpload
-            v-model="materialForm.pdfPath"
-            :limit="1"
-            :file-type="['pdf']"
-            :file-size="20"
-            :drag="false"
-          />
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <el-button @click="materialDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="materialLoading" @click="submitMaterial">
-          提交材料
-        </el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 页脚 -->
+    <!--页脚-->
     <footer class="page-footer">
       <div class="footer-container">
         <div class="footer-section">
@@ -504,22 +185,27 @@
         <div class="footer-section">
           <h4>快速链接</h4>
           <div class="footer-links">
-            <a href="#">首页</a>
-            <a href="#">竞赛</a>
+            <router-link to="/student" class="nav-item">首页</router-link>
+            <router-link to="/competition" class="nav-item">竞赛</router-link>
+           <!--
             <a href="#">经验圈</a>
             <a href="#">关于我们</a>
+            -->
           </div>
         </div>
+       
+        <!--
         <div class="footer-section">
           <h4>快捷链接</h4>
           <div class="footer-links">
-            <a href="#">首页</a>
-            <a href="#">竞赛</a>
+            <router-link to="/student" class="nav-item">首页</router-link>
+            <router-link to="/competition" class="nav-item">竞赛</router-link>
             <a href="#">经验圈</a>
             <a href="#">模拟考试</a>
             <a href="#">刷题训练</a>
           </div>
         </div>
+    -->
         <div class="footer-section">
           <h4>关于我们</h4>
           <div class="social-links">
@@ -530,473 +216,219 @@
         </div>
       </div>
     </footer>
+
+    <!-- 近期报名详情弹窗 -->
+    <div class="modal-overlay" :class="{ 'active': showRegistrationModal }" @click="closeModal">
+      <div class="modal" @click.stop>
+        <div class="modal-header">
+          <h3>{{ modalTitle }}</h3>
+          <button class="close-btn" @click="closeModal">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="team-list">
+            <div v-for="team in selectedTeams" :key="team.name" class="team-item">
+              <div class="team-header">
+                <span class="team-name">{{ team.name }}</span>
+                <span class="team-competition">{{ team.competition }}</span>
+                <span class="team-date">{{ team.date }}</span>
+                <span class="team-status" :class="team.status === '已报名' ? 'approved' : 'pending'">
+                  {{ team.status }}
+                </span>
+              </div>
+              <div class="team-members">
+                <span>队员：</span>
+                <span v-for="member in team.members" :key="member" class="member-tag">
+                  {{ member }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
-<script setup>
-import { ref, onMounted, watch } from 'vue'
+<script>
 import useUserStore from '@/store/modules/user'
-import { ElMessageBox, ElMessage } from 'element-plus'
-import { listStudentCompetitions, registerCompetition, submitMaterials, getCompetitionTeams, getCompetitionStatus, getUploadedMaterials, getRecentRegistrations } from '@/api/competition'
-import FileUpload from '@/components/FileUpload'
-
-const userStore = useUserStore()
-
-// 搜索与筛选
-const searchKeyword = ref('')
-const filterType = ref('')
-const filterLevel = ref('')
-const filterStatus = ref('')
-const filterParticipants = ref('')
-
-// 竞赛列表
-const competitions = ref([])  // 存储显示的竞赛数据
-const pageNum = ref(1)
-const pageSize = ref(10)
-const hasMore = ref(true)
-const loadingMore = ref(false)
-
-// 详情弹窗
-const detailDialogVisible = ref(false)
-const registerStatus = ref({
-  registered: false,
-  teamName: '',
-  teamMembers: [],
-  registerId: null
-})
-
-// 报名弹窗
-const registerDialogVisible = ref(false)
-const currentCompetition = ref(null)
-const registerForm = ref({
-  registerType: 'create', // 'create' 或 'join'
-  teamName: '',
-  selectedTeamId: null,
-  existingMemberCount: 0,
-  members: [
-    { name: '', major: '', studentNo: '', teacherName: '' }
-  ]
-})
-const registerLoading = ref(false)
-const availableTeams = ref([])
-const loadingTeams = ref(false)
-
-// 材料提交弹窗
-const materialDialogVisible = ref(false)
-const materialForm = ref({
-  registerId: '',
-  pptPath: '',
-  pdfPath: ''
-})
-const materialLoading = ref(false)
-
-// 智能功能下拉菜单
-const intelligentFeatures = [
-  { name: '学生组织管理', icon: 'fas fa-users-cog' },
-  { name: '智能组队匹配', icon: 'fas fa-user-friends' },
-  { name: '赛事进度追踪', icon: 'fas fa-tasks' },
-  { name: '学生能力画像', icon: 'fas fa-chart-pie' },
-  { name: '智能赛事推送', icon: 'fas fa-bell' }
-]
-
-// 近期报名
-const recentRegistrations = ref([])
-
-// 构建筛选参数
-function getFilters() {
-  return {
-    keyword: searchKeyword.value,
-    type: filterType.value,
-    level: filterLevel.value,
-    status: filterStatus.value
-    // 注意：filterParticipants 暂不传给后端，因为后端没有实现该筛选
-  }
-}
-
-// 获取竞赛列表（初始加载）
-function loadCompetitions() {
-  pageNum.value = 1
-  const filters = getFilters()
-  listStudentCompetitions(pageNum.value, pageSize.value, filters).then(res => {
-    competitions.value = res.data.list || []
-    hasMore.value = res.data.hasMore || false
-    }).catch(() => {
-    ElMessage.error('加载竞赛列表失败')
-  })
-}
-
-// 加载更多
-function loadMore() {
-  if (loadingMore.value || !hasMore.value) return
-  
-  loadingMore.value = true
-  pageNum.value += 1
-  
-  const filters = getFilters()
-  listStudentCompetitions(pageNum.value, pageSize.value, filters).then(res => {
-    const newList = res.data.list || []
-    competitions.value = [...competitions.value, ...newList]
-    hasMore.value = res.data.hasMore || false
-  }).catch(() => {
-    ElMessage.error('加载更多失败')
-    pageNum.value -= 1  // 失败时回退页码
-  }).finally(() => {
-    loadingMore.value = false
-  })
-}
-
-// 应用筛选（重新加载数据）
-function applyFilters() {
-  loadCompetitions()
-}
-
-// 重置筛选条件
-function resetFilters() {
-  searchKeyword.value = ''
-  filterType.value = ''
-  filterLevel.value = ''
-  filterStatus.value = ''
-  filterParticipants.value = ''
-  loadCompetitions()
-  ElMessage.success('筛选条件已重置')
-}
-
-// 监听搜索关键词变化（防抖）
-let searchTimer = null
-watch(searchKeyword, () => {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    applyFilters()
-  }, 500)
-})
-
-// 判断竞赛类型（根据名称关键词）
-function getCompType(comp) {
-  const name = comp.competitionName || ''
-  const desc = comp.description || ''
-  const text = name + desc
-  
-  if (text.includes('团队') || text.includes('组队') || text.includes('团体')) {
-    return '团队赛'
-  } else if (text.includes('个人')) {
-    return '个人赛'
-  } else {
-    return '不限'
-  }
-}
-
-// 打开报名弹窗
-function openRegisterDialog(comp) {
-  if (comp && !comp.inRegisterPeriod) {
-    ElMessage.warning('当前不在报名时间范围内')
-    return
-  }
-  currentCompetition.value = comp
-  registerForm.value = {
-    registerType: 'create',
-    teamName: '',
-    selectedTeamId: null,
-    members: [{ name: '', major: '', studentNo: '', teacherName: '' }]
-  }
-  availableTeams.value = []
-  registerDialogVisible.value = true
-}
-
-// 添加成员
-function addMember() {
-  registerForm.value.members.push({ name: '', major: '', studentNo: '', teacherName: '' })
-}
-
-// 移除成员
-function removeMember(index) {
-  if (registerForm.value.members.length === 1) {
-    ElMessage.warning('至少保留一位成员')
-    return
-  }
-  registerForm.value.members.splice(index, 1)
-}
-
-// 提交报名
-function submitRegister() {
-  if (!currentCompetition.value) return
-  
-  // 验证表单
-  if (registerForm.value.registerType === 'create') {
-    if (!registerForm.value.teamName) {
-      ElMessage.warning('请填写队伍名称')
-      return
+import { ElMessageBox } from 'element-plus'
+export default {
+  name: 'HomePage',
+  data() {
+    return {
+      userStore: useUserStore(),
+      currentSlide: 0,
+      slideInterval: null,
+      mobileMenuOpen: false,
+      showRegistrationModal: false,
+      modalTitle: '',
+      selectedTeams: [],
+      registrationItems: [
+        {
+          id: 1,
+          title: '"大"项目有了个大项目素材',
+          date: '2025.7.15',
+          teamType: '团队赛',
+          type: 'team',
+          icon: 'fa fa-project-diagram',
+          color: 'purple',
+          arrowColor: 'purple'
+        },
+        {
+          id: 2,
+          title: '"小"项目有了个小项目素材',
+          date: '2025.7.20',
+          teamType: '个人赛',
+          type: 'individual',
+          icon: 'fa fa-laptop-code',
+          color: 'blue',
+          arrowColor: 'blue'
+        },
+        {
+          id: 3,
+          title: 'AI创新挑战赛2025',
+          date: '2025.7.25',
+          teamType: '团队赛',
+          type: 'team',
+          icon: 'fa fa-brain',
+          color: 'green',
+          arrowColor: 'green'
+        }
+      ],
+      registrationData: {
+        1: {
+          title: '"大"项目有了个大项目素材',
+          teams: [
+            {
+              name: '创新先锋队',
+              competition: '全国大学生程序设计大赛',
+              status: '已报名',
+              members: ['张三', '李四', '王五'],
+              date: '2025-07-10'
+            },
+            {
+              name: '代码艺术家',
+              competition: '高校计算机创新大赛',
+              status: '已报名',
+              members: ['赵六', '钱七', '孙八'],
+              date: '2025-07-11'
+            }
+          ]
+        },
+        2: {
+          title: '"小"项目有了个小项目素材',
+          teams: [
+            {
+              name: '个人挑战者',
+              competition: '个人编程能力挑战赛',
+              status: '已报名',
+              members: ['李明'],
+              date: '2025-07-15'
+            }
+          ]
+        },
+        3: {
+          title: 'AI创新挑战赛2025',
+          teams: [
+            {
+              name: 'AI探索者',
+              competition: '全国AI创新大赛',
+              status: '已报名',
+              members: ['陈明', '刘洋', '张伟'],
+              date: '2025-07-18'
+            }
+          ]
+        }
+      }
     }
-  } else {
-    if (!registerForm.value.selectedTeamId) {
-      ElMessage.warning('请选择要加入的队伍')
-      return
+  },
+  mounted() {
+    this.startSlider()
+  },
+  beforeUnmount() {
+    this.stopSlider()
+  },
+  methods: {
+    handleCommand(command) {
+      if (command === 'logout') {
+        ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning'
+        }).then(() => {
+          this.userStore.logOut().then(() => {
+            location.href = '/login'
+          })
+        }).catch(() => {})
+      }
+    },
+    startSlider() {
+      this.slideInterval = setInterval(this.nextSlide, 5000)
+    },
+    stopSlider() {
+      if (this.slideInterval) {
+        clearInterval(this.slideInterval)
+      }
+    },
+    pauseSlider() {
+      this.stopSlider()
+    },
+    resumeSlider() {
+      this.startSlider()
+    },
+    nextSlide() {
+      this.currentSlide = (this.currentSlide + 1) % 2
+    },
+    prevSlide() {
+      this.currentSlide = (this.currentSlide - 1 + 2) % 2
+    },
+    goToSlide(index) {
+      this.currentSlide = index
+    },
+    toggleMobileMenu() {
+      this.mobileMenuOpen = !this.mobileMenuOpen
+    },
+    goToIntelligent() {
+      window.location.href = 'intelligent.html'
+    },
+    goToCompetition() {
+      window.location.href = 'competition.html'
+    },
+    showRegistrationDetails(id) {
+      const data = this.registrationData[id]
+      if (data) {
+        this.modalTitle = data.title
+        this.selectedTeams = data.teams
+        this.showRegistrationModal = true
+      }
+    },
+    closeModal() {
+      this.showRegistrationModal = false
     }
   }
-  
-  // 验证成员信息
-  const hasEmptyMember = registerForm.value.members.some(m => 
-    !m.name || !m.studentNo || !m.major
-  )
-  if (hasEmptyMember) {
-    ElMessage.warning('请完整填写所有成员信息')
-    return
-  }
-  
-  registerLoading.value = true
-  const payload = {
-    competitionId: currentCompetition.value.competitionId,
-    teamId: registerForm.value.registerType === 'join' ? registerForm.value.selectedTeamId : null,
-    teamName: registerForm.value.registerType === 'create' ? registerForm.value.teamName : null,
-    teamMembersJson: JSON.stringify(registerForm.value.members)
-  }
-  
-  registerCompetition(payload)
-    .then(() => {
-      ElMessage.success('报名成功')
-      registerDialogVisible.value = false
-      loadCompetitions()
-    })
-    .catch((err) => {
-      ElMessage.error(err.message || '报名失败')
-    })
-    .finally(() => {
-      registerLoading.value = false
-    })
 }
-
-// 提交材料
-function submitMaterial() {
-  if (!materialForm.value.registerId) {
-    ElMessage.warning('请填写报名ID')
-    return
-  }
-  
-  materialLoading.value = true
-  submitMaterials(materialForm.value)
-    .then(() => {
-      ElMessage.success('提交成功')
-      materialDialogVisible.value = false
-    })
-    .catch(() => {
-      ElMessage.error('提交失败')
-    })
-    .finally(() => {
-      materialLoading.value = false
-    })
-}
-
-// 从列表打开材料上传弹窗
-function openUploadDialog(comp) {
-  if (!comp.registerId) {
-    ElMessage.warning('未找到您的报名记录')
-    return
-  }
-  
-  // 先初始化表单
-  materialForm.value = {
-    registerId: comp.registerId,
-    pptPath: '',
-    pdfPath: ''
-  }
-  
-  // 查询已上传的材料信息
-  getUploadedMaterials(comp.registerId)
-    .then(res => {
-      const data = res.data || {}
-      if (data.pptPath) {
-        materialForm.value.pptPath = data.pptPath
-      }
-      if (data.pdfPath) {
-        materialForm.value.pdfPath = data.pdfPath
-      }
-    })
-    .catch(() => {
-      // 查询失败不影响打开弹窗，只是不反显已上传的文件
-    })
-    .finally(() => {
-      materialDialogVisible.value = true
-    })
-}
-
-// 查看竞赛详情
-function viewCompDetail(comp) {
-  currentCompetition.value = comp
-  registerStatus.value = {
-    registered: false,
-    teamName: '',
-    teamMembers: [],
-    registerId: null
-  }
-
-  getCompetitionStatus(comp.competitionId)
-    .then(res => {
-      const data = res.data || {}
-      registerStatus.value.registered = !!data.registered
-      registerStatus.value.teamName = data.teamName || ''
-      registerStatus.value.registerId = data.registerId || null
-
-      // 尝试解析 teamMembers JSON，为前端展示准备
-      let members = []
-      try {
-        members = data.teamMembers ? JSON.parse(data.teamMembers) : []
-        if (!Array.isArray(members)) members = []
-      } catch (e) {
-        members = []
-      }
-      registerStatus.value.teamMembers = members
-    })
-    .catch(() => {
-      // 查询失败不影响详情展示，只是不显示已报名信息
-      registerStatus.value.registered = false
-    })
-    .finally(() => {
-      detailDialogVisible.value = true
-    })
-}
-
-// 从详情页跳转到报名
-function goToRegister() {
-  detailDialogVisible.value = false
-  openRegisterDialog(currentCompetition.value)
-}
-
-// 加载可用队伍列表
-function loadTeams() {
-  if (!currentCompetition.value || loadingTeams.value) return
-  
-  loadingTeams.value = true
-  getCompetitionTeams(currentCompetition.value.competitionId)
-    .then(res => {
-      availableTeams.value = res.data || []
-    })
-    .catch(() => {
-      ElMessage.error('加载队伍列表失败')
-      availableTeams.value = []
-    })
-    .finally(() => {
-      loadingTeams.value = false
-    })
-}
-
-// 处理报名方式变化
-function handleRegisterTypeChange() {
-  if (registerForm.value.registerType === 'join') {
-    registerForm.value.teamName = ''
-    // 加入队伍时只保留一个成员输入框（用户自己），已有成员从队伍信息中带出
-    registerForm.value.members = [{ name: '', major: '', studentNo: '', teacherName: '' }]
-    registerForm.value.existingMemberCount = 0
-    loadTeams()
-  } else {
-    registerForm.value.selectedTeamId = null
-    // 创建队伍时至少保留一个成员
-    if (registerForm.value.members.length === 0) {
-      registerForm.value.members = [{ name: '', major: '', studentNo: '', teacherName: '' }]
-    }
-    registerForm.value.existingMemberCount = 0
-  }
-}
-
-// 选择已有队伍后，反显队伍成员信息，并在末尾追加当前用户填写
-function handleTeamChange(teamId) {
-  const team = availableTeams.value.find(t => t.teamId === teamId)
-  if (!team) return
-
-  let existing = []
-  try {
-    existing = team.teamMembers ? JSON.parse(team.teamMembers) : []
-    if (!Array.isArray(existing)) existing = []
-  } catch (e) {
-    existing = []
-  }
-
-  registerForm.value.existingMemberCount = existing.length
-  registerForm.value.members = [
-    ...existing.map(m => ({
-      name: m.name || '',
-      major: m.major || '',
-      studentNo: m.studentNo || '',
-      teacherName: m.teacherName || ''
-    })),
-    { name: '', major: '', studentNo: '', teacherName: '' }
-  ]
-}
-
-// 格式化日期
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return `${date.getMonth() + 1}月${date.getDate()}日`
-}
-
-// 格式化相对时间（如"10分钟前"、"1小时前"、"2天前"等）
-function formatRelativeTime(dateStr) {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diff = now - date // 毫秒差
-  
-  const seconds = Math.floor(diff / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-  const months = Math.floor(days / 30)
-  const years = Math.floor(days / 365)
-  
-  if (years > 0) {
-    return `${years}年前`
-  } else if (months > 0) {
-    return `${months}个月前`
-  } else if (days > 0) {
-    return `${days}天前`
-  } else if (hours > 0) {
-    return `${hours}小时前`
-  } else if (minutes > 0) {
-    return `${minutes}分钟前`
-  } else {
-    return '刚刚'
-  }
-}
-
-// 加载近期报名数据
-function loadRecentRegistrations() {
-  getRecentRegistrations(10)
-    .then(res => {
-      const data = res.data || []
-      recentRegistrations.value = data.map(item => ({
-        title: item.competitionName || '未知竞赛',
-        date: formatRelativeTime(item.registerTime)
-      }))
-    })
-    .catch(() => {
-      ElMessage.error('加载近期报名失败')
-    })
-}
-
-// 退出登录
-function logout() {
-  ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    userStore.logOut().then(() => {
-      location.href = '/login'
-    })
-  }).catch(() => {})
-}
-
-onMounted(() => {
-  loadCompetitions()
-  loadRecentRegistrations()
-})
 </script>
 
 <style scoped>
-/* 全局样式 */
-.student-page {
+/* 基础样式 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', 'system-ui', sans-serif;
+  background-color: #f9fafb;
+  line-height: 1.6;
+}
+
+.home-container {
   min-height: 100vh;
-  background-color: #f5f5f5;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
 }
 
 /* ==================== 顶部导航 ==================== */
@@ -1151,824 +583,455 @@ onMounted(() => {
   color: rgba(255, 255, 255, 0.7);
 }
 
-.btn-logout {
+.avatar-container {
+  display: flex;
+  align-items: center;
+}
+.avatar-wrapper {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.user-avatar-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
+}
+
+/* 移动端菜单 */
+.mobile-menu {
+  display: none;
   background: white;
-  color: #6366f1;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 20px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.btn-logout:hover {
-  background: #f3f4f6;
-  transform: translateY(-1px);
-}
-
-/* ==================== 筛选区域 ==================== */
-.filter-section {
-  background: #f5f5f5;
-  padding: 24px;
-}
-
-.filter-card {
-  max-width: 1400px;
-  margin: 0 auto;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.filter-container {
-  padding: 20px 24px;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-
-.filter-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.filter-item label {
-  font-size: 14px;
-  color: #6b7280;
-  white-space: nowrap;
-  font-weight: 500;
-}
-
-/* Element Plus 下拉框样式 */
-:deep(.filter-select) {
-  width: 140px;
-}
-
-:deep(.filter-select .el-input) {
-  font-size: 14px;
-}
-
-:deep(.filter-select .el-input__wrapper) {
-  background-color: #fff !important;
-  box-shadow: 0 0 0 1px #e5e7eb inset !important;
-  transition: all 0.3s;
-}
-
-:deep(.filter-select .el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px #d1d5db inset !important;
-}
-
-:deep(.filter-select .el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #8b5cf6 inset !important;
-}
-
-:deep(.filter-select .el-input__inner) {
-  color: #303133 !important;
-  font-size: 14px !important;
-  height: auto !important;
-}
-
-:deep(.filter-select .el-select__placeholder) {
-  color: #a8abb2 !important;
-}
-
-:deep(.filter-select .el-select__selected-item) {
-  color: #303133 !important;
-  font-size: 14px !important;
-}
-
-.filter-actions {
-  display: flex;
-  gap: 12px;
-  margin-left: auto;
-}
-
-.btn-filter,
-.btn-create {
-  padding: 8px 20px;
-  border-radius: 6px;
-  font-size: 14px;
-  cursor: pointer;
-  border: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.3s;
-}
-
-.btn-filter {
-  background: #6366f1;
-  color: white;
-}
-
-.btn-filter:hover {
-  background: #4f46e5;
-}
-
-.btn-create {
-  background: #8b5cf6;
-  color: white;
-}
-
-.btn-create:hover {
-  background: #7c3aed;
-}
-
-/* ==================== 主体内容 ==================== */
-.main-content {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 24px;
-}
-
-.content-wrapper {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 24px;
-  align-items: start;
-}
-
-/* 左侧主区域 */
-.left-content {
-  display: flex;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding: 0.75rem 1rem;
   flex-direction: column;
-  gap: 20px;
+  gap: 0.75rem;
 }
 
-.comp-header {
-  min-height: 24px;
+.mobile-menu.active {
+  display: flex;
 }
 
-.comp-header h2 {
-  font-size: 16px;
+.mobile-nav-item {
   color: #6b7280;
-  font-weight: 500;
-  margin: 0;
-}
-
-.section-card {
-  background: transparent;
-  border-radius: 0;
-  padding: 0;
-  box-shadow: none;
-}
-
-.section-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 20px;
-  padding: 0;
-}
-
-.section-header i {
-  color: #f59e0b;
-  font-size: 20px;
-}
-
-.section-header h3 {
-  font-size: 18px;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.comp-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
-}
-
-.comp-card {
-  border: none;
-  border-radius: 12px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  transition: all 0.3s;
-  background: #fafafa;
-}
-
-.comp-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
-}
-
-.comp-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.comp-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #8b5cf6, #6366f1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.comp-icon i {
-  color: white;
-  font-size: 17px;
-}
-
-.comp-status-badge {
-  padding: 5px 14px;
-  border-radius: 16px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.badge-open {
-  background: #d1fae5;
-  color: #059669;
-}
-
-.badge-closed {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.comp-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #1f2937;
-  margin: 0;
-  line-height: 1.5;
-}
-
-.comp-tags {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.tag {
-  padding: 3px 10px;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.tag-participate {
-  background: #e0e7ff;
-  color: #4f46e5;
-}
-
-.tag-category {
-  background: #fef3c7;
-  color: #d97706;
-}
-
-.comp-time {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #6b7280;
-}
-
-.comp-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-}
-
-.link-detail {
-  font-size: 13px;
-  color: #8b5cf6;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition: all 0.3s;
   text-decoration: none;
+  padding: 0.5rem 0;
+  transition: color 0.3s;
 }
 
-.link-detail:hover {
+.mobile-nav-item:hover,
+.mobile-nav-item.active {
   color: #7c3aed;
 }
 
-.link-detail i {
-  font-size: 11px;
-  transition: transform 0.3s;
-}
-
-.link-detail:hover i {
-  transform: translateX(3px);
-}
-
-.btn-register {
-  padding: 10px 24px;
-  border-radius: 8px;
-  font-size: 13px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: all 0.3s;
+.mobile-smart-features h4 {
+  color: #7c3aed;
   font-weight: 500;
-  background: #8b5cf6;
-  color: white;
-  border: 1.5px solid #8b5cf6;
+  margin-bottom: 0.5rem;
 }
 
-.btn-register:hover:not(:disabled) {
-  background: #7c3aed;
-  border-color: #7c3aed;
+.mobile-smart-features ul {
+  list-style: none;
+  padding-left: 1rem;
 }
 
-.btn-register:disabled {
-  background: #e5e7eb;
-  border-color: #e5e7eb;
+.mobile-smart-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.mobile-search {
+  position: relative;
+  margin: 0.5rem 0;
+}
+
+.mobile-search i {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
   color: #9ca3af;
-  cursor: not-allowed;
 }
 
-/* 加载更多按钮 */
-.load-more-container {
-  display: flex;
-  justify-content: center;
-  padding: 30px 0;
-  margin-top: 20px;
+.mobile-search input {
+  width: 100%;
+  padding: 0.5rem 0.5rem 0.5rem 2.5rem;
+  border: 1px solid #d1d5db;
+  border-radius: 9999px;
+  outline: none;
 }
 
-.btn-load-more {
-  padding: 12px 40px;
-  border-radius: 24px;
-  font-size: 14px;
+.mobile-login-btn {
+  border: 1px solid #7c3aed;
+  color: #7c3aed;
+  background: none;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
   font-weight: 500;
-  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+  margin-top: 0.5rem;
+}
+
+/* 轮播图样式 */
+.slider {
+  height: 28rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.slider-track {
+  display: flex;
+  height: 100%;
+  transition: transform 0.5s ease;
+}
+
+.slide {
+  flex: 0 0 100%;
+  position: relative;
+}
+
+.slide-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.slide-1 {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.slide-2 {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.slide-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  background: rgba(139, 92, 246, 0.1);
+  color: #8b5cf6;
+  border-radius: 50px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.slide-1 .slide-badge {
+  background: rgba(139, 92, 246, 0.1);
+  color: #8b5cf6;
+}
+
+.slide-2 .slide-badge {
+  background: rgba(102, 126, 234, 0.1);
+  color: #667eea;
+}
+
+.slide h1 {
+  font-size: 3rem;
+  font-weight: bold;
+  margin-bottom: 1rem;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.subtitle {
+  font-size: 1.5rem;
+  opacity: 0.9;
+  margin-bottom: 1.5rem;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.description {
+  font-size: 1.125rem;
+  margin-bottom: 2rem;
+  max-width: 32rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.cta-button {
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
   color: white;
   border: none;
+  padding: 0.75rem 2rem;
+  border-radius: 0.5rem;
+  font-weight: 500;
+  font-size: 1.125rem;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
   transition: all 0.3s;
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
-}
-
-.btn-load-more:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
-}
-
-.btn-load-more:active {
-  transform: translateY(0);
-}
-
-.no-more-tip {
-  text-align: center;
-  padding: 30px 0;
-  margin-top: 20px;
-  color: #9ca3af;
-  font-size: 14px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 0.5rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
-.no-more-tip i {
-  color: #10b981;
+.cta-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 
-/* 右侧边栏 */
-.right-sidebar {
+.slider-indicators {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-  margin-top: 44px; /* 对齐左侧"热门竞赛"卡片顶部 (24px header高度 + 20px gap) */
-  background: transparent;
+  gap: 0.5rem;
 }
 
-.sidebar-card {
-  background: white;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.sidebar-section {
-  margin-bottom: 0;
-}
-
-.sidebar-section:last-child {
-  margin-bottom: 0;
-}
-
-.sidebar-divider {
-  height: 1px;
-  background: #e5e7eb;
-  margin: 24px 0;
-}
-
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-.sidebar-header i {
-  color: #8b5cf6;
-  font-size: 16px;
-}
-
-.sidebar-header h3 {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.recent-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 8px;
-  transition: all 0.3s;
-  cursor: pointer;
-}
-
-.recent-item:hover {
-  background: #f9fafb;
-}
-
-.recent-dot {
-  width: 8px;
-  height: 8px;
+.indicator {
+  width: 0.75rem;
+  height: 0.75rem;
   border-radius: 50%;
-  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
-  flex-shrink: 0;
-  margin-top: 4px;
-}
-
-.recent-info h5 {
-  font-size: 12px;
-  font-weight: 500;
-  color: #1f2937;
-  margin: 0 0 2px 0;
-  line-height: 1.4;
-}
-
-.recent-info p {
-  font-size: 11px;
-  color: #9ca3af;
-  margin: 0;
-}
-
-.hot-topics {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.topic-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.topic-tag {
-  padding: 6px 14px;
-  border-radius: 16px;
-  font-size: 12px;
-  background: #f3f4f6;
-  color: #6b7280;
+  background: rgba(255, 255, 255, 0.5);
+  border: none;
   cursor: pointer;
   transition: all 0.3s;
-  font-weight: 500;
-  white-space: nowrap;
 }
 
-.topic-tag:hover {
-  background: #e5e7eb;
+.indicator.active {
+  width: 1.5rem;
+  border-radius: 0.5rem;
+  background: white;
 }
 
-/* ==================== 弹窗样式 ==================== */
-/* Element Plus 弹窗样式覆盖 */
-:deep(.el-dialog) {
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-}
-
-:deep(.el-dialog__header) {
-  padding: 20px 24px;
-  border-bottom: 1px solid #f3f4f6;
-  background: #fafafa;
-  border-radius: 12px 12px 0 0;
-}
-
-:deep(.el-dialog__title) {
-  font-size: 18px;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-:deep(.el-dialog__body) {
-  padding: 24px;
-  background: #ffffff;
-}
-
-/* 材料提交弹窗中禁用输入框的背景色改为白色 */
-:deep(.el-dialog__body .el-input.is-disabled .el-input__wrapper) {
-  background-color: #ffffff !important;
-  box-shadow: 0 0 0 1px #e5e7eb inset !important;
-}
-
-:deep(.el-dialog__body .el-input.is-disabled .el-input__inner) {
-  color: #1f2937 !important;
-}
-
-/* 材料提交弹窗中文件名显示样式，防止溢出，宽度与输入框一致 */
-:deep(.el-dialog__body .upload-file) {
-  width: 100%;
-}
-
-:deep(.el-dialog__body .upload-file-list) {
-  width: 100%;
-}
-
-:deep(.el-dialog__body .upload-file-list .el-upload-list__item) {
-  width: 100%;
-}
-
-/* 确保文件名和删除按钮在同一行，不换行 */
-:deep(.el-dialog__body .upload-file-list .ele-upload-list__item-content) {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-}
-
-/* 文件名部分可以换行，但整体不换行 */
-:deep(.el-dialog__body .upload-file-list .ele-upload-list__item-content > .el-link) {
-  flex: 1;
-  min-width: 0;
-  word-break: break-all;
-  overflow-wrap: break-word;
-  margin-right: 10px;
-}
-
-/* 删除按钮不换行，始终在右侧 */
-:deep(.el-dialog__body .upload-file-list .ele-upload-list__item-content-action) {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-:deep(.el-dialog__footer) {
-  padding: 16px 24px;
-  border-top: 1px solid #f3f4f6;
-  background: #fafafa;
-  border-radius: 0 0 12px 12px;
-}
-
-.detail-content {
-  padding: 10px 0;
-}
-
-.detail-header {
+.slider-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.3);
+  color: white;
+  border: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.3s;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
-  padding-bottom: 20px;
-  border-bottom: 2px solid #f3f4f6;
+  justify-content: center;
 }
 
-.detail-header h2 {
-  font-size: 22px;
-  font-weight: 600;
+.slider-nav:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.prev {
+  left: 1rem;
+}
+
+.next {
+  right: 1rem;
+}
+
+/* 主要内容区域 */
+.main-content {
+  flex: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+  width: 100%;
+}
+
+.content-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+.card {
+  background: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+  padding: 1.5rem;
+  transition: all 0.3s ease;
+}
+
+.card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.15);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.card-header i {
+  color: #7c3aed;
+  font-size: 1.5rem;
+}
+
+.card-header h2 {
+  font-size: 1.5rem;
+  font-weight: bold;
   color: #1f2937;
-  margin: 0;
 }
 
-.detail-status-badge {
-  padding: 6px 16px;
-  border-radius: 16px;
-  font-size: 13px;
-  font-weight: 600;
-}
 
-.detail-info {
+/* 竞赛流程样式 */
+.flow-steps {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  margin-bottom: 24px;
+  gap: 1.5rem;
 }
 
-.info-item {
+.step {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 12px 0;
+  gap: 1rem;
 }
 
-.info-item label {
-  font-weight: 500;
-  color: #6b7280;
-  min-width: 100px;
-  flex-shrink: 0;
-  font-size: 14px;
-}
-
-.info-item span {
-  color: #1f2937;
-  font-size: 14px;
-}
-
-.description-text {
-  color: #4b5563;
-  line-height: 1.8;
-  margin: 0;
-  white-space: pre-wrap;
-  background: #f9fafb;
-  padding: 16px;
-  border-radius: 8px;
-  border: 1px solid #e5e7eb;
-}
-
-.detail-actions {
+.step-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #e0e7ff;
+  color: #4f46e5;
   display: flex;
-  justify-content: center;
-  padding-top: 24px;
-  border-top: 2px solid #f3f4f6;
-}
-
-.my-register {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-}
-
-.my-register-alert {
-  border-radius: 8px;
-  background: #fafafa !important;
-  border: 1px solid #e5e7eb !important;
-}
-
-.my-register-alert :deep(.el-alert__content) {
-  color: #1f2937;
-}
-
-.my-register-alert :deep(.el-alert__icon) {
-  color: #8b5cf6;
-}
-
-.my-team-members {
-  background: #fafafa;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 16px;
-  margin-top: 8px;
-}
-
-.my-team-members h4 {
-  margin: 0 0 12px 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.my-team-members ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.my-team-members li {
-  font-size: 13px;
-  color: #4b5563;
-}
-
-.my-team-members .member-name {
-  font-weight: 500;
-}
-
-:deep(.el-dialog__footer) {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-
-.dialog-content {
-  padding: 10px 0;
-}
-
-.comp-info-banner {
-  background: #fafafa;
-  border: 1px solid #e5e7eb;
-  border-left: 4px solid #8b5cf6;
-  padding: 20px;
-  border-radius: 8px;
-  margin-bottom: 24px;
-}
-
-.comp-info-banner h3 {
-  font-size: 18px;
-  font-weight: 600;
-  color: #1f2937;
-  margin: 0 0 8px 0;
-}
-
-.comp-info-banner p {
-  font-size: 14px;
-  color: #6b7280;
-  margin: 0;
-  line-height: 1.6;
-}
-
-.join-tip {
-  margin-bottom: 16px;
-}
-
-.join-tip :deep(.el-alert) {
-  background: #fafafa !important;
-  border: 1px solid #e5e7eb !important;
-  border-radius: 8px;
-}
-
-.join-tip :deep(.el-alert__content) {
-  color: #1f2937;
-  font-size: 13px;
-}
-
-.join-tip :deep(.el-alert__icon) {
-  color: #8b5cf6;
-}
-
-.members-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.member-item {
-  padding: 16px;
-  background: #fafafa; /* 与竞赛卡片背景保持一致 */
-  border-radius: 8px;
-  border: 1px solid #e5e7eb;
-}
-
-/* 队伍成员表单输入背景色（包含禁用状态） */
-.member-item :deep(.el-input__wrapper) {
-  background-color: #ffffff !important;
-  box-shadow: 0 0 0 1px #e5e7eb inset !important;
-}
-
-.member-item :deep(.el-input.is-disabled .el-input__wrapper) {
-  background-color: #f3f4f6 !important;
-  box-shadow: 0 0 0 1px #e5e7eb inset !important;
-}
-
-.member-item :deep(.el-input__inner) {
-  color: #111827 !important;
-}
-
-.member-header {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.member-label {
+.step-content h3 {
+  font-size: 1.125rem;
   font-weight: 600;
-  font-size: 14px;
+  color: #1f2937;
+  margin-bottom: 0.5rem;
+}
+
+.step-content p {
+  color: #6b7280;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* 近期报名样式 */
+.registration-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.registration-item {
+  display: flex;
+  align-items: center;
+  padding: 1rem;
+  background: #f9fafb;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border-left: 4px solid transparent;
+}
+
+.registration-item:hover {
+  background: #f3f4f6;
+  transform: translateX(4px);
+}
+
+.type-team {
+  border-left-color: #8b5cf6;
+}
+
+.type-individual {
+  border-left-color: #3b82f6;
+}
+
+.item-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 1rem;
+  flex-shrink: 0;
+}
+
+.item-icon.purple {
+  background: #ede9fe;
+  color: #7c3aed;
+}
+
+.item-icon.blue {
+  background: #dbeafe;
+  color: #2563eb;
+}
+
+.item-icon.green {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.item-content {
+  flex: 1;
+}
+
+.item-content h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin-bottom: 0.5rem;
+}
+
+.item-meta {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.item-meta span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.item-arrow {
+  color: #6b7280;
+  transition: color 0.3s;
+}
+
+.registration-item:hover .item-arrow {
   color: #374151;
 }
 
-.btn-add-member {
-  margin-top: 8px;
+.item-arrow.purple {
+  color: #7c3aed;
 }
 
+.item-arrow.blue {
+  color: #2563eb;
+}
+
+.item-arrow.green {
+  color: #16a34a;
+}
+
+/* 页脚样式 */
 /* ==================== 页脚 ==================== */
 .page-footer {
   background: #1f2937;
@@ -2079,6 +1142,230 @@ onMounted(() => {
   
   .footer-container {
     grid-template-columns: 1fr;
+  }
+}
+/* 导航链接下划线动画 */
+.nav-item::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: #8b5cf6;
+  transition: width 0.3s ease;
+}
+
+.nav-item:hover::after {
+  width: 100%;
+}
+
+/* 卡片悬停效果增强 */
+.card {
+  position: relative;
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.04), transparent);
+  transition: left 0.6s ease;
+}
+
+.card:hover::before {
+  left: 100%;
+}
+
+/* 按钮悬停效果 */
+.cta-button {
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.6s ease;
+}
+
+.cta-button:hover::before {
+  left: 100%;
+}
+
+/* 滚动条样式 */
+.modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.modal-body::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+.modal-body::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+.modal-body::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* 加载动画 */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card {
+  animation: fadeIn 0.6s ease-out;
+}
+
+.registration-item {
+  animation: fadeIn 0.6s ease-out;
+}
+
+.registration-item:nth-child(1) { animation-delay: 0.1s; }
+.registration-item:nth-child(2) { animation-delay: 0.2s; }
+.registration-item:nth-child(3) { animation-delay: 0.3s; }
+
+/* 确保图片覆盖整个轮播图区域 */
+.slide::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  z-index: -1;
+}
+
+.btn-white {
+  background-color: white;
+  color: #333; /* 文字颜色 */
+  border: 1px solid #ddd;
+  padding: 8px 16px;
+  border-radius: 4px;
+  text-decoration: none;
+  display: inline-block;
+  transition: all 0.3s;
+}
+
+.btn-white:hover {
+  background-color: #f5f5f5;
+  border-color: #ccc;
+}
+
+/* 轮播图内容层级调整 */
+.slide-content {
+  z-index: 2;
+}
+
+/* 移动端优化 */
+@media (max-width: 480px) {
+  .header-container {
+    padding: 0.5rem 1rem;
+  }
+  
+  .logo {
+    font-size: 1.25rem;
+  }
+  
+  .slider {
+    height: 16rem;
+  }
+  
+  .slide h1 {
+    font-size: 1.5rem;
+  }
+  
+  .subtitle {
+    font-size: 1rem;
+  }
+  
+  .description {
+    font-size: 0.875rem;
+  }
+  
+  .cta-button {
+    padding: 0.5rem 1.5rem;
+    font-size: 1rem;
+  }
+  
+  .main-content {
+    padding: 1.5rem 1rem;
+  }
+  
+  .card {
+    padding: 1rem;
+  }
+  
+  .step {
+    gap: 0.75rem;
+  }
+  
+  .step-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  
+  .registration-item {
+    padding: 0.75rem;
+  }
+  
+  .item-icon {
+    width: 2rem;
+    height: 2rem;
+    margin-right: 0.75rem;
+  }
+}
+
+/* 高对比度模式支持 */
+@media (prefers-contrast: high) {
+  .card {
+    border: 1px solid #e5e7eb;
+  }
+  
+  .registration-item {
+    border-left-width: 3px;
+  }
+  
+  .nav-item.active {
+    border-bottom-width: 3px;
+  }
+}
+
+/* 减少动画支持 */
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .registration-item,
+  .slider-track,
+  .modal {
+    transition: none;
+    animation: none;
+  }
+  
+  .nav-item::after,
+  .card::before,
+  .cta-button::before {
+    display: none;
   }
 }
 </style>

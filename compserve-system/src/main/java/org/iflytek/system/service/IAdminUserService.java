@@ -1,0 +1,81 @@
+package org.iflytek.system.service;
+
+import java.util.List;
+import java.util.Map;
+
+import org.iflytek.common.core.domain.entity.SysUser;
+import org.iflytek.common.core.page.TableDataInfo;
+
+/**
+ * 管理员端用户管理服务接口
+ */
+public interface IAdminUserService
+{
+    /**
+     * 批量创建教师账号
+     * @param accountPrefix 账号前缀
+     * @param count 创建数量
+     * @param defaultPassword 初始密码（可选，不传则使用默认规则）
+     * @param nicknamePrefix 昵称前缀（可选）
+     * @return 创建结果（成功数量、失败数量、账号列表）
+     */
+    Map<String, Object> batchCreateTeachers(String accountPrefix, Integer count, String defaultPassword, String nicknamePrefix);
+
+    /**
+     * 查询教师列表
+     * @param user 查询条件
+     * @return 教师列表
+     */
+    List<SysUser> listTeachers(SysUser user);
+
+    /**
+     * 新增单个教师账号
+     * @param user 教师信息
+     * @return 结果
+     */
+    int insertTeacher(SysUser user);
+
+    /**
+     * 更新教师账号
+     * @param user 教师信息
+     * @return 结果
+     */
+    int updateTeacher(SysUser user);
+
+    /**
+     * 删除教师账号
+     * @param userIds 用户ID数组
+     * @return 结果
+     */
+    int deleteTeachers(Long[] userIds);
+
+    /**
+     * 重置教师密码
+     * @param userId 用户ID
+     * @param newPassword 新密码
+     * @return 结果
+     */
+    int resetTeacherPassword(Long userId, String newPassword);
+
+    /**
+     * 查询学生列表
+     * @param user 查询条件
+     * @return 学生列表
+     */
+    List<SysUser> listStudents(SysUser user);
+
+    /**
+     * 更新学生账号
+     * @param user 学生信息
+     * @return 结果
+     */
+    int updateStudent(SysUser user);
+
+    /**
+     * 重置学生密码
+     * @param userId 用户ID
+     * @param newPassword 新密码
+     * @return 结果
+     */
+    int resetStudentPassword(Long userId, String newPassword);
+}

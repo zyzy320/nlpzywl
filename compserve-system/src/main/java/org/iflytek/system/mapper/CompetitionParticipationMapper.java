@@ -12,5 +12,7 @@ public interface CompetitionParticipationMapper
     int updateCompetitionParticipation(CompetitionParticipation participation);
 
     CompetitionParticipation selectById(Long participationId);
+
+    int deleteById(Long participationId);
 }
 

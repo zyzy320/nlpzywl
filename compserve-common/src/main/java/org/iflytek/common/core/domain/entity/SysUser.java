@@ -94,6 +94,12 @@ public class SysUser extends BaseEntity
     /** 角色ID */
     private Long roleId;
 
+    private String studentName;
+    private String studentNo;
+    private String collegeName;
+    private String majorName;
+    private String className;
+
     public SysUser()
     {
 
@@ -308,6 +314,57 @@ public class SysUser extends BaseEntity
         this.roleId = roleId;
     }
 
+    public String getStudentName()
+    {
+        return studentName;
+    }
+
+    public void setStudentName(String studentName)
+    {
+        this.studentName = studentName;
+    }
+
+    public String getStudentNo()
+    {
+        return studentNo;
+    }
+
+    public void setStudentNo(String studentNo)
+    {
+        this.studentNo = studentNo;
+    }
+
+    public String getCollegeName()
+    {
+        return collegeName;
+    }
+
+    public void setCollegeName(String collegeName)
+    {
+        this.collegeName = collegeName;
+    }
+
+    public String getMajorName()
+    {
+        return majorName;
+    }
+
+    public void setMajorName(String majorName)
+    {
+        this.majorName = majorName;
+    }
+
+    public String getClassName()
+    {
+        return className;
+    }
+
+    public void setClassName(String className)
+    {
+        this.className = className;
+    }
+
+
     @Override
     public String toString() {
         return new ToStringBuilder(this,ToStringStyle.MULTI_LINE_STYLE)
@@ -331,6 +388,11 @@ public class SysUser extends BaseEntity
             .append("updateTime", getUpdateTime())
             .append("remark", getRemark())
             .append("dept", getDept())
+            .append("studentName", getStudentName())
+            .append("studentNo", getStudentNo())
+            .append("collegeName", getCollegeName())
+            .append("majorName", getMajorName())
+            .append("className", getClassName())
             .toString();
     }
 }

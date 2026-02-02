@@ -1,0 +1,1058 @@
+<template>
+  <div class="student-page">
+    <header class="header-nav">
+      <div class="nav-container">
+        <div class="logo-section">
+          <i class="fas fa-trophy"></i>
+          <span class="logo-text">智启赛途</span>
+        </div>
+        <nav class="main-nav">
+          <router-link to="/student" class="nav-item">首页</router-link>
+          <div class="nav-item dropdown">
+            <span>智能功能 <i class="fas fa-angle-down"></i></span>
+            <div class="dropdown-menu">
+              <div class="dropdown-header">AI赋能竞赛管理</div>
+              <a href="#" v-for="item in intelligentFeatures" :key="item.name">
+                <i :class="item.icon"></i> {{ item.name }}
+              </a>
+            </div>
+          </div>
+          <router-link to="/competition" class="nav-item">竞赛</router-link>
+          <a href="#" class="nav-item">经验圈</a>
+          <a href="#" class="nav-item">模拟考试</a>
+          <a href="#" class="nav-item">刷题训练</a>
+        </nav>
+        <div class="nav-actions">
+          <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
+            <div class="avatar-wrapper">
+              <img :src="userStore.avatar" class="user-avatar-circle" />
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <router-link to="/student-center/profile">
+                  <el-dropdown-item>个人中心</el-dropdown-item>
+                </router-link>
+                <el-dropdown-item divided command="logout">
+                  <span>退出登录</span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="profile-header">
+        <div class="avatar-wrap">
+          <userAvatar />
+        </div>
+        <div class="profile-info">
+          <h1 class="name">{{ student.name }}</h1>
+          <div class="tags">
+            <span class="tag chip"><i class="fa fa-university"></i><span class="tag-text">{{ student.college }}</span></span>
+            <span class="tag chip"><i class="fa fa-book-open"></i><span class="tag-text">{{ student.major }}</span></span>
+            <span class="tag chip copyable" @click="copyText(student.studentNo,'学号')" title="点击复制学号"><i class="fa fa-id-badge"></i><span class="tag-text">{{ student.studentNo }}</span></span>
+            <span class="tag chip copyable" @click="copyText(student.clazz,'班级')" title="点击复制班级"><i class="fa fa-users"></i><span class="tag-text">{{ student.clazz }}</span></span>
+          </div>
+          <div class="meta">
+            <span><i class="fa fa-users"></i> 角色：{{ state.roleGroup }}</span>
+            <span v-if="state.user.createTime"><i class="fa fa-clock"></i> 创建时间：{{ state.user.createTime }}</span>
+          </div>
+          <div class="actions">
+            <button class="btn primary" @click="openEdit"><i class="fa fa-edit"></i> 编辑资料</button>
+            <button class="btn" @click="openPwd"><i class="fa fa-key"></i> 修改密码</button>
+          </div>
+          <div class="profile-completeness">
+            <div class="complete-label">资料完善度</div>
+            <div class="complete-bar">
+              <div class="complete-fill" :style="{ width: completeness + '%' }"></div>
+            </div>
+            <div class="complete-percent">{{ completeness }}%</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="summary-cards">
+        <div class="summary-card">
+          <div class="summary-icon last"><i class="fa fa-sign-in-alt"></i></div>
+          <div class="summary-info">
+            <div class="summary-label">最近登录时间</div>
+            <div class="summary-value">{{ lastLoginDisplay }}</div>
+          </div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-icon secure"><i class="fa fa-shield-alt"></i></div>
+          <div class="summary-info">
+            <div class="summary-label">安全设置状态</div>
+            <div class="summary-value">{{ securityStatus }}</div>
+          </div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-icon list"><i class="fa fa-list-ul"></i></div>
+          <div class="summary-info">
+            <div class="summary-label">已报名数量</div>
+            <div class="summary-value">{{ registeredCount }}</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="content-wrapper">
+        <aside class="side-nav">
+          <div
+            v-for="item in sideNav"
+            :key="item.key"
+            class="side-nav-item"
+            :class="{ active: activeSection === item.key }"
+            @click="activeSection = item.key"
+          >
+            <i :class="item.icon"></i>
+            <span>{{ item.label }}</span>
+            <i v-if="activeSection === item.key" class="fas fa-angle-right side-arrow"></i>
+          </div>
+        </aside>
+        <section class="right-content">
+          <div v-if="activeSection === 'role'" class="info-card theme-role">
+            <h3><i class="fa fa-shield-alt"></i> 角色信息</h3>
+            <div class="role-group">{{ state.roleGroup }}</div>
+            <div class="post-group" v-if="state.postGroup">岗位：{{ state.postGroup }}</div>
+          </div>
+          <div v-else-if="activeSection === 'account'" class="info-card theme-account">
+            <h3><i class="fa fa-id-card"></i> 账户信息</h3>
+            <ul class="info-list">
+              <li>
+                <span class="label">用户名</span>
+                <span class="value">{{ state.user.userName }}</span>
+              </li>
+              <li>
+                <span class="label">性别</span>
+                <span class="value">{{ sexLabel }}</span>
+              </li>
+              <li v-if="state.user.email">
+                <span class="label">邮箱</span>
+                <span class="value">{{ state.user.email }}</span>
+              </li>
+              <li v-if="state.user.phonenumber">
+                <span class="label">手机</span>
+                <span class="value">{{ state.user.phonenumber }}</span>
+              </li>
+              <li v-if="state.user.dept">
+                <span class="label">部门</span>
+                <span class="value">{{ state.user.dept.deptName }}</span>
+              </li>
+            </ul>
+          </div>
+          <div v-else-if="activeSection === 'academic'" class="info-card theme-academic">
+            <h3><i class="fa fa-id-badge"></i> 学籍信息</h3>
+            <ul class="info-list">
+              <li>
+                <span class="label">姓名</span>
+                <span class="value">{{ student.name }}</span>
+              </li>
+              <li>
+                <span class="label">学号</span>
+                <span class="value">{{ student.studentNo }}</span>
+              </li>
+              <li>
+                <span class="label">学院</span>
+                <span class="value">{{ student.college }}</span>
+              </li>
+              <li>
+                <span class="label">专业</span>
+                <span class="value">{{ student.major }}</span>
+              </li>
+              <li>
+                <span class="label">班级</span>
+                <span class="value">{{ student.clazz }}</span>
+              </li>
+            </ul>
+          </div>
+          <div v-else-if="activeSection === 'registered'" class="info-card theme-registered">
+            <h3><i class="fa fa-list-ul"></i> 已报名的竞赛</h3>
+            <div class="registered-list">
+              <div v-for="item in registeredCompetitions" :key="item.id" class="registered-item">
+                <div class="registered-left">
+                  <span class="status-pill" :class="item.statusClass">{{ item.statusText }}</span>
+                </div>
+                <div class="registered-name">{{ item.name }}</div>
+                <div class="registered-actions">
+                  <a class="link-detail" @click="gotoCompetition(item)">查看详情 <i class="fas fa-angle-right"></i></a>
+                  <a class="link-cancel" v-if="item.registerId" @click="onCancel(item)"><i class="fa fa-times"></i> 取消报名</a>
+                </div>
+              </div>
+              <div v-if="registeredCompetitions.length === 0" class="registered-empty">暂无报名记录</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <el-dialog v-model="editDialogVisible" title="编辑个人资料" width="820px" :close-on-click-modal="false" align-center class="center-dialog">
+        <div class="dialog-columns">
+          <div class="section-card">
+            <div class="section-title"><i class="fa fa-user-circle"></i> 账户信息</div>
+            <el-form ref="editRef" :model="editForm" :rules="editRules" label-width="90px">
+              <el-form-item label="用户名">
+                <el-input v-model="editForm.userName" disabled />
+              </el-form-item>
+              <el-form-item label="性别" prop="sex">
+                <el-radio-group v-model="editForm.sex">
+                  <el-radio value="0">男</el-radio>
+                  <el-radio value="1">女</el-radio>
+                </el-radio-group>
+              </el-form-item>
+              <el-form-item label="电话" prop="phonenumber" required>
+                <el-input v-model="editForm.phonenumber" maxlength="11" />
+              </el-form-item>
+              <el-form-item label="邮箱" prop="email" required>
+                <el-input v-model="editForm.email" maxlength="50" />
+              </el-form-item>
+            </el-form>
+          </div>
+          <div class="section-card">
+            <div class="section-title"><i class="fa fa-id-badge"></i> 学籍信息</div>
+            <el-form ref="academicRef" :model="editForm" :rules="editRules" label-width="90px">
+              <el-form-item label="姓名" prop="realName" required>
+                <el-input v-model="editForm.realName" maxlength="30" />
+              </el-form-item>
+              <el-form-item label="学号" prop="studentNo">
+                <el-input v-model="editForm.studentNo" disabled />
+              </el-form-item>
+              <el-form-item label="学院" prop="college" required>
+                <el-select v-model="editForm.college" placeholder="请选择学院" filterable>
+                  <el-option v-for="c in colleges" :key="c" :label="c" :value="c" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="专业" prop="major" required>
+                <el-select v-model="editForm.major" placeholder="请选择专业" filterable>
+                  <el-option v-for="m in majors" :key="m" :label="m" :value="m" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="班级" prop="className" required>
+                <el-input v-model="editForm.className" maxlength="30" />
+              </el-form-item>
+            </el-form>
+          </div>
+        </div>
+        <template #footer>
+          <div class="dialog-footer">
+            <el-button @click="editDialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="saving" @click="submitEdit">保存修改</el-button>
+          </div>
+        </template>
+      </el-dialog>
+
+      <el-dialog v-model="pwdDialogVisible" title="修改密码" width="560px" :close-on-click-modal="false" align-center class="center-dialog">
+        <el-form ref="pwdRef" :model="pwdForm" :rules="pwdRules" label-width="100px">
+          <el-form-item label="旧密码" prop="oldPassword" required>
+            <el-input v-model="pwdForm.oldPassword" type="password" show-password />
+          </el-form-item>
+          <el-form-item label="新密码" prop="newPassword" required>
+            <el-input v-model="pwdForm.newPassword" type="password" show-password />
+          </el-form-item>
+          <el-form-item label="确认密码" prop="confirmPassword" required>
+            <el-input v-model="pwdForm.confirmPassword" type="password" show-password />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <div class="dialog-footer">
+            <el-button @click="pwdDialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="submitPwd">保存</el-button>
+          </div>
+        </template>
+      </el-dialog>
+    </main>
+  </div>
+</template>
+
+<script setup name="StudentProfile">
+import userAvatar from "@/views/system/user/profile/userAvatar.vue"
+import { getUserProfile, updateUserProfile, updateUserPwd } from "@/api/system/user"
+import { getRecentRegistrations } from "@/api/competition"
+import { formatDate as formatDateText } from "@/utils/index"
+import { ElMessageBox, ElMessage } from "element-plus"
+import useUserStore from "@/store/modules/user"
+const router = useRouter()
+
+const activeSection = ref('role')
+const sideNav = [
+  { key: 'role', label: '角色信息', icon: 'fa fa-shield-alt' },
+  { key: 'account', label: '账户信息', icon: 'fa fa-id-card' },
+  { key: 'academic', label: '学籍信息', icon: 'fa fa-id-badge' },
+  { key: 'registered', label: '已报名的竞赛', icon: 'fa fa-list-ul' }
+]
+const state = reactive({
+  user: {},
+  roleGroup: {},
+  postGroup: {}
+})
+const userStore = useUserStore()
+const homeLink = computed(() => {
+  const roles = userStore.roles || []
+  if (roles.includes('sys_admin') || roles.includes('admin') || roles.includes('sys admin')) {
+    return '/sys-admin/dashboard'
+  }
+  return '/student'
+})
+const intelligentFeatures = ref([
+  { name: '报名管理智能助手', icon: 'fas fa-robot' },
+  { name: '竞赛日程智能提醒', icon: 'fas fa-bell' },
+  { name: '参赛资料智能审查', icon: 'fas fa-search' },
+  { name: '队伍匹配智能推荐', icon: 'fas fa-users' }
+])
+
+const lastLoginDisplay = computed(() => {
+  const ts = state.user && state.user.loginDate
+  return ts ? formatDateText(ts) : '—'
+})
+
+const securityStatus = computed(() => {
+  const hasPhone = !!(state.user && state.user.phonenumber)
+  const hasEmail = !!(state.user && state.user.email)
+  if (hasPhone && hasEmail) return '已绑定手机与邮箱'
+  if (hasPhone) return '已绑定手机'
+  if (hasEmail) return '已绑定邮箱'
+  return '未绑定联系方式'
+})
+
+const sexLabel = computed(() => {
+  const s = state.user && state.user.sex
+  if (s === '0' || s === 0) return '男'
+  if (s === '1' || s === 1) return '女'
+  return '—'
+})
+
+const registeredCount = ref(0)
+const completeness = computed(() => {
+  const u = state.user || {}
+  const fields = [
+    u.nickName,
+    u.email,
+    u.phonenumber,
+    u.studentName || u.nickName || u.userName,
+    u.studentNo || u.studentId || u.sno,
+    u.collegeName || (u.dept && u.dept.deptName),
+    u.majorName || u.major,
+    u.className || u.classNo || u.clazz
+  ]
+  const total = fields.length
+  const filled = fields.filter(v => v && String(v).trim() !== '').length
+  return Math.max(0, Math.min(100, Math.round((filled / total) * 100)))
+})
+
+function getUser() {
+  getUserProfile().then(response => {
+    state.user = response.data
+    state.roleGroup = response.roleGroup
+    state.postGroup = response.postGroup
+  })
+}
+
+onMounted(() => {
+  getUser()
+  getRecentRegistrations(100).then(res => {
+    registeredCount.value = Array.isArray(res.data) ? res.data.length : 0
+  }).catch(() => {
+    registeredCount.value = 0
+  })
+})
+watch(activeSection, (val) => {
+  if (val === 'registered') {
+    loadRegistered()
+  }
+})
+
+function handleCommand(command) {
+  if (command === "logout") {
+    ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }).then(() => {
+      userStore.logOut().then(() => {
+        location.href = '/login'
+      })
+    }).catch(() => {})
+  }
+}
+
+const student = computed(() => {
+  const name = (state.user && state.user.studentName) || '—'
+  const studentNo = (state.user && (state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName)) || '—'
+  const college = (state.user && (state.user.collegeName || (state.user.dept && state.user.dept.deptName))) || '—'
+  const major = (state.user && (state.user.majorName || state.user.major)) || '—'
+  const clazz = (state.user && (state.user.className || state.user.classNo || state.user.clazz)) || '—'
+  return { name, studentNo, college, major, clazz }
+})
+
+const editRef = ref()
+const academicRef = ref()
+const pwdRef = ref()
+const saving = ref(false)
+
+const editDialogVisible = ref(false)
+const editForm = reactive({
+  userName: '',
+  realName: '',
+  studentNo: '',
+  college: '',
+  major: '',
+  className: '',
+  sex: '0',
+  phonenumber: '',
+  email: ''
+})
+const colleges = ['计算机学院', '电子信息学院', '数学学院', '人工智能学院']
+const majors = ['软件工程', '计算机科学', '人工智能', '信息工程']
+const editRules = {
+  realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
+  college: [{ required: true, message: '请选择学院', trigger: 'change' }],
+  major: [{ required: true, message: '请选择专业', trigger: 'change' }],
+  className: [{ required: true, message: '请输入班级', trigger: 'blur' }],
+  phonenumber: [
+    { required: true, message: '请输入联系电话', trigger: 'blur' },
+    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号码', trigger: 'blur' }
+  ],
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱地址', trigger: ['blur', 'change'] }
+  ]
+}
+
+const registeredCompetitions = ref([])
+function deriveLevel(name) {
+  const text = name || ''
+  if (text.includes('国') || text.includes('国家')) return { code: 'national', label: '国赛' }
+  if (text.includes('省') || text.includes('市')) return { code: 'provincial', label: '省赛' }
+  if (text.includes('校')) return { code: 'school', label: '校赛' }
+  return { code: '', label: '竞赛' }
+}
+function getStatusInfo(item) {
+  const raw = (item.auditStatus ?? item.status ?? item.reviewStatus ?? '').toString().toLowerCase()
+  if (raw === '1' || raw === 'approved' || raw === 'pass') return { text: '已通过', cls: 'status-approved' }
+  if (raw === '2' || raw === 'rejected' || raw === 'fail') return { text: '未通过', cls: 'status-rejected' }
+  return { text: '待审核', cls: 'status-pending' }
+}
+function loadRegistered() {
+  getRecentRegistrations(5).then(res => {
+    const list = res.data || []
+    registeredCompetitions.value = list.map(it => {
+      const lvl = deriveLevel(it.competitionName)
+      const st = getStatusInfo(it)
+      return {
+        id: it.competitionId || it.id || `${it.competitionName}-${it.registerTime}`,
+        name: it.competitionName || '未知竞赛',
+        registerId: it.registerId || null,
+        levelCode: lvl.code,
+        levelLabel: lvl.label,
+        statusText: st.text,
+        statusClass: st.cls
+      }
+    })
+  }).catch(() => {
+    registeredCompetitions.value = []
+  })
+}
+function gotoCompetition(item) {
+  router.push({ path: '/competition', query: { gotoName: item.name, level: item.levelCode } })
+}
+async function onCancel(item) {
+  if (!item.registerId) return
+  try {
+    await ElMessageBox.confirm('确认取消该竞赛的报名？', '提示', { type: 'warning' })
+  } catch (e) {
+    return
+  }
+  try {
+    const { cancelRegistration } = await import('@/api/competition')
+    await cancelRegistration(item.registerId)
+    ElMessage.success('已取消报名')
+    loadRegistered()
+  } catch (e) {
+    const msg = (e && e.msg) || (e && e.message) || (e && e.response && e.response.data && e.response.data.msg) || '取消失败'
+    ElMessage.error(msg)
+  }
+}
+
+function openEdit() {
+  editForm.userName = state.user.userName || ''
+  editForm.realName = state.user.studentName || ''
+  editForm.studentNo = state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName || ''
+  editForm.college = state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
+  editForm.major = state.user.majorName || state.user.major || ''
+  editForm.className = state.user.className || state.user.classNo || state.user.clazz || ''
+  editForm.sex = String(state.user.sex ?? '0')
+  editForm.phonenumber = state.user.phonenumber || ''
+  editForm.email = state.user.email || ''
+  editDialogVisible.value = true
+}
+
+async function submitEdit() {
+  if (!editRef?.value || !academicRef?.value) {
+    ElMessage.error('表单未渲染完成，请稍后重试')
+    return
+  }
+  const [v1, v2] = await Promise.all([editRef.value.validate(), academicRef.value.validate()])
+  if (!v1 || !v2) {
+    ElMessage.error('请完善必填信息')
+    return
+  }
+  const payload = {
+    phonenumber: editForm.phonenumber,
+    email: editForm.email,
+    sex: editForm.sex,
+    studentName: editForm.realName,
+    studentNo: editForm.studentNo,
+    collegeName: editForm.college,
+    majorName: editForm.major,
+    className: editForm.className
+  }
+  saving.value = true
+  try {
+    await updateUserProfile(payload)
+    state.user.phonenumber = payload.phonenumber
+    state.user.email = payload.email
+    state.user.sex = payload.sex
+    state.user.studentName = editForm.realName
+    state.user.studentNo = editForm.studentNo
+    state.user.collegeName = editForm.college
+    state.user.majorName = editForm.major
+    state.user.className = editForm.className
+    ElMessage.success('修改成功')
+    editDialogVisible.value = false
+    getUser()
+  } catch (err) {
+    const msg = (err && err.msg) || (err && err.message) || (err && err.response && err.response.data && err.response.data.msg) || '保存失败'
+    ElMessage.error(msg)
+  } finally {
+    saving.value = false
+  }
+}
+
+const pwdDialogVisible = ref(false)
+const pwdForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
+const equalToPassword = (rule, value, callback) => {
+  if (pwdForm.newPassword !== value) callback(new Error('两次输入的密码不一致'))
+  else callback()
+}
+const pwdRules = {
+  oldPassword: [{ required: true, message: '旧密码不能为空', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '新密码不能为空', trigger: 'blur' },
+    { min: 6, max: 20, message: '长度在 6 到 20 个字符', trigger: 'blur' },
+    { pattern: /^[^<>"'|\\\\]+$/, message: '不能包含非法字符：< > \" \' \\\\ |', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '确认密码不能为空', trigger: 'blur' },
+    { validator: equalToPassword, trigger: 'blur' }
+  ]
+}
+
+function openPwd() {
+  pwdForm.oldPassword = ''
+  pwdForm.newPassword = ''
+  pwdForm.confirmPassword = ''
+  pwdDialogVisible.value = true
+}
+
+function submitPwd() {
+  if (!pwdRef?.value) return
+  pwdRef.value.validate(valid => {
+    if (!valid) return
+    updateUserPwd(pwdForm.oldPassword, pwdForm.newPassword).then(() => {
+      ElMessage.success('修改成功')
+      pwdDialogVisible.value = false
+    }).catch((e) => {
+      const msg = (e && e.msg) || (e && e.message) || (e && e.response && e.response.data && e.response.data.msg) || '修改失败'
+      ElMessage.error(msg)
+    })
+  })
+}
+</script>
+
+<style scoped>
+.student-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f9fafb;
+}
+.header-nav {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.nav-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  gap: 32px;
+}
+.logo-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: white;
+  font-size: 20px;
+  font-weight: 600;
+}
+.logo-text { font-size: 18px; }
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex: 1;
+}
+.nav-item {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 0;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.nav-item:hover,
+.nav-item.active { color: white; }
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.avatar-container {
+  display: flex;
+  align-items: center;
+}
+.avatar-wrapper {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.user-avatar-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
+}
+.dropdown { position: relative; }
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 8px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 12px;
+  min-width: 200px;
+  display: none;
+  z-index: 1000;
+}
+.dropdown:hover .dropdown-menu { display: block; }
+.dropdown-header {
+  color: #6366f1;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 8px;
+  padding: 4px 8px;
+}
+.dropdown-menu a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: #4b5563;
+  text-decoration: none;
+  border-radius: 4px;
+  font-size: 13px;
+  transition: all 0.2s;
+}
+.dropdown-menu a:hover {
+  background: #f3f4f6;
+  color: #6366f1;
+}
+ 
+
+.main-content {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.profile-header {
+  display: flex;
+  gap: 24px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 10px 28px rgba(99, 102, 241, 0.10);
+}
+.summary-cards {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.summary-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.10);
+}
+.summary-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.summary-icon.last { background: linear-gradient(135deg, #7c3aed, #4f46e5); }
+.summary-icon.secure { background: linear-gradient(135deg, #10b981, #22c55e); }
+.summary-icon.list { background: linear-gradient(135deg, #06b6d4, #3b82f6); }
+.summary-info { display: flex; flex-direction: column; gap: 4px; }
+.summary-label { color: #6b7280; font-size: 13px; }
+.summary-value { color: #111827; font-size: 16px; font-weight: 600; }
+.avatar-wrap {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4px solid #8b5cf6;
+  box-shadow: 0 0 0 6px #eef2ff, 0 12px 28px rgba(99, 102, 241, 0.20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.profile-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.name {
+  font-size: 24px;
+  color: #111827;
+  letter-spacing: 0.3px;
+  font-weight: 700;
+}
+.tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tag {
+  background: #eef2ff;
+  color: #4f46e5;
+  border: 1px solid #e0e7ff;
+  padding: 8px 12px;
+  border-radius: 16px;
+  font-size: 13px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+.meta {
+  color: #6b7280;
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+}
+.actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 10px;
+}
+.btn {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #374151;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn:hover { background: #f9fafb; }
+.btn.primary {
+  background: #7c3aed;
+  color: white;
+  border: none;
+  box-shadow: 0 8px 16px rgba(124, 58, 237, 0.25);
+}
+.btn.primary:hover { background: #6d28d9; }
+.profile-completeness {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.complete-label {
+  color: #4f46e5;
+  font-weight: 600;
+  font-size: 13px;
+}
+.complete-bar {
+  flex: 1;
+  height: 10px;
+  background: #f3f4f6;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px #e5e7eb;
+}
+.complete-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+}
+.complete-percent {
+  color: #111827;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.content-wrapper {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 20px;
+  align-items: start;
+  margin-top: 28px;
+}
+.side-nav {
+  background: #f3f4f6;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.10);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.side-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  background: #ffffff;
+}
+.side-nav-item:hover { background: #eef2ff; }
+.side-nav-item.active {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.18);
+}
+.side-nav-item.active i { color: #ffffff; }
+.side-arrow { margin-left: auto; }
+.info-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.08);
+  border: 1px solid #e5e7eb;
+  font-family: inherit;
+}
+.right-content {
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.info-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  color: #4338ca;
+  font-weight: 700;
+  margin-bottom: 12px;
+  letter-spacing: 0.2px;
+}
+.info-card h3 i {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #eef2ff;
+  border: 1px solid #e0e7ff;
+  color: #4f46e5;
+}
+.info-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.info-list li {
+  display: flex;
+  justify-content: space-between;
+  color: #374151;
+  font-size: 14px;
+  padding: 8px 0;
+  border-top: 1px dashed #eef2ff;
+  line-height: 1.6;
+}
+.info-list .label { color: #6b7280; letter-spacing: 0.3px; }
+.info-list .value {
+  color: #111827;
+  font-weight: 400;
+  letter-spacing: 0.1px;
+}
+.role-group, .post-group {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border: 1px solid #ede9fe;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+.theme-role { border-color: #c7d2fe; box-shadow: 0 8px 24px rgba(79, 70, 229, 0.08); }
+.theme-role h3 i { background: #eef2ff; border-color: #dbeafe; color: #4f46e5; }
+.theme-account { border-color: #c7d2fe; box-shadow: 0 8px 24px rgba(79, 70, 229, 0.08); }
+.theme-account h3 i { background: #eef2ff; border-color: #dbeafe; color: #4f46e5; }
+.theme-academic { border-color: #c7d2fe; box-shadow: 0 8px 24px rgba(79, 70, 229, 0.08); }
+.theme-academic h3 i { background: #eef2ff; border-color: #dbeafe; color: #4f46e5; }
+.theme-registered { border-color: #c7d2fe; box-shadow: 0 8px 24px rgba(79, 70, 229, 0.08); }
+.theme-registered h3 i { background: #eef2ff; border-color: #dbeafe; color: #4f46e5; }
+.card-block { display: none; }
+.dialog-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.section-card {
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.08);
+  padding: 14px;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: #4f46e5;
+  margin-bottom: 10px;
+}
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+:deep(.center-dialog) {
+  margin: 0 !important;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.registered-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.registered-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f3f4f6;
+}
+.status-pill {
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.status-approved { background: #dcfce7; color: #16a34a; }
+.status-pending { background: #fef9c3; color: #ca8a04; }
+.status-rejected { background: #fee2e2; color: #dc2626; }
+.registered-name {
+  flex: 1;
+  margin: 0 12px;
+  color: #374151;
+  font-size: 14px;
+}
+.registered-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.registered-actions .link-detail {
+  color: #6366f1;
+  text-decoration: none;
+  font-size: 13px;
+}
+.registered-actions .link-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid #fecaca;
+  background: #fee2e2;
+  color: #dc2626;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.12);
+  transition: all 0.2s;
+}
+.registered-actions .link-cancel:hover {
+  background: #fca5a5;
+  border-color: #fca5a5;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(220, 38, 38, 0.26);
+  transform: translateY(-1px);
+}
+.registered-actions .link-cancel i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  color: #dc2626;
+}
+.registered-empty {
+  color: #9ca3af;
+  font-size: 13px;
+}
+
+
+@media (max-width: 992px) {
+  .content-wrapper {
+    grid-template-columns: 1fr;
+  }
+  .profile-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+}
+</style>

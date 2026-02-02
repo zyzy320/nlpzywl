@@ -34,5 +34,11 @@ public interface TeamMapper
      * @return 影响行数
      */
     int updateTeamMembers(Team team);
+
+    /**
+     * 查询所有队伍
+     * @return 队伍列表
+     */
+    List<Team> selectAllTeams();
 }
 

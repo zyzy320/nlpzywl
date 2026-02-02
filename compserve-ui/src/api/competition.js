@@ -67,3 +67,9 @@ export function submitMaterials(data) {
   })
 }
 
+export function cancelRegistration(registerId) {
+  return request({
+    url: `/student/competition/register/${registerId}`,
+    method: 'delete'
+  })
+}

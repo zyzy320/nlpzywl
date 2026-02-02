@@ -1,6 +1,7 @@
 package org.iflytek.system.domain;
 
 import java.util.Date;
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 /**
  * 竞赛基础信息实体，对应表 competition
@@ -22,9 +23,11 @@ public class Competition
     private String competitionType;
 
     /** 报名开始时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date registerStartTime;
 
     /** 报名结束时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date registerEndTime;
 
     /** 创建时间 */

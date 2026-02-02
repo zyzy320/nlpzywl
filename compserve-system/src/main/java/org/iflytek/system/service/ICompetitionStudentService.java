@@ -89,5 +89,14 @@ public interface ICompetitionStudentService
      * @return 报名记录列表（包含竞赛名称、报名时间等）
      */
     List<Map<String, Object>> getRecentRegistrations(Long userId, Integer limit);
+
+    /**
+     * 取消报名
+     *
+     * @param registerId 报名ID
+     * @param userId     操作用户ID
+     * @return 是否成功
+     */
+    boolean cancelRegistration(Long registerId, Long userId);
 }
 

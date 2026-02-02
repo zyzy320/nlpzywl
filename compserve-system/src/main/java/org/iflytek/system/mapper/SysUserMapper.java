@@ -53,6 +53,14 @@ public interface SysUserMapper
     public SysUser selectUserById(Long userId);
 
     /**
+     * 通过学号查询用户
+     *
+     * @param studentNo 学号
+     * @return 用户对象信息
+     */
+    public SysUser selectUserByStudentNo(String studentNo);
+
+    /**
      * 新增用户信息
      * 
      * @param user 用户信息
