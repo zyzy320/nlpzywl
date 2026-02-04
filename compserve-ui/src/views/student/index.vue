@@ -10,23 +10,7 @@
 
         <nav class="main-nav">
           <router-link to="/student" class="nav-item active">首页</router-link>
-         <!--
-          <div class="nav-item dropdown">
-            <span>智能功能 <i class="fas fa-angle-down"></i></span>
-            <div class="dropdown-menu">
-              <div class="dropdown-header">AI赋能竞赛管理</div>
-              <a href="#" v-for="item in intelligentFeatures" :key="item.name">
-                <i :class="item.icon"></i> {{ item.name }}
-              </a>
-            </div>
-          </div>
-          -->
-         <router-link to="/competition" class="nav-item">竞赛</router-link>
-          <!--
-          <a href="#" class="nav-item">经验圈</a>
-          <a href="#" class="nav-item">模拟考试</a>
-          <a href="#" class="nav-item">刷题训练</a>
-          -->
+          <router-link to="/competition" class="nav-item">竞赛</router-link>
         </nav>
 
        <div class="nav-actions">
@@ -342,6 +326,13 @@ export default {
           ]
         }
       }
+      ,
+      intelligentFeatures: [
+        { name: '报名管理智能助手', icon: 'fas fa-robot' },
+        { name: '竞赛日程智能提醒', icon: 'fas fa-bell' },
+        { name: '参赛资料智能审查', icon: 'fas fa-search' },
+        { name: '队伍匹配智能推荐', icon: 'fas fa-users' }
+      ]
     }
   },
   mounted() {

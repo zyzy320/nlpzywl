@@ -44,6 +44,8 @@ public class SysRegisterService
         String msg = "", username = registerBody.getUsername(), password = registerBody.getPassword();
         SysUser sysUser = new SysUser();
         sysUser.setUserName(username);
+        String defaultName = "用户" + String.format("%08d", java.util.concurrent.ThreadLocalRandom.current().nextInt(0, 100_000_000));
+        sysUser.setStudentName(defaultName);
 
         // 验证码开关
         boolean captchaEnabled = configService.selectCaptchaEnabled();

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestBody;
 
 /**
  * 学生端竞赛相关接口
@@ -100,6 +101,85 @@ public class CompetitionStudentController extends BaseController
         List<Map<String, Object>> teams = competitionStudentService.getCompetitionTeams(competitionId);
         return success(teams);
     }
+
+    /**
+     * 队长邀请队员加入队伍
+     */
+    @PostMapping("/team/invite")
+    public AjaxResult invite(@RequestBody Map<String, Object> body)
+    {
+        Long teamId = body.get("teamId") == null ? null : Long.valueOf(body.get("teamId").toString());
+        String studentNo = (String) body.get("studentNo");
+        Long userId = getUserId();
+        boolean ok = competitionStudentService.inviteMember(teamId, studentNo, userId);
+        return success(ok);
+    }
+
+    /**
+     * 队员申请加入队伍
+     */
+    @PostMapping("/team/apply")
+    public AjaxResult apply(@RequestBody Map<String, Object> body)
+    {
+        Long teamId = body.get("teamId") == null ? null : Long.valueOf(body.get("teamId").toString());
+        Long userId = getUserId();
+        String name = (String) body.get("name");
+        String major = (String) body.get("major");
+        String teacherName = (String) body.get("teacherName");
+        boolean ok = competitionStudentService.applyJoinTeam(teamId, userId, name, major, teacherName);
+        return success(ok);
+    }
+
+    /**
+     * 同意邀请/申请
+     */
+    @PostMapping("/team/approve")
+    public AjaxResult approve(@RequestBody Map<String, Object> body)
+    {
+        Long teamId = body.get("teamId") == null ? null : Long.valueOf(body.get("teamId").toString());
+        String studentNo = (String) body.get("studentNo");
+        Long userId = getUserId();
+        boolean ok = competitionStudentService.approveMember(teamId, studentNo, userId);
+        return success(ok);
+    }
+
+    /**
+     * 拒绝邀请/申请
+     */
+    @PostMapping("/team/reject")
+    public AjaxResult reject(@RequestBody Map<String, Object> body)
+    {
+        Long teamId = body.get("teamId") == null ? null : Long.valueOf(body.get("teamId").toString());
+        String studentNo = (String) body.get("studentNo");
+        Long userId = getUserId();
+        boolean ok = competitionStudentService.rejectMember(teamId, studentNo, userId);
+        return success(ok);
+    }
+
+    /**
+     * 队长移除队员
+     */
+    @PostMapping("/team/remove")
+    public AjaxResult remove(@RequestBody Map<String, Object> body)
+    {
+        Long teamId = body.get("teamId") == null ? null : Long.valueOf(body.get("teamId").toString());
+        String studentNo = (String) body.get("studentNo");
+        Long userId = getUserId();
+        boolean ok = competitionStudentService.removeMember(teamId, studentNo, userId);
+        return success(ok);
+    }
+
+    /**
+     * 我的待处理邀请/申请列表
+     */
+    @GetMapping("/team/invitations")
+    public AjaxResult invitations()
+    {
+        Long userId = getUserId();
+        List<Map<String, Object>> list = competitionStudentService.listUserInvitations(userId);
+        return success(list);
+    }
+
 
     /**
      * 查询当前用户在指定竞赛下的报名状态

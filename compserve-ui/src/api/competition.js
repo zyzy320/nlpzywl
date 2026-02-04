@@ -73,3 +73,61 @@ export function cancelRegistration(registerId) {
     method: 'delete'
   })
 }
+
+export function getTeamInvitations() {
+  return request({
+    url: '/student/competition/team/invitations',
+    method: 'get',
+    headers: { silent: true },
+    validateStatus: () => true
+  })
+}
+
+export function approveTeamInvitation(teamId, studentNo, userId) {
+  return request({
+    url: '/student/competition/team/approve',
+    method: 'post',
+    data: { teamId, studentNo, userId },
+    headers: { silent: true },
+    validateStatus: () => true
+  })
+}
+
+export function rejectTeamInvitation(teamId, studentNo, userId) {
+  return request({
+    url: '/student/competition/team/reject',
+    method: 'post',
+    data: { teamId, studentNo, userId },
+    headers: { silent: true },
+    validateStatus: () => true
+  })
+}
+
+export function inviteTeamMember(teamId, studentNo) {
+  return request({
+    url: '/student/competition/team/invite',
+    method: 'post',
+    data: { teamId, studentNo }
+  })
+}
+
+export function applyJoinTeam(teamId, member) {
+  return request({
+    url: '/student/competition/team/apply',
+    method: 'post',
+    data: { 
+      teamId,
+      name: member?.name || '',
+      major: member?.major || '',
+      teacherName: member?.teacherName || ''
+    }
+  })
+}
+
+export function removeTeamMember(teamId, studentNo) {
+  return request({
+    url: '/student/competition/team/remove',
+    method: 'post',
+    data: { teamId, studentNo }
+  })
+}

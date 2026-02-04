@@ -10,24 +10,7 @@
 
         <nav class="main-nav">
           <router-link to="/student" class="nav-item">首页</router-link>
-          <!--
-          <div class="nav-item dropdown">
-            <span>智能功能 <i class="fas fa-angle-down"></i></span>
-            <div class="dropdown-menu">
-              <div class="dropdown-header">AI赋能竞赛管理</div>
-              <a href="#" v-for="item in intelligentFeatures" :key="item.name">
-                <i :class="item.icon"></i> {{ item.name }}
-              </a>
-            </div>
-          </div>
-          -->
-         <router-link to="/competition" class="nav-item">竞赛</router-link>
-
-         <!--
-          <a href="#" class="nav-item">经验圈</a>
-          <a href="#" class="nav-item">模拟考试</a>
-          <a href="#" class="nav-item">刷题训练</a>
-          -->
+          <router-link to="/competition" class="nav-item">竞赛</router-link>
         </nav>
 
         <div class="nav-actions">
@@ -321,8 +304,27 @@
                     <span class="member-name">{{ m.name || '未填写姓名' }}</span>
                     <span v-if="m.major" class="member-major">（{{ m.major }}）</span>
                     <span v-if="m.studentNo" class="member-no"> - {{ m.studentNo }}</span>
+                    <el-button
+                      v-if="registerStatus.isLeader && String(m.role || '').toLowerCase() !== 'leader'"
+                      type="danger"
+                      size="small"
+                      text
+                      @click="removeMemberFromTeam(m.studentNo)"
+                      style="margin-left: 8px;"
+                    >移除</el-button>
                   </li>
             </ul>
+              </div>
+
+              <div v-if="registerStatus.isLeader" class="invite-section">
+                <h4>添加队员</h4>
+                <el-input
+                  v-model="inviteStudentNo"
+                  size="small"
+                  placeholder="请输入学号"
+                  style="max-width: 240px; margin-right: 8px;"
+                />
+                <el-button type="primary" size="small" @click="sendInvite">发送邀请</el-button>
               </div>
             </div>
           </div>
@@ -559,7 +561,7 @@ import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { listStudentCompetitions, registerCompetition, submitMaterials, getCompetitionTeams, getCompetitionStatus, getUploadedMaterials, getRecentRegistrations } from '@/api/competition'
+import { listStudentCompetitions, registerCompetition, submitMaterials, getCompetitionTeams, getCompetitionStatus, getUploadedMaterials, getRecentRegistrations, applyJoinTeam, inviteTeamMember, removeTeamMember } from '@/api/competition'
 import FileUpload from '@/components/FileUpload'
 
 const userStore = useUserStore()
@@ -569,7 +571,7 @@ const route = useRoute()
 const searchKeyword = ref('')
 const filterType = ref('')
 const filterLevel = ref('')
-const filterStatus = ref('')
+const filterStatus = ref('open')
 const filterParticipants = ref('')
 
 // 竞赛列表
@@ -585,7 +587,9 @@ const registerStatus = ref({
   registered: false,
   teamName: '',
   teamMembers: [],
-  registerId: null
+  registerId: null,
+  teamId: null,
+  isLeader: false
 })
 
 // 报名弹窗
@@ -624,6 +628,7 @@ const intelligentFeatures = [
 
 // 近期报名
 const recentRegistrations = ref([])
+const inviteStudentNo = ref('')
 
 // 构建筛选参数
 function getFilters() {
@@ -756,10 +761,25 @@ function submitRegister() {
     }
   }
   
-  // 验证成员信息
-  const hasEmptyMember = registerForm.value.members.some(m => 
-    !m.name || !m.studentNo || !m.major
-  )
+  if (registerForm.value.registerType === 'join') {
+    registerLoading.value = true
+    const me = registerForm.value.members[registerForm.value.members.length - 1] || { name: '', major: '', studentNo: '', teacherName: '' }
+    applyJoinTeam(registerForm.value.selectedTeamId, me)
+      .then(() => {
+        ElMessage.success('已提交申请，待队长同意')
+        registerDialogVisible.value = false
+        loadCompetitions()
+      })
+      .catch((err) => {
+        ElMessage.error(err.message || '申请失败')
+      })
+      .finally(() => {
+        registerLoading.value = false
+      })
+    return
+  }
+  
+  const hasEmptyMember = registerForm.value.members.some(m => !m.name || !m.studentNo || !m.major)
   if (hasEmptyMember) {
     ElMessage.warning('请完整填写所有成员信息')
     return
@@ -768,14 +788,19 @@ function submitRegister() {
   registerLoading.value = true
   const payload = {
     competitionId: currentCompetition.value.competitionId,
-    teamId: registerForm.value.registerType === 'join' ? registerForm.value.selectedTeamId : null,
-    teamName: registerForm.value.registerType === 'create' ? registerForm.value.teamName : null,
+    teamId: null,
+    teamName: registerForm.value.teamName,
     teamMembersJson: JSON.stringify(registerForm.value.members)
   }
   
   registerCompetition(payload)
     .then(() => {
-      ElMessage.success('报名成功')
+      const memberCount = Array.isArray(registerForm.value.members) ? registerForm.value.members.length : 0
+      if (memberCount > 1) {
+        ElMessage.success('队伍创建成功，已向成员发送邀请，待对方同意')
+      } else {
+        ElMessage.success('队伍创建成功，已成功报名')
+      }
       registerDialogVisible.value = false
       loadCompetitions()
     })
@@ -857,6 +882,8 @@ function viewCompDetail(comp) {
       registerStatus.value.registered = !!data.registered
       registerStatus.value.teamName = data.teamName || ''
       registerStatus.value.registerId = data.registerId || null
+      registerStatus.value.teamId = data.teamId || null
+      registerStatus.value.isLeader = !!data.isLeader
 
       // 尝试解析 teamMembers JSON，为前端展示准备
       let members = []
@@ -866,7 +893,10 @@ function viewCompDetail(comp) {
       } catch (e) {
         members = []
       }
-      registerStatus.value.teamMembers = members
+      registerStatus.value.teamMembers = members.filter(m => {
+        const s = String(m.status || '').toLowerCase()
+        return s === '' || s === 'approved'
+      })
     })
     .catch(() => {
       // 查询失败不影响详情展示，只是不显示已报名信息
@@ -875,6 +905,70 @@ function viewCompDetail(comp) {
     .finally(() => {
       detailDialogVisible.value = true
     })
+}
+
+function sendInvite() {
+  if (!registerStatus.value.teamId) {
+    ElMessage.warning('未找到队伍信息')
+    return
+  }
+  const sno = (inviteStudentNo.value || '').trim()
+  if (!sno) {
+    ElMessage.warning('请填写学号')
+    return
+  }
+  inviteTeamMember(registerStatus.value.teamId, sno)
+    .then(() => {
+      ElMessage.success('已发送邀请')
+      inviteStudentNo.value = ''
+    })
+    .catch((e) => {
+      const msg = (e && e.msg) || (e && e.message) || '邀请失败'
+      ElMessage.error(msg)
+    })
+}
+
+function removeMemberFromTeam(studentNo) {
+  if (!registerStatus.value.teamId) {
+    ElMessage.warning('未找到队伍信息')
+    return
+  }
+  if (!studentNo) {
+    ElMessage.warning('缺少队员学号')
+    return
+  }
+  ElMessageBox.confirm('确定移除该队员吗？', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    return removeTeamMember(registerStatus.value.teamId, studentNo)
+  }).then(() => {
+    ElMessage.success('已移除队员')
+    return getCompetitionStatus(currentCompetition.value.competitionId)
+  }).then(res => {
+    const data = res.data || {}
+    registerStatus.value.registered = !!data.registered
+    registerStatus.value.teamName = data.teamName || ''
+    registerStatus.value.registerId = data.registerId || null
+    registerStatus.value.teamId = data.teamId || null
+    registerStatus.value.isLeader = !!data.isLeader
+    let members = []
+    try {
+      members = data.teamMembers ? JSON.parse(data.teamMembers) : []
+      if (!Array.isArray(members)) members = []
+    } catch (e) {
+      members = []
+    }
+    registerStatus.value.teamMembers = members.filter(m => {
+      const s = String(m.status || '').toLowerCase()
+      return s === '' || s === 'approved'
+    })
+  }).catch((e) => {
+    if (!e) return
+    const msg = (e && e.msg) || (e && e.message) || '移除失败'
+    ElMessage.error(msg)
+  })
 }
 
 // 根据路由参数打开详情或应用筛选
@@ -910,7 +1004,21 @@ function loadTeams() {
   loadingTeams.value = true
   getCompetitionTeams(currentCompetition.value.competitionId)
     .then(res => {
-      availableTeams.value = res.data || []
+      const list = Array.isArray(res.data) ? res.data : []
+      availableTeams.value = list.map(t => {
+        let members = []
+        try {
+          members = t.teamMembers ? JSON.parse(t.teamMembers) : []
+          if (!Array.isArray(members)) members = []
+        } catch (e) {
+          members = []
+        }
+        const approved = members.filter(m => {
+          const s = String(m.status || '').toLowerCase()
+          return s === '' || s === 'approved'
+        })
+        return { ...t, memberCount: approved.length, teamMembers: JSON.stringify(approved) }
+      })
     })
     .catch(() => {
       ElMessage.error('加载队伍列表失败')
@@ -952,9 +1060,13 @@ function handleTeamChange(teamId) {
     existing = []
   }
 
-  registerForm.value.existingMemberCount = existing.length
+  const approved = existing.filter(m => {
+    const s = String(m.status || '').toLowerCase()
+    return s === '' || s === 'approved'
+  })
+  registerForm.value.existingMemberCount = approved.length
   registerForm.value.members = [
-    ...existing.map(m => ({
+    ...approved.map(m => ({
       name: m.name || '',
       major: m.major || '',
       studentNo: m.studentNo || '',

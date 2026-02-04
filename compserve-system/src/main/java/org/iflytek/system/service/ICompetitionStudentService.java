@@ -82,6 +82,63 @@ public interface ICompetitionStudentService
     Map<String, Object> getUploadedMaterials(Long registerId);
 
     /**
+     * 队长向队员发出邀请（在队伍成员JSON中添加pending条目）
+     *
+     * @param teamId 队伍ID
+     * @param studentNo 被邀请队员学号
+     * @param inviterUserId 邀请人用户ID
+     * @return 是否成功
+     */
+    boolean inviteMember(Long teamId, String studentNo, Long inviterUserId);
+
+    /**
+     * 队员申请加入队伍（在队伍成员JSON中添加pending条目，type=apply）
+     *
+     * @param teamId 队伍ID
+     * @param applicantUserId 申请人用户ID
+     * @return 是否成功
+     */
+    boolean applyJoinTeam(Long teamId, Long applicantUserId, String name, String major, String teacherName);
+
+    /**
+     * 同意邀请或申请（将队员状态改为approved并同步报名）
+     *
+     * @param teamId 队伍ID
+     * @param studentNo 队员学号
+     * @param approverUserId 操作人用户ID
+     * @return 是否成功
+     */
+    boolean approveMember(Long teamId, String studentNo, Long approverUserId);
+
+    /**
+     * 拒绝邀请或申请（从队伍成员JSON中移除该pending条目）
+     *
+     * @param teamId 队伍ID
+     * @param studentNo 队员学号
+     * @param approverUserId 操作人用户ID
+     * @return 是否成功
+     */
+    boolean rejectMember(Long teamId, String studentNo, Long approverUserId);
+
+    /**
+     * 查询与当前用户相关的待处理邀请/申请
+     *
+     * @param userId 当前用户ID
+     * @return 待处理消息列表
+     */
+    java.util.List<java.util.Map<String, Object>> listUserInvitations(Long userId);
+
+    /**
+     * 队长移除队员（仅队伍创建者/队长可操作）
+     *
+     * @param teamId 队伍ID
+     * @param studentNo 被移除队员学号
+     * @param operatorUserId 操作人用户ID
+     * @return 是否成功
+     */
+    boolean removeMember(Long teamId, String studentNo, Long operatorUserId);
+
+    /**
      * 查询当前用户最近N条报名记录
      *
      * @param userId 用户ID

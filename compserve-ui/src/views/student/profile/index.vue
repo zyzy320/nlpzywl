@@ -50,10 +50,10 @@
         <div class="profile-info">
           <h1 class="name">{{ student.name }}</h1>
           <div class="tags">
-            <span class="tag chip"><i class="fa fa-university"></i><span class="tag-text">{{ student.college }}</span></span>
-            <span class="tag chip"><i class="fa fa-book-open"></i><span class="tag-text">{{ student.major }}</span></span>
-            <span class="tag chip copyable" @click="copyText(student.studentNo,'学号')" title="点击复制学号"><i class="fa fa-id-badge"></i><span class="tag-text">{{ student.studentNo }}</span></span>
-            <span class="tag chip copyable" @click="copyText(student.clazz,'班级')" title="点击复制班级"><i class="fa fa-users"></i><span class="tag-text">{{ student.clazz }}</span></span>
+            <span class="tag chip"><i class="fa fa-university"></i><span class="tag-text">学院： {{ student.college }}</span></span>
+            <span class="tag chip"><i class="fa fa-book-open"></i><span class="tag-text">专业： {{ student.major }}</span></span>
+             <span class="tag chip copyable" @click="copyText(student.clazz,'班级：')" title="点击复制班级"><i class="fa fa-users"></i><span class="tag-text">班级： {{ student.clazz }}</span></span>
+            <span class="tag chip copyable" @click="copyText(student.studentNo,'学号：')" title="点击复制学号"><i class="fa fa-id-badge"></i><span class="tag-text">学号： {{ student.studentNo }}</span></span>
           </div>
           <div class="meta">
             <span><i class="fa fa-users"></i> 角色：{{ state.roleGroup }}</span>
@@ -108,6 +108,8 @@
           >
             <i :class="item.icon"></i>
             <span>{{ item.label }}</span>
+            <span v-if="item.key === 'messages' && unreadCount > 0 && activeSection !== 'messages'" class="red-dot"></span>
+            <span v-if="item.key === 'messages' && unreadCount > 0" class="badge">{{ unreadCount }}</span>
             <i v-if="activeSection === item.key" class="fas fa-angle-right side-arrow"></i>
           </div>
         </aside>
@@ -128,13 +130,13 @@
                 <span class="label">性别</span>
                 <span class="value">{{ sexLabel }}</span>
               </li>
-              <li v-if="state.user.email">
+              <li>
                 <span class="label">邮箱</span>
-                <span class="value">{{ state.user.email }}</span>
+                <span class="value">{{ state.user.email || '未填写' }}</span>
               </li>
-              <li v-if="state.user.phonenumber">
+              <li>
                 <span class="label">手机</span>
-                <span class="value">{{ state.user.phonenumber }}</span>
+                <span class="value">{{ state.user.phonenumber || '未填写' }}</span>
               </li>
               <li v-if="state.user.dept">
                 <span class="label">部门</span>
@@ -181,6 +183,28 @@
                 </div>
               </div>
               <div v-if="registeredCompetitions.length === 0" class="registered-empty">暂无报名记录</div>
+            </div>
+          </div>
+          <div v-else-if="activeSection === 'messages'" class="info-card theme-registered">
+            <h3><i class="fa fa-bell"></i> 我的消息 <span v-if="unreadCount > 0" class="count-badge">{{ unreadCount }}</span></h3>
+            <div class="invitation-list">
+              <div v-for="invitation in invitations" :key="invitation.id" class="invitation-item">
+                <div class="invitation-info">
+                  <div class="team-name">{{ invitation.teamName }}</div>
+                  <div class="invitation-meta">
+                    <span class="meta-pill">{{ invitation.type === 'apply' ? '入队申请' : '队伍邀请' }}</span>
+                    <span class="meta-user" v-if="invitation.type === 'apply' && (invitation.applicantName || invitation.memberName)">申请人: {{ invitation.applicantName || invitation.memberName }}</span>
+                    <span class="meta-user" v-if="invitation.inviterName && invitation.type !== 'apply'">邀请人: {{ invitation.inviterName }}</span>
+                    <span class="meta-comp" v-if="invitation.competitionName">竞赛: {{ invitation.competitionName }}</span>
+                    <span class="meta-id" v-else>竞赛ID: {{ invitation.competitionId }}</span>
+                  </div>
+                </div>
+                <div class="invitation-actions">
+                  <button class="btn primary" @click="approveInvitation(invitation.teamId, invitation.memberStudentNo)">同意</button>
+                  <button class="btn" @click="rejectInvitation(invitation.teamId, invitation.memberStudentNo)">拒绝</button>
+                </div>
+              </div>
+              <div v-if="invitations.length === 0" class="invitation-empty">暂无待处理的消息</div>
             </div>
           </div>
         </section>
@@ -267,7 +291,7 @@
 <script setup name="StudentProfile">
 import userAvatar from "@/views/system/user/profile/userAvatar.vue"
 import { getUserProfile, updateUserProfile, updateUserPwd } from "@/api/system/user"
-import { getRecentRegistrations } from "@/api/competition"
+import { getRecentRegistrations, getTeamInvitations, approveTeamInvitation, rejectTeamInvitation } from "@/api/competition"
 import { formatDate as formatDateText } from "@/utils/index"
 import { ElMessageBox, ElMessage } from "element-plus"
 import useUserStore from "@/store/modules/user"
@@ -278,7 +302,8 @@ const sideNav = [
   { key: 'role', label: '角色信息', icon: 'fa fa-shield-alt' },
   { key: 'account', label: '账户信息', icon: 'fa fa-id-card' },
   { key: 'academic', label: '学籍信息', icon: 'fa fa-id-badge' },
-  { key: 'registered', label: '已报名的竞赛', icon: 'fa fa-list-ul' }
+  { key: 'registered', label: '已报名的竞赛', icon: 'fa fa-list-ul' },
+  { key: 'messages', label: '我的消息', icon: 'fa fa-bell' }
 ]
 const state = reactive({
   user: {},
@@ -322,20 +347,23 @@ const sexLabel = computed(() => {
 })
 
 const registeredCount = ref(0)
+const invitations = ref([])
+const unreadCount = computed(() => {
+  return invitations.value.filter(it => !it.read && (it.status === 'pending' || it.status === 'PENDING')).length
+})
 const completeness = computed(() => {
   const u = state.user || {}
-  const fields = [
-    u.nickName,
-    u.email,
-    u.phonenumber,
-    u.studentName || u.nickName || u.userName,
-    u.studentNo || u.studentId || u.sno,
+  const items = [
+    u.studentName,
+    u.studentNo,
     u.collegeName || (u.dept && u.dept.deptName),
-    u.majorName || u.major,
-    u.className || u.classNo || u.clazz
+    u.majorName,
+    u.className,
+    u.email,
+    u.phonenumber
   ]
-  const total = fields.length
-  const filled = fields.filter(v => v && String(v).trim() !== '').length
+  const total = items.length
+  const filled = items.filter(v => v !== undefined && v !== null && String(v).trim() !== '').length
   return Math.max(0, Math.min(100, Math.round((filled / total) * 100)))
 })
 
@@ -354,10 +382,14 @@ onMounted(() => {
   }).catch(() => {
     registeredCount.value = 0
   })
+  loadInvitations()
 })
 watch(activeSection, (val) => {
   if (val === 'registered') {
     loadRegistered()
+  }
+  if (val === 'messages') {
+    loadInvitations()
   }
 })
 
@@ -376,11 +408,12 @@ function handleCommand(command) {
 }
 
 const student = computed(() => {
-  const name = (state.user && state.user.studentName) || '—'
-  const studentNo = (state.user && (state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName)) || '—'
-  const college = (state.user && (state.user.collegeName || (state.user.dept && state.user.dept.deptName))) || '—'
-  const major = (state.user && (state.user.majorName || state.user.major)) || '—'
-  const clazz = (state.user && (state.user.className || state.user.classNo || state.user.clazz)) || '—'
+  const defaultText = '未填写'
+  const name = (state.user && state.user.studentName) || defaultText
+  const studentNo = (state.user && (state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName)) || defaultText
+  const college = (state.user && (state.user.collegeName || (state.user.dept && state.user.dept.deptName))) || defaultText
+  const major = (state.user && (state.user.majorName || state.user.major)) || defaultText
+  const clazz = (state.user && (state.user.className || state.user.classNo || state.user.clazz)) || defaultText
   return { name, studentNo, college, major, clazz }
 })
 
@@ -469,6 +502,57 @@ async function onCancel(item) {
     loadRegistered()
   } catch (e) {
     const msg = (e && e.msg) || (e && e.message) || (e && e.response && e.response.data && e.response.data.msg) || '取消失败'
+    ElMessage.error(msg)
+  }
+}
+
+function normalizeInvitation(it) {
+  return {
+    id: it.id || `${it.teamId}-${it.studentNo || it.userId || ''}-${it.type || ''}`,
+    teamId: it.teamId,
+    teamName: it.teamName || it.name || '未知队伍',
+    competitionId: it.competitionId || it.cid || '',
+    competitionName: it.competitionName || '',
+    type: it.type || (it.apply ? 'apply' : 'invite'),
+    memberName: it.memberName || it.inviterName || it.applicantName || '未知成员',
+    memberStudentNo: it.memberStudentNo || it.studentNo || '',
+    applicantName: it.applicantName || '',
+    inviterName: it.inviterName || '',
+    status: it.status || 'pending',
+    read: it.read || false,
+    createdAt: it.createdAt || it.createTime || ''
+  }
+}
+
+function loadInvitations() {
+  getTeamInvitations().then(res => {
+    const list = Array.isArray(res.data) ? res.data : []
+    invitations.value = list.map(normalizeInvitation)
+  }).catch(() => {
+    invitations.value = []
+  })
+}
+
+async function approveInvitation(teamId, studentNo) {
+  const uid = (state.user && state.user.userId) || (userStore && userStore.userId)
+  try {
+    await approveTeamInvitation(teamId, studentNo, uid)
+    ElMessage.success('已同意')
+    loadInvitations()
+  } catch (e) {
+    const msg = (e && e.msg) || (e && e.message) || (e && e.response && e.response.data && e.response.data.msg) || '操作失败'
+    ElMessage.error(msg)
+  }
+}
+
+async function rejectInvitation(teamId, studentNo) {
+  const uid = (state.user && state.user.userId) || (userStore && userStore.userId)
+  try {
+    await rejectTeamInvitation(teamId, studentNo, uid)
+    ElMessage.success('已拒绝')
+    loadInvitations()
+  } catch (e) {
+    const msg = (e && e.msg) || (e && e.message) || (e && e.response && e.response.data && e.response.data.msg) || '操作失败'
     ElMessage.error(msg)
   }
 }
@@ -1040,6 +1124,87 @@ function submitPwd() {
   color: #dc2626;
 }
 .registered-empty {
+  color: #9ca3af;
+  font-size: 13px;
+}
+
+.badge {
+  margin-left: auto;
+  background: #ef4444;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+}
+.red-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444;
+  position: absolute;
+  right: 56px;
+  top: 50%;
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 2px #ffffff;
+}
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ef4444;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+}
+.invitation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.invitation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f3f4f6;
+}
+.invitation-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.team-name {
+  color: #111827;
+  font-size: 15px;
+  font-weight: 600;
+}
+.invitation-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #6b7280;
+  font-size: 13px;
+}
+.meta-pill {
+  background: #eef2ff;
+  color: #4f46e5;
+  border: 1px solid #e0e7ff;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-weight: 600;
+}
+.invitation-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.invitation-empty {
   color: #9ca3af;
   font-size: 13px;
 }
