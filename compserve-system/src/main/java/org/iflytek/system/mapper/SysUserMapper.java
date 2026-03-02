@@ -61,6 +61,14 @@ public interface SysUserMapper
     public SysUser selectUserByStudentNo(String studentNo);
 
     /**
+     * 通过学号集合批量查询用户
+     *
+     * @param studentNos 学号集合
+     * @return 用户列表
+     */
+    public List<SysUser> selectUsersByStudentNos(@Param("studentNos") List<String> studentNos);
+
+    /**
      * 新增用户信息
      * 
      * @param user 用户信息

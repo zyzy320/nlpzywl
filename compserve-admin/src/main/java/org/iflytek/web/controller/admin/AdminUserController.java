@@ -197,6 +197,26 @@ public class AdminUserController extends BaseController
     }
 
     /**
+     * 批量获取学生头像
+     */
+    @PreAuthorize("@ss.hasPermi('admin:user:list')")
+    @PostMapping("/students/avatars")
+    public AjaxResult getStudentAvatars(@RequestBody Map<String, Object> body)
+    {
+        Object arr = body.get("studentNos");
+        List<String> studentNos = new java.util.ArrayList<>();
+        if (arr instanceof java.util.List)
+        {
+            for (Object o : (List<?>) arr)
+            {
+                if (o != null) studentNos.add(String.valueOf(o));
+            }
+        }
+        Map<String, String> map = adminUserService.getStudentAvatars(studentNos);
+        return success(map);
+    }
+
+    /**
      * 检查用户名是否唯一
      */
     private boolean checkUserNameUnique(SysUser user)

@@ -164,14 +164,14 @@
                 </div>
                 
                 <div class="comp-actions">
-                  <a class="link-detail" @click="viewCompDetail(comp)">
+                  <a class="link-detail" @click="router.push({ path: `/competition/register/${comp.competitionId}`, query: { name: comp.competitionName, desc: comp.description || '', type: comp.competitionType || '', start: comp.registerStartTime || '', end: comp.registerEndTime || '' } })">
                     查看详情 <i class="fas fa-arrow-right"></i>
                   </a>
                   <button 
                     v-if="!comp.userRegistered"
                     class="btn-register" 
                     :disabled="!comp.inRegisterPeriod"
-                    @click="openRegisterDialog(comp)"
+                    @click="router.push({ path: `/competition/register/${comp.competitionId}`, query: { name: comp.competitionName, desc: comp.description || '', type: comp.competitionType || '', start: comp.registerStartTime || '', end: comp.registerEndTime || '' } })"
                   >
                     <i class="fas fa-edit"></i> 立即报名
       </button>
@@ -487,21 +487,21 @@
         <el-form-item label="报名ID">
           <el-input v-model="materialForm.registerId" disabled />
         </el-form-item>
-        <el-form-item label="PPT文件">
+        <el-form-item label="资料文件1">
           <FileUpload
             v-model="materialForm.pptPath"
             :limit="1"
-            :file-type="['ppt', 'pptx']"
-            :file-size="20"
+            :file-type="['ppt','pptx','doc','docx','xls','xlsx','pdf','zip','rar','7z','mp4','avi','mov','wmv','mkv','flv']"
+            :file-size="100"
             :drag="false"
           />
         </el-form-item>
-        <el-form-item label="PDF文件">
+        <el-form-item label="资料文件2">
           <FileUpload
             v-model="materialForm.pdfPath"
             :limit="1"
-            :file-type="['pdf']"
-            :file-size="20"
+            :file-type="['ppt','pptx','doc','docx','xls','xlsx','pdf','zip','rar','7z','mp4','avi','mov','wmv','mkv','flv']"
+            :file-size="100"
             :drag="false"
           />
         </el-form-item>
@@ -558,7 +558,7 @@
 
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { listStudentCompetitions, registerCompetition, submitMaterials, getCompetitionTeams, getCompetitionStatus, getUploadedMaterials, getRecentRegistrations, applyJoinTeam, inviteTeamMember, removeTeamMember } from '@/api/competition'
@@ -566,6 +566,7 @@ import FileUpload from '@/components/FileUpload'
 
 const userStore = useUserStore()
 const route = useRoute()
+const router = useRouter()
 
 // 搜索与筛选
 const searchKeyword = ref('')
@@ -994,7 +995,9 @@ function openFromQuery() {
 // 从详情页跳转到报名
 function goToRegister() {
   detailDialogVisible.value = false
-  openRegisterDialog(currentCompetition.value)
+  if (currentCompetition.value) {
+    router.push({ path: `/competition/register/${currentCompetition.value.competitionId}`, query: { name: currentCompetition.value.competitionName, desc: currentCompetition.value.description || '', type: currentCompetition.value.competitionType || '', start: currentCompetition.value.registerStartTime || '', end: currentCompetition.value.registerEndTime || '' } })
+  }
 }
 
 // 加载可用队伍列表

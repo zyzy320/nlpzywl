@@ -78,4 +78,11 @@ public interface IAdminUserService
      * @return 结果
      */
     int resetStudentPassword(Long userId, String newPassword);
+
+    /**
+     * 批量获取学生头像
+     * @param studentNos 学号集合
+     * @return 学号->头像地址 映射
+     */
+    Map<String, String> getStudentAvatars(List<String> studentNos);
 }

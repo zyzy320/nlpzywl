@@ -296,4 +296,27 @@ public class AdminUserServiceImpl implements IAdminUserService
         user.setPassword(SecurityUtils.encryptPassword(newPassword));
         return userMapper.updateUser(user);
     }
+
+    @Override
+    public Map<String, String> getStudentAvatars(List<String> studentNos)
+    {
+        Map<String, String> map = new HashMap<>();
+        if (studentNos == null || studentNos.isEmpty())
+        {
+            return map;
+        }
+        List<SysUser> users = userMapper.selectUsersByStudentNos(studentNos);
+        if (users == null)
+        {
+            return map;
+        }
+        for (SysUser u : users)
+        {
+            if (u != null && StringUtils.isNotEmpty(u.getStudentNo()))
+            {
+                map.put(u.getStudentNo(), StringUtils.nvl(u.getAvatar(), ""));
+            }
+        }
+        return map;
+    }
 }

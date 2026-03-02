@@ -97,6 +97,12 @@ export const constantRoutes = [
     meta: { roles: ['student']}
   },
   {
+    path:'/competition/register/:id',
+    component: () => import('@/views/student/competition-register.vue'),
+    hidden: true,
+    meta: { roles: ['student'] }
+  },
+  {
     path: '/student-center/profile',
     component: () => import('@/views/student/profile/index.vue'),
     hidden: true,

@@ -141,6 +141,15 @@
 		where u.student_no = #{studentNo} and u.del_flag = '0'
 	</select>
 
+	<select id="selectUsersByStudentNos" resultMap="SysUserResult">
+		<include refid="selectUserVo"/>
+		where u.del_flag = '0'
+		and u.student_no in
+		<foreach collection="studentNos" item="no" open="(" separator="," close=")">
+			#{no}
+		</foreach>
+	</select>
+
 	<select id="checkUserNameUnique" parameterType="String" resultMap="SysUserResult">
 		select user_id, user_name from sys_user where user_name = #{userName} and del_flag = '0' limit 1
 	</select>

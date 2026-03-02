@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.BoundSetOperations;
 import org.springframework.data.redis.core.HashOperations;
@@ -22,8 +23,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class RedisCache
 {
-    @Autowired
+    @Autowired(required = false)
     public RedisTemplate redisTemplate;
+    private final ConcurrentHashMap<String, Object> memory = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Long> memoryExpire = new ConcurrentHashMap<>();
+    private boolean isExpired(String key) {
+        Long t = memoryExpire.get(key);
+        return t != null && System.currentTimeMillis() > t;
+    }
 
     /**
      * 缓存基本的对象，Integer、String、实体类等
@@ -33,7 +40,12 @@ public class RedisCache
      */
     public <T> void setCacheObject(final String key, final T value)
     {
-        redisTemplate.opsForValue().set(key, value);
+        if (redisTemplate != null) {
+            redisTemplate.opsForValue().set(key, value);
+        } else {
+            memory.put(key, value);
+            memoryExpire.remove(key);
+        }
     }
 
     /**
@@ -46,7 +58,13 @@ public class RedisCache
      */
     public <T> void setCacheObject(final String key, final T value, final Integer timeout, final TimeUnit timeUnit)
     {
-        redisTemplate.opsForValue().set(key, value, timeout, timeUnit);
+        if (redisTemplate != null) {
+            redisTemplate.opsForValue().set(key, value, timeout, timeUnit);
+        } else {
+            memory.put(key, value);
+            long t = System.currentTimeMillis() + timeUnit.toMillis(timeout);
+            memoryExpire.put(key, t);
+        }
     }
 
     /**
@@ -71,7 +89,16 @@ public class RedisCache
      */
     public boolean expire(final String key, final long timeout, final TimeUnit unit)
     {
-        return redisTemplate.expire(key, timeout, unit);
+        if (redisTemplate != null) {
+            return redisTemplate.expire(key, timeout, unit);
+        } else {
+            if (!memory.containsKey(key)) {
+                return false;
+            }
+            long t = System.currentTimeMillis() + unit.toMillis(timeout);
+            memoryExpire.put(key, t);
+            return true;
+        }
     }
 
     /**
@@ -82,7 +109,21 @@ public class RedisCache
      */
     public long getExpire(final String key)
     {
-        return redisTemplate.getExpire(key);
+        if (redisTemplate != null) {
+            return redisTemplate.getExpire(key);
+        } else {
+            Long t = memoryExpire.get(key);
+            if (t == null) {
+                return 0L;
+            }
+            long left = t - System.currentTimeMillis();
+            if (left <= 0) {
+                memory.remove(key);
+                memoryExpire.remove(key);
+                return 0L;
+            }
+            return TimeUnit.MILLISECONDS.toSeconds(left);
+        }
     }
 
     /**
@@ -93,7 +134,19 @@ public class RedisCache
      */
     public Boolean hasKey(String key)
     {
-        return redisTemplate.hasKey(key);
+        if (redisTemplate != null) {
+            return redisTemplate.hasKey(key);
+        } else {
+            if (!memory.containsKey(key)) {
+                return false;
+            }
+            if (isExpired(key)) {
+                memory.remove(key);
+                memoryExpire.remove(key);
+                return false;
+            }
+            return true;
+        }
     }
 
     /**
@@ -104,8 +157,22 @@ public class RedisCache
      */
     public <T> T getCacheObject(final String key)
     {
-        ValueOperations<String, T> operation = redisTemplate.opsForValue();
-        return operation.get(key);
+        if (redisTemplate != null) {
+            ValueOperations<String, T> operation = redisTemplate.opsForValue();
+            return operation.get(key);
+        } else {
+            if (isExpired(key)) {
+                memory.remove(key);
+                memoryExpire.remove(key);
+                return null;
+            }
+            Object v = memory.get(key);
+            try {
+                return (T) v;
+            } catch (ClassCastException e) {
+                return null;
+            }
+        }
     }
 
     /**
@@ -115,7 +182,13 @@ public class RedisCache
      */
     public boolean deleteObject(final String key)
     {
-        return redisTemplate.delete(key);
+        if (redisTemplate != null) {
+            return redisTemplate.delete(key);
+        } else {
+            boolean existed = memory.remove(key) != null;
+            memoryExpire.remove(key);
+            return existed;
+        }
     }
 
     /**
@@ -126,7 +199,17 @@ public class RedisCache
      */
     public boolean deleteObject(final Collection collection)
     {
-        return redisTemplate.delete(collection) > 0;
+        if (redisTemplate != null) {
+            return redisTemplate.delete(collection) > 0;
+        } else {
+            boolean any = false;
+            for (Object o : collection) {
+                if (o == null) continue;
+                String k = String.valueOf(o);
+                any = deleteObject(k) || any;
+            }
+            return any;
+        }
     }
 
     /**
@@ -150,7 +233,19 @@ public class RedisCache
      */
     public <T> List<T> getCacheList(final String key)
     {
-        return redisTemplate.opsForList().range(key, 0, -1);
+        if (redisTemplate != null) {
+            return redisTemplate.opsForList().range(key, 0, -1);
+        } else {
+            Object v = getCacheObject(key);
+            if (v instanceof List) {
+                try {
+                    return (List<T>) v;
+                } catch (ClassCastException e) {
+                    return java.util.Collections.emptyList();
+                }
+            }
+            return java.util.Collections.emptyList();
+        }
     }
 
     /**
@@ -162,6 +257,9 @@ public class RedisCache
      */
     public <T> BoundSetOperations<String, T> setCacheSet(final String key, final Set<T> dataSet)
     {
+        if (redisTemplate == null) {
+            return null;
+        }
         BoundSetOperations<String, T> setOperation = redisTemplate.boundSetOps(key);
         Iterator<T> it = dataSet.iterator();
         while (it.hasNext())
@@ -179,7 +277,19 @@ public class RedisCache
      */
     public <T> Set<T> getCacheSet(final String key)
     {
-        return redisTemplate.opsForSet().members(key);
+        if (redisTemplate != null) {
+            return redisTemplate.opsForSet().members(key);
+        } else {
+            Object v = getCacheObject(key);
+            if (v instanceof Set) {
+                try {
+                    return (Set<T>) v;
+                } catch (ClassCastException e) {
+                    return java.util.Collections.emptySet();
+                }
+            }
+            return java.util.Collections.emptySet();
+        }
     }
 
     /**
@@ -190,7 +300,7 @@ public class RedisCache
      */
     public <T> void setCacheMap(final String key, final Map<String, T> dataMap)
     {
-        if (dataMap != null) {
+        if (redisTemplate != null && dataMap != null) {
             redisTemplate.opsForHash().putAll(key, dataMap);
         }
     }
@@ -203,7 +313,19 @@ public class RedisCache
      */
     public <T> Map<String, T> getCacheMap(final String key)
     {
-        return redisTemplate.opsForHash().entries(key);
+        if (redisTemplate != null) {
+            return redisTemplate.opsForHash().entries(key);
+        } else {
+            Object v = getCacheObject(key);
+            if (v instanceof Map) {
+                try {
+                    return (Map<String, T>) v;
+                } catch (ClassCastException e) {
+                    return java.util.Collections.emptyMap();
+                }
+            }
+            return java.util.Collections.emptyMap();
+        }
     }
 
     /**
@@ -215,6 +337,9 @@ public class RedisCache
      */
     public <T> void setCacheMapValue(final String key, final String hKey, final T value)
     {
+        if (redisTemplate == null) {
+            return;
+        }
         redisTemplate.opsForHash().put(key, hKey, value);
     }
 
@@ -227,6 +352,9 @@ public class RedisCache
      */
     public <T> T getCacheMapValue(final String key, final String hKey)
     {
+        if (redisTemplate == null) {
+            return null;
+        }
         HashOperations<String, String, T> opsForHash = redisTemplate.opsForHash();
         return opsForHash.get(key, hKey);
     }
@@ -240,7 +368,23 @@ public class RedisCache
      */
     public <T> List<T> getMultiCacheMapValue(final String key, final Collection<Object> hKeys)
     {
-        return redisTemplate.opsForHash().multiGet(key, hKeys);
+        if (redisTemplate != null) {
+            return redisTemplate.opsForHash().multiGet(key, hKeys);
+        } else {
+            Map<String, T> m = getCacheMap(key);
+            if (m.isEmpty()) {
+                return java.util.Collections.emptyList();
+            }
+            List<T> list = new java.util.ArrayList<>();
+            for (Object hk : hKeys) {
+                if (hk == null) {
+                    list.add(null);
+                } else {
+                    list.add(m.get(String.valueOf(hk)));
+                }
+            }
+            return list;
+        }
     }
 
     /**
@@ -252,7 +396,17 @@ public class RedisCache
      */
     public boolean deleteCacheMapValue(final String key, final String hKey)
     {
-        return redisTemplate.opsForHash().delete(key, hKey) > 0;
+        if (redisTemplate != null) {
+            return redisTemplate.opsForHash().delete(key, hKey) > 0;
+        } else {
+            Map<String, Object> m = getCacheMap(key);
+            if (m.isEmpty()) {
+                return false;
+            }
+            boolean existed = m.remove(hKey) != null;
+            setCacheObject(key, m);
+            return existed;
+        }
     }
 
     /**
@@ -263,6 +417,27 @@ public class RedisCache
      */
     public Collection<String> keys(final String pattern)
     {
-        return redisTemplate.keys(pattern);
+        if (redisTemplate != null) {
+            return redisTemplate.keys(pattern);
+        } else {
+            if (pattern == null || pattern.equals("*")) {
+                return new java.util.ArrayList<>(memory.keySet());
+            }
+            if (pattern.endsWith("*")) {
+                String prefix = pattern.substring(0, pattern.length() - 1);
+                java.util.List<String> list = new java.util.ArrayList<>();
+                for (String k : memory.keySet()) {
+                    if (k.startsWith(prefix)) {
+                        list.add(k);
+                    }
+                }
+                return list;
+            } else {
+                if (memory.containsKey(pattern)) {
+                    return java.util.Collections.singletonList(pattern);
+                }
+                return java.util.Collections.emptyList();
+            }
+        }
     }
 }

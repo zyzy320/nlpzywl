@@ -96,3 +96,11 @@ export function resetStudentPassword(userId, newPassword) {
     data: { newPassword }
   })
 }
+
+export function getStudentAvatars(studentNos) {
+  return request({
+    url: '/admin/user/students/avatars',
+    method: 'post',
+    data: { studentNos }
+  })
+}

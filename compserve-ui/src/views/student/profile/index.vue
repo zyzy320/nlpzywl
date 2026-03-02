@@ -486,7 +486,9 @@ function loadRegistered() {
   })
 }
 function gotoCompetition(item) {
-  router.push({ path: '/competition', query: { gotoName: item.name, level: item.levelCode } })
+  const id = item.id || item.competitionId
+  const name = item.name
+  router.push({ path: `/competition/register/${id}`, query: { name } })
 }
 async function onCancel(item) {
   if (!item.registerId) return
