@@ -314,18 +314,20 @@ function handleLogin() {
         // 获取用户信息以决定跳转
         userStore.getInfo().then((res) => {
           const roles = res.roles || []
+          console.log('[Login] User roles:', roles)
           let path = "/"
           
           if (roles.includes("student")) {
             path = "/student"
           } else if (roles.includes("teacher")) {
             path = "/teacher"
-          } else if (roles.includes("sys_admin") || roles.includes("sys admin")) {
+          } else if (roles.includes("sys_admin")|| roles.includes("comp_admin")) {
              path = "/sys-admin"
           } else {
              // admin 或其他角色，默认去 redirect 或 /
              path = (redirect.value && redirect.value !== '/') ? redirect.value : "/"
           }
+          console.log('[Login] Calculated redirect path:', path)
           
           const query = route.query
           const otherQueryParams = Object.keys(query).reduce((acc, cur) => {

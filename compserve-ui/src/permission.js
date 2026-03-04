@@ -19,6 +19,7 @@ const isWhiteList = (path) => {
 
 router.beforeEach((to, from, next) => {
   NProgress.start()
+  console.log('[Permission] To:', to.path, 'From:', from.path)
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title)
     /* has token*/
@@ -26,10 +27,12 @@ router.beforeEach((to, from, next) => {
       const userStore = useUserStore()
       if (userStore.roles.length === 0) {
         userStore.getInfo().then(() => {
+           // 已登录状态下访问 login/register，根据角色跳转
            redirectBasedOnRole(userStore.roles, next)
            NProgress.done()
         })
       } else {
+         // 已登录状态下访问 login/register，根据角色跳转
          redirectBasedOnRole(userStore.roles, next)
          NProgress.done()
       }
@@ -91,9 +94,10 @@ router.beforeEach((to, from, next) => {
 
 // 辅助函数：基于角色重定向
 function redirectBasedOnRole(roles, next) {
+  console.log('[Permission] Redirecting based on roles:', roles)
   if (roles.includes('student')) next('/student')
   else if (roles.includes('teacher')) next('/teacher')
-  else if (roles.includes('sys_admin') || roles.includes('sys admin')) next('/sys-admin')
+  else if (roles.includes('sys_admin') || roles.includes('admin') || roles.includes('comp_admin')) next('/sys-admin')
   else next('/index')
 }
 

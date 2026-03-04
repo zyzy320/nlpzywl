@@ -61,6 +61,7 @@ export const constantRoutes = [
     path: '',
     component: Layout,
     redirect: '/index',
+    hidden: true,
     children: [
       {
         path: '/index',
@@ -116,9 +117,42 @@ export const constantRoutes = [
   },
     {
     path: '/sys-admin',
-    component: () => import('@/views/sys-admin/index'),
+    component: () => import('@/views/sys-admin/layout'),
     hidden: true,
-    meta: { roles: ['sys_admin', 'sys admin'] }
+    meta: { roles: ['sys_admin', 'admin', 'comp_admin'] },
+    redirect: '/sys-admin/dashboard',
+    children: [
+      {
+        path: 'dashboard',
+        component: () => import('@/views/sys-admin/dashboard'),
+        name: 'SysAdminDashboard',
+        meta: { title: '仪表盘', roles: ['sys_admin', 'admin', 'comp_admin'] }
+      },
+      {
+        path: 'competition-list',
+        component: () => import('@/views/sys-admin/competition-list'),
+        name: 'SysAdminCompetitionList',
+        meta: { title: '赛事总览', roles: ['sys_admin', 'admin', 'comp_admin'] }
+      },
+      {
+        path: 'user-management',
+        component: () => import('@/views/sys-admin/user-management'),
+        name: 'SysAdminUserManagement',
+        meta: { title: '用户管理', roles: ['sys_admin', 'admin', 'comp_admin'] }
+      },
+      {
+        path: 'competition-screening',
+        component: () => import('@/views/sys-admin/competition-screening'),
+        name: 'SysAdminCompetitionScreening',
+        meta: { title: '队伍筛选', roles: ['sys_admin', 'admin', 'comp_admin'] }
+      },
+      {
+        path: 'index',
+        component: () => import('@/views/sys-admin/index'),
+        name: 'SysAdminIndex',
+        meta: { title: '首页', roles: ['sys_admin', 'admin', 'comp_admin'] }
+      }
+    ]
   }
 ]
 
