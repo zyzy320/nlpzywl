@@ -9,6 +9,9 @@
         <result property="competitionName"  column="competition_name"/>
         <result property="description"      column="description"/>
         <result property="competitionType"  column="competition_type"/>
+        <result property="competitionLink"  column="competition_link"/>
+        <result property="bannerImage"      column="banner_image"/>
+        <result property="announcement"     column="announcement"/>
         <result property="registerStartTime" column="register_start_time"/>
         <result property="registerEndTime"  column="register_end_time"/>
         <result property="createTime"       column="create_time"/>
@@ -20,6 +23,9 @@
                competition_name,
                description,
                competition_type,
+               competition_link,
+               banner_image,
+               announcement,
                register_start_time,
                register_end_time,
                create_time,
@@ -33,6 +39,9 @@
                competition_name,
                description,
                competition_type,
+               competition_link,
+               banner_image,
+               announcement,
                register_start_time,
                register_end_time,
                create_time,
@@ -47,6 +56,9 @@
                competition_name,
                description,
                competition_type,
+               competition_link,
+               banner_image,
+               announcement,
                register_start_time,
                register_end_time,
                create_time,
@@ -91,6 +103,9 @@
                competition_name,
                description,
                competition_type,
+               competition_link,
+               banner_image,
+               announcement,
                register_start_time,
                register_end_time,
                create_time,
@@ -104,6 +119,9 @@
                competition_name,
                description,
                competition_type,
+               competition_link,
+               banner_image,
+               announcement,
                register_start_time,
                register_end_time,
                create_time,
@@ -133,12 +151,18 @@
             competition_name,
             description,
             competition_type,
+            competition_link,
+            banner_image,
+            announcement,
             register_start_time,
             register_end_time
         ) values (
             #{competitionName},
             #{description},
             #{competitionType},
+            #{competitionLink},
+            #{bannerImage},
+            #{announcement},
             #{registerStartTime},
             #{registerEndTime}
         )
@@ -150,6 +174,9 @@
             <if test="competitionName != null and competitionName != ''">competition_name = #{competitionName},</if>
             <if test="description != null">description = #{description},</if>
             <if test="competitionType != null">competition_type = #{competitionType},</if>
+            <if test="competitionLink != null">competition_link = #{competitionLink},</if>
+            <if test="bannerImage != null">banner_image = #{bannerImage},</if>
+            <if test="announcement != null">announcement = #{announcement},</if>
             <if test="registerStartTime != null">register_start_time = #{registerStartTime},</if>
             <if test="registerEndTime != null">register_end_time = #{registerEndTime},</if>
         </set>

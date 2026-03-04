@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.RequestBody;
+//import org.springframework.web.bind.annotation.RequestBody;
 
 /**
  * 学生端竞赛相关接口
@@ -72,6 +72,9 @@ public class CompetitionStudentController extends BaseController
             m.put("competitionName", c.getCompetitionName());
             m.put("description", c.getDescription());
             m.put("competitionType", c.getCompetitionType());
+            m.put("competitionLink", c.getCompetitionLink());
+            m.put("bannerImage", c.getBannerImage());
+            m.put("announcement", c.getAnnouncement());
             m.put("registerStartTime", c.getRegisterStartTime());
             m.put("registerEndTime", c.getRegisterEndTime());
             boolean inPeriod = c.getRegisterStartTime() != null 
@@ -100,6 +103,35 @@ public class CompetitionStudentController extends BaseController
     {
         List<Map<String, Object>> teams = competitionStudentService.getCompetitionTeams(competitionId);
         return success(teams);
+    }
+
+    /**
+     * 获取竞赛详情
+     */
+    @GetMapping("/{competitionId}")
+    public AjaxResult getCompetitionDetail(@PathVariable Long competitionId)
+    {
+        Competition competition = competitionStudentService.getCompetitionById(competitionId);
+        if (competition == null) {
+            return error("竞赛不存在");
+        }
+        Date now = new Date();
+        Map<String, Object> result = new HashMap<>();
+        result.put("competitionId", competition.getCompetitionId());
+        result.put("competitionName", competition.getCompetitionName());
+        result.put("description", competition.getDescription());
+        result.put("competitionType", competition.getCompetitionType());
+        result.put("competitionLink", competition.getCompetitionLink());
+        result.put("bannerImage", competition.getBannerImage());
+        result.put("announcement", competition.getAnnouncement());
+        result.put("registerStartTime", competition.getRegisterStartTime());
+        result.put("registerEndTime", competition.getRegisterEndTime());
+        boolean inPeriod = competition.getRegisterStartTime() != null
+                && competition.getRegisterEndTime() != null
+                && competition.getRegisterStartTime().compareTo(now) <= 0
+                && competition.getRegisterEndTime().compareTo(now) >= 0;
+        result.put("inRegisterPeriod", inPeriod);
+        return success(result);
     }
 
     /**

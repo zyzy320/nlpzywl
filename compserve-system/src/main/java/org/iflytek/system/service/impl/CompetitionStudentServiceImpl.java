@@ -74,6 +74,12 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         return teamMapper.selectTeamsByCompetitionId(competitionId);
     }
 
+    @Override
+    public Competition getCompetitionById(Long competitionId)
+    {
+        return competitionMapper.selectCompetitionById(competitionId);
+    }
+
     /**
      * 报名逻辑：
      * 1. 校验竞赛报名时间

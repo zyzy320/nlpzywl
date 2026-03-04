@@ -22,6 +22,15 @@ public class Competition
     /** 竞赛类型 */
     private String competitionType;
 
+    /** 竞赛链接 */
+    private String competitionLink;
+
+    /** 宣传图片路径 */
+    private String bannerImage;
+
+    /** 通知公告 */
+    private String announcement;
+
     /** 报名开始时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date registerStartTime;
@@ -114,6 +123,32 @@ public class Competition
     public void setUpdateTime(Date updateTime)
     {
         this.updateTime = updateTime;
+    }
+
+    public String getCompetitionLink()
+    {
+        return competitionLink;
+    }
+
+    public void setCompetitionLink(String competitionLink)
+    {
+        this.competitionLink = competitionLink;
+    }
+
+    public String getBannerImage() {
+        return bannerImage;
+    }
+
+    public void setBannerImage(String bannerImage) {
+        this.bannerImage = bannerImage;
+    }
+
+    public String getAnnouncement() {
+        return announcement;
+    }
+
+    public void setAnnouncement(String announcement) {
+        this.announcement = announcement;
     }
 }
 
