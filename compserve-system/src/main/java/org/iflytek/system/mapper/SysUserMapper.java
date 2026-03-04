@@ -69,6 +69,22 @@ public interface SysUserMapper
     public List<SysUser> selectUsersByStudentNos(@Param("studentNos") List<String> studentNos);
 
     /**
+     * 通过用户ID集合批量查询用户
+     *
+     * @param userIds 用户ID集合
+     * @return 用户列表
+     */
+    public List<SysUser> selectUsersByIds(@Param("userIds") List<Long> userIds);
+
+    /**
+     * 通过学生姓名集合批量查询用户
+     *
+     * @param names 姓名集合
+     * @return 用户列表
+     */
+    public List<SysUser> selectUsersByStudentNames(@Param("names") List<String> names);
+
+    /**
      * 新增用户信息
      * 
      * @param user 用户信息

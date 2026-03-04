@@ -104,3 +104,19 @@ export function getStudentAvatars(studentNos) {
     data: { studentNos }
   })
 }
+
+export function getUserAvatarsByIds(userIds) {
+  return request({
+    url: '/admin/user/users/avatars',
+    method: 'post',
+    data: { userIds }
+  })
+}
+
+export function getStudentAvatarsByNames(names) {
+  return request({
+    url: '/admin/user/students/avatars-by-names',
+    method: 'post',
+    data: { names }
+  })
+}

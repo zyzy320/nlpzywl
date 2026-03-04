@@ -305,7 +305,24 @@ public class AdminUserServiceImpl implements IAdminUserService
         {
             return map;
         }
-        List<SysUser> users = userMapper.selectUsersByStudentNos(studentNos);
+        // 规范化学号，去空格、去空
+        List<String> normalized = new java.util.ArrayList<>();
+        for (String no : studentNos)
+        {
+            if (StringUtils.isNotEmpty(no))
+            {
+                String t = no.trim();
+                if (StringUtils.isNotEmpty(t) && !normalized.contains(t))
+                {
+                    normalized.add(t);
+                }
+            }
+        }
+        if (normalized.isEmpty())
+        {
+            return map;
+        }
+        List<SysUser> users = userMapper.selectUsersByStudentNos(normalized);
         if (users == null)
         {
             return map;
@@ -315,6 +332,93 @@ public class AdminUserServiceImpl implements IAdminUserService
             if (u != null && StringUtils.isNotEmpty(u.getStudentNo()))
             {
                 map.put(u.getStudentNo(), StringUtils.nvl(u.getAvatar(), ""));
+            }
+        }
+        // 对于未命中的学号，尝试用姓名兜底（常见原因：队伍里学号书写错误，但姓名正确）
+        List<String> missingNos = new java.util.ArrayList<>();
+        for (String no : normalized)
+        {
+            if (!map.containsKey(no))
+            {
+                missingNos.add(no);
+            }
+        }
+        if (!missingNos.isEmpty())
+        {
+            // 这里无法直接拿到姓名；由调用方传入 studentNames 更合适，此处保持简单：不做二次查找
+        }
+        return map;
+    }
+
+    @Override
+    public Map<Long, String> getUserAvatarsByIds(List<Long> userIds)
+    {
+        Map<Long, String> map = new HashMap<>();
+        if (userIds == null || userIds.isEmpty())
+        {
+            return map;
+        }
+        List<Long> normalized = new java.util.ArrayList<>();
+        for (Long id : userIds)
+        {
+            if (id != null && id > 0 && !normalized.contains(id))
+            {
+                normalized.add(id);
+            }
+        }
+        if (normalized.isEmpty())
+        {
+            return map;
+        }
+        List<SysUser> users = userMapper.selectUsersByIds(normalized);
+        if (users == null)
+        {
+            return map;
+        }
+        for (SysUser u : users)
+        {
+            if (u != null && u.getUserId() != null)
+            {
+                map.put(u.getUserId(), StringUtils.nvl(u.getAvatar(), ""));
+            }
+        }
+        return map;
+    }
+
+    @Override
+    public Map<String, String> getStudentAvatarsByNames(List<String> names)
+    {
+        Map<String, String> map = new HashMap<>();
+        if (names == null || names.isEmpty())
+        {
+            return map;
+        }
+        List<String> normalized = new java.util.ArrayList<>();
+        for (String n : names)
+        {
+            if (StringUtils.isNotEmpty(n))
+            {
+                String t = n.trim();
+                if (StringUtils.isNotEmpty(t) && !normalized.contains(t))
+                {
+                    normalized.add(t);
+                }
+            }
+        }
+        if (normalized.isEmpty())
+        {
+            return map;
+        }
+        List<SysUser> users = userMapper.selectUsersByStudentNames(normalized);
+        if (users == null)
+        {
+            return map;
+        }
+        for (SysUser u : users)
+        {
+            if (u != null && StringUtils.isNotEmpty(u.getStudentName()))
+            {
+                map.put(u.getStudentName().trim(), StringUtils.nvl(u.getAvatar(), ""));
             }
         }
         return map;

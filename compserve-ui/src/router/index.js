@@ -94,6 +94,7 @@ export const constantRoutes = [
   {
     path:'/competition',
     component: () => import('@/views/student/competition'),
+    name: 'StudentCompetition',
     hidden: true,
     meta: { roles: ['student']}
   },

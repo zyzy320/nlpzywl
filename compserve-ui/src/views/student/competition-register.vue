@@ -1,11 +1,13 @@
 <template>
   <div class="register-page">
     <section class="page-hero">
+      <div class="hero-decor-1"></div>
+      <div class="hero-decor-2"></div>
       <div class="hero-main">
         <div class="hero-title">
           <i class="fas fa-trophy"></i>
           <h1>{{ compName || '竞赛报名' }}</h1>
-          <el-tag v-if="statusText" size="small" type="success" effect="dark" class="hero-badge">{{ statusText }}</el-tag>
+          <el-tag v-if="statusText" size="small" type="success" effect="dark" class="hero-badge pulse-animation">{{ statusText }}</el-tag>
         </div>
         <p v-if="compDesc" class="hero-desc">{{ compDesc }}</p>
         <div class="hero-meta">
@@ -13,14 +15,35 @@
             {{ compType }}
           </el-tag>
           <el-tag effect="plain" type="info" v-if="registerRange" class="hero-chip">
-            报名时间：{{ registerRange }}
+            <i class="far fa-calendar-alt"></i> 报名时间：{{ registerRange }}
           </el-tag>
         </div>
       </div>
       <div class="hero-actions">
-        <el-button type="primary" @click="goBack">返回竞赛列表</el-button>
+        <router-link to="/competition" style="text-decoration: none;">
+          <el-button type="primary" class="back-btn-premium">
+            <i class="fas fa-chevron-left"></i> 返回竞赛列表
+          </el-button>
+        </router-link>
       </div>
     </section>
+
+    <div class="process-steps">
+      <div class="step-item" :class="{ active: !registered, completed: registered }">
+        <div class="step-num">1</div>
+        <div class="step-label">完善报名信息</div>
+      </div>
+      <div class="step-line"></div>
+      <div class="step-item" :class="{ active: registered && !hasAnyFiles, completed: hasAnyFiles }">
+        <div class="step-num">2</div>
+        <div class="step-label">上传参赛资料</div>
+      </div>
+      <div class="step-line"></div>
+      <div class="step-item" :class="{ active: hasAnyFiles }">
+        <div class="step-num">3</div>
+        <div class="step-label">报名成功</div>
+      </div>
+    </div>
 
     <section class="content">
       <div class="guidance">
@@ -46,85 +69,111 @@
               class="my-register-alert"
             >
               <template #title>
-                你已报名本竞赛，队伍：{{ userStatus.teamName || '未命名队伍' }}
-                <span v-if="advisorNames" style="margin-left:6px;">（指导老师：{{ advisorNames }}）</span>
+                <span class="alert-title">你已报名本竞赛，队伍：<span class="team-name-highlight">{{ userStatus.teamName || '未命名队伍' }}</span></span>
+                <span v-if="advisorNames" class="advisor-sub">（指导老师：{{ advisorNames }}）</span>
               </template>
             </el-alert>
+            
             <div class="info-section">
-              <div class="section-title">指导老师信息展示</div>
+              <div class="section-title-wrapper">
+                <i class="fas fa-chalkboard-teacher section-icon"></i>
+                <span class="section-title">指导老师信息</span>
+              </div>
               <div class="card-grid">
-                <div class="info-card" v-for="(t, ti) in teacherList" :key="ti">
-                  <div class="card-actions">
-                    <el-button type="primary" text size="small" @click="editTeacher(ti)">编辑</el-button>
-                    <el-button type="danger" text size="small" @click="deleteTeacher(ti)">删除</el-button>
+                <div class="info-card teacher-card-styled clickable-card" v-for="(t, ti) in teacherList" :key="ti" @click="viewTeacher(ti)">
+                  <div class="card-shine"></div>
+                  <div class="card-badge teacher-badge">指导老师</div>
+                  <div class="card-actions-overlay">
+                    <el-button type="primary" circle size="small" @click.stop="editTeacher(ti)" title="编辑详情" class="action-btn-mini"><i class="fas fa-edit"></i></el-button>
+                    <el-button type="danger" circle size="small" @click.stop="deleteTeacher(ti)" title="删除老师" class="action-btn-mini"><i class="fas fa-trash"></i></el-button>
                   </div>
                   <div class="card-body">
-                    <div class="avatar-circle">头像</div>
-                    <div class="info-lines">
-                      <div class="line"><span class="label">老师信息</span></div>
-                      <div class="line">姓名：{{ t }}</div>
-                      <div class="line">性别：{{ teacherGenderMap[t] || '未填写' }}</div>
-                      <div class="line sub">仅展示姓名和性别</div>
-                      <div class="line sub">其他信息点击编辑可查看或修改</div>
+                    <div class="avatar-container-outer">
+                      <div class="avatar-circle-modern teacher-avatar">
+                        <i class="fas fa-user-tie"></i>
+                      </div>
+                    </div>
+                    <div class="info-lines-modern">
+                      <div class="line name-line">{{ t.name }}</div>
+                      <div class="line detail-line"><i class="fas fa-venus-mars icon-accent"></i> <span class="label">性别：</span><span class="value">{{ t.gender || '未填写' }}</span></div>
+                      <div class="line detail-line"><i class="fas fa-phone-alt icon-accent"></i> <span class="label">电话：</span><span class="value">{{ t.phone || '未填写' }}</span></div>
+                      <div class="line detail-line"><i class="fas fa-envelope icon-accent"></i> <span class="label">邮箱：</span><span class="value">{{ t.email || '未填写' }}</span></div>
+                      <div class="line tip-line">点击卡片查看详情，点击右上角编辑</div>
                     </div>
                   </div>
                 </div>
-                <div class="info-card add-card" @click="openAddTeacher">
-                  <div class="add-icon">+</div>
-                  <div class="add-text">添加其他老师信息</div>
+                <div class="info-card add-card-modern" @click="openAddTeacher">
+                  <div class="card-shine"></div>
+                  <div class="add-content">
+                    <div class="plus-circle"><i class="fas fa-plus"></i></div>
+                    <div class="add-text">添加指导老师</div>
+                  </div>
                 </div>
               </div>
             </div>
+
             <div class="student-section">
-              <div class="section-title">学生信息展示</div>
-              <div class="leader-row">
-                <div class="info-card leader-card" v-if="leaderMember">
+              <div class="section-title-wrapper">
+                <i class="fas fa-user-graduate section-icon"></i>
+                <span class="section-title">学生成员信息</span>
+              </div>
+              
+              <!-- 队长区域：单独一行 -->
+              <div class="card-grid leader-grid" v-if="leaderMember" style="margin-bottom: 24px;">
+                <div class="info-card leader-card-modern">
+                  <div class="card-shine"></div>
+                  <div class="card-badge leader-badge"><i class="fas fa-crown"></i> 队长</div>
                   <div class="card-body">
-                    <div class="avatar-circle"><img :src="avatarFor(leaderMember)" class="avatar-img" /></div>
-                    <div class="info-lines">
-                      <div class="line"><span class="label">队长信息</span></div>
-                      <div class="line">姓名：{{ leaderMember.name || '未填写' }}</div>
-                      <div class="line">专业：{{ leaderMember.major || '未填写' }}</div>
-                      <div class="line">学号：{{ leaderMember.studentNo || '未填写' }}</div>
+                    <div class="avatar-container-outer">
+                      <div class="avatar-circle-modern">
+                        <img :src="avatarFor(leaderMember)" class="avatar-img-modern" />
+                      </div>
+                    </div>
+                    <div class="info-lines-modern">
+                      <div class="line name-line">{{ leaderMember.name || '未填写' }}</div>
+                      <div class="line detail-line"><i class="fas fa-book icon-accent"></i> <span class="label">专业：</span><span class="value">{{ leaderMember.major || '未填写' }}</span></div>
+                      <div class="line detail-line"><i class="fas fa-id-card icon-accent"></i> <span class="label">学号：</span><span class="value">{{ leaderMember.studentNo || '未填写' }}</span></div>
                     </div>
                   </div>
                 </div>
               </div>
-              <div class="members-row">
-                <div class="info-card member-card" v-for="(m, mi) in otherMembers" :key="mi">
-                  <div class="card-actions">
-                    <el-button v-if="userStatus.isLeader" type="danger" text size="small" @click="removeMemberFromTeam(m.studentNo)">移除</el-button>
+
+              <!-- 队员区域：另起一行 -->
+              <div class="card-grid members-grid">
+                <!-- 队员卡片 -->
+                <div class="info-card member-card-modern" v-for="(m, mi) in otherMembers" :key="mi">
+                  <div class="card-shine"></div>
+                  <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
+                  <div class="card-actions-overlay" v-if="userStatus.isLeader">
+                    <el-button type="danger" circle size="small" @click="removeMemberFromTeam(m.studentNo)" class="action-btn-mini"><i class="fas fa-user-minus"></i></el-button>
                   </div>
                   <div class="card-body">
-                    <div class="avatar-circle"><img :src="avatarFor(m)" class="avatar-img" /></div>
-                    <div class="info-lines">
-                      <div class="line"><span class="label">队员{{ mi + 1 }}信息</span></div>
-                      <div class="line">姓名：{{ m.name || '未填写' }}</div>
-                      <div class="line">专业：{{ m.major || '未填写' }}</div>
-                      <div class="line">学号：{{ m.studentNo || '未填写' }}</div>
+                    <div class="avatar-container-outer">
+                      <div class="avatar-circle-modern">
+                        <img :src="avatarFor(m)" class="avatar-img-modern" />
+                      </div>
+                    </div>
+                    <div class="info-lines-modern">
+                      <div class="line name-line">{{ m.name || '未填写' }}</div>
+                      <div class="line detail-line"><i class="fas fa-book icon-accent"></i> <span class="label">专业：</span><span class="value">{{ m.major || '未填写' }}</span></div>
+                      <div class="line detail-line"><i class="fas fa-id-card icon-accent"></i> <span class="label">学号：</span><span class="value">{{ m.studentNo || '未填写' }}</span></div>
                     </div>
                   </div>
                 </div>
-                <div class="info-card add-card" @click="openInviteDialog">
-                  <div class="add-icon">+</div>
-                  <div class="add-text">添加其他队员信息</div>
+                <!-- 添加队员卡片 -->
+                <div class="info-card add-card-modern" @click="openInviteDialog">
+                  <div class="add-content">
+                    <div class="plus-circle"><i class="fas fa-user-plus"></i></div>
+                    <div class="add-text">邀请其他队员</div>
+                  </div>
                 </div>
               </div>
             </div>
-            <div v-if="userStatus.isLeader" class="invite-section">
-              <div class="section-title">添加队员</div>
-              <div class="invite-row">
-                <el-input
-                  v-model="inviteStudentNo"
-                  size="small"
-                  placeholder="请输入学号"
-                  class="invite-input"
-                />
-                <el-button type="primary" size="small" @click="sendInvite">发送邀请</el-button>
-              </div>
-            </div>
-            <div class="actions-line">
-              <el-button type="danger" plain @click="cancelMyRegistration">取消报名</el-button>
+
+            <div class="cancel-registration-zone">
+              <el-button type="danger" link @click="cancelMyRegistration" class="cancel-btn-text">
+                <i class="fas fa-sign-out-alt"></i> 取消本次竞赛报名
+              </el-button>
             </div>
           </div>
 
@@ -199,7 +248,7 @@
         <div class="upload-form">
             <el-form label-width="90px" label-position="left" class="upload-el-form">
               <el-alert
-                v-if="lastSubmitTime || lastSubmittedUrl"
+                v-if="lastSubmitTime && (materialForm.docPath || materialForm.pptPath || materialForm.otherPath)"
                 type="success"
                 :closable="false"
                 show-icon
@@ -216,20 +265,63 @@
                   >查看文件</el-link>
                 </template>
               </el-alert>
-              <el-form-item label="报名ID">
-                <el-input v-model="materialForm.registerId" placeholder="自动填写" disabled />
-              </el-form-item>
+              <!-- 隐藏队伍ID -->
+              <!-- <el-form-item label="队伍ID">
+                <el-input :model-value="String(userStatus.teamId || '')" placeholder="自动填写" disabled />
+              </el-form-item> -->
 
-              <el-form-item label="资料文件">
-                <FileUpload 
-                  v-model="materialForm.filePath" 
-                  :fileType="['ppt','pptx','doc','docx','xls','xlsx','pdf','zip','rar','7z','mp4','avi','mov','wmv','mkv','flv']" 
-                  :fileSize="100" 
-                  :limit="1"
-                  :dragUpload="true"
-                />
-                <span class="help-text">支持多种格式，单个不超过100MB；再次提交将覆盖上次</span>
-              </el-form-item>
+              <div class="triple-upload-grid">
+                <div class="upload-item-card">
+                  <div class="upload-icon-wrapper doc-icon">
+                    <i class="fas fa-file-alt"></i>
+                  </div>
+                  <div class="upload-label">申报书资料</div>
+                  <el-form-item label-width="0">
+                    <FileUpload 
+                      v-model="materialForm.docPath" 
+                      :fileType="['doc','docx','pdf']" 
+                      :fileSize="50" 
+                      :limit="1"
+                      :dragUpload="true"
+                    />
+                    <span class="help-text">支持 doc, docx, pdf，单个不超过50MB</span>
+                  </el-form-item>
+                </div>
+
+                <div class="upload-item-card">
+                  <div class="upload-icon-wrapper ppt-icon">
+                    <i class="fas fa-file-powerpoint"></i>
+                  </div>
+                  <div class="upload-label">PPT演示资料</div>
+                  <el-form-item label-width="0">
+                    <FileUpload 
+                      v-model="materialForm.pptPath" 
+                      :fileType="['ppt','pptx','pdf']" 
+                      :fileSize="100" 
+                      :limit="1"
+                      :dragUpload="true"
+                    />
+                    <span class="help-text">支持 ppt, pptx, pdf，单个不超过100MB</span>
+                  </el-form-item>
+                </div>
+
+                <div class="upload-item-card">
+                  <div class="upload-icon-wrapper zip-icon">
+                    <i class="fas fa-file-archive"></i>
+                  </div>
+                  <div class="upload-label">其他补充资料</div>
+                  <el-form-item label-width="0">
+                    <FileUpload 
+                      v-model="materialForm.otherPath" 
+                      :fileType="['zip','rar','7z']" 
+                      :fileSize="200" 
+                      :limit="1"
+                      :dragUpload="true"
+                    />
+                    <span class="help-text">支持 zip, rar, 7z 压缩包，单个不超过200MB</span>
+                  </el-form-item>
+                </div>
+              </div>
 
               <el-form-item>
                 <el-button type="success" :disabled="!registered" :loading="materialLoading" @click="submitMaterial">{{ submitBtnText }}</el-button>
@@ -239,25 +331,84 @@
         </el-card>
       </div>
     </section>
-    <el-dialog v-model="showTeacherDialog" title="编辑指导老师" width="360px">
-      <el-input v-model="tempTeacherName" placeholder="输入老师姓名" />
-      <template #footer>
-        <el-button @click="showTeacherDialog = false">取消</el-button>
-        <el-button type="primary" @click="confirmTeacherEdit">确定</el-button>
-      </template>
-    </el-dialog>
-    <el-dialog v-model="showInvite" title="添加队员" width="360px">
-      <el-input v-model="inviteStudentNo" placeholder="请输入队员学号" />
-      <template #footer>
-        <el-button @click="showInvite = false">取消</el-button>
-        <el-button type="primary" @click="() => { showInvite = false; sendInvite(); }">发送邀请</el-button>
-      </template>
-    </el-dialog>
+<el-dialog v-model="showTeacherDialog" :title="isEditMode ? '编辑指导老师' : '查看指导老师'" width="580px" class="premium-dialog">
+  <div class="dialog-body-scroller">
+    <div class="dialog-header-accent">
+      <div class="accent-icon"><i class="fas fa-chalkboard-teacher"></i></div>
+      <div class="accent-text">
+        <h3>{{ isEditMode ? '编辑信息' : '详细资料' }}</h3>
+        <p>{{ isEditMode ? '请准确填写导师的相关信息' : '以下是该导师的完整登记资料' }}</p>
+      </div>
+    </div>
+    
+    <el-form :model="tempTeacher" label-width="90px" label-position="top" class="premium-form">
+      <div class="form-section-card">
+        <div class="form-grid-2">
+          <el-form-item label="姓名">
+            <el-input v-model="tempTeacher.name" placeholder="请输入老师姓名" :disabled="!isEditMode" class="custom-input" />
+          </el-form-item>
+          <el-form-item label="性别">
+            <el-radio-group v-model="tempTeacher.gender" :disabled="!isEditMode" class="premium-radio-group">
+              <el-radio-button label="男">男</el-radio-button>
+              <el-radio-button label="女">女</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </div>
+      </div>
+
+      <div class="form-section-card">
+        <div class="form-grid-2">
+          <el-form-item label="出生年月">
+            <el-date-picker v-model="tempTeacher.birthDate" type="month" placeholder="选择年月" style="width: 100%;" :disabled="!isEditMode" class="custom-input" />
+          </el-form-item>
+          <el-form-item label="入学年份">
+            <el-date-picker v-model="tempTeacher.enrollYear" type="year" placeholder="选择年份" style="width: 100%;" :disabled="!isEditMode" class="custom-input" />
+          </el-form-item>
+        </div>
+      </div>
+
+      <div class="form-section-card">
+        <el-form-item label="联系电话">
+          <el-input v-model="tempTeacher.phone" placeholder="请输入联系电话" :disabled="!isEditMode" class="custom-input">
+            <template #prefix><i class="fas fa-phone-alt icon-fade"></i></template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="电子邮箱">
+          <el-input v-model="tempTeacher.email" placeholder="请输入电子邮箱" :disabled="!isEditMode" class="custom-input">
+            <template #prefix><i class="fas fa-envelope icon-fade"></i></template>
+          </el-input>
+        </el-form-item>
+      </div>
+    </el-form>
+  </div>
+  <template #footer>
+    <div class="dialog-footer-premium">
+      <el-button @click="showTeacherDialog = false" class="btn-cancel">{{ isEditMode ? '取消' : '关闭' }}</el-button>
+      <el-button v-if="isEditMode" type="primary" @click="confirmTeacherEdit" class="btn-confirm">保存修改</el-button>
+    </div>
+  </template>
+</el-dialog>
+
+<el-dialog v-model="showInvite" title="邀请队员" width="400px" class="premium-dialog">
+  <div class="invite-dialog-content">
+    <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
+    <p class="invite-tip">请输入对方的学号以发送入队邀请</p>
+    <el-input v-model="inviteStudentNo" placeholder="请输入队员学号" class="invite-input">
+      <template #prefix><i class="fas fa-id-card"></i></template>
+    </el-input>
+  </div>
+  <template #footer>
+    <div class="dialog-footer-premium">
+      <el-button @click="showInvite = false" class="btn-cancel">取消</el-button>
+      <el-button type="primary" @click="() => { showInvite = false; sendInvite(); }" class="btn-confirm">发送邀请</el-button>
+    </div>
+  </template>
+</el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import FileUpload from '@/components/FileUpload'
@@ -265,7 +416,7 @@ import { getCompetitionTeams, registerCompetition, applyJoinTeam, getCompetition
 import useUserStore from '@/store/modules/user'
 import defAva from '@/assets/images/profile.jpg'
 import { getUserProfile } from '@/api/system/user'
-import { getStudentAvatars } from '@/api/admin/user'
+import { getStudentAvatars, getUserAvatarsByIds, getStudentAvatarsByNames } from '@/api/admin/user'
 
 const route = useRoute()
 const router = useRouter()
@@ -301,25 +452,34 @@ const userStatus = ref({
 const registered = ref(false)
 const materialForm = ref({
   registerId: '',
-  filePath: ''
+  docPath: '',
+  pptPath: '',
+  otherPath: ''
 })
 const materialLoading = ref(false)
 const inviteStudentNo = ref('')
-const advisorEdit = ref('')
 const lastSubmittedUrl = ref('')
 const lastSubmitTime = ref('')
 const participationStatus = ref('')
-const submitBtnText = computed(() => lastSubmittedUrl.value ? '重新提交资料' : '提交资料')
+const hasAnyFiles = computed(() => !!(materialForm.value.docPath || materialForm.value.pptPath || materialForm.value.otherPath))
+const submitBtnText = computed(() => hasAnyFiles.value ? '更新并提交资料' : '提交资料')
   const showTeacherDialog = ref(false)
+  const isEditMode = ref(false)
   const editTeacherIndex = ref(null)
-  const tempTeacherName = ref('')
+  const tempTeacher = reactive({
+    name: '',
+    gender: '',
+    birthDate: '',
+    enrollYear: '',
+    phone: '',
+    email: ''
+  })
   const showInvite = ref(false)
   const userStore = useUserStore()
   const myClass = ref('')
-
-function goBack() {
-  router.push('/competition')
-}
+  const avatarTs = ref(Date.now())
+  watch(() => userStore.avatar, () => { avatarTs.value = Date.now() })
+  const myStudentNo = ref('')
 
 function fmt(d) {
   if (!d) return ''
@@ -353,9 +513,22 @@ const statusText = computed(() => {
 
 async function ensureCompMeta() {
   if (compName.value && compDesc.value && compType.value && startRaw.value && endRaw.value) return
+  const cacheKey = `comp_meta_${competitionId}`
+  try {
+    const cached = sessionStorage.getItem(cacheKey)
+    if (cached) {
+      const m = JSON.parse(cached)
+      compName.value = compName.value || m.competitionName || ''
+      compDesc.value = compDesc.value || m.description || ''
+      compType.value = compType.value || m.competitionType || ''
+      startRaw.value = startRaw.value || m.registerStartTime || ''
+      endRaw.value = endRaw.value || m.registerEndTime || ''
+      return
+    }
+  } catch {}
   let page = 1
   const size = 100
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 3; i++) {
     const res = await listStudentCompetitions(page, size, {})
     const list = (res && res.data && res.data.list) || []
     const m = list.find(c => String(c.competitionId) === String(competitionId))
@@ -365,6 +538,7 @@ async function ensureCompMeta() {
       compType.value = compType.value || m.competitionType || ''
       startRaw.value = startRaw.value || m.registerStartTime || ''
       endRaw.value = endRaw.value || m.registerEndTime || ''
+      try { sessionStorage.setItem(cacheKey, JSON.stringify(m)) } catch {}
       break
     }
     if (!res || !res.data || !res.data.hasMore) break
@@ -373,17 +547,10 @@ async function ensureCompMeta() {
 }
 
   const advisorNames = computed(() => {
-    const members = userStatus.value.teamMembers || []
-    const names = members.map(m => (m.teacherName || '').trim()).filter(Boolean)
-    const uniq = Array.from(new Set(names))
-    return uniq.join('、')
+    return teacherList.value.map(t => t.name).join('、')
   })
-  const teacherList = computed(() => {
-    const s = (advisorEdit.value || advisorNames.value || '').trim()
-    if (!s) return []
-    return s.replace(/[,，]/g, '、').split('、').map(x => x.trim()).filter(Boolean)
-  })
-  const teacherGenderMap = reactive({})
+  const teacherList = ref([])
+
   const leaderMember = computed(() => {
     const all = userStatus.value.allMembers || []
     const found = all.find(m => String(m.role || '').toLowerCase() === 'leader')
@@ -396,17 +563,22 @@ async function ensureCompMeta() {
 
 function avatarFor(member) {
   try {
-    if (!member) return userStore.avatar || defAva
-    // 自己的头像用个人中心
-    if (String(member.userId || '') !== '' && String(member.userId) === String(userStore.id || '')) {
-      return userStore.avatar || defAva
+    if (!member) return (userStore.avatar ? `${userStore.avatar}?__t=${avatarTs.value}` : defAva)
+    
+    // 1. 优先判断是否是“我本人” - 本人头像始终以 store 为准，确保实时性
+    const isMe = (String(member.userId || '') !== '' && String(member.userId) === String(userStore.id || '')) ||
+                 (!!myStudentNo.value && String(member.studentNo || '') === String(myStudentNo.value || ''))
+    
+    if (isMe) {
+      return userStore.avatar ? `${userStore.avatar}?__t=${avatarTs.value}` : defAva
     }
-    // 其他成员：优先使用成员自身头像字段
-    const av = member.avatar || member.avatarUrl
-    if (av && typeof av === 'string') {
-      return av.startsWith('http') ? av : apiBase + av
+
+    // 2. 其他成员：使用团队数据中回填的 avatarUrl
+    if (member.avatarUrl && typeof member.avatarUrl === 'string') {
+      return member.avatarUrl
     }
-    // 无头像字段则显示占位
+    
+    // 3. 兜底：占位图
     return defAva
   } catch {
     return defAva
@@ -536,13 +708,24 @@ function submitRegister() {
 }
 
 function refreshStatus() {
-  getCompetitionStatus(competitionId).then(res => {
+  getCompetitionStatus(competitionId).then(async res => {
     const data = res.data || {}
     registered.value = !!data.registered
     userStatus.value.registered = registered.value
     userStatus.value.teamName = data.teamName || ''
     userStatus.value.isLeader = !!data.isLeader
     userStatus.value.teamId = data.teamId || null
+
+    // 确保拿到本人学号，用于后续识别“我本人”
+    if (!myStudentNo.value) {
+      try {
+        const uRes = await getUserProfile()
+        const u = uRes?.data || {}
+        myStudentNo.value = u.studentNo || ''
+        myClass.value = u.className || u.clazz || ''
+      } catch {}
+    }
+
     // 解析队伍成员
     let members = []
     try {
@@ -551,39 +734,98 @@ function refreshStatus() {
     } catch (e) {
       members = []
     }
-    // 仅展示已通过成员或未标注状态成员
+    
+    userStatus.value.allMembers = members
     userStatus.value.teamMembers = members.filter(m => {
       const s = String(m.status || '').toLowerCase()
       return s === '' || s === 'approved'
     })
-    userStatus.value.allMembers = members
-    try {
-      const nos = Array.from(new Set((members || []).map(m => m.studentNo).filter(Boolean)))
-      if (nos.length) {
-        getStudentAvatars(nos).then(r => {
-          const map = r?.data || {}
-          (userStatus.value.allMembers || []).forEach(m => {
-            const v = map[m.studentNo]
-            if (v) m.avatarUrl = v
-          })
-          (userStatus.value.teamMembers || []).forEach(m => {
-            const v = map[m.studentNo]
-            if (v) m.avatarUrl = v
-          })
-        }).catch(() => {})
+
+    // 解析指导老师详情
+    // 我们约定将老师列表存在队长(Leader)的 teacherDetails 字段中，或者从每个成员的 teacherDetails 字段同步
+    const leader = members.find(m => String(m.role).toLowerCase() === 'leader') || members[0]
+    if (leader && leader.teacherDetails) {
+      try {
+        teacherList.value = typeof leader.teacherDetails === 'string' ? JSON.parse(leader.teacherDetails) : leader.teacherDetails
+      } catch {
+        teacherList.value = []
       }
-    } catch (e) {}
+    } else {
+      // 兼容老数据：从 teacherName 字符串解析
+      const names = Array.from(new Set(members.map(m => (m.teacherName || '').trim()).filter(Boolean)))
+      teacherList.value = names.map(n => ({ name: n, gender: '', phone: '', email: '', birthDate: '', enrollYear: '' }))
+    }
+
+    // 批量同步头像逻辑... (保持不变，但需要确保不覆盖老师信息)
+    try {
+      const nos = Array.from(new Set(members.map(m => m.studentNo).filter(Boolean)))
+      const ids = Array.from(new Set(members.map(m => Number(m.userId)).filter(n => !isNaN(n) && n > 0)))
+      const names = Array.from(new Set(members.map(m => (m.name || '').trim()).filter(Boolean)))
+
+      const [mapByNo, mapById, mapByName] = await Promise.all([
+        nos.length ? getStudentAvatars(nos).then(r => r.data || {}) : Promise.resolve({}),
+        ids.length ? getUserAvatarsByIds(ids).then(r => r.data || {}) : Promise.resolve({}),
+        names.length ? getStudentAvatarsByNames(names).then(r => r.data || {}) : Promise.resolve({})
+      ])
+
+      let anyChanged = false
+      const ts = Date.now()
+      members.forEach(m => {
+        let rawPath = mapByNo[m.studentNo] || mapById[m.userId] || mapByName[m.name]
+        if (!rawPath) return
+        const fullUrl = (rawPath.startsWith('http') ? rawPath : `${apiBase}${rawPath}`) + `?__t=${ts}`
+        const oldBase = (m.avatarUrl || '').split('?')[0]
+        const newBase = fullUrl.split('?')[0]
+        if (oldBase !== newBase) {
+          m.avatarUrl = fullUrl
+          anyChanged = true
+        } else {
+          m.avatarUrl = fullUrl
+        }
+      })
+
+      if (anyChanged && userStatus.value.isLeader && userStatus.value.teamId) {
+        const payload = {
+          competitionId: competitionId,
+          teamId: userStatus.value.teamId,
+          teamName: userStatus.value.teamName,
+          teamMembersJson: JSON.stringify(members)
+        }
+        registerCompetition(payload).catch(() => {})
+      }
+    } catch (err) {
+      console.error('头像同步失败:', err)
+    }
+
     materialForm.value.registerId = data.registerId || ''
     if (materialForm.value.registerId) {
       getUploadedMaterials(materialForm.value.registerId).then(mres => {
         const d = mres.data || {}
-        materialForm.value.filePath = d.pptPath || d.pdfPath || ''
-        lastSubmittedUrl.value = d.pptPath || d.pdfPath || ''
-        lastSubmitTime.value = d.submitTime || ''
-        participationStatus.value = d.participationStatus || ''
+        // 解析三段式路径
+        // 我们约定 pptPath 存 PPT，pdfPath 存 "申报书|其他"
+        materialForm.value.pptPath = d.pptPath || ''
+        const pdfVal = d.pdfPath || ''
+        if (pdfVal.includes('|')) {
+          const parts = pdfVal.split('|')
+          materialForm.value.docPath = parts[0] || ''
+          materialForm.value.otherPath = parts[1] || ''
+        } else {
+          materialForm.value.docPath = pdfVal
+          materialForm.value.otherPath = ''
+        }
+        
+        // 只有当至少有一个文件路径非空时，才显示“已提交”状态
+        if (materialForm.value.docPath || materialForm.value.pptPath || materialForm.value.otherPath) {
+          lastSubmittedUrl.value = d.pptPath || d.pdfPath || ''
+          lastSubmitTime.value = d.submitTime || ''
+          participationStatus.value = d.participationStatus || ''
+        } else {
+          lastSubmittedUrl.value = ''
+          lastSubmitTime.value = ''
+          participationStatus.value = '未提交'
+        }
       })
     }
-    advisorEdit.value = Array.from(new Set((members || []).map(m => (m.teacherName || '').trim()).filter(Boolean))).join('、')
   })
 }
 
@@ -592,22 +834,26 @@ function submitMaterial() {
     ElMessage.warning('请先完成报名')
     return
   }
+  
+  const hasFiles = materialForm.value.docPath || materialForm.value.pptPath || materialForm.value.otherPath
+  
   materialLoading.value = true
+  
+  // 将申报书和其他资料合并存入 pdfPath，PPT 存入 pptPath
+  const combinedPdfPath = `${materialForm.value.docPath || ''}|${materialForm.value.otherPath || ''}`
+  
   submitMaterials({
     registerId: materialForm.value.registerId,
-    pptPath: materialForm.value.filePath || '',
-    pdfPath: ''
+    pptPath: materialForm.value.pptPath || '',
+    pdfPath: combinedPdfPath
   }).then(() => {
-    ElMessage.success('提交成功')
-    // 刷新提交信息
-    if (materialForm.value.registerId) {
-      getUploadedMaterials(materialForm.value.registerId).then(mres => {
-        const d = mres.data || {}
-        lastSubmittedUrl.value = d.pptPath || d.pdfPath || materialForm.value.filePath || ''
-        lastSubmitTime.value = d.submitTime || new Date()
-        participationStatus.value = d.participationStatus || '已提交'
-      })
+    ElMessage.success(hasFiles ? '提交成功' : '已清空并保存状态')
+    if (!hasFiles) {
+      lastSubmittedUrl.value = ''
+      lastSubmitTime.value = ''
+      participationStatus.value = '未提交'
     }
+    refreshStatus()
   }).catch(() => {
     ElMessage.error('提交失败')
   }).finally(() => {
@@ -617,8 +863,11 @@ function submitMaterial() {
 
 function viewUrl(path) {
   if (!path) return '#'
-  if (path.startsWith('http://') || path.startsWith('https://')) return path
-  return apiBase + path
+  // 如果是合并路径，取第一个
+  const realPath = path.includes('|') ? path.split('|')[0] : path
+  if (!realPath) return '#'
+  if (realPath.startsWith('http://') || realPath.startsWith('https://')) return realPath
+  return apiBase + realPath
 }
 
 function sendInvite() {
@@ -672,7 +921,7 @@ function cancelMyRegistration() {
       ElMessage.success('已取消报名')
       registered.value = false
       inviteStudentNo.value = ''
-      materialForm.value = { registerId: '', pptPath: '', pdfPath: '' }
+      materialForm.value = { registerId: '', docPath: '', pptPath: '', otherPath: '' }
       refreshStatus()
     })
     .catch(() => {})
@@ -683,9 +932,16 @@ function saveAdvisor() {
     ElMessage.warning('未找到队伍信息')
     return
   }
-  const text = (advisorEdit.value || '').trim()
-  const normalized = text.replace(/[,，]/g, '、')
-  const members = (userStatus.value.allMembers || []).map(m => ({ ...m, teacherName: normalized }))
+  
+  const namesStr = teacherList.value.map(t => t.name).join('、')
+  const detailsJson = JSON.stringify(teacherList.value)
+  
+  const members = (userStatus.value.allMembers || []).map(m => ({ 
+    ...m, 
+    teacherName: namesStr,
+    teacherDetails: detailsJson
+  }))
+  
   const payload = {
     competitionId: competitionId,
     teamId: userStatus.value.teamId,
@@ -693,7 +949,7 @@ function saveAdvisor() {
     teamMembersJson: JSON.stringify(members)
   }
   registerCompetition(payload).then(() => {
-    ElMessage.success('已保存指导老师')
+    ElMessage.success('已保存指导老师信息')
     refreshStatus()
   }).catch(err => {
     ElMessage.error(err?.message || '保存失败')
@@ -701,38 +957,67 @@ function saveAdvisor() {
 }
 
 function editTeacher(i) {
-  const list = teacherList.value
-  tempTeacherName.value = list[i] || ''
+  const t = teacherList.value[i]
+  tempTeacher.name = t.name || ''
+  tempTeacher.gender = t.gender || ''
+  tempTeacher.birthDate = t.birthDate || ''
+  tempTeacher.enrollYear = t.enrollYear || ''
+  tempTeacher.phone = t.phone || ''
+  tempTeacher.email = t.email || ''
   editTeacherIndex.value = i
+  isEditMode.value = true
+  showTeacherDialog.value = true
+}
+
+function viewTeacher(i) {
+  const t = teacherList.value[i]
+  tempTeacher.name = t.name || ''
+  tempTeacher.gender = t.gender || ''
+  tempTeacher.birthDate = t.birthDate || ''
+  tempTeacher.enrollYear = t.enrollYear || ''
+  tempTeacher.phone = t.phone || ''
+  tempTeacher.email = t.email || ''
+  editTeacherIndex.value = i
+  isEditMode.value = false
   showTeacherDialog.value = true
 }
 
 function deleteTeacher(i) {
-  const list = teacherList.value.slice()
-  list.splice(i, 1)
-  advisorEdit.value = list.join('、')
-  saveAdvisor()
+  ElMessageBox.confirm('确定要删除这位指导老师吗？', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    teacherList.value.splice(i, 1)
+    saveAdvisor()
+  }).catch(() => {})
 }
 
 function openAddTeacher() {
-  tempTeacherName.value = ''
+  tempTeacher.name = ''
+  tempTeacher.gender = ''
+  tempTeacher.birthDate = ''
+  tempTeacher.enrollYear = ''
+  tempTeacher.phone = ''
+  tempTeacher.email = ''
   editTeacherIndex.value = null
+  isEditMode.value = true
   showTeacherDialog.value = true
 }
 
 function confirmTeacherEdit() {
-  const name = (tempTeacherName.value || '').trim()
-  if (!name) {
-    showTeacherDialog.value = false
+  if (!tempTeacher.name) {
+    ElMessage.warning('请输入老师姓名')
     return
   }
-  const list = teacherList.value.slice()
-  if (editTeacherIndex.value === null || editTeacherIndex.value < 0) {
-    list.push(name)
+  
+  const newTeacher = { ...tempTeacher }
+  if (editTeacherIndex.value === null) {
+    teacherList.value.push(newTeacher)
   } else {
-    list[editTeacherIndex.value] = name
+    teacherList.value[editTeacherIndex.value] = newTeacher
   }
-  advisorEdit.value = list.join('、')
+  
   showTeacherDialog.value = false
   saveAdvisor()
 }
@@ -748,6 +1033,7 @@ onMounted(async () => {
     const res = await getUserProfile()
     const u = res?.data || {}
     myClass.value = u.className || u.clazz || ''
+    myStudentNo.value = u.studentNo || ''
   } catch (e) {
     myClass.value = ''
   }
@@ -756,440 +1042,917 @@ onMounted(async () => {
 
 <style scoped>
 .register-page {
-  padding: 0 24px 24px;
-  /* 统一紫色基色（作用于本页面） */
-  --el-color-primary: #7c4dff;
-  max-width: 1400px;
+  padding: 0 24px 48px;
+  --el-color-primary: #6366f1;
+  --el-color-primary-light: #eef2ff;
+  --panel-bg: #ffffff;
+  --section-title-color: #1e293b;
+  max-width: 1440px;
   margin: 0 auto;
+  background-color: #f8fafc;
+  min-height: 100vh;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
+
+/* 顶部 Banner 极致美化 */
 .page-hero {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 18px 20px;
-  margin-bottom: 16px;
+  gap: 24px;
+  padding: 32px 60px;
+  margin-bottom: 0; /* 为步骤条留出空间 */
   color: #fff;
-  background: linear-gradient(135deg, #7c4dff 0%, #8c5bff 45%, #a784ff 100%);
-  /* 全幅铺满（超出容器） */
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  border-radius: 12px;
+  border-radius: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
   overflow: hidden;
-  box-shadow: 0 6px 18px rgba(124, 77, 255, 0.25);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
 }
-.hero-main {
-  flex: 1;
+
+.hero-decor-1, .hero-decor-2 {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0) 70%);
+  pointer-events: none;
 }
-.hero-title {
+.hero-decor-1 { width: 400px; height: 400px; top: -150px; right: -100px; }
+.hero-decor-2 { width: 300px; height: 300px; bottom: -100px; left: -50px; }
+
+.pulse-animation {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+  70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(52, 211, 153, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+/* 步骤指示器 */
+.process-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0;
+  background: #fff;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  margin-bottom: 32px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+
+.step-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+  transition: all 0.4s;
+  border: 2px solid #e2e8f0;
+}
+
+.step-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #94a3b8;
+  transition: all 0.4s;
+}
+
+.step-line {
+  width: 100px;
+  height: 2px;
+  background: #f1f5f9;
+  margin: 0 20px;
+  margin-top: -24px;
+}
+
+.step-item.active .step-num {
+  background: #4f46e5;
+  color: #fff;
+  border-color: #4f46e5;
+  box-shadow: 0 0 15px rgba(79, 70, 229, 0.4);
+  transform: scale(1.1);
+}
+
+.step-item.active .step-label {
+  color: #4f46e5;
+}
+
+.step-item.completed .step-num {
+  background: #34d399;
+  color: #fff;
+  border-color: #34d399;
+}
+
+.step-item.completed .step-label {
+  color: #059669;
+}
+
+/* 资料上传区域重塑 */
+.triple-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  margin-bottom: 24px;
+  background: #f8fafc;
+  padding: 40px 32px;
+  border-radius: 32px;
+  border: 2px dashed #e2e8f0;
+}
+
+.upload-item-card {
+  background: #fff;
+  padding: 32px 24px;
+  border-radius: 24px;
+  border: 1px solid #f1f5f9;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: all 0.3s;
+}
+
+.upload-item-card :deep(.el-form-item) {
+  margin-bottom: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.upload-item-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 30px rgba(0,0,0,0.08);
+  border-color: var(--el-color-primary-light);
+}
+
+.upload-icon-wrapper {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  margin-bottom: 16px;
+}
+
+.doc-icon { background: #eff6ff; color: #2563eb; }
+.ppt-icon { background: #fff7ed; color: #ea580c; }
+.zip-icon { background: #fdf2f8; color: #db2777; }
+
+.upload-label {
+  font-size: 16px;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 20px;
+}
+
+.upload-item-card :deep(.el-upload-dragger) {
+  width: 100%;
+  max-width: 320px; /* 限制宽度，防止过宽导致内容分散 */
+  border-radius: 16px;
+  padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.upload-item-card :deep(.el-upload) {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.upload-item-card :deep(.el-form-item__content) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-left: 0 !important; /* 强制消除可能的 label 留白 */
+}
+
+.cancel-registration-zone {
+  margin-top: 48px;
+  padding: 32px 0 0;
+  border-top: 1px dashed #e2e8f0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.cancel-btn-text {
+  font-size: 14px;
+  color: #e11d48 !important;
+  background: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  border-radius: 24px !important;
+  padding: 10px 32px !important;
+  font-weight: 800 !important;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.08);
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.hero-title h1 {
-  font-size: 24px;
-  font-weight: 700;
-  margin: 0;
-}
-.hero-title .fa-trophy {
-  font-size: 18px;
-}
-.hero-badge {
-  background-color: rgba(255, 255, 255, 0.25);
-  border: none;
-}
-.hero-desc {
-  margin: 10px 0 8px 0;
-  opacity: 0.92;
-}
-.hero-meta .el-tag {
-  border-color: rgba(255, 255, 255, 0.5);
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
-}
-.hero-chip + .hero-chip {
-  margin-left: 8px;
-}
-.hero-actions .el-button--primary {
-  background-color: rgba(255, 255, 255, 0.18);
-  border-color: transparent;
-}
-.guidance {
-  margin-bottom: 6px;
-}
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.panel {
-  width: 100%;
-}
-.card-header {
-  display: flex;
-  align-items: center;
-  color: var(--el-color-primary);
-  font-weight: 600;
-  gap: 6px;
-}
-.card-icon {
-  font-size: 14px;
-}
-.upload-el-form {
-  width: 100%;
-}
-.member-item {
-  border: none;
-  border-radius: 12px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
-  display: flex;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.my-register-alert {
-  margin-bottom: 12px;
-}
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  margin: 6px 0 8px 0;
-}
-.advisor-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.advisor-input {
-  width: 280px;
-}
-.member-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.member-chip-row {
-  display: flex;
-  align-items: stretch;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.member-chip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
-  background: #fff;
-  min-width: 240px;
-}
-.member-chip.leader {
-  min-width: 320px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-}
-.avatar-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #f0f0f0;
-  border: 1px solid #dcdcdc;
-}
-.chip-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-}
-.name-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.chip-name {
-  font-weight: 600;
-  color: #333;
-}
-.role-tag {
-  padding: 2px 6px;
-  border-radius: 12px;
-  background: #eef2ff;
-  color: #5c6ac4;
-  font-size: 12px;
-}
-.sub-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #666;
-  font-size: 12px;
-}
-.status-tag {
-  color: #f56c6c;
-}
-.chip-close {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: 16px;
-  color: #999;
-}
-.add-chip {
-  justify-content: center;
-}
-.add-plus {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #fafafa;
-  border: 1px dashed #dcdcdc;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #777;
-  font-size: 18px;
-}
-.member-links {
-  margin-top: 8px;
-}
-.member-hint {
-  margin-top: 6px;
-  color: #888;
-  font-size: 12px;
-}
-.member-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
-  background: #fafbff;
-}
-.member-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #333;
-}
-.member-text .dot {
-  width: 6px;
-  height: 6px;
-  background: var(--el-color-primary);
-  border-radius: 50%;
-  display: inline-block;
-  margin-right: 6px;
-}
-.invite-section {
-  margin-top: 12px;
-}
-.invite-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.invite-input {
-  width: 240px;
-}
-.actions-line {
-  margin-top: 10px;
-}
-.advisor-edit {
-  margin: 6px 0 10px 0;
-}
-.advisor-form .hint {
-  color: #666;
-  margin-left: 8px;
-  font-size: 12px;
-  line-height: 28px;
-}
-.help-text {
-  display: block;
-  margin-left: 0;
-  margin-top: 6px;
-  color: #888;
-  font-size: 12px;
-}
-.info-section {
-  margin-top: 16px;
-}
-.student-section {
-  margin-top: 16px;
-}
-.leader-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-.leader-card {
-  width: 420px;
-}
-.members-row {
-  display: flex;
-  align-items: stretch;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.member-card {
-  width: 420px;
-}
-.member-square {
-  position: relative;
-  width: 220px;
-  height: 120px;
-  border: 1px solid #cfcfcf;
-  border-radius: 6px;
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.member-square-text {
-  color: #555;
-}
-.member-square-remove {
-  position: absolute;
-  right: 8px;
-  top: 6px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: 16px;
-  color: #999;
-}
-.add-square {
-  flex-direction: column;
-  gap: 6px;
-}
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-.info-card {
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
-  background: #fff;
-  min-height: 140px;
-  position: relative;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.info-card .card-actions {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  gap: 8px;
-}
-.info-card .card-actions.bottom {
-  position: static;
-  align-self: flex-end;
-}
-.info-card .card-body {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.avatar-circle {
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  border: 1px solid #cfcfcf;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #999;
-  font-size: 12px;
-}
-.leader-card .avatar-circle,
-.member-card .avatar-circle {
-  width: 110px;
-  height: 110px;
-}
-.avatar-img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.name-row .name {
-  font-size: 18px;
-  font-weight: 600;
-  color: #333;
-}
-.role-lite {
-  margin-left: 8px;
-  font-size: 12px;
-  color: #999;
-}
-.major-row,
-.id-row {
-  color: #666;
-  font-size: 14px;
-}
-.class-row {
-  color: #666;
-  font-size: 14px;
-}
-.avatar-square {
-  width: 72px;
-  height: 72px;
-  border: 1px solid #cfcfcf;
-  background: #fafafa;
-}
-.info-lines .line {
-  line-height: 1.6;
-  color: #333;
-}
-.info-lines .line.sub {
-  color: #777;
-  font-size: 12px;
-}
-.info-lines .label {
-  font-weight: 600;
-}
-.member-box {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #555;
-}
-.add-card {
-  border-style: dashed;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  cursor: pointer;
-  color: #777;
-  width: 520px;
-  min-height: 180px;
-}
-.add-card .add-icon {
-  font-size: 36px;
-  font-weight: 700;
-}
-.add-card .add-text {
-  margin-top: 10px;
+
+.cancel-btn-text:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 10px 20px rgba(225, 29, 72, 0.15);
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+
+.cancel-btn-text :deep(i) {
   font-size: 16px;
 }
 
+/* 弹窗高级美化 */
+:deep(.premium-dialog) {
+  border-radius: 28px !important;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25) !important;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+
+:deep(.premium-dialog .el-dialog__header) {
+  margin: 0;
+  padding: 24px 32px;
+  background: #f8fafc;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+:deep(.premium-dialog .el-dialog__title) {
+  font-weight: 900;
+  color: #1e293b;
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+
+.dialog-body-scroller {
+  padding: 0 32px 32px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background-image: radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.03) 0px, transparent 50%),
+                    radial-gradient(at 100% 100%, rgba(124, 77, 255, 0.03) 0px, transparent 50%);
+}
+
+.dialog-header-accent {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 0;
+  margin-bottom: 12px;
+  border-bottom: 1px dashed #e2e8f0;
+}
+
+.accent-icon {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
+  color: #6366f1;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 8px 16px rgba(99, 102, 241, 0.1);
+}
+
+.accent-text h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.accent-text p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.form-section-card {
+  background: #ffffff;
+  border: 1px solid #f1f5f9;
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.custom-input :deep(.el-input__wrapper) {
+  background-color: #f8fafc !important;
+  border: 1px solid #f1f5f9 !important;
+  box-shadow: none !important;
+  border-radius: 12px !important;
+  transition: all 0.3s;
+}
+
+.custom-input :deep(.el-input__wrapper:hover) {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+
+.custom-input :deep(.el-input__wrapper.is-focus) {
+  background-color: #ffffff !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
+}
+
+.icon-fade {
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.premium-form :deep(.el-form-item__label) {
+  font-weight: 800;
+  color: #475569;
+  font-size: 13px;
+  margin-bottom: 8px;
+  padding-left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.premium-radio-group {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+}
+
+.premium-radio-group :deep(.el-radio-button__inner) {
+  flex: 1;
+  border-radius: 12px !important;
+  border: 1px solid #f1f5f9 !important;
+  background: #f8fafc !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  transition: all 0.3s;
+}
+
+.premium-radio-group :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  background: #6366f1 !important;
+  color: #ffffff !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3) !important;
+}
+
+.dialog-footer-premium {
+  padding: 12px 32px 32px;
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  background: #ffffff;
+}
+
+.btn-cancel {
+  border-radius: 14px !important;
+  padding: 10px 24px !important;
+  font-weight: 700 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+.btn-confirm {
+  border-radius: 14px !important;
+  padding: 10px 28px !important;
+  font-weight: 800 !important;
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
+  border: none !important;
+  box-shadow: 0 8px 15px rgba(99, 102, 241, 0.25);
+}
+
+/* 邀请弹窗特有 */
+.invite-dialog-content {
+  text-align: center;
+  padding: 20px 0;
+}
+
+.invite-icon {
+  width: 80px;
+  height: 80px;
+  background: #f5f7ff;
+  color: #6366f1;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  margin: 0 auto 24px;
+}
+
+.invite-tip {
+  font-size: 15px;
+  color: #64748b;
+  margin-bottom: 24px;
+  font-weight: 500;
+}
+
+.invite-input :deep(.el-input__wrapper) {
+  border-radius: 16px !important;
+  height: 48px;
+}
+
+.back-btn-premium {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #fff !important;
+  backdrop-filter: blur(8px);
+  transition: all 0.3s;
+}
+
+.back-btn-premium:hover {
+  background: rgba(255, 255, 255, 0.3) !important;
+  transform: translateX(-5px);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+  gap: 24px;
+}
+
+.info-card {
+  width: 100%;
+  max-width: 520px;
+  height: 200px;
+  background: #ffffff;
+  border-radius: 24px;
+  border: 1px solid #f1f5f9;
+  position: relative;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex;
+  overflow: hidden;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.info-card:hover {
+  transform: translateY(-8px) scale(1.01);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+}
+
+/* 按钮美化 */
+.actions-line-modern :deep(.el-button--success) {
+  padding: 12px 32px;
+  font-size: 16px;
+  font-weight: 800;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border: none;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);
+  transition: all 0.3s;
+}
+
+.actions-line-modern :deep(.el-button--success:hover) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 25px rgba(16, 185, 129, 0.4);
+}
+
+.hero-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.hero-title i {
+  font-size: 32px;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 12px;
+  border-radius: 16px;
+  backdrop-filter: blur(4px);
+}
+
+.hero-title h1 {
+  font-size: 32px;
+  font-weight: 800;
+  margin: 0;
+  letter-spacing: -0.5px;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.hero-desc {
+  margin-top: 12px;
+  font-size: 16px;
+  opacity: 0.85;
+  max-width: 700px;
+  line-height: 1.6;
+}
+
+.hero-meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.hero-chip {
+  background: rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  padding: 0 16px !important;
+  height: 32px !important;
+  line-height: 30px !important;
+}
+
+/* 提示栏美化 */
+.guidance {
+  margin-bottom: 24px;
+}
+.guidance :deep(.el-alert) {
+  border-radius: 16px;
+  padding: 14px 24px;
+  border: 1px solid #e2e8f0;
+  background-color: #fff;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+}
+
+/* 卡片容器面板 */
+.panel {
+  margin-bottom: 32px;
+}
+.panel :deep(.el-card) {
+  border-radius: 24px;
+  border: 1px solid #f1f5f9;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03) !important;
+  overflow: visible;
+}
+
+.panel :deep(.el-card__header) {
+  border-bottom: 1px solid #f8fafc;
+  padding: 24px 32px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--section-title-color);
+}
+
+.card-icon {
+  margin-right: 12px;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light);
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+/* 指导老师与学生卡片 */
+.section-title-wrapper {
+  display: flex;
+  align-items: center;
+  margin: 32px 0 20px;
+  padding-left: 8px;
+}
+
+.section-icon {
+  font-size: 20px;
+  color: var(--el-color-primary);
+  margin-right: 12px;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #334155;
+  letter-spacing: -0.3px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+  gap: 24px;
+}
+
+.info-card {
+  width: 100%;
+  max-width: 520px;
+  height: 200px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(250, 251, 255, 0.95) 100%);
+  backdrop-filter: blur(10px);
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  position: relative;
+  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  display: flex;
+  overflow: hidden;
+  box-shadow: 
+    0 4px 15px rgba(0, 0, 0, 0.03),
+    0 10px 30px rgba(99, 102, 241, 0.04);
+}
+
+.info-card:hover {
+  transform: translateY(-10px) scale(1.02);
+  border-color: rgba(99, 102, 241, 0.2);
+  box-shadow: 
+    0 20px 40px rgba(0, 0, 0, 0.06),
+    0 15px 25px rgba(99, 102, 241, 0.08);
+}
+
+/* 扫光特效 */
+.card-shine {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-25deg);
+  transition: none;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.info-card:hover .card-shine {
+  left: 150%;
+  transition: all 0.8s ease-in-out;
+}
+
+.clickable-card {
+  cursor: pointer;
+}
+
+.card-body {
+  display: flex;
+  align-items: center;
+  padding: 24px 32px;
+  width: 100%;
+  z-index: 2;
+}
+
+/* 头像设计升级 */
+.avatar-container-outer {
+  margin-right: 28px;
+}
+
+.avatar-circle-modern {
+  width: 110px;
+  height: 110px;
+  border-radius: 34px; /* 更加平滑的方圆 */
+  overflow: hidden;
+  background: #fff;
+  border: 4px solid #fff;
+  box-shadow: 
+    0 8px 20px rgba(0, 0, 0, 0.05),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.02);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+}
+
+.info-card:hover .avatar-circle-modern {
+  transform: scale(1.08) rotate(-3deg);
+  box-shadow: 
+    0 15px 30px rgba(99, 102, 241, 0.15),
+    0 0 0 4px rgba(99, 102, 241, 0.05);
+}
+
+.teacher-avatar {
+  background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
+  color: #6366f1;
+  font-size: 48px;
+}
+
+.avatar-img-modern {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 文本信息设计升级 */
+.info-lines-modern {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.name-line {
+  font-size: 26px;
+  font-weight: 900;
+  color: #1e293b;
+  margin-bottom: 8px;
+  letter-spacing: -0.8px;
+  background: linear-gradient(to right, #1e293b, #475569);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.detail-line {
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+}
+
+.detail-line .label {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.detail-line .value {
+  color: #475569;
+  font-weight: 600;
+}
+
+.icon-accent {
+  width: 22px;
+  font-size: 14px;
+  color: #6366f1;
+  opacity: 0.7;
+}
+
+.tip-line {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-top: 10px;
+  font-style: normal;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tip-line::before {
+  content: '•';
+  color: #6366f1;
+}
+
+/* 徽章设计升级 */
+.card-badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 5px 14px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  z-index: 10;
+  transition: all 0.3s;
+}
+
+.info-card:hover .card-badge {
+  transform: translateY(32px);
+  opacity: 0.7;
+}
+
+.teacher-badge { background: #eef2ff; color: #4f46e5; border: 1px solid rgba(79, 70, 229, 0.1); }
+.leader-badge { background: #fffbeb; color: #b45309; border: 1px solid rgba(245, 158, 11, 0.1); }
+.member-badge { background: #f8fafc; color: #64748b; border: 1px solid rgba(148, 163, 184, 0.1); }
+
+/* 悬浮操作按钮升级 */
+.card-actions-overlay {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 20;
+}
+
+.info-card:hover .card-actions-overlay {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.action-btn-mini {
+  width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1) !important;
+  transition: all 0.2s !important;
+}
+
+.action-btn-mini:hover {
+  transform: scale(1.15);
+}
+
+.action-btn-mini i {
+  font-size: 12px;
+}
+
+/* 队长卡片特殊侧边 */
+.leader-card-modern {
+  border-left: 6px solid #f59e0b !important;
+}
+
+/* 添加卡片极致美化升级 */
+.add-card-modern {
+  cursor: pointer;
+  border: 2px dashed #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 28px;
+  transition: all 0.4s !important;
+}
+
+.add-card-modern:hover {
+  border-color: #6366f1 !important;
+  background: #f5f7ff;
+  transform: translateY(-10px);
+}
+
+.plus-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 22px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  color: #94a3b8;
+  font-size: 24px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.add-card-modern:hover .plus-circle {
+  background: #6366f1;
+  color: #fff;
+  transform: rotate(90deg) scale(1.1);
+  box-shadow: 0 10px 25px rgba(99, 102, 241, 0.3);
+}
+
+.add-text {
+  font-weight: 800;
+  color: #64748b;
+  font-size: 16px;
+  letter-spacing: -0.2px;
+}
+
+.hero-actions :deep(.el-button) {
+  height: 44px;
+  padding: 0 24px;
+  border-radius: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* 响应式适配 */
 @media (max-width: 768px) {
-  .register-page {
-    padding: 14px;
+  .page-hero {
+    padding: 24px;
+    flex-direction: column;
+    text-align: center;
   }
-  .hero-title h1 {
-    font-size: 20px;
+  .hero-title {
+    justify-content: center;
   }
   .card-grid {
     grid-template-columns: 1fr;

@@ -840,8 +840,20 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 entry.put("studentNo", studentNo);
                 entry.put("status", "pending");
                 entry.put("type", "apply");
-                if (name != null) entry.put("name", name);
-                if (major != null) entry.put("major", major);
+                
+                String finalName = name;
+                if (finalName == null || finalName.isEmpty()) {
+                    finalName = user.getStudentName();
+                    if (finalName == null || finalName.isEmpty()) finalName = user.getNickName();
+                }
+                if (finalName != null) entry.put("name", finalName);
+                
+                String finalMajor = major;
+                if (finalMajor == null || finalMajor.isEmpty()) {
+                    finalMajor = user.getMajorName();
+                }
+                if (finalMajor != null) entry.put("major", finalMajor);
+                
                 if (teacherName != null) entry.put("teacherName", teacherName);
                 members.add(entry);
             }
@@ -1045,8 +1057,20 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                         item.put("teamName", team.getTeamName());
                         item.put("competitionId", team.getCompetitionId());
                         item.put("type", "apply");
-                        item.put("memberName", m.getOrDefault("name", ""));
-                        item.put("applicantName", m.getOrDefault("name", ""));
+                        
+                        String applicantName = m.get("name") != null ? String.valueOf(m.get("name")) : "";
+                        if (applicantName == null || applicantName.trim().isEmpty()) {
+                            SysUser appUser = sysUserMapper.selectUserByStudentNo(mNo);
+                            if (appUser == null) appUser = sysUserMapper.selectUserByUserName(mNo);
+                            if (appUser != null) {
+                                applicantName = appUser.getStudentName();
+                                if (applicantName == null || applicantName.isEmpty()) applicantName = appUser.getNickName();
+                                if (applicantName == null || applicantName.isEmpty()) applicantName = appUser.getUserName();
+                            }
+                        }
+                        
+                        item.put("memberName", applicantName != null ? applicantName : "未知成员");
+                        item.put("applicantName", applicantName != null ? applicantName : "未知成员");
                         item.put("memberStudentNo", mNo);
                         item.put("status", "pending");
                         Competition comp = competitionMapper.selectCompetitionById(team.getCompetitionId());
