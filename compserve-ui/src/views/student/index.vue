@@ -36,24 +36,19 @@
     <!-- 轮播图 -->
     <div class="slider" @mouseenter="pauseSlider" @mouseleave="resumeSlider">
       <div class="slider-track" :style="{ transform: `translateX(-${currentSlide * 100}%)` }">
-        
-        <!-- 第一张轮播图 -->
-        <div class="slide">
-          <div class="slide-content slide-1">
-            <span class="slide-badge">热门赛事</span>
-            <h1>高校程序设计训练平台</h1>
-            <p class="subtitle">暨蓝桥杯大赛备赛SaaS平台</p>
-            <p class="description">一站式竞赛学习平台，提供学·练·测·评全流程服务，助力你在编程竞赛中脱颖而出</p>
-          </div>
-        </div>
-
-        <!-- 第二张轮播图 -->
-        <div class="slide">
-          <div class="slide-content slide-2">
-            <span class="slide-badge">最新赛事</span>
-            <h1>AI创新挑战赛2025</h1>
-            <p class="subtitle">探索人工智能前沿技术</p>
-            <p class="description">与顶尖AI开发者同台竞技，赢取高额奖金和名企实习机会</p>
+        <div 
+          v-for="(competition, index) in latestCompetitions" 
+          :key="competition.id"
+          class="slide"
+          :style="{ backgroundImage: `url(${getCompetitionImage(competition)})`, backgroundSize: 'cover', backgroundPosition: 'center' }"
+        >
+          <div class="slide-content" :class="`slide-${index + 1}`" @click="goToCompetition(competition)">
+            <div class="slide-overlay">
+              <span class="slide-badge">{{ competition.type }}</span>
+              <h1>{{ competition.title }}</h1>
+              <p class="subtitle">{{ competition.subtitle }}</p>
+              <p class="description">{{ competition.description }}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -61,10 +56,10 @@
       <!-- 轮播指示器 -->
       <div class="slider-indicators">
         <button 
-          v-for="index in 2" 
-          :key="index"
-          :class="['indicator', { 'active': currentSlide === index-1 }]"
-          @click="goToSlide(index-1)"
+          v-for="(competition, index) in latestCompetitions" 
+          :key="competition.id"
+          :class="['indicator', { 'active': currentSlide === index }]"
+          @click="goToSlide(index)"
         ></button>
       </div>
 
@@ -79,82 +74,162 @@
 
     <!-- 主要内容区域 -->
     <main class="main-content">
-      <div class="content-grid">
-        <!-- 竞赛活动流程 -->
-        <div class="card competition-flow">
-          <div class="card-header">
-            <i class="fa fa-calendar-alt"></i>
-            <h2>竞赛活动流程</h2>
+      <!-- 核心功能区 -->
+      <div class="core-features">
+        <h2 class="section-title">核心功能</h2>
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-icon">
+              <i class="fa fa-file-alt"></i>
+            </div>
+            <h3>文档智能审核和美化</h3>
           </div>
-          <div class="flow-steps">
-            <div class="step">
-              <div class="step-icon">
-                <i class="fa fa-user-plus"></i>
+          <div class="feature-card">
+            <div class="feature-icon">
+              <i class="fa fa-microphone"></i>
+            </div>
+            <h3>模拟答辩</h3>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">
+              <i class="fa fa-users"></i>
+            </div>
+            <h3>智能组队</h3>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">
+              <i class="fa fa-bullhorn"></i>
+            </div>
+            <h3>智能赛事推送</h3>
+          </div>
+        </div>
+      </div>
+
+      <!-- 通知公告和近期赛事 -->
+      <div class="info-section">
+        <div class="info-grid">
+          <!-- 通知公告 -->
+          <div class="info-card">
+            <div class="info-header">
+              <h3 class="info-title">通知公告</h3>
+              <a href="#" class="more-link">更多 ></a>
+            </div>
+            <div class="notice-content">
+              <div class="notice-item">
+                <div class="notice-info">
+                  <h4 class="notice-title">2026年挑战杯报名即将结束</h4>
+                  <p class="notice-desc">挑战杯报名将于3月31日截止，请尚未报名的同学尽快完成报名</p>
+                </div>
               </div>
-              <div class="step-content">
-                <h3>报名阶段</h3>
-                <p>填写报名信息并提交相关材料，审核通过后获得参赛资格。</p>
+              <div class="notice-item">
+                <div class="notice-info">
+                  <h4 class="notice-title">2025年度竞赛证书开始发放</h4>
+                  <p class="notice-desc">2025年度各类竞赛证书已开始发放，请获奖同学前往学院办公室领取</p>
+                </div>
+              </div>
+
+              <div class="notice-item">
+                <div class="notice-info">
+                  <h4 class="notice-title">竞赛培训讲座安排</h4>
+                  <p class="notice-desc">本周六将举办竞赛培训讲座，邀请专家分享竞赛经验和技巧</p>
+                </div>
               </div>
             </div>
-            <div class="step">
-              <div class="step-icon">
-                <i class="fa fa-play"></i>
-              </div>
-              <div class="step-content">
-                <h3>竞赛开始</h3>
-                <p>线上竞赛平台开放，参赛者可登录系统开始答题或提交相关资料。</p>
-              </div>
+          </div>
+
+          <!-- 近期赛事 -->
+          <div class="info-card">
+            <div class="info-header">
+              <h3 class="info-title">近期赛事</h3>
+              <a href="/competition" class="more-link">更多 ></a>
             </div>
-            <div class="step">
-              <div class="step-icon">
-                <i class="fa fa-flag-checkered"></i>
+            <div class="competition-content">
+              <div class="competition-list">
+                <div class="competition-item" @click="goToCompetitionDetail(53)">
+                  <div class="competition-info">
+                    <h4 class="competition-title">2026年挑战杯</h4>
+                    <p class="competition-desc">全国大学生课外学术科技作品竞赛</p>
+                    <div class="competition-meta">
+                      <span class="competition-date">2026-10-31截止</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="competition-item" @click="goToCompetitionDetail(60)">
+                  <div class="competition-info">
+                    <h4 class="competition-title">中国国际大学生创新竞赛</h4>
+                    <p class="competition-desc">激发创新潜能，培养创业精神</p>
+                    <div class="competition-meta">
+                      <span class="competition-date">2026-04-10截止</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="competition-item" @click="goToCompetitionDetail(15)">
+                  <div class="competition-info">
+                    <h4 class="competition-title">“西门子杯”中国智能制造挑战杯</h4>
+                    <p class="competition-desc">培养学生工程应用与创新研发能力</p>
+                    <div class="competition-meta">
+                      <span class="competition-date">2026-05-31截止</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div class="step-content">
-                <h3>竞赛结束</h3>
-                <p>系统自动提交所有答案，停止答题功能或停止提交相关资料。</p>
-              </div>
-            </div>
-            <div class="step">
-              <div class="step-icon">
-                <i class="fa fa-trophy"></i>
-              </div>
-              <div class="step-content">
-                <h3>结果公布</h3>
-                <p>官网公布获奖名单，并发送获奖通知至注册邮箱。</p>
-              </div>
+
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- 近期报名 -->
-        <div class="card recent-registrations">
-          <div class="card-header">
-            <i class="fa fa-clipboard"></i>
-            <h2>近期报名</h2>
-          </div>
-          <div class="registration-list">
-            <div 
-              v-for="item in registrationItems" 
-              :key="item.id"
-              class="registration-item"
-              :class="`type-${item.type}`"
-              @click="showRegistrationDetails(item.id)"
-            >
-              <div class="item-icon" :class="item.color">
-                <i :class="item.icon"></i>
+      <!-- 猜你感兴趣的赛事 -->
+      <div class="interest-section">
+        <h3 class="section-title">猜你感兴趣的赛事</h3>
+        <div class="interest-grid">
+          <div class="interest-card">
+            <div class="interest-card-content">
+              <div class="interest-icon">
+                <i class="fa fa-microchip"></i>
               </div>
-              <div class="item-content">
-                <h3>{{ item.title }}</h3>
-                <div class="item-meta">
-                  <span><i class="fa fa-calendar-alt"></i> {{ item.date }}</span>
-                  <span><i :class="item.teamIcon"></i> {{ item.teamType }}</span>
-                </div>
+              <h4 class="interest-title">2026年全国大学生电子设计竞赛</h4>
+              <p class="interest-desc">培养学生的创新能力和实践能力</p>
+              <div class="interest-meta">
+                <span class="interest-date">2026-05-31截止</span>
               </div>
-              <div class="item-arrow">
-                <i class="fa fa-chevron-right" :class="item.arrowColor"></i>
-              </div>
+              <a href="/competition/detail/11" class="interest-link">查看详情</a>
             </div>
           </div>
+          <div class="interest-card">
+            <div class="interest-card-content">
+              <div class="interest-icon">
+                <i class="fa fa-line-chart"></i>
+              </div>
+              <h4 class="interest-title">2026年中国机器人及人工智能大赛</h4>
+              <p class="interest-desc">培养学生的机器人设计和人工智能应用能力</p>
+              <div class="interest-meta">
+                <span class="interest-date">2026-06-30截止</span>
+              </div>
+              <a href="/competition/detail/13" class="interest-link">查看详情</a>
+            </div>
+          </div>
+          <div class="interest-card">
+            <div class="interest-card-content">
+              <div class="interest-icon">
+                <i class="fa fa-rocket"></i>
+              </div>
+              <h4 class="interest-title">全国大学生统计建模大赛</h4>
+              <p class="interest-desc">培养学生的统计分析和数据挖掘能力</p>
+              <div class="interest-meta">
+                <span class="interest-date">2026-04-30截止</span>
+              </div>
+              <a href="/competition/detail/17" class="interest-link">查看详情</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 智能客服 -->
+      <div class="service-section">
+        <div class="service-btn" @click="openFastGPT">
+          <i class="fa fa-comments"></i>
+          <span>智能客服</span>
         </div>
       </div>
     </main>
@@ -200,38 +275,6 @@
         </div>
       </div>
     </footer>
-
-    <!-- 近期报名详情弹窗 -->
-    <div class="modal-overlay" :class="{ 'active': showRegistrationModal }" @click="closeModal">
-      <div class="modal" @click.stop>
-        <div class="modal-header">
-          <h3>{{ modalTitle }}</h3>
-          <button class="close-btn" @click="closeModal">
-            <i class="fa fa-times"></i>
-          </button>
-        </div>
-        <div class="modal-body">
-          <div class="team-list">
-            <div v-for="team in selectedTeams" :key="team.name" class="team-item">
-              <div class="team-header">
-                <span class="team-name">{{ team.name }}</span>
-                <span class="team-competition">{{ team.competition }}</span>
-                <span class="team-date">{{ team.date }}</span>
-                <span class="team-status" :class="team.status === '已报名' ? 'approved' : 'pending'">
-                  {{ team.status }}
-                </span>
-              </div>
-              <div class="team-members">
-                <span>队员：</span>
-                <span v-for="member in team.members" :key="member" class="member-tag">
-                  {{ member }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -249,89 +292,39 @@ export default {
       showRegistrationModal: false,
       modalTitle: '',
       selectedTeams: [],
-      registrationItems: [
+      latestCompetitions: [
         {
-          id: 1,
-          title: '"大"项目有了个大项目素材',
-          date: '2025.7.15',
-          teamType: '团队赛',
-          type: 'team',
-          icon: 'fa fa-project-diagram',
-          color: 'purple',
-          arrowColor: 'purple'
+          id: 53,
+          title: '挑战杯',
+          subtitle: '全国大学生课外学术科技作品竞赛',
+          description: '培养大学生创新精神和实践能力的重要平台，展示青年学子的科研成果',
+          type: '权威赛事',
+          category: 'ai'
         },
         {
-          id: 2,
-          title: '"小"项目有了个小项目素材',
-          date: '2025.7.20',
-          teamType: '个人赛',
-          type: 'individual',
-          icon: 'fa fa-laptop-code',
-          color: 'blue',
-          arrowColor: 'blue'
+          id: 60,
+          title: '中国国际大学生创新竞赛',
+          subtitle: '激发创新潜能，培养创业精神',
+          description: '全球大学生创新与创业的盛会，汇聚世界各地的优秀青年人才',
+          type: '国际赛事',
+          category: 'programming'
         },
         {
-          id: 3,
-          title: 'AI创新挑战赛2025',
-          date: '2025.7.25',
-          teamType: '团队赛',
-          type: 'team',
-          icon: 'fa fa-brain',
-          color: 'green',
-          arrowColor: 'green'
+          id: 15,
+          title: '西门子杯',
+          subtitle: '中国智能制造挑战赛',
+          description: '培养大学生智能制造领域的创新能力和实践能力，推动智能制造技术的发展',
+          type: '学科赛事',
+          category: 'data'
+        },
+        {
+          id: 4,
+          title: '材料智能审核',
+          subtitle: '系统核心功能',
+          description: '利用人工智能技术对竞赛材料进行智能审核和评估，提高评审效率和准确性',
+          type: '系统功能',
+          category: 'ai'
         }
-      ],
-      registrationData: {
-        1: {
-          title: '"大"项目有了个大项目素材',
-          teams: [
-            {
-              name: '创新先锋队',
-              competition: '全国大学生程序设计大赛',
-              status: '已报名',
-              members: ['张三', '李四', '王五'],
-              date: '2025-07-10'
-            },
-            {
-              name: '代码艺术家',
-              competition: '高校计算机创新大赛',
-              status: '已报名',
-              members: ['赵六', '钱七', '孙八'],
-              date: '2025-07-11'
-            }
-          ]
-        },
-        2: {
-          title: '"小"项目有了个小项目素材',
-          teams: [
-            {
-              name: '个人挑战者',
-              competition: '个人编程能力挑战赛',
-              status: '已报名',
-              members: ['李明'],
-              date: '2025-07-15'
-            }
-          ]
-        },
-        3: {
-          title: 'AI创新挑战赛2025',
-          teams: [
-            {
-              name: 'AI探索者',
-              competition: '全国AI创新大赛',
-              status: '已报名',
-              members: ['陈明', '刘洋', '张伟'],
-              date: '2025-07-18'
-            }
-          ]
-        }
-      }
-      ,
-      intelligentFeatures: [
-        { name: '报名管理智能助手', icon: 'fas fa-robot' },
-        { name: '竞赛日程智能提醒', icon: 'fas fa-bell' },
-        { name: '参赛资料智能审查', icon: 'fas fa-search' },
-        { name: '队伍匹配智能推荐', icon: 'fas fa-users' }
       ]
     }
   },
@@ -356,7 +349,7 @@ export default {
       }
     },
     startSlider() {
-      this.slideInterval = setInterval(this.nextSlide, 5000)
+      this.slideInterval = setInterval(this.nextSlide, 7000)
     },
     stopSlider() {
       if (this.slideInterval) {
@@ -370,10 +363,10 @@ export default {
       this.startSlider()
     },
     nextSlide() {
-      this.currentSlide = (this.currentSlide + 1) % 2
+      this.currentSlide = (this.currentSlide + 1) % this.latestCompetitions.length
     },
     prevSlide() {
-      this.currentSlide = (this.currentSlide - 1 + 2) % 2
+      this.currentSlide = (this.currentSlide - 1 + this.latestCompetitions.length) % this.latestCompetitions.length
     },
     goToSlide(index) {
       this.currentSlide = index
@@ -384,25 +377,146 @@ export default {
     goToIntelligent() {
       window.location.href = 'intelligent.html'
     },
-    goToCompetition() {
-      window.location.href = 'competition.html'
-    },
-    showRegistrationDetails(id) {
-      const data = this.registrationData[id]
-      if (data) {
-        this.modalTitle = data.title
-        this.selectedTeams = data.teams
-        this.showRegistrationModal = true
+    goToCompetition(competition) {
+      if (competition.id !== 4) { // 排除材料智能审核（它不是比赛）
+        // 打印调试信息
+        console.log('点击轮播图，竞赛ID:', competition.id);
+        console.log('跳转路径:', `/competition/detail/${competition.id}`);
+        // 直接跳转到竞赛详情页面
+        this.$router.push(`/competition/detail/${competition.id}`)
       }
     },
-    closeModal() {
-      this.showRegistrationModal = false
+    goToCompetitionDetail(competitionId) {
+      // 打印调试信息
+      console.log('点击近期赛事，竞赛ID:', competitionId);
+      console.log('跳转路径:', `/competition/detail/${competitionId}`);
+      // 直接跳转到竞赛详情页面
+      this.$router.push(`/competition/detail/${competitionId}`)
+    },
+    openFastGPT() {
+      // 打开FastGPT智能体链接
+      window.open('https://cloud.fastgpt.cn/chat/share?shareId=rQ15G5X96zmNEBggLffDlN2P', '_blank');
+    },
+    getCompetitionImage(competition) {
+      // 根据竞赛标题返回对应的图片
+      const competitionImages = {
+        '挑战杯': 'https://picsum.photos/id/1/1920/1080', // 挑战杯 - 科技学术风格
+        '中国国际大学生创新竞赛': 'https://picsum.photos/id/20/1920/1080', // 中国国际大学生创新竞赛 - 创新国际风格
+        '西门子杯': 'https://picsum.photos/id/24/1920/1080', // 西门子杯 - 智能制造风格
+        '材料智能审核': 'https://picsum.photos/id/96/1920/1080' // 材料智能审核 - 文档审核风格
+      };
+      
+      // 根据标题返回对应图片
+      return competitionImages[competition.title] || 'https://picsum.photos/id/50/1920/1080';
     }
   }
 }
 </script>
 
 <style scoped>
+/* 基础样式 */
+/* 猜你感兴趣的赛事样式 */
+.interest-section {
+  margin-bottom: 3rem;
+}
+
+.interest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+.interest-card {
+  background: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+  padding: 1.5rem;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.interest-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.interest-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: center;
+  text-align: center;
+}
+
+.interest-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: #e0e7ff;
+  color: #6366f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
+  transition: all 0.3s ease;
+}
+
+.interest-card:hover .interest-icon {
+  background: #6366f1;
+  color: white;
+  transform: scale(1.1);
+}
+
+.interest-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.interest-desc {
+  font-size: 0.875rem;
+  color: #4b5563;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.interest-meta {
+  margin: 0.5rem 0;
+}
+
+.interest-date {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  background: #e5e7eb;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.25rem;
+  display: inline-block;
+}
+
+.interest-link {
+  color: #8b5cf6;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  margin-top: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.interest-link:hover {
+  color: #7c3aed;
+  transform: translateX(2px);
+}
+
+.interest-link::after {
+  content: '>';
+  font-size: 0.75rem;
+}
 /* 基础样式 */
 * {
   margin: 0;
@@ -677,17 +791,19 @@ body {
   height: 28rem;
   position: relative;
   overflow: hidden;
+  witdth:100%;
 }
 
 .slider-track {
   display: flex;
   height: 100%;
-  transition: transform 0.5s ease;
+  transition: transform 0.8s ease;
 }
 
 .slide {
   flex: 0 0 100%;
   position: relative;
+  height: 100%;
 }
 
 .slide-content {
@@ -699,34 +815,81 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 1rem;
+  align-items: center;
+  padding: 2rem;
   max-width: 1200px;
   margin: 0 auto;
+  color: white;
+  z-index: 2;
 }
 
-.slide-1 {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  align-items: flex-start;
-  text-align: left;
+.slide-overlay {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 3rem 2rem;
+  border-radius: 1rem;
+  max-width: 800px;
+  width: 90%;
+  text-align: center;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transform: translateY(-10px);
+  transition: all 0.5s ease;
 }
 
-.slide-2 {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+.slide-content:hover .slide-overlay {
+  transform: translateY(0);
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.slide-overlay h1 {
+  font-size: 2.5rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
   color: white;
-  align-items: flex-end;
-  text-align: right;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  line-height: 1.2;
+  transition: all 0.3s ease;
+}
+
+.slide-content:hover .slide-overlay h1 {
+  transform: scale(1.02);
+}
+
+.slide-overlay .subtitle {
+  font-size: 1.3rem;
+  margin-bottom: 1rem;
+  color: white;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.slide-overlay .description {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: white;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  margin-bottom: 1.5rem;
+  font-weight: 400;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+  transition: all 0.3s ease;
 }
 
 .slide-badge {
   display: inline-block;
-  padding: 0.25rem 0.75rem;
-  background: rgba(139, 92, 246, 0.1);
-  color: #8b5cf6;
+  padding: 0.5rem 1.5rem;
   border-radius: 50px;
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  transition: all 0.3s ease;
+}
+
+.slide-content:hover .slide-badge {
+  transform: scale(1.05);
 }
 
 .slide-1 .slide-badge {
@@ -737,20 +900,6 @@ body {
 .slide-2 .slide-badge {
   background: rgba(102, 126, 234, 0.1);
   color: #667eea;
-}
-
-.slide h1 {
-  font-size: 3rem;
-  font-weight: bold;
-  margin-bottom: 1rem;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.subtitle {
-  font-size: 1.5rem;
-  opacity: 0.9;
-  margin-bottom: 1.5rem;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .description {
@@ -842,184 +991,460 @@ body {
   margin: 0 auto;
   padding: 3rem 1rem;
   width: 100%;
+  position: relative;
 }
 
-.content-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
+/* 核心功能区 */
+.core-features {
+  margin-bottom: 3rem;
 }
 
-.card {
-  background: white;
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
-  padding: 1.5rem;
-  transition: all 0.3s ease;
-}
-
-.card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.15);
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.card-header i {
-  color: #7c3aed;
-  font-size: 1.5rem;
-}
-
-.card-header h2 {
+.section-title {
+  text-align: center;
   font-size: 1.5rem;
   font-weight: bold;
   color: #1f2937;
+  margin-bottom: 2rem;
+  background: #f3f4f6;
+  padding: 0.5rem;
+  display: inline-block;
+  margin-left: auto;
+  margin-right: auto;
 }
 
-
-/* 竞赛流程样式 */
-.flow-steps {
-  display: flex;
-  flex-direction: column;
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 1.5rem;
 }
 
-.step {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
+.feature-card {
+  background: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+  padding: 2rem 1.5rem;
+  text-align: center;
+  transition: all 0.3s ease;
 }
 
-.step-icon {
-  width: 2rem;
-  height: 2rem;
+.feature-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.feature-icon {
+  width: 4rem;
+  height: 4rem;
   border-radius: 50%;
   background: #e0e7ff;
   color: #4f46e5;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  margin: 0 auto 1rem;
+  font-size: 1.5rem;
 }
 
-.step-content h3 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #1f2937;
-  margin-bottom: 0.5rem;
-}
-
-.step-content p {
-  color: #6b7280;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-/* 近期报名样式 */
-.registration-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.registration-item {
-  display: flex;
-  align-items: center;
-  padding: 1rem;
-  background: #f9fafb;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  border-left: 4px solid transparent;
-}
-
-.registration-item:hover {
-  background: #f3f4f6;
-  transform: translateX(4px);
-}
-
-.type-team {
-  border-left-color: #8b5cf6;
-}
-
-.type-individual {
-  border-left-color: #3b82f6;
-}
-
-.item-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 1rem;
-  flex-shrink: 0;
-}
-
-.item-icon.purple {
-  background: #ede9fe;
-  color: #7c3aed;
-}
-
-.item-icon.blue {
-  background: #dbeafe;
-  color: #2563eb;
-}
-
-.item-icon.green {
-  background: #dcfce7;
-  color: #16a34a;
-}
-
-.item-content {
-  flex: 1;
-}
-
-.item-content h3 {
+.feature-card h3 {
   font-size: 1rem;
   font-weight: 600;
   color: #1f2937;
-  margin-bottom: 0.5rem;
 }
 
-.item-meta {
+/* 通知公告和近期赛事 */
+.info-section {
+  margin-bottom: 3rem;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 2rem;
+}
+
+.info-card {
+  background: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+  padding: 1.5rem;
+}
+
+.info-header {
   display: flex;
-  gap: 1rem;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.info-title {
+  font-size: 1.25rem;
+  font-weight: bold;
+  color: #1f2937;
+  background: #f3f4f6;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  display: inline-block;
+}
+
+.more-link {
+  color: #8b5cf6;
+  text-decoration: none;
   font-size: 0.875rem;
-  color: #6b7280;
-}
-
-.item-meta span {
-  display: flex;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-.item-arrow {
-  color: #6b7280;
-  transition: color 0.3s;
+.more-link:hover {
+  color: #7c3aed;
+  transform: translateX(2px);
 }
 
-.registration-item:hover .item-arrow {
+.notice-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.notice-item {
+  background: #f9fafb;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  border-left: 4px solid #8b5cf6;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.notice-item:hover {
+  background: #f3f4f6;
+  transform: translateX(4px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.notice-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.notice-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.notice-desc {
+  font-size: 0.8rem;
+  color: #4b5563;
+  margin: 0;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notice-time {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-top: 0.25rem;
+  align-self: flex-start;
+  background: #e5e7eb;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+}
+
+.competition-content {
+  position: relative;
+  min-height: 150px;
+}
+
+.competition-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.competition-item {
+  background: #f9fafb;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  border-left: 3px solid #8b5cf6;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.competition-item:hover {
+  background-color: rgba(139, 92, 246, 0.05);
+  transform: translateX(5px);
+}
+
+.competition-item:hover {
+  background: #f3f4f6;
+  transform: translateX(3px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.competition-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.competition-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.competition-desc {
+  font-size: 0.8rem;
+  color: #4b5563;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.competition-meta {
+  margin-top: 0.25rem;
+}
+
+.competition-date {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  background: #e5e7eb;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  display: inline-block;
+}
+
+.more-btn {
+  background: #8b5cf6;
+  color: white;
+  border: none;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.375rem;
+  font-weight: 500;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: block;
+  margin: 0 auto;
+  box-shadow: 0 2px 4px rgba(139, 92, 246, 0.3);
+}
+
+.more-btn:hover {
+  background: #7c3aed;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px rgba(139, 92, 246, 0.4);
+}
+
+/* 猜你感兴趣的赛事 */
+.interest-section {
+  margin-bottom: 3rem;
+  position: relative;
+}
+
+.interest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  perspective: 1000px;
+}
+
+.interest-card {
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  padding: 2rem;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+
+.interest-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #8b5cf6, #6366f1);
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
+}
+
+.interest-card:hover::before {
+  transform: scaleX(1);
+}
+
+.interest-card:hover {
+  transform: translateY(-8px) rotateX(5deg);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.interest-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  justify-content: center;
+}
+
+.interest-icon {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
+  color: #6366f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(99, 102, 241, 0.3);
+}
+
+.interest-card:hover .interest-icon {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: white;
+  transform: scale(1.15) rotate(5deg);
+  box-shadow: 0 8px 15px rgba(99, 102, 241, 0.4);
+}
+
+.interest-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0;
+  line-height: 1.3;
+  transition: color 0.3s ease;
+}
+
+.interest-card:hover .interest-title {
+  color: #8b5cf6;
+}
+
+.interest-desc {
+  font-size: 0.9rem;
+  color: #4b5563;
+  margin: 0;
+  line-height: 1.4;
+  transition: color 0.3s ease;
+}
+
+.interest-card:hover .interest-desc {
   color: #374151;
 }
 
-.item-arrow.purple {
-  color: #7c3aed;
+.interest-meta {
+  margin: 0.5rem 0;
 }
 
-.item-arrow.blue {
-  color: #2563eb;
+.interest-date {
+  font-size: 0.8rem;
+  color: #6b7280;
+  background: #f3f4f6;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  transition: all 0.3s ease;
 }
 
-.item-arrow.green {
-  color: #16a34a;
+.interest-card:hover .interest-date {
+  background: #e5e7eb;
+  transform: scale(1.05);
+}
+
+.interest-link {
+  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+  color: white;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.375rem;
+  transition: all 0.3s ease;
+  margin-top: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-shadow: 0 4px 6px rgba(139, 92, 246, 0.3);
+}
+
+.interest-link:hover {
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 15px rgba(139, 92, 246, 0.4);
+}
+
+.interest-link i {
+  transition: transform 0.3s ease;
+}
+
+.interest-link:hover i {
+  transform: translateX(3px);
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .interest-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .interest-card {
+    padding: 1.5rem;
+  }
+}
+
+/* 智能客服 */
+.service-section {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 1000;
+}
+
+.service-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+  transition: all 0.3s ease;
+  font-size: 0.75rem;
+}
+
+.service-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.6);
+}
+
+.service-btn i {
+  font-size: 1.25rem;
+  margin-bottom: 0.25rem;
 }
 
 /* 页脚样式 */
@@ -1107,6 +1532,18 @@ body {
 }
 
 @media (max-width: 768px) {
+  .features-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .interest-grid {
+    grid-template-columns: 1fr;
+  }
+  
   .nav-container {
     flex-wrap: wrap;
     height: auto;
@@ -1134,7 +1571,75 @@ body {
   .footer-container {
     grid-template-columns: 1fr;
   }
+  
+  .header-container {
+    padding: 0.5rem 1rem;
+  }
+  
+  .logo {
+    font-size: 1.25rem;
+  }
+  
+  .slider {
+    height: 16rem;
+  }
+  
+  .slide h1 {
+    font-size: 1.5rem;
+  }
+  
+  .subtitle {
+    font-size: 1rem;
+  }
+  
+  .description {
+    font-size: 0.875rem;
+  }
+  
+  .cta-button {
+    padding: 0.5rem 1.5rem;
+    font-size: 1rem;
+  }
+  
+  .main-content {
+    padding: 1.5rem 1rem;
+  }
+  
+  .feature-card {
+    padding: 1.5rem 1rem;
+  }
+  
+  .info-card {
+    padding: 1rem;
+  }
+  
+  .interest-card {
+    height: 120px;
+  }
 }
+
+@media (max-width: 480px) {
+  .features-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .feature-icon {
+    width: 3rem;
+    height: 3rem;
+    font-size: 1.25rem;
+  }
+  
+  .service-btn {
+    width: 50px;
+    height: 50px;
+    font-size: 0.65rem;
+  }
+  
+  .service-btn i {
+    font-size: 1rem;
+  }
+}
+
 /* 导航链接下划线动画 */
 .nav-item::after {
   content: '';
@@ -1267,65 +1772,6 @@ body {
 /* 轮播图内容层级调整 */
 .slide-content {
   z-index: 2;
-}
-
-/* 移动端优化 */
-@media (max-width: 480px) {
-  .header-container {
-    padding: 0.5rem 1rem;
-  }
-  
-  .logo {
-    font-size: 1.25rem;
-  }
-  
-  .slider {
-    height: 16rem;
-  }
-  
-  .slide h1 {
-    font-size: 1.5rem;
-  }
-  
-  .subtitle {
-    font-size: 1rem;
-  }
-  
-  .description {
-    font-size: 0.875rem;
-  }
-  
-  .cta-button {
-    padding: 0.5rem 1.5rem;
-    font-size: 1rem;
-  }
-  
-  .main-content {
-    padding: 1.5rem 1rem;
-  }
-  
-  .card {
-    padding: 1rem;
-  }
-  
-  .step {
-    gap: 0.75rem;
-  }
-  
-  .step-icon {
-    width: 1.75rem;
-    height: 1.75rem;
-  }
-  
-  .registration-item {
-    padding: 0.75rem;
-  }
-  
-  .item-icon {
-    width: 2rem;
-    height: 2rem;
-    margin-right: 0.75rem;
-  }
 }
 
 /* 高对比度模式支持 */
