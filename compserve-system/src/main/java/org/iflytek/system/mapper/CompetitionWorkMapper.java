@@ -58,4 +58,11 @@ public interface CompetitionWorkMapper
      * @return 结果
      */
     public int deleteCompetitionWorkByWorkIds(Long[] workIds);
+
+    /**
+     * 根据参赛ID删除作品附件
+     * @param participationId
+     * @return
+     */
+    public int deleteCompetitionWorkByParticipationId(Long participationId);
 }

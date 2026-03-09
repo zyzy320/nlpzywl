@@ -13,6 +13,13 @@ ruoyi:
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
 
+# 七牛云存储配置
+qiniu:
+  accessKey: FRu7SKb01CWzWI4eq-Q98qks1Mh4MQHiqwPditoB
+  secretKey: ljpomECuJIcAlm3wKfGTOF6uhmLpqvg-IMFkDyVF
+  bucket: compserve
+  domain: http://tbdfy6a2v.hn-bkt.clouddn.com
+
 # 开发环境配置
 server:
   # 服务器的HTTP端口，默认为8080

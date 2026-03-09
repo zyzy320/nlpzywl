@@ -273,8 +273,9 @@ public class CompetitionStudentController extends BaseController
                 : Long.valueOf(body.get("registerId").toString());
         String pptPath = (String) body.get("pptPath");
         String pdfPath = (String) body.get("pdfPath");
+        String fileNames = (String) body.get("fileNames"); // JSON string: {ppt: "a.ppt", doc: "b.doc", other: "c.zip"}
 
-        competitionStudentService.submitMaterials(registerId, pptPath, pdfPath);
+        competitionStudentService.submitMaterials(registerId, pptPath, pdfPath, fileNames);
         return success();
     }
 

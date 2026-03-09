@@ -36,7 +36,7 @@
     <!-- 文件列表 -->
     <transition-group ref="uploadFileList" class="upload-file-list el-upload-list el-upload-list--text" name="el-fade-in-linear" tag="ul">
       <li :key="file.uid" class="el-upload-list__item ele-upload-list__item-content" v-for="(file, index) in fileList">
-        <el-link :href="`${baseUrl}${file.url}`" :underline="false" target="_blank">
+        <el-link :href="getFileUrl(file.url)" :underline="false" target="_blank">
           <span class="el-icon-document"> {{ getFileName(file.name) }} </span>
         </el-link>
         <div class="ele-upload-list__item-content-action">
@@ -105,7 +105,7 @@ const number = ref(0)
 const uploadList = ref([])
 const baseUrl = import.meta.env.VITE_APP_BASE_API
 const uploadFileUrl = ref(import.meta.env.VITE_APP_BASE_API + props.action) // 上传文件服务器地址
-const headers = ref({ Authorization: "Bearer " + getToken() })
+const headers = computed(() => ({ Authorization: "Bearer " + getToken() }))
 const fileList = ref([])
 const showTip = computed(
   () => props.isShowTip && (props.fileType || props.fileSize)
@@ -175,7 +175,7 @@ function handleUploadError(err) {
 // 上传成功回调
 function handleUploadSuccess(res, file) {
   if (res.code === 200) {
-    uploadList.value.push({ name: res.fileName, url: res.fileName })
+    uploadList.value.push({ name: res.originalFilename, url: res.fileName, originalFilename: res.originalFilename })
     uploadedSuccessfully()
   } else {
     number.value--
@@ -190,6 +190,7 @@ function handleUploadSuccess(res, file) {
 function handleDelete(index) {
   fileList.value.splice(index, 1)
   emit("update:modelValue", listToString(fileList.value))
+  emit("update:files", fileList.value)
 }
 
 // 上传结束处理
@@ -199,18 +200,35 @@ function uploadedSuccessfully() {
     uploadList.value = []
     number.value = 0
     emit("update:modelValue", listToString(fileList.value))
+    emit("update:files", fileList.value)
     proxy.$modal.closeLoading()
   }
 }
 
+// 获取文件地址
+function getFileUrl(url) {
+  if (url && (url.indexOf("http://") === 0 || url.indexOf("https://") === 0)) {
+    return url;
+  }
+  return baseUrl + url;
+}
+
 // 获取文件名称
 function getFileName(name) {
-  // 如果是url那么取最后的名字 如果不是直接返回
-  if (name.lastIndexOf("/") > -1) {
-    return name.slice(name.lastIndexOf("/") + 1)
-  } else {
-    return name
+  if (!name) return "";
+  // 如果包含 originalFilename 属性（在模板中调用时传整个 file 对象可能更好，但这里传的是 name 字符串）
+  // 简单判断：如果 name 看起来像 url（包含/），则截取；如果包含?，去掉参数
+  
+  let tempName = name;
+  if (tempName.lastIndexOf("/") > -1) {
+    tempName = tempName.slice(tempName.lastIndexOf("/") + 1);
   }
+  
+  if (tempName.indexOf("?") > -1) {
+    tempName = tempName.substring(0, tempName.indexOf("?"));
+  }
+  
+  return tempName;
 }
 
 // 对象转成指定字符串分隔
@@ -236,6 +254,7 @@ onMounted(() => {
           const movedItem = fileList.value.splice(evt.oldIndex, 1)[0]
           fileList.value.splice(evt.newIndex, 0, movedItem)
           emit('update:modelValue', listToString(fileList.value))
+          emit('update:files', fileList.value)
         }
       })
     })

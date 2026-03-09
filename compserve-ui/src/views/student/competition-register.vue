@@ -283,6 +283,7 @@
                       :fileSize="50" 
                       :limit="1"
                       :dragUpload="true"
+                      @update:files="(files) => materialForm.docFiles = files"
                     />
                     <span class="help-text">支持 doc, docx, pdf，单个不超过50MB</span>
                   </el-form-item>
@@ -300,6 +301,7 @@
                       :fileSize="100" 
                       :limit="1"
                       :dragUpload="true"
+                      @update:files="(files) => materialForm.pptFiles = files"
                     />
                     <span class="help-text">支持 ppt, pptx, pdf，单个不超过100MB</span>
                   </el-form-item>
@@ -317,6 +319,7 @@
                       :fileSize="200" 
                       :limit="1"
                       :dragUpload="true"
+                      @update:files="(files) => materialForm.otherFiles = files"
                     />
                     <span class="help-text">支持 zip, rar, 7z 压缩包，单个不超过200MB</span>
                   </el-form-item>
@@ -453,8 +456,11 @@ const registered = ref(false)
 const materialForm = ref({
   registerId: '',
   docPath: '',
+  docFiles: [],
   pptPath: '',
-  otherPath: ''
+  pptFiles: [],
+  otherPath: '',
+  otherFiles: []
 })
 const materialLoading = ref(false)
 const inviteStudentNo = ref('')
@@ -717,6 +723,8 @@ function refreshStatus() {
     userStatus.value.teamId = data.teamId || null
 
     // 确保拿到本人学号，用于后续识别“我本人”
+    console.log('Competition Status Data:', data)
+    
     if (!myStudentNo.value) {
       try {
         const uRes = await getUserProfile()
@@ -801,17 +809,46 @@ function refreshStatus() {
     if (materialForm.value.registerId) {
       getUploadedMaterials(materialForm.value.registerId).then(mres => {
         const d = mres.data || {}
-        // 解析三段式路径
-        // 我们约定 pptPath 存 PPT，pdfPath 存 "申报书|其他"
+        
+        // 处理 PPT
         materialForm.value.pptPath = d.pptPath || ''
-        const pdfVal = d.pdfPath || ''
-        if (pdfVal.includes('|')) {
-          const parts = pdfVal.split('|')
-          materialForm.value.docPath = parts[0] || ''
-          materialForm.value.otherPath = parts[1] || ''
+        if (d.pptPath) {
+          // 尝试构建对象数组以显示文件名
+          // 后端如果返回了文件名信息（例如在返回体中增加了 pptName 字段），这里可以用
+          // 目前假设 d.pptName 存在
+          const name = d.pptName || d.pptPath.split('/').pop()
+          materialForm.value.pptFiles = [{ name: name, url: d.pptPath }]
+          // 手动设置 FileUpload 的 modelValue，虽然双向绑定会更新，但为了确保显示名称，可能需要重置一下
+          materialForm.value.pptPath = [{ name: name, url: d.pptPath }]
         } else {
-          materialForm.value.docPath = pdfVal
-          materialForm.value.otherPath = ''
+          materialForm.value.pptFiles = []
+        }
+
+        // 处理 PDF/Zip
+        const pdfVal = d.pdfPath || ''
+        materialForm.value.docPath = ''
+        materialForm.value.otherPath = ''
+        materialForm.value.docFiles = []
+        materialForm.value.otherFiles = []
+
+        if (pdfVal) {
+          const parts = pdfVal.split('|')
+          // 假设后端返回的 pdfNames 也是以 | 分隔的字符串
+          const nameParts = (d.pdfNames || '').split('|')
+          
+          // 第一部分是 doc
+          if (parts[0]) {
+             const name = nameParts[0] || parts[0].split('/').pop()
+             materialForm.value.docPath = [{ name: name, url: parts[0] }]
+             materialForm.value.docFiles = [{ name: name, url: parts[0] }]
+          }
+          
+          // 第二部分是 other
+          if (parts[1]) {
+             const name = nameParts[1] || parts[1].split('/').pop()
+             materialForm.value.otherPath = [{ name: name, url: parts[1] }]
+             materialForm.value.otherFiles = [{ name: name, url: parts[1] }]
+          }
         }
         
         // 只有当至少有一个文件路径非空时，才显示“已提交”状态
@@ -839,13 +876,51 @@ function submitMaterial() {
   
   materialLoading.value = true
   
+  // 构造文件信息 JSON
+  const filesInfo = {
+    ppt: materialForm.value.pptFiles && materialForm.value.pptFiles.length ? materialForm.value.pptFiles[0].name : '',
+    doc: materialForm.value.docFiles && materialForm.value.docFiles.length ? materialForm.value.docFiles[0].name : '',
+    other: materialForm.value.otherFiles && materialForm.value.otherFiles.length ? materialForm.value.otherFiles[0].name : ''
+  }
+
+  // Helper function to get URL string from potential array/object
+  const getPathString = (pathVal) => {
+    if (!pathVal) return ''
+    if (typeof pathVal === 'string') return pathVal
+    if (Array.isArray(pathVal)) {
+        if (pathVal.length > 0) {
+            // Check if element is object with url or just string
+            const first = pathVal[0]
+            if (typeof first === 'object' && first !== null) {
+                return first.url || ''
+            }
+            return String(first)
+        }
+        return ''
+    }
+    // Handle single object case if modelValue is not array
+    if (typeof pathVal === 'object' && pathVal !== null) {
+        return pathVal.url || ''
+    }
+    return String(pathVal)
+  }
+
+  const pptPathStr = getPathString(materialForm.value.pptPath)
+  const docPathStr = getPathString(materialForm.value.docPath)
+  const otherPathStr = getPathString(materialForm.value.otherPath)
+
   // 将申报书和其他资料合并存入 pdfPath，PPT 存入 pptPath
-  const combinedPdfPath = `${materialForm.value.docPath || ''}|${materialForm.value.otherPath || ''}`
-  
+  // Ensure we don't send just "|" if both are empty, though backend handles it
+  let combinedPdfPath = ''
+  if (docPathStr || otherPathStr) {
+      combinedPdfPath = `${docPathStr}|${otherPathStr}`
+  }
+
   submitMaterials({
     registerId: materialForm.value.registerId,
-    pptPath: materialForm.value.pptPath || '',
-    pdfPath: combinedPdfPath
+    pptPath: pptPathStr,
+    pdfPath: combinedPdfPath,
+    fileNames: JSON.stringify(filesInfo)
   }).then(() => {
     ElMessage.success(hasFiles ? '提交成功' : '已清空并保存状态')
     if (!hasFiles) {
@@ -866,7 +941,7 @@ function viewUrl(path) {
   // 如果是合并路径，取第一个
   const realPath = path.includes('|') ? path.split('|')[0] : path
   if (!realPath) return '#'
-  if (realPath.startsWith('http://') || realPath.startsWith('https://')) return realPath
+  if (realPath.indexOf('http://') === 0 || realPath.indexOf('https://') === 0) return realPath
   return apiBase + realPath
 }
 

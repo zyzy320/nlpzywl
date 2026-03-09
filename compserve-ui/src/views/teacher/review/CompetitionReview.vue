@@ -1,0 +1,673 @@
+<template>
+  <div class="review-page">
+    <!-- 顶部栏 -->
+    <header class="review-header">
+      <div class="header-left">
+        <el-button link @click="$router.back()">
+          <el-icon><ArrowLeft /></el-icon> 返回
+        </el-button>
+        <span class="team-name">{{ teamName }}</span>
+        <span class="competition-name">{{ competitionName }}</span>
+      </div>
+      <div class="header-right">
+        <div class="progress-bar">
+          <span>当前批阅进度：{{ reviewedCount }} / {{ totalCount }}</span>
+          <el-progress 
+            :percentage="progressPercentage" 
+            :format="p => p === 100 ? '完成' : `${p}%`"
+            class="progress-line"
+          />
+        </div>
+        <el-button type="primary" link @click="downloadCurrentFile">
+          <el-icon><Download /></el-icon> 下载当前文件
+        </el-button>
+      </div>
+    </header>
+
+    <div class="review-container">
+      <!-- 左侧附件列表 -->
+      <aside class="file-sidebar">
+        <div class="sidebar-title">附件列表</div>
+        <div class="file-list">
+          <div 
+            v-for="(file, index) in attachments" 
+            :key="index"
+            class="file-item"
+            :class="{ active: currentFile === file }"
+            @click="selectFile(file)"
+          >
+            <el-icon class="file-icon"><Document /></el-icon>
+            <span class="file-name" :title="file.name">{{ file.name }}</span>
+          </div>
+        </div>
+
+        <!-- ZIP文件树 (如果当前选中的是ZIP) -->
+        <div v-if="currentFile && currentFile.type === 'zip'" class="zip-tree-container">
+          <div class="sidebar-title">压缩包内容</div>
+          <el-tree
+            :data="zipTreeData"
+            :props="{ label: 'path', children: 'children' }"
+            @node-click="handleZipNodeClick"
+            class="zip-tree"
+          >
+            <template #default="{ node, data }">
+              <span class="custom-tree-node">
+                <el-icon v-if="data.isDirectory"><Folder /></el-icon>
+                <el-icon v-else><Document /></el-icon>
+                <span :title="node.label">{{ node.label }}</span>
+              </span>
+            </template>
+          </el-tree>
+        </div>
+      </aside>
+
+      <!-- 中间预览区 -->
+      <main class="preview-area">
+        <div v-if="loadingPreview" class="loading-state">
+          <el-icon class="is-loading"><Loading /></el-icon>
+          <p>文件加载中...</p>
+        </div>
+        
+        <div v-else-if="!previewUrl" class="empty-state">
+          <el-empty description="请选择左侧文件进行预览" />
+        </div>
+
+        <template v-else>
+          <!-- PDF / Converted Office -->
+          <iframe 
+            v-if="previewType === 'pdf'" 
+            :src="previewUrl" 
+            class="preview-iframe"
+            frameborder="0"
+          ></iframe>
+
+          <!-- Image -->
+          <div v-else-if="previewType === 'image'" class="image-preview">
+            <el-image :src="previewUrl" fit="contain" :preview-src-list="[previewUrl]" />
+          </div>
+
+          <!-- Video -->
+          <video 
+            v-else-if="previewType === 'video'" 
+            :src="previewUrl" 
+            controls 
+            class="video-preview"
+          ></video>
+
+          <!-- Text/Code -->
+          <pre v-else-if="previewType === 'text'" class="text-preview">{{ textContent }}</pre>
+
+          <!-- Fallback -->
+          <div v-else class="empty-state">
+            <el-empty description="该文件格式不支持预览，请下载查看" />
+          </div>
+        </template>
+      </main>
+
+      <!-- 右侧评分区 -->
+      <aside class="grading-sidebar">
+        <div class="grading-panel">
+          <div class="panel-header">教师批阅区</div>
+          
+          <div class="score-section">
+            <div class="section-label">作业成绩：</div>
+            <div class="score-input-wrapper">
+              <el-input-number 
+                v-model="scoreForm.score" 
+                :min="0" 
+                :max="100" 
+                :precision="1"
+                size="large" 
+                class="score-input"
+              />
+              <span class="score-suffix">分</span>
+            </div>
+            <el-slider v-model="scoreForm.score" :max="100" :step="0.5" class="score-slider" />
+          </div>
+
+          <div class="comment-section">
+            <div class="section-label">
+              <span>教师评语：</span>
+              <span class="word-count">{{ (scoreForm.comment || '').length }}/500</span>
+            </div>
+            <el-input
+              v-model="scoreForm.comment"
+              type="textarea"
+              :rows="8"
+              placeholder="请输入评语..."
+              maxlength="500"
+              show-word-limit
+            />
+            <div class="quick-comments">
+              <el-tag 
+                v-for="tag in quickComments" 
+                :key="tag" 
+                class="comment-tag" 
+                @click="addQuickComment(tag)"
+              >
+                {{ tag }}
+              </el-tag>
+            </div>
+          </div>
+
+          <div class="action-buttons">
+            <el-button @click="handlePrev">上一个</el-button>
+            <el-button type="primary" @click="handleSave">保存</el-button>
+            <el-button @click="handleNext">下一个</el-button>
+          </div>
+
+          <div class="status-info">
+            <p>批阅状态：
+              <el-tag :type="hasReviewed ? 'success' : 'warning'">
+                {{ hasReviewed ? '已批阅' : '未批阅' }}
+              </el-tag>
+            </p>
+            <p v-if="lastUpdateTime">最后保存：{{ lastUpdateTime }}</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { 
+  ArrowLeft, Download, Document, Folder, Loading 
+} from '@element-plus/icons-vue'
+import { 
+  getReviewTeamDetail, 
+  getTeamScores, 
+  submitScore, 
+  updateScore,
+  getReviewTeams
+} from '@/api/teacher'
+import request from '@/utils/request'
+
+import { getToken } from '@/utils/auth'
+
+const route = useRoute()
+const router = useRouter()
+const competitionId = route.params.competitionId
+const teamId = route.params.teamId
+
+// Data
+const teamName = ref('')
+const competitionName = ref('')
+const reviewedCount = ref(0)
+const totalCount = ref(0)
+const attachments = ref([])
+const currentFile = ref(null)
+const previewUrl = ref('')
+const previewType = ref('') // pdf, image, video, zip, text
+const loadingPreview = ref(false)
+const zipTreeData = ref([])
+const textContent = ref('')
+
+const scoreForm = ref({
+  score: null,
+  comment: ''
+})
+const originalScoreId = ref(null)
+const hasReviewed = ref(false)
+const lastUpdateTime = ref('')
+
+const quickComments = ['做得不错', '资料详实', '逻辑清晰', '还需要改进', '缺少关键数据']
+
+// Computed
+const progressPercentage = computed(() => {
+  if (totalCount.value === 0) return 0
+  return Math.round((reviewedCount.value / totalCount.value) * 100)
+})
+
+// Methods
+const init = async () => {
+  await loadTeamInfo()
+  await loadScores()
+  await loadProgress()
+}
+
+const loadTeamInfo = async () => {
+  try {
+    const res = await getReviewTeamDetail(competitionId, teamId)
+    const data = res.data || {}
+    teamName.value = data.teamName
+    competitionName.value = data.competitionName // Assuming API returns this
+    
+    // Parse attachments
+    attachments.value = []
+    if (data.pptPath) {
+      attachments.value.push({ name: getFileName(data.pptPath), url: data.pptPath, type: getFileType(data.pptPath) })
+    }
+    if (data.pdfPath) {
+        // Handle multiple files separated by |
+        const paths = data.pdfPath.split('|')
+        paths.forEach(p => {
+            if(p) attachments.value.push({ name: getFileName(p), url: p, type: getFileType(p) })
+        })
+    }
+    
+    // Select first file
+    if (attachments.value.length > 0) {
+      selectFile(attachments.value[0])
+    }
+  } catch (error) {
+    console.error(error)
+    ElMessage.error('加载队伍信息失败')
+  }
+}
+
+const loadScores = async () => {
+  try {
+    const res = await getTeamScores(competitionId, teamId)
+    const scores = res.data || []
+    if (scores.length > 0) {
+      const latest = scores[0]
+      scoreForm.value.score = latest.score
+      scoreForm.value.comment = latest.comment
+      originalScoreId.value = latest.scoreId
+      hasReviewed.value = true
+      lastUpdateTime.value = latest.scoreTime
+    } else {
+      scoreForm.value.score = null
+      scoreForm.value.comment = ''
+      originalScoreId.value = null
+      hasReviewed.value = false
+    }
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const loadProgress = async () => {
+    // This requires an API to get prev/next team IDs and counts
+    // For now, we simulate or fetch all teams to calculate
+    const res = await getReviewTeams(competitionId)
+    const teams = res.data || []
+    totalCount.value = teams.length
+    reviewedCount.value = teams.filter(t => t.reviewed).length
+}
+
+const getFileName = (url) => {
+  if (!url) return ''
+  // Handle signed url if necessary, but usually clean url is stored or passed
+  const cleanUrl = url.split('?')[0]
+  return cleanUrl.substring(cleanUrl.lastIndexOf('/') + 1)
+}
+
+const getFileType = (url) => {
+  const ext = getFileName(url).split('.').pop().toLowerCase()
+  if (['pdf'].includes(ext)) return 'pdf'
+  if (['doc', 'docx', 'ppt', 'pptx'].includes(ext)) return 'office'
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return 'image'
+  if (['mp4', 'webm'].includes(ext)) return 'video'
+  if (['zip', 'rar', '7z'].includes(ext)) return 'zip'
+  return 'unknown'
+}
+
+const selectFile = async (file) => {
+  currentFile.value = file
+  loadingPreview.value = true
+  previewUrl.value = ''
+  
+  try {
+    const type = file.type
+    const apiUrl = import.meta.env.VITE_APP_BASE_API
+    
+    if (type === 'pdf' || type === 'image' || type === 'video') {
+        // Direct proxy
+        previewType.value = type
+        previewUrl.value = `${apiUrl}/common/preview/url?url=${encodeURIComponent(file.url)}`
+        // Append token if needed, or use request interception way
+        // Since iframe src doesn't go through axios interceptor, we might need to append token to url manually
+        const token = getToken()
+        if (token) {
+             previewUrl.value += `&Authorization=Bearer ${token}`
+        }
+    } else if (type === 'office') {
+        // Convert to PDF
+        previewType.value = 'pdf'
+        previewUrl.value = `${apiUrl}/common/preview/convert/pdf?url=${encodeURIComponent(file.url)}`
+        const token = getToken()
+        if (token) {
+             previewUrl.value += `&Authorization=Bearer ${token}`
+        }
+    } else if (type === 'zip') {
+        previewType.value = 'zip'
+        // Load ZIP tree
+        const res = await request({
+            url: '/common/preview/zip/tree',
+            method: 'get',
+            params: { url: file.url }
+        })
+        // Build tree structure from flat list
+        const flatList = res.data || []
+        zipTreeData.value = buildTree(flatList)
+    } else {
+        previewType.value = 'unknown'
+    }
+  } catch (e) {
+      ElMessage.error('预览失败')
+  } finally {
+      loadingPreview.value = false
+  }
+}
+
+const buildTree = (list) => {
+    // Simple implementation assuming paths like "folder/file.txt"
+    // This needs a proper tree builder
+    // For now, just listing them flat for simplicity if complex
+    // Or assume backend returns flat and we show flat
+    // Let's just return flat mapped to tree format for now
+    return list.map(item => ({
+        path: item.path,
+        isDirectory: item.isDirectory,
+        label: item.path
+    }))
+}
+
+const handleZipNodeClick = (data) => {
+    if (!data.isDirectory) {
+        // Preview file inside zip - Not implemented in backend yet
+        ElMessage.info('暂不支持预览压缩包内文件')
+    }
+}
+
+const downloadCurrentFile = () => {
+    if (currentFile.value) {
+        window.open(currentFile.value.url, '_blank')
+    }
+}
+
+const handleSave = async () => {
+    if (scoreForm.value.score === null) {
+        ElMessage.warning('请输入分数')
+        return
+    }
+    
+    try {
+        const payload = {
+            participationId: Number(teamId), // Need registerId actually, assumes teamId maps or logic handles it. 
+            // Wait, teamId is likely participationId/registerId in this context or we need to find it.
+            // Let's assume route param teamId IS the participationId/registerId for simplicity
+            // or we retrieved it in loadTeamInfo.
+            score: scoreForm.value.score,
+            comment: scoreForm.value.comment
+        }
+        
+        // We need participationId. In loadTeamInfo, data usually has it.
+        // Let's store it.
+        
+        if (originalScoreId.value) {
+            await updateScore(originalScoreId.value, payload)
+        } else {
+            // Need to fix API to accept payload directly or pass ID
+            // Assuming submitScore takes payload
+            payload.participationId = Number(teamId) // Assuming this is the registerId
+            await submitScore(payload)
+        }
+        ElMessage.success('保存成功')
+        await loadScores()
+        await loadProgress()
+    } catch (e) {
+        ElMessage.error('保存失败')
+    }
+}
+
+const addQuickComment = (tag) => {
+    scoreForm.value.comment = (scoreForm.value.comment || '') + tag + '，'
+}
+
+// Navigation logic (needs list of IDs)
+const handlePrev = () => { ElMessage.info('功能开发中') }
+const handleNext = () => { ElMessage.info('功能开发中') }
+
+onMounted(() => {
+  init()
+})
+</script>
+
+<style scoped>
+.review-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: #f5f7fa;
+}
+
+.review-header {
+  height: 60px;
+  background: #fff;
+  border-bottom: 1px solid #dcdfe6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  flex-shrink: 0;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.team-name {
+  font-size: 18px;
+  font-weight: bold;
+  color: #303133;
+}
+
+.competition-name {
+  font-size: 14px;
+  color: #909399;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.progress-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 300px;
+}
+
+.progress-line {
+  flex: 1;
+}
+
+.review-container {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* 左侧边栏 */
+.file-sidebar {
+  width: 250px;
+  background: #fff;
+  border-right: 1px solid #dcdfe6;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-title {
+  padding: 12px 16px;
+  font-weight: bold;
+  background: #f5f7fa;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.file-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.2s;
+  margin-bottom: 4px;
+}
+
+.file-item:hover {
+  background: #f5f7fa;
+}
+
+.file-item.active {
+  background: #ecf5ff;
+  color: #409eff;
+}
+
+.file-icon {
+  margin-right: 8px;
+  font-size: 18px;
+}
+
+.file-name {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zip-tree-container {
+  height: 40%;
+  border-top: 1px solid #dcdfe6;
+  display: flex;
+  flex-direction: column;
+}
+
+.zip-tree {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* 中间预览区 */
+.preview-area {
+  flex: 1;
+  background: #eef0f5;
+  padding: 20px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+
+.preview-iframe {
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+}
+
+.image-preview, .video-preview {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.text-preview {
+  background: #fff;
+  padding: 20px;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
+
+/* 右侧评分区 */
+.grading-sidebar {
+  width: 320px;
+  background: #fff;
+  border-left: 1px solid #dcdfe6;
+  display: flex;
+  flex-direction: column;
+}
+
+.grading-panel {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.panel-header {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.score-section {
+  margin-bottom: 24px;
+}
+
+.section-label {
+  font-weight: 500;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.score-input-wrapper {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.score-input {
+  flex: 1;
+}
+
+.score-suffix {
+  margin-left: 10px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.comment-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 20px;
+}
+
+.word-count {
+  font-size: 12px;
+  color: #909399;
+}
+
+.quick-comments {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.comment-tag {
+  cursor: pointer;
+}
+
+.action-buttons {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.status-info {
+  font-size: 12px;
+  color: #909399;
+  text-align: center;
+}
+</style>

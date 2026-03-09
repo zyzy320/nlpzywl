@@ -76,4 +76,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             #{workId}
         </foreach>
     </delete>
+
+    <delete id="deleteCompetitionWorkByParticipationId" parameterType="Long">
+        delete from competition_works where participation_id = #{participationId}
+    </delete>
 </mapper>

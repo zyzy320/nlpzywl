@@ -13,6 +13,9 @@ import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.system.domain.Team;
+import org.iflytek.common.utils.file.FileUtils;
+import org.iflytek.system.domain.CompetitionWork;
+import org.iflytek.system.mapper.CompetitionWorkMapper;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
@@ -30,6 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 {
     @Autowired
+    private CompetitionWorkMapper competitionWorkMapper;
+
+    @Autowired
     private CompetitionMapper competitionMapper;
 
     @Autowired
@@ -43,6 +49,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
     @Autowired
     private SysUserMapper sysUserMapper;
+
+    @Autowired
+    private org.iflytek.common.utils.file.QiniuUtils qiniuUtils;
 
     // 使用本地 ObjectMapper 以避免在某些环境下缺少 Bean
 
@@ -443,8 +452,17 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         return result;
     }
 
+    private String stripQueryString(String url) {
+        if (url == null) return null;
+        int idx = url.indexOf("?");
+        if (idx != -1) {
+            return url.substring(0, idx);
+        }
+        return url;
+    }
+
     @Override
-    public void submitMaterials(Long registerId, String pptPath, String pdfPath)
+    public void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames)
     {
         CompetitionParticipation participation = competitionParticipationMapper.selectById(registerId);
         if (participation == null)
@@ -456,12 +474,82 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             competitionParticipationMapper.insertCompetitionParticipation(participation);
         }
 
+        // 去除URL中的签名参数（保存纯净的URL）
+        if (pptPath != null) pptPath = stripQueryString(pptPath);
+        if (pdfPath != null) {
+            if (pdfPath.contains("|")) {
+                String[] parts = pdfPath.split("\\|");
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < parts.length; i++) {
+                    if (i > 0) sb.append("|");
+                    sb.append(stripQueryString(parts[i]));
+                }
+                pdfPath = sb.toString();
+            } else {
+                pdfPath = stripQueryString(pdfPath);
+            }
+        }
+        
         participation.setPptPath(pptPath);
         participation.setPdfPath(pdfPath);
         participation.setSubmitTime(new Date());
         participation.setParticipationStatus("已提交");
 
         competitionParticipationMapper.updateCompetitionParticipation(participation);
+
+        // 同步保存到 competition_works 表
+        competitionWorkMapper.deleteCompetitionWorkByParticipationId(registerId);
+
+        // 解析 fileNames
+        java.util.Map<String, String> namesMap = new java.util.HashMap<>();
+        if (fileNames != null && !fileNames.isEmpty()) {
+            try {
+                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                namesMap = mapper.readValue(fileNames, new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, String>>(){});
+            } catch (Exception ignore) {}
+        }
+
+        if (pptPath != null && !pptPath.isEmpty()) {
+            CompetitionWork work = new CompetitionWork();
+            work.setParticipationId(registerId);
+            String name = namesMap.get("ppt");
+            if (name == null || name.isEmpty()) {
+                name = FileUtils.getName(pptPath);
+            }
+            work.setFileName(name);
+            work.setFilePath(pptPath);
+            work.setFileType("ppt");
+            work.setCreateTime(new Date());
+            competitionWorkMapper.insertCompetitionWork(work);
+        }
+
+        if (pdfPath != null && !pdfPath.isEmpty()) {
+            String[] parts = pdfPath.split("\\|");
+            
+            for (String path : parts) {
+                if (path == null || path.isEmpty()) continue;
+                CompetitionWork work = new CompetitionWork();
+                work.setParticipationId(registerId);
+                work.setFilePath(path);
+                
+                String lower = path.toLowerCase();
+                String name = "";
+                if (lower.endsWith(".zip") || lower.endsWith(".rar") || lower.endsWith(".7z")) {
+                    work.setFileType("zip");
+                    name = namesMap.get("other");
+                } else {
+                    work.setFileType("pdf"); // 包含 doc
+                    name = namesMap.get("doc");
+                }
+                
+                if (name == null || name.isEmpty()) {
+                    name = FileUtils.getName(path);
+                }
+                work.setFileName(name);
+                work.setCreateTime(new Date());
+                competitionWorkMapper.insertCompetitionWork(work);
+            }
+        }
     }
 
     @Override
@@ -471,8 +559,87 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         Map<String, Object> result = new java.util.HashMap<>();
         if (participation != null)
         {
-            result.put("pptPath", participation.getPptPath());
-            result.put("pdfPath", participation.getPdfPath());
+            // 优先从 competition_works 查询，如果为空则降级使用 participation 中的字段
+            CompetitionWork query = new CompetitionWork();
+            query.setParticipationId(registerId);
+            List<CompetitionWork> works = competitionWorkMapper.selectCompetitionWorkList(query);
+            
+            String pptPath = null;
+            String pdfPath = null;
+            String pptName = null;
+            String docName = null;
+            String otherName = null;
+            String docPath = null;
+            String zipPath = null;
+            
+            if (works != null && !works.isEmpty()) {
+                 for (CompetitionWork work : works) {
+                     if ("ppt".equals(work.getFileType())) {
+                         pptPath = work.getFilePath();
+                         pptName = work.getFileName();
+                     } else if ("zip".equals(work.getFileType())) {
+                         zipPath = work.getFilePath();
+                         otherName = work.getFileName();
+                     } else {
+                         // pdf/doc
+                         docPath = work.getFilePath();
+                         docName = work.getFileName();
+                     }
+                 }
+                 
+                 // 构造 pdfPath
+                 if (docPath != null) {
+                     pdfPath = docPath;
+                 }
+                 if (zipPath != null) {
+                     if (pdfPath != null) pdfPath += "|" + zipPath;
+                     else pdfPath = "|" + zipPath;
+                 }
+            } else {
+                // 降级兼容旧数据
+                pptPath = participation.getPptPath();
+                pdfPath = participation.getPdfPath();
+            }
+
+            // 签名处理
+            if (pptPath != null && !pptPath.isEmpty()) {
+                pptPath = qiniuUtils.getPrivateUrl(pptPath);
+            }
+            if (pdfPath != null && !pdfPath.isEmpty()) {
+                if (pdfPath.contains("|")) {
+                    String[] parts = pdfPath.split("\\|");
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < parts.length; i++) {
+                        if (i > 0) sb.append("|");
+                        sb.append(qiniuUtils.getPrivateUrl(parts[i]));
+                    }
+                    pdfPath = sb.toString();
+                } else {
+                    // 特殊情况：如果是 "|zipPath"，split("|") 会得到 ["", "zipPath"]
+                    // 或者只是单文件
+                    if (pdfPath.startsWith("|")) {
+                         String p = pdfPath.substring(1);
+                         pdfPath = "|" + qiniuUtils.getPrivateUrl(p);
+                    } else {
+                         pdfPath = qiniuUtils.getPrivateUrl(pdfPath);
+                    }
+                }
+            }
+
+            result.put("pptPath", pptPath);
+            result.put("pdfPath", pdfPath);
+            result.put("pptName", pptName);
+            // 构造 pdfNames: docName|otherName
+            // 注意处理 null
+            String finalDocName = docName == null ? "" : docName;
+            String finalOtherName = otherName == null ? "" : otherName;
+            // 如果都没有，就不传或者传空串
+            if (docName != null || otherName != null) {
+                result.put("pdfNames", finalDocName + "|" + finalOtherName);
+            } else {
+                result.put("pdfNames", "");
+            }
+            
             result.put("submitTime", participation.getSubmitTime());
             result.put("participationStatus", participation.getParticipationStatus());
         }
@@ -480,6 +647,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             result.put("pptPath", null);
             result.put("pdfPath", null);
+            result.put("pptName", null);
+            result.put("pdfNames", null);
             result.put("submitTime", null);
             result.put("participationStatus", null);
         }
