@@ -10,6 +10,12 @@ import com.fasterxml.jackson.annotation.JsonFormat;
  */
 public class Competition
 {
+    // 在 Competition 类中添加属性
+    private Integer teamCount;
+
+    /** 赛事状态 (用于查询接收参数：not_started, ongoing, finished) */
+    private String status;
+
     /** 竞赛ID */
     private Long competitionId;
 

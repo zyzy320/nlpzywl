@@ -200,7 +200,23 @@ export const constantRoutes = [
       },
     ],
   },
-  // 保留你新增的竞赛详情路由
+
+  // 重点修改：管理员端详情页路由配置
+  {
+    path: "/admin/competition-detail/:id",
+    // 逻辑补全：指向你刚在 admin/competition 目录下新建的详情文件
+    component: () => import("@/views/admin/competition/detail"),
+    hidden: true,
+    meta: {
+      title: "赛事详情",
+      // 显性权限补全：确保管理员能够进入
+      roles: ["sys_admin", "admin", "comp_admin"],
+      // 逻辑补全：确保进入详情页后，侧边栏的“赛事总览”高亮不消失
+      activeMenu: "/sys-admin/competition-list"
+    },
+  },
+
+  // 学生端竞赛详情路由
   {
     path: "/competition/detail/:id",
     component: () => import("@/views/student/competition-detail.vue"),

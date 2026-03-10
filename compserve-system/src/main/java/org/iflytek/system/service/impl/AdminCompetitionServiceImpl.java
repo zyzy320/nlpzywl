@@ -1,6 +1,8 @@
 package org.iflytek.system.service.impl;
 
 import java.util.List;
+import java.util.Map;
+
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.mapper.CompetitionMapper;
@@ -18,11 +20,29 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     @Autowired
     private CompetitionMapper competitionMapper;
 
+
+    // 路径：org.iflytek.system.service.impl.AdminCompetitionServiceImpl
     @Override
+    public List<Map<String, Object>> selectTeamListByCompId(Long competitionId) {
+        return competitionMapper.selectTeamListByCompId(competitionId);
+    }
+
+    @Override
+    public Map<String, Object> selectCompetitionCountStats() {
+        return competitionMapper.selectCompetitionCountStats();
+    }
+
+    @Override
+    public List<Competition> selectCompetitionList(Competition competition) {
+        // 这里的逻辑通常 RuoYi 已经生成好了，直接调用即可
+        return competitionMapper.selectCompetitionList(competition);
+    }
+
+    /*@Override
     public List<Competition> selectCompetitionList(Competition competition)
     {
         return competitionMapper.selectCompetitionList();
-    }
+    }*/
 
     @Override
     public Competition selectCompetitionById(Long competitionId)

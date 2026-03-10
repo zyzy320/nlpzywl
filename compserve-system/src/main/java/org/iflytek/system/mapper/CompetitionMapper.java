@@ -10,6 +10,23 @@ import org.iflytek.system.domain.Competition;
  */
 public interface CompetitionMapper
 {
+
+    // 添加到接口中
+    public Map<String, Object> selectCompetitionCountStats();
+
+
+    /**
+     * 根据比赛ID查询报名的队伍列表
+     */
+    public List<Map<String, Object>> selectTeamListByCompId(Long competitionId);
+
+    /**
+     * 查询竞赛列表
+     * @param competition 包含查询条件（名称、状态等）
+     * @return 结果
+     */
+    public List<Competition> selectCompetitionList(Competition competition);
+
     /**
      * 查询全部竞赛
      */

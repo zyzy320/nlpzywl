@@ -1,5 +1,20 @@
 import request from '@/utils/request'
 
+
+export function getCompetitionDetail(competitionId) {
+  return request({
+    url: '/admin/competition/detail/' + competitionId,
+    method: 'get'
+  })
+}
+
+export function getCompetitionStats() {
+  return request({
+    url: '/admin/competition/stats',
+    method: 'get'
+  })
+}
+
 // 管理员端：查询竞赛列表
 export function listCompetition(query) {
   return request({

@@ -9,6 +9,11 @@ import org.iflytek.system.domain.Competition;
  */
 public interface IAdminCompetitionService
 {
+
+    List<Map<String, Object>> selectTeamListByCompId(Long competitionId);
+
+    public Map<String, Object> selectCompetitionCountStats();
+
     /**
      * 查询竞赛列表（支持分页）
      * @param competition 竞赛查询条件

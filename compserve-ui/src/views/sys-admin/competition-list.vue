@@ -1,6 +1,5 @@
 <template>
   <div class="space-y-8">
-    <!-- 页面标题 -->
     <div class="flex items-center justify-between">
       <div>
         <h2 class="text-2xl font-bold text-gray-800">智能赛事管理</h2>
@@ -11,218 +10,274 @@
           <i class="fa fa-eye"></i>
           <span>查看已发布赛事信息</span>
         </button>
-        <div class="status-selector relative">
-          <button @click="toggleStatusDropdown" class="btn-admin-outline flex items-center gap-2">
-            <i class="fa fa-filter"></i>
-            <span>筛选</span>
-            <i class="fa fa-caret-down"></i>
-          </button>
-          <transition name="fade">
-            <div v-if="statusDropdownOpen" class="status-dropdown absolute right-0 mt-2 w-40 bg-white rounded-lg shadow-lg z-10 py-1 border border-gray-100">
-              <div class="px-4 py-2 hover:bg-gray-50 cursor-pointer text-sm text-gray-700" @click="filterStatus('all')">全部状态</div>
-              <div class="px-4 py-2 hover:bg-gray-50 cursor-pointer text-sm text-gray-700" @click="filterStatus('preparing')">筹备中</div>
-              <div class="px-4 py-2 hover:bg-gray-50 cursor-pointer text-sm text-gray-700" @click="filterStatus('ongoing')">进行中</div>
-              <div class="px-4 py-2 hover:bg-gray-50 cursor-pointer text-sm text-gray-700" @click="filterStatus('finished')">已结束</div>
-            </div>
-          </transition>
-        </div>
       </div>
     </div>
 
-    <!-- 所有赛事列表 -->
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+      <h4 class="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
+        <i class="fa fa-bar-chart text-admin-500"></i>
+        赛事状态分布概览
+      </h4>
+      <div ref="chartRef" class="w-full" style="height: 180px;"></div>
+    </div>
+
     <section class="space-y-6">
       <div class="flex items-center justify-between">
         <h3 class="text-xl font-semibold flex items-center gap-2 text-gray-800">
           <div class="p-1.5 bg-admin-100 rounded-lg text-admin-600">
             <i class="fa fa-list-ol"></i>
           </div>
-          所有赛事列表
+          所有赛事列表 ({{ total }} 条)
         </h3>
-        <div class="flex items-center gap-3">
-          <div class="relative">
-            <input type="text" placeholder="搜索赛事..." class="admin-input pl-10 pr-4 py-2 w-64">
-            <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-          </div>
+        <div class="relative">
+          <input
+              v-model="queryParams.competitionName"
+              type="text"
+              placeholder="搜索赛事名称..."
+              class="admin-input pl-10 pr-4 py-2 w-64"
+              @keyup.enter="handleQuery"
+          >
+          <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
         </div>
       </div>
 
-      <!-- Loading State -->
+      <div class="flex items-center gap-2 p-1 bg-gray-100 w-fit rounded-xl border border-gray-200">
+        <button
+            v-for="tab in statusTabs"
+            :key="tab.value"
+            @click="handleStatusTabChange(tab.value)"
+            :class="[
+            'px-6 py-2 rounded-lg text-sm font-medium transition-all duration-200',
+            queryParams.status === tab.value
+              ? 'bg-white text-admin-600 shadow-sm'
+              : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+          ]"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
+
       <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div v-for="i in 3" :key="i" class="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 animate-pulse">
-          <div class="h-40 bg-gray-200"></div>
-          <div class="p-6 space-y-4">
-            <div class="h-6 bg-gray-200 rounded w-3/4"></div>
-            <div class="h-4 bg-gray-200 rounded w-full"></div>
-            <div class="h-4 bg-gray-200 rounded w-1/2"></div>
-            <div class="pt-4 border-t border-gray-100 flex justify-between">
-              <div class="h-8 bg-gray-200 rounded w-24"></div>
-              <div class="h-8 bg-gray-200 rounded w-16"></div>
-            </div>
-          </div>
-        </div>
+        <div v-for="i in 3" :key="i" class="bg-white h-64 animate-pulse rounded-xl border"></div>
       </div>
 
-      <!-- Empty State -->
       <div v-else-if="competitionList.length === 0" class="bg-white rounded-xl shadow-sm border border-gray-100 p-12 text-center">
         <div class="w-24 h-24 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6 text-gray-300">
           <i class="fa fa-inbox text-4xl"></i>
         </div>
-        <h3 class="text-lg font-medium text-gray-900 mb-2">暂无赛事数据</h3>
-        <p class="text-gray-500 mb-6">当前没有任何赛事记录，您可以点击右上角按钮创建新赛事</p>
-        <button class="btn-admin-primary">
-          <i class="fa fa-plus mr-2"></i>创建新赛事
-        </button>
+        <h3 class="text-lg font-medium text-gray-900 mb-2">暂无赛事</h3>
+        <p class="text-gray-500">该分类下没有查询到记录</p>
       </div>
 
-      <!-- Data State -->
       <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div v-for="(item, index) in competitionList" :key="index" class="admin-card group hover:-translate-y-1 transition-all duration-300">
+        <div
+            v-for="item in competitionList"
+            :key="item.competitionId"
+            @click="handleDetail(item.competitionId)"
+            class="admin-card cursor-pointer group hover:-translate-y-1 transition-all duration-300"
+        >
           <div class="relative">
-            <div class="h-40 bg-gray-200 bg-cover bg-center" :style="{ backgroundImage: `url(${item.image || 'https://placehold.co/800x600?text=Event'})` }"></div>
-            <div class="absolute top-0 right-0" v-if="item.isHot">
-               <div class="bg-yellow-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg shadow-md">
-                 <i class="fa fa-fire mr-1"></i>热门
-               </div>
-            </div>
-          </div>
-          <div class="p-6">
-            <div class="flex justify-between items-start mb-3">
-              <h4 class="text-lg font-bold text-gray-800 line-clamp-1" :title="item.name">{{ item.name }}</h4>
-              <span class="admin-badge" :class="getStatusClass(item.status)">{{ getStatusLabel(item.status) }}</span>
-            </div>
-            <p class="text-sm text-gray-600 mb-4 line-clamp-2 h-10">{{ item.description }}</p>
-            <div class="flex justify-between items-center text-sm text-gray-500 mb-4">
-              <span class="flex items-center"><i class="fa fa-calendar-o mr-2 text-admin-400"></i>{{ item.date }}</span>
-              <span class="flex items-center"><i class="fa fa-users mr-2 text-admin-400"></i>{{ item.applicants }}人报名</span>
-            </div>
-            <div class="pt-4 border-t border-gray-100 flex justify-between items-center">
-              <button class="text-admin-600 hover:text-admin-800 font-medium text-sm flex items-center gap-1 transition-colors">
-                <i class="fa fa-eye"></i>
-                <span>查看详情</span>
-              </button>
-              <div class="flex gap-3">
-                <button class="text-gray-400 hover:text-admin-600 transition-colors" title="分享">
-                  <i class="fa fa-share-alt"></i>
-                </button>
-                <button class="text-gray-400 hover:text-admin-600 transition-colors" title="收藏">
-                  <i class="fa fa-bookmark-o"></i>
-                </button>
+            <div class="h-40 bg-gray-200 bg-cover bg-center" :style="{ backgroundImage: `url(${item.bannerImage || 'https://placehold.co/800x600?text=Event'})` }"></div>
+            <div class="absolute top-0 right-0">
+              <div class="bg-admin-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
+                {{ item.competitionType }}
               </div>
             </div>
           </div>
+
+          <div class="p-6">
+            <div class="flex justify-between items-start mb-3">
+              <h4 class="text-lg font-bold text-gray-800 line-clamp-1">{{ item.competitionName }}</h4>
+            </div>
+
+            <div class="flex items-center justify-between mb-4">
+              <span class="admin-badge" :class="getStatusInfo(item).class">
+                {{ getStatusInfo(item).label }}
+              </span>
+
+              <div class="flex items-center gap-1.5 text-orange-600 font-bold bg-orange-50 px-2.5 py-1 rounded-lg text-xs border border-orange-100">
+                <i class="fa fa-users text-orange-400"></i>
+                <span>{{ item.teamCount || 0 }} 支队伍</span>
+              </div>
+            </div>
+
+            <p class="text-sm text-gray-600 mb-4 line-clamp-2 h-10">{{ item.description }}</p>
+
+            <div class="flex flex-col space-y-1 text-xs text-gray-500 mb-4">
+              <span>报名开始：{{ formatTime(item.registerStartTime) }}</span>
+              <span>报名截止：{{ formatTime(item.registerEndTime) }}</span>
+            </div>
+
+            <div class="pt-4 border-t border-gray-100 flex justify-between items-center">
+              <button class="text-admin-600 hover:underline text-sm font-medium">详情</button>
+              <a v-if="item.competitionLink" :href="item.competitionLink" target="_blank" class="text-gray-400 hover:text-admin-600 transition-colors">
+                <i class="fa fa-external-link"></i>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 分页 -->
-      <div v-if="!loading && competitionList.length > 0" class="flex items-center justify-between pt-6">
-        <div class="text-sm text-gray-500">显示 1 至 {{ competitionList.length }} 条，共 {{ competitionList.length }} 条</div>
-        <div class="flex gap-2">
-          <button class="w-8 h-8 flex items-center justify-center border border-gray-200 rounded-lg bg-white text-gray-400 hover:bg-gray-50 disabled:opacity-50 transition-colors" disabled>
-            <i class="fa fa-chevron-left text-xs"></i>
-          </button>
-          <button class="w-8 h-8 flex items-center justify-center border border-admin-500 bg-admin-50 text-admin-600 font-medium rounded-lg shadow-sm">1</button>
-          <button class="w-8 h-8 flex items-center justify-center border border-gray-200 rounded-lg bg-white text-gray-400 hover:bg-gray-50 disabled:opacity-50 transition-colors" disabled>
-            <i class="fa fa-chevron-right text-xs"></i>
-          </button>
-        </div>
-      </div>
+      <pagination
+          v-show="total > 0"
+          :total="total"
+          v-model:page="queryParams.pageNum"
+          v-model:limit="queryParams.pageSize"
+          @pagination="getList"
+          class="mt-8 flex justify-end"
+      />
     </section>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, reactive, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
+import * as echarts from 'echarts'
+import { listCompetition, getCompetitionStats } from '@/api/admin/competition'
 
-const statusDropdownOpen = ref(false)
+const router = useRouter()
+const chartRef = ref(null)
+let chartInstance = null
 const loading = ref(true)
-
 const competitionList = ref([])
+const total = ref(0)
 
-const mockData = [
-  {
-    name: '全国大学生程序设计大赛',
-    status: 'ongoing',
-    description: '面向全国高校的年度程序设计竞赛，提升算法设计与编程能力，选拔优秀IT人才。',
-    date: '2023-11-15',
-    applicants: 328,
-    isHot: true,
-    image: 'https://placehold.co/800x600/e0e7ff/4f46e5?text=ACM'
-  },
-  {
-    name: '人工智能创新挑战赛',
-    status: 'preparing',
-    description: '探索AI前沿技术，解决实际问题的创新竞赛平台，鼓励跨学科融合创新。',
-    date: '2023-12-05',
-    applicants: 156,
-    isHot: false,
-    image: 'https://placehold.co/800x600/d1fae5/059669?text=AI'
-  },
-  {
-    name: '创新创业大赛',
-    status: 'finished',
-    description: '年度创新创业盛会，发掘优秀创业项目和团队，对接投资机构与孵化资源。',
-    date: '2023-09-20',
-    applicants: 89,
-    isHot: false,
-    image: 'https://placehold.co/800x600/fee2e2/dc2626?text=Startup'
-  }
+const statusTabs = [
+  { label: '全部', value: undefined },
+  { label: '进行中', value: 'in_progress' },
+  { label: '未进行', value: 'not_started' },
+  { label: '已结束', value: 'ended' }
 ]
 
-onMounted(() => {
-  // Simulate loading
-  setTimeout(() => {
-    competitionList.value = mockData
-    loading.value = false
-  }, 1000)
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 9,
+  competitionName: undefined,
+  status: undefined
 })
 
-const toggleStatusDropdown = () => {
-  statusDropdownOpen.value = !statusDropdownOpen.value
+/** 跳转详情页逻辑 */
+const handleDetail = (id) => {
+  // 零语境提醒：必须传递ID，否则浏览器不知道你要看哪场比赛内容
+  router.push('/admin/competition-detail/' + id)
 }
 
-const filterStatus = (status) => {
-  console.log('Filter status:', status)
-  statusDropdownOpen.value = false
+/** 初始化或更新统计图表 */
+const initChart = (data) => {
+  if (!chartRef.value) return
+  if (!chartInstance) {
+    chartInstance = echarts.init(chartRef.value)
+  }
+
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' }
+    },
+    grid: {
+      top: '5%',
+      left: '3%',
+      right: '8%',
+      bottom: '5%',
+      containLabel: true
+    },
+    xAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { type: 'dashed', color: '#f3f4f6' } },
+      axisLabel: { show: false },
+      axisLine: { show: false }
+    },
+    yAxis: {
+      type: 'category',
+      data: ['已结束', '未进行', '进行中'],
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: '#e5e7eb' } },
+      axisLabel: { color: '#4b5563', fontSize: 13, fontWeight: 'medium' }
+    },
+    series: [
+      {
+        name: '数量',
+        type: 'bar',
+        barWidth: '55%',
+        data: [
+          { value: data.ended || 0, itemStyle: { color: '#ef4444', borderRadius: [0, 4, 4, 0] } },
+          { value: data.not_started || 0, itemStyle: { color: '#10b981', borderRadius: [0, 4, 4, 0] } },
+          { value: data.in_progress || 0, itemStyle: { color: '#3b82f6', borderRadius: [0, 4, 4, 0] } }
+        ],
+        label: {
+          show: true,
+          position: 'right',
+          color: '#374151',
+          fontWeight: 'bold',
+          formatter: '{c} 条'
+        }
+      }
+    ]
+  }
+
+  chartInstance.setOption(option)
+}
+
+/** 获取列表及统计数据 */
+const getList = () => {
   loading.value = true
-  // Simulate API call
-  setTimeout(() => {
-    if (status === 'all') {
-      competitionList.value = mockData
-    } else {
-      competitionList.value = mockData.filter(item => item.status === status)
-    }
+
+  // 1. 获取赛事列表分页数据
+  listCompetition(queryParams).then(response => {
+    competitionList.value = response.rows
+    total.value = response.total
     loading.value = false
-  }, 500)
+  }).catch(() => {
+    loading.value = false
+  })
+
+  // 2. 获取实时统计数据并更新图表
+  getCompetitionStats().then(response => {
+    initChart(response.data)
+  })
 }
 
-const getStatusLabel = (status) => {
-  const map = {
-    preparing: '筹备中',
-    ongoing: '进行中',
-    finished: '已结束'
-  }
-  return map[status] || status
+const handleStatusTabChange = (statusValue) => {
+  queryParams.status = statusValue
+  queryParams.pageNum = 1
+  getList()
 }
 
-const getStatusClass = (status) => {
-  const map = {
-    preparing: 'admin-badge-success',
-    ongoing: 'admin-badge-primary',
-    finished: 'admin-badge-danger'
-  }
-  return map[status] || 'admin-badge-gray'
+const handleQuery = () => {
+  queryParams.pageNum = 1
+  getList()
 }
+
+const getStatusInfo = (item) => {
+  if (!item.registerStartTime || !item.registerEndTime) return { label: '待定', class: 'bg-gray-100' }
+  const now = new Date()
+  const start = new Date(item.registerStartTime)
+  const end = new Date(item.registerEndTime)
+  if (now < start) return { label: '未进行', class: 'bg-green-100 text-green-700' }
+  if (now >= start && now <= end) return { label: '进行中', class: 'bg-blue-100 text-blue-700' }
+  return { label: '已结束', class: 'bg-red-100 text-red-700' }
+}
+
+const formatTime = (time) => time ? time.split(' ')[0] : '待定'
+
+onMounted(() => {
+  getList()
+  window.addEventListener('resize', () => chartInstance?.resize())
+})
 </script>
 
 <style scoped>
-/* Scoped styles can be minimal now as we use admin.scss */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+.admin-card {
+  @apply bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden;
 }
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+.admin-badge {
+  @apply px-2 py-0.5 rounded text-xs font-medium;
+}
+.admin-input {
+  @apply border border-gray-200 rounded-lg focus:ring-2 focus:ring-admin-500 focus:border-admin-500 outline-none transition-all;
+}
+.btn-admin-primary {
+  @apply bg-admin-600 text-white px-4 py-2 rounded-lg hover:bg-admin-700 transition-colors shadow-sm font-medium text-sm;
 }
 </style>

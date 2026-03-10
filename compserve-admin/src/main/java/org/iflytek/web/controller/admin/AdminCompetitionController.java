@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+
+
+
 /**
  * 管理员端竞赛管理Controller
  */
@@ -30,6 +33,26 @@ public class AdminCompetitionController extends BaseController
 {
     @Autowired
     private IAdminCompetitionService adminCompetitionService;
+
+
+    // 路径：org.iflytek.web.controller.admin.AdminCompetitionController
+    @GetMapping("/detail/{competitionId}")
+    public AjaxResult getDetail(@PathVariable Long competitionId) {
+        AjaxResult ajax = AjaxResult.success();
+        // 1. 查询比赛基本信息（包含公告背景图等）
+        ajax.put("competition", adminCompetitionService.selectCompetitionById(competitionId));
+        // 2. 查询该比赛下的队伍列表
+        ajax.put("teams", adminCompetitionService.selectTeamListByCompId(competitionId));
+        return ajax;
+    }
+    /**
+     * 获取赛事状态统计数据
+     */
+    @PreAuthorize("@ss.hasPermi('admin:competition:list')")
+    @GetMapping("/stats")
+    public AjaxResult getStats() {
+        return success(adminCompetitionService.selectCompetitionCountStats());
+    }
 
     /**
      * 查询竞赛列表（支持分页）

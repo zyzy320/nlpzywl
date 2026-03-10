@@ -16,9 +16,10 @@
         <result property="registerEndTime"  column="register_end_time"/>
         <result property="createTime"       column="create_time"/>
         <result property="updateTime"       column="update_time"/>
+        <result property="teamCount"        column="team_count"/>
     </resultMap>
 
-    <select id="selectCompetitionList" resultMap="CompetitionResult">
+    <sql id="selectCompetitionVo">
         select competition_id,
                competition_name,
                description,
@@ -31,67 +32,46 @@
                create_time,
                update_time
         from competition
-        order by create_time desc
+    </sql>
+
+    <select id="selectCompetitionCountStats" resultType="map">
+        SELECT
+            COUNT(CASE WHEN register_start_time > NOW() THEN 1 END) AS not_started,
+            COUNT(CASE WHEN NOW() BETWEEN register_start_time AND register_end_time THEN 1 END) AS in_progress,
+            COUNT(CASE WHEN register_end_time &lt; NOW() THEN 1 END) AS ended
+        FROM competition
+    </select>
+
+    <select id="selectCompetitionList" parameterType="org.iflytek.system.domain.Competition" resultMap="CompetitionResult">
+        select c.*,
+        (select count(*) from team t where t.competition_id = c.competition_id) as team_count
+        from competition c
+        <where>
+            <if test="competitionName != null and competitionName != ''">
+                AND c.competition_name like concat('%', #{competitionName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                <choose>
+                    <when test="status == 'not_started'"> AND c.register_start_time &gt; NOW() </when>
+                    <when test="status == 'in_progress'"> AND NOW() BETWEEN c.register_start_time AND c.register_end_time </when>
+                    <when test="status == 'ended'"> AND c.register_end_time &lt; NOW() </when>
+                </choose>
+            </if>
+        </where>
+        order by c.create_time desc
     </select>
 
     <select id="selectCompetitionListByPage" resultMap="CompetitionResult">
-        select competition_id,
-               competition_name,
-               description,
-               competition_type,
-               competition_link,
-               banner_image,
-               announcement,
-               register_start_time,
-               register_end_time,
-               create_time,
-               update_time
-        from competition
+        <include refid="selectCompetitionVo"/>
         order by create_time desc
         limit #{offset}, #{limit}
     </select>
 
     <select id="selectCompetitionListByPageAndFilters" resultMap="CompetitionResult">
-        select competition_id,
-               competition_name,
-               description,
-               competition_type,
-               competition_link,
-               banner_image,
-               announcement,
-               register_start_time,
-               register_end_time,
-               create_time,
-               update_time
-        from competition
+        <include refid="selectCompetitionVo"/>
         <where>
-            <if test="filters.keyword != null and filters.keyword != ''">
-                and (competition_name like concat('%', #{filters.keyword}, '%') 
-                or description like concat('%', #{filters.keyword}, '%'))
-            </if>
-            <if test="filters.type != null and filters.type != ''">
-                and competition_type = #{filters.type}
-            </if>
-            <if test="filters.level == 'national'">
-                and (competition_name like '%全国%' 
-                or competition_name like '%国家%' 
-                or competition_name like '%中国%')
-            </if>
-            <if test="filters.level == 'provincial'">
-                and (competition_name like '%省%' 
-                or competition_name like '%市%')
-            </if>
-            <if test="filters.level == 'school'">
-                and (competition_name like '%校%' 
-                or competition_name like '%院%')
-            </if>
-            <if test="filters.status == 'open'">
-                and register_start_time &lt;= NOW() 
-                and register_end_time &gt;= NOW()
-            </if>
-            <if test="filters.status == 'closed'">
-                and (register_start_time &gt; NOW() 
-                or register_end_time &lt; NOW())
+            <if test="filters != null and filters.competitionName != null and filters.competitionName != ''">
+                AND competition_name like concat('%', #{filters.competitionName}, '%')
             </if>
         </where>
         order by create_time desc
@@ -99,73 +79,44 @@
     </select>
 
     <select id="selectCompetitionById" parameterType="long" resultMap="CompetitionResult">
-        select competition_id,
-               competition_name,
-               description,
-               competition_type,
-               competition_link,
-               banner_image,
-               announcement,
-               register_start_time,
-               register_end_time,
-               create_time,
-               update_time
-        from competition
-        where competition_id = #{competitionId}
+        select c.*,
+               (select count(*) from team t where t.competition_id = c.competition_id) as team_count
+        from competition c
+        where c.competition_id = #{competitionId}
     </select>
 
     <select id="selectCompetitionListWithFilters" resultMap="CompetitionResult">
-        select competition_id,
-               competition_name,
-               description,
-               competition_type,
-               competition_link,
-               banner_image,
-               announcement,
-               register_start_time,
-               register_end_time,
-               create_time,
-               update_time
-        from competition
+        <include refid="selectCompetitionVo"/>
         <where>
             <if test="keyword != null and keyword != ''">
-                and (competition_name like concat('%', #{keyword}, '%') 
-                or description like concat('%', #{keyword}, '%'))
+                AND (competition_name like concat('%', #{keyword}, '%') OR description like concat('%', #{keyword}, '%'))
             </if>
-            <if test="status != null and status == 'not_started'">
-                and register_start_time > NOW()
-            </if>
-            <if test="status != null and status == 'in_progress'">
-                and register_start_time &lt;= NOW() 
-                and register_end_time &gt;= NOW()
-            </if>
-            <if test="status != null and status == 'ended'">
-                and register_end_time &lt; NOW()
+            <if test="status != null and status != ''">
+                <choose>
+                    <when test="status == 'not_started'"> AND register_start_time &gt; NOW() </when>
+                    <when test="status == 'in_progress'"> AND NOW() BETWEEN register_start_time AND register_end_time </when>
+                    <when test="status == 'ended'"> AND register_end_time &lt; NOW() </when>
+                </choose>
             </if>
         </where>
         order by create_time desc
     </select>
 
+    <select id="selectTeamListByCompId" resultType="map">
+        SELECT team_id, team_name, team_members, create_time
+        FROM team
+        WHERE competition_id = #{competitionId}
+        ORDER BY create_time DESC
+    </select>
+
     <insert id="insertCompetition" parameterType="org.iflytek.system.domain.Competition" useGeneratedKeys="true" keyProperty="competitionId">
         insert into competition (
-            competition_name,
-            description,
-            competition_type,
-            competition_link,
-            banner_image,
-            announcement,
-            register_start_time,
-            register_end_time
+            competition_name, description, competition_type, competition_link,
+            banner_image, announcement, register_start_time, register_end_time, create_time
         ) values (
-            #{competitionName},
-            #{description},
-            #{competitionType},
-            #{competitionLink},
-            #{bannerImage},
-            #{announcement},
-            #{registerStartTime},
-            #{registerEndTime}
-        )
+                     #{competitionName}, #{description}, #{competitionType}, #{competitionLink},
+                     #{bannerImage}, #{announcement}, #{registerStartTime}, #{registerEndTime}, sysdate()
+                 )
     </insert>
 
     <update id="updateCompetition" parameterType="org.iflytek.system.domain.Competition">
@@ -179,6 +130,7 @@
             <if test="announcement != null">announcement = #{announcement},</if>
             <if test="registerStartTime != null">register_start_time = #{registerStartTime},</if>
             <if test="registerEndTime != null">register_end_time = #{registerEndTime},</if>
+            update_time = sysdate()
         </set>
         where competition_id = #{competitionId}
     </update>
