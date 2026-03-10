@@ -199,7 +199,7 @@ public class AdminUserController extends BaseController
     /**
      * 批量获取学生头像
      */
-    @PreAuthorize("@ss.hasPermi('admin:user:list')")
+    @PreAuthorize("@ss.hasRole('student') or @ss.hasRole('teacher') or @ss.hasRole('sys_admin')")
     @PostMapping("/students/avatars")
     public AjaxResult getStudentAvatars(@RequestBody Map<String, Object> body)
     {
@@ -213,6 +213,50 @@ public class AdminUserController extends BaseController
             }
         }
         Map<String, String> map = adminUserService.getStudentAvatars(studentNos);
+        return success(map);
+    }
+
+    /**
+     * 批量获取用户头像（按用户ID）
+     */
+    @PreAuthorize("@ss.hasRole('student') or @ss.hasRole('teacher') or @ss.hasRole('sys_admin')")
+    @PostMapping("/users/avatars")
+    public AjaxResult getUserAvatarsByIds(@RequestBody Map<String, Object> body)
+    {
+        Object arr = body.get("userIds");
+        List<Long> ids = new java.util.ArrayList<>();
+        if (arr instanceof java.util.List)
+        {
+            for (Object o : (List<?>) arr)
+            {
+                try
+                {
+                    if (o != null) ids.add(Long.valueOf(String.valueOf(o)));
+                }
+                catch (Exception ignored) {}
+            }
+        }
+        Map<Long, String> map = adminUserService.getUserAvatarsByIds(ids);
+        return success(map);
+    }
+
+    /**
+     * 批量获取学生头像（按姓名）
+     */
+    @PreAuthorize("@ss.hasRole('student') or @ss.hasRole('teacher') or @ss.hasRole('sys_admin')")
+    @PostMapping("/students/avatars-by-names")
+    public AjaxResult getStudentAvatarsByNames(@RequestBody Map<String, Object> body)
+    {
+        Object arr = body.get("names");
+        List<String> names = new java.util.ArrayList<>();
+        if (arr instanceof java.util.List)
+        {
+            for (Object o : (List<?>) arr)
+            {
+                if (o != null) names.add(String.valueOf(o));
+            }
+        }
+        Map<String, String> map = adminUserService.getStudentAvatarsByNames(names);
         return success(map);
     }
 

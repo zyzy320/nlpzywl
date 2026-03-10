@@ -85,4 +85,18 @@ public interface IAdminUserService
      * @return 学号->头像地址 映射
      */
     Map<String, String> getStudentAvatars(List<String> studentNos);
+
+    /**
+     * 批量获取用户头像（按用户ID）
+     * @param userIds 用户ID集合
+     * @return 用户ID->头像地址 映射
+     */
+    Map<Long, String> getUserAvatarsByIds(List<Long> userIds);
+
+    /**
+     * 批量获取学生头像（按姓名）
+     * @param names 姓名集合
+     * @return 姓名->头像地址 映射
+     */
+    Map<String, String> getStudentAvatarsByNames(List<String> names);
 }

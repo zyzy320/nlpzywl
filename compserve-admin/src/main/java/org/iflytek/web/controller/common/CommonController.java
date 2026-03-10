@@ -18,6 +18,7 @@ import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.common.utils.file.FileUploadUtils;
 import org.iflytek.common.utils.file.FileUtils;
+import org.iflytek.common.utils.file.QiniuUtils;
 import org.iflytek.framework.config.ServerConfig;
 
 /**
@@ -33,6 +34,9 @@ public class CommonController
 
     @Autowired
     private ServerConfig serverConfig;
+
+    @Autowired
+    private QiniuUtils qiniuUtils;
 
     private static final String FILE_DELIMITER = ",";
 
@@ -77,19 +81,30 @@ public class CommonController
         try
         {
             // 上传文件路径
-            String filePath = RuoYiConfig.getUploadPath();
+            // String filePath = RuoYiConfig.getUploadPath();
             // 上传并返回新文件名称
-            String fileName = FileUploadUtils.upload(filePath, file);
-            String url = serverConfig.getUrl() + fileName;
+            // String fileName = FileUploadUtils.upload(filePath, file);
+            // String url = serverConfig.getUrl() + fileName;
+            
+            // 使用七牛云上传
+            log.info("开始上传文件到七牛云: {}", file.getOriginalFilename());
+            String url = qiniuUtils.upload(file);
+            log.info("七牛云上传成功, url: {}", url);
+            
+            // 生成带签名的链接用于前端展示和立即下载
+            String signedUrl = qiniuUtils.getPrivateUrl(url);
+            String fileName = signedUrl;
+            
             AjaxResult ajax = AjaxResult.success();
-            ajax.put("url", url);
+            ajax.put("url", signedUrl);
             ajax.put("fileName", fileName);
-            ajax.put("newFileName", FileUtils.getName(fileName));
+            ajax.put("newFileName", FileUtils.getName(url));
             ajax.put("originalFilename", file.getOriginalFilename());
             return ajax;
         }
-        catch (Exception e)
+        catch (Throwable e)
         {
+            log.error("上传文件失败", e);
             return AjaxResult.error(e.getMessage());
         }
     }
@@ -103,7 +118,7 @@ public class CommonController
         try
         {
             // 上传文件路径
-            String filePath = RuoYiConfig.getUploadPath();
+            // String filePath = RuoYiConfig.getUploadPath();
             List<String> urls = new ArrayList<String>();
             List<String> fileNames = new ArrayList<String>();
             List<String> newFileNames = new ArrayList<String>();
@@ -111,11 +126,19 @@ public class CommonController
             for (MultipartFile file : files)
             {
                 // 上传并返回新文件名称
-                String fileName = FileUploadUtils.upload(filePath, file);
-                String url = serverConfig.getUrl() + fileName;
-                urls.add(url);
-                fileNames.add(fileName);
-                newFileNames.add(FileUtils.getName(fileName));
+                // String fileName = FileUploadUtils.upload(filePath, file);
+                // String url = serverConfig.getUrl() + fileName;
+                
+                // 使用七牛云上传
+                log.info("开始批量上传文件到七牛云: {}", file.getOriginalFilename());
+                String url = qiniuUtils.upload(file);
+                log.info("批量上传成功, url: {}", url);
+                
+                String signedUrl = qiniuUtils.getPrivateUrl(url);
+                
+                urls.add(signedUrl);
+                fileNames.add(signedUrl);
+                newFileNames.add(FileUtils.getName(url));
                 originalFilenames.add(file.getOriginalFilename());
             }
             AjaxResult ajax = AjaxResult.success();
@@ -125,8 +148,9 @@ public class CommonController
             ajax.put("originalFilenames", StringUtils.join(originalFilenames, FILE_DELIMITER));
             return ajax;
         }
-        catch (Exception e)
+        catch (Throwable e)
         {
+            log.error("批量上传文件失败", e);
             return AjaxResult.error(e.getMessage());
         }
     }

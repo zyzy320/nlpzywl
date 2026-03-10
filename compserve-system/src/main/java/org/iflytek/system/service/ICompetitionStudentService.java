@@ -42,7 +42,13 @@ public interface ICompetitionStudentService
      * @return 队伍列表（包含队伍ID、名称、成员数等信息）
      */
     List<Map<String, Object>> getCompetitionTeams(Long competitionId);
-
+    /**
+     * 根据ID获取竞赛详情
+     *
+     * @param competitionId 竞赛ID
+     * @return 竞赛详情
+     */
+    Competition getCompetitionById(Long competitionId);
     /**
      * 报名竞赛：创建队伍或加入已有队伍，并生成报名记录和参赛记录
      *
@@ -62,7 +68,11 @@ public interface ICompetitionStudentService
      * @param pptPath    PPT 路径
      * @param pdfPath    PDF 路径
      */
-    void submitMaterials(Long registerId, String pptPath, String pdfPath);
+
+
+
+
+    void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames);
 
     /**
      * 查询当前用户在某个竞赛下的报名状态
@@ -155,5 +165,7 @@ public interface ICompetitionStudentService
      * @return 是否成功
      */
     boolean cancelRegistration(Long registerId, Long userId);
+
+
 }
 

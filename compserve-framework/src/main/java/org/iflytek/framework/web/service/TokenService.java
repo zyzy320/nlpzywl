@@ -222,6 +222,15 @@ public class TokenService
         {
             token = token.replace(Constants.TOKEN_PREFIX, "");
         }
+        // 如果Header中没有，尝试从参数中获取（用于WebSocket或iframe等场景）
+        else
+        {
+            token = request.getParameter("Authorization");
+            if (StringUtils.isNotEmpty(token) && token.startsWith(Constants.TOKEN_PREFIX))
+            {
+                token = token.replace(Constants.TOKEN_PREFIX, "");
+            }
+        }
         return token;
     }
 

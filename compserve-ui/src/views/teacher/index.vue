@@ -410,8 +410,8 @@
               <div class="team-actions">
                 <el-tag v-if="team.reviewed" type="success" size="small">已评审</el-tag>
                 <el-tag v-else type="info" size="small">未评审</el-tag>
-                <el-button type="primary" size="small" @click="viewTeamDetail(team)">
-                  查看详情
+                <el-button type="primary" size="small" @click="goToReview(team)">
+                  开始批阅
                 </el-button>
               </div>
             </div>
@@ -566,6 +566,7 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { 
   User, Setting, Trophy, Clock, UserFilled, Star, 
   ArrowUp, ArrowDown, Search, Check, Calendar, Loading,
@@ -588,7 +589,7 @@ import {
 import download from '@/plugins/download'
 
 const userStore = useUserStore()
-
+const router = useRouter()
 const activeMenu = ref('competition')
 
 const menuItems = [
@@ -746,6 +747,12 @@ function loadReviewTeams(competitionId) {
     .finally(() => {
       loadingTeams.value = false
     })
+}
+
+// 跳转到评审页面
+function goToReview(team) {
+  if (!currentReviewCompetition.value) return
+  router.push(`/teacher/review/${currentReviewCompetition.value.competitionId}/${team.teamId}`)
 }
 
 // 查看队伍详情

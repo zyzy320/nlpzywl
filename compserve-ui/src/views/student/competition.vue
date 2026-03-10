@@ -9,18 +9,24 @@
         </div>
 
         <nav class="main-nav">
-          <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
-          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">竞赛</router-link>
-          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
-          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
+          <router-link to="/student" class="nav-item">首页</router-link>
+          <router-link to="/competition" class="nav-item">赛事</router-link>
         </nav>
 
         <div class="nav-actions">
           <div class="search-box">
             <i class="fas fa-search"></i>
-            <input type="text" placeholder="输入关键词搜索" v-model="searchKeyword" />
+            <input
+              type="text"
+              placeholder="输入关键词搜索"
+              v-model="searchKeyword"
+            />
           </div>
-          <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
+          <el-dropdown
+            @command="handleCommand"
+            class="avatar-container"
+            trigger="hover"
+          >
             <div class="avatar-wrapper">
               <img :src="userStore.avatar" class="user-avatar-circle" />
             </div>
@@ -43,83 +49,83 @@
     <div class="filter-section">
       <div class="filter-card">
         <div class="filter-container">
-        <div class="filter-item">
-          <label>竞赛类型：</label>
-          <el-select 
-            v-model="filterType" 
-            placeholder="全部" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="算法设计" value="算法设计"></el-option>
-            <el-option label="软件开发" value="软件开发"></el-option>
-            <el-option label="创新创业" value="创新创业"></el-option>
-          </el-select>
-        </div>
-        
-        <div class="filter-item">
-          <label>竞赛级别：</label>
-          <el-select 
-            v-model="filterLevel" 
-            placeholder="全部" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="国家级" value="national"></el-option>
-            <el-option label="省级" value="provincial"></el-option>
-            <el-option label="校级" value="school"></el-option>
-          </el-select>
-              </div>
+          <div class="filter-item">
+            <label>竞赛类型：</label>
+            <el-select
+              v-model="filterType"
+              placeholder="全部"
+              size="default"
+              clearable
+              class="filter-select"
+              @change="applyFilters"
+            >
+              <el-option label="全部" value=""></el-option>
+              <el-option label="算法设计" value="算法设计"></el-option>
+              <el-option label="软件开发" value="软件开发"></el-option>
+              <el-option label="创新创业" value="创新创业"></el-option>
+            </el-select>
+          </div>
 
-        <div class="filter-item">
-          <label>报名状态：</label>
-          <el-select 
-            v-model="filterStatus" 
-            placeholder="全部" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="报名中" value="open"></el-option>
-            <el-option label="非报名期" value="closed"></el-option>
-          </el-select>
-            </div>
+          <div class="filter-item">
+            <label>竞赛级别：</label>
+            <el-select
+              v-model="filterLevel"
+              placeholder="全部"
+              size="default"
+              clearable
+              class="filter-select"
+              @change="applyFilters"
+            >
+              <el-option label="全部" value=""></el-option>
+              <el-option label="国家级" value="national"></el-option>
+              <el-option label="省级" value="provincial"></el-option>
+              <el-option label="校级" value="school"></el-option>
+            </el-select>
+          </div>
 
-        <div class="filter-item">
-          <label>参与方式：</label>
-          <el-select 
-            v-model="filterParticipants" 
-            placeholder="不限" 
-            size="default" 
-            clearable 
-            class="filter-select"
-            @change="applyFilters"
-          >
-            <el-option label="不限" value=""></el-option>
-            <el-option label="个人赛" value="single"></el-option>
-            <el-option label="团队赛" value="team"></el-option>
-          </el-select>
-        </div>
+          <div class="filter-item">
+            <label>报名状态：</label>
+            <el-select
+              v-model="filterStatus"
+              placeholder="全部"
+              size="default"
+              clearable
+              class="filter-select"
+              @change="applyFilters"
+            >
+              <el-option label="全部" value=""></el-option>
+              <el-option label="报名中" value="open"></el-option>
+              <el-option label="非报名期" value="closed"></el-option>
+            </el-select>
+          </div>
 
-        <div class="filter-actions">
-          <button class="btn-filter" @click="resetFilters">
-            <i class="fas fa-redo"></i> 重置筛选
-          </button>
-          <button class="btn-create" @click="openRegisterDialog(null)">
-            <i class="fas fa-plus"></i> 报名
-                </button>
-              </div>
-            </div>
+          <div class="filter-item">
+            <label>参与方式：</label>
+            <el-select
+              v-model="filterParticipants"
+              placeholder="不限"
+              size="default"
+              clearable
+              class="filter-select"
+              @change="applyFilters"
+            >
+              <el-option label="不限" value=""></el-option>
+              <el-option label="个人赛" value="single"></el-option>
+              <el-option label="团队赛" value="team"></el-option>
+            </el-select>
+          </div>
+
+          <div class="filter-actions">
+            <button class="btn-filter" @click="resetFilters">
+              <i class="fas fa-redo"></i> 重置筛选
+            </button>
+            <button class="btn-create" @click="openRegisterDialog(null)">
+              <i class="fas fa-plus"></i> 报名
+            </button>
           </div>
         </div>
+      </div>
+    </div>
 
     <!-- 主体内容区 -->
     <div class="main-content">
@@ -129,77 +135,108 @@
           <!-- 竞赛统计 -->
           <div class="comp-header">
             <h2>共计 {{ competitions.length }} 个符合条件的竞赛</h2>
-      </div>
+          </div>
 
           <!-- 热门竞赛 -->
           <div class="section-card">
             <div class="section-header">
               <i class="fas fa-fire"></i>
               <h3>热门竞赛</h3>
-      </div>
+            </div>
 
-            <div class="comp-grid">
-              <div 
-                v-for="comp in competitions" 
-                :key="comp.competitionId" 
+            <div class="comp-grid" v-loading="loadingMore">
+              <div
+                v-for="comp in competitions"
+                :key="comp.competitionId"
                 class="comp-card"
+                @click="
+                  router.push(`/competition/detail/${comp.competitionId}`)
+                "
               >
                 <div class="comp-header">
                   <div class="comp-icon">
                     <i class="fas fa-trophy"></i>
                   </div>
-                  <span class="comp-status-badge" :class="comp.inRegisterPeriod ? 'badge-open' : 'badge-closed'">
-                    {{ comp.inRegisterPeriod ? '报名中' : '非报名期' }}
+                  <span
+                    class="comp-status-badge"
+                    :class="
+                      comp.inRegisterPeriod ? 'badge-open' : 'badge-closed'
+                    "
+                  >
+                    {{ comp.inRegisterPeriod ? "报名中" : "非报名期" }}
                   </span>
                 </div>
-                
+
                 <h4 class="comp-title">{{ comp.competitionName }}</h4>
-                
+
                 <div class="comp-tags">
-                  <span class="tag tag-participate">{{ getCompType(comp) }}</span>
-                  <span class="tag tag-category" v-if="comp.competitionType">{{ comp.competitionType }}</span>
+                  <span class="tag tag-participate">{{
+                    getCompType(comp)
+                  }}</span>
+                  <span class="tag tag-category" v-if="comp.competitionType">{{
+                    comp.competitionType
+                  }}</span>
                 </div>
-                
+
                 <div class="comp-time">
                   <i class="far fa-calendar-alt"></i>
-                  <span>{{ formatDate(comp.registerStartTime) }} - {{ formatDate(comp.registerEndTime) }}</span>
+                  <span
+                    >{{ formatDate(comp.registerStartTime) }} -
+                    {{ formatDate(comp.registerEndTime) }}</span
+                  >
                 </div>
-                
+
                 <div class="comp-actions">
-                  <a class="link-detail" @click="router.push({ path: `/competition/register/${comp.competitionId}`, query: { name: comp.competitionName, desc: comp.description || '', type: comp.competitionType || '', start: comp.registerStartTime || '', end: comp.registerEndTime || '' } })">
+                  <a
+                    class="link-detail"
+                    @click.stop="
+                      router.push(`/competition/detail/${comp.competitionId}`)
+                    "
+                  >
                     查看详情 <i class="fas fa-arrow-right"></i>
                   </a>
-                  <button 
+                  <button
                     v-if="!comp.userRegistered"
-                    class="btn-register" 
+                    class="btn-register"
                     :disabled="!comp.inRegisterPeriod"
-                    @click="router.push({ path: `/competition/register/${comp.competitionId}`, query: { name: comp.competitionName, desc: comp.description || '', type: comp.competitionType || '', start: comp.registerStartTime || '', end: comp.registerEndTime || '' } })"
+                    @click.stop="
+                      router.push({
+                        path: `/competition/register/${comp.competitionId}`,
+                        query: {
+                          name: comp.competitionName,
+                          desc: comp.description || '',
+                          type: comp.competitionType || '',
+                          start: comp.registerStartTime || '',
+                          end: comp.registerEndTime || '',
+                        },
+                      })
+                    "
                   >
                     <i class="fas fa-edit"></i> 立即报名
-      </button>
+                  </button>
                   <button
                     v-else
                     class="btn-register"
-                    @click="openUploadDialog(comp)"
+                    @click.stop="openUploadDialog(comp)"
                   >
                     <i class="fas fa-upload"></i> 上传文件
-      </button>
-    </div>
+                  </button>
+                </div>
               </div>
-              </div>
-            
+            </div>
+
             <!-- 加载更多按钮 -->
             <div v-if="hasMore" class="load-more-container">
-              <button 
-                class="btn-load-more" 
+              <button
+                class="btn-load-more"
                 :loading="loadingMore"
                 @click="loadMore"
               >
                 <i v-if="!loadingMore" class="fas fa-angle-down"></i>
                 <i v-else class="fas fa-spinner fa-spin"></i>
-                {{ loadingMore ? '加载中...' : '加载更多' }}
-      </button>
-    </div>
+                {{ loadingMore ? "加载中..." : "加载更多" }}
+              </button>
+            </div>
 
             <!-- 没有更多数据提示 -->
             <div v-else-if="competitions.length > 0" class="no-more-tip">
@@ -211,22 +248,26 @@
         <!-- 右侧边栏 -->
         <aside class="right-sidebar">
           <div class="sidebar-card">
-        <!-- 近期报名 -->
+            <!-- 近期报名 -->
             <div class="sidebar-section">
               <div class="sidebar-header">
                 <i class="fas fa-user-graduate"></i>
                 <h3>近期报名</h3>
               </div>
               <div class="recent-list">
-                <div v-for="(item, idx) in recentRegistrations" :key="idx" class="recent-item">
+                <div
+                  v-for="(item, idx) in recentRegistrations"
+                  :key="idx"
+                  class="recent-item"
+                >
                   <div class="recent-dot"></div>
                   <div class="recent-info">
                     <h5>{{ item.title }}</h5>
                     <p>{{ item.date }}</p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
             <!-- 分隔线 -->
             <div class="sidebar-divider"></div>
@@ -236,7 +277,7 @@
               <div class="sidebar-header">
                 <i class="fas fa-tags"></i>
                 <h3>热门标签</h3>
-        </div>
+              </div>
               <div class="hot-topics">
                 <div class="topic-tags">
                   <span class="topic-tag">软件设计</span>
@@ -256,32 +297,44 @@
     </div>
 
     <!-- 竞赛详情弹窗 -->
-    <el-dialog 
-      v-model="detailDialogVisible" 
-      title="竞赛详情" 
+    <el-dialog
+      v-model="detailDialogVisible"
+      title="竞赛详情"
       width="700px"
       :close-on-click-modal="true"
     >
       <div v-if="currentCompetition" class="detail-content">
         <div class="detail-header">
           <h2>{{ currentCompetition.competitionName }}</h2>
-          <span class="detail-status-badge" :class="currentCompetition.inRegisterPeriod ? 'badge-open' : 'badge-closed'">
-            {{ currentCompetition.inRegisterPeriod ? '报名中' : '非报名期' }}
+          <span
+            class="detail-status-badge"
+            :class="
+              currentCompetition.inRegisterPeriod
+                ? 'badge-open'
+                : 'badge-closed'
+            "
+          >
+            {{ currentCompetition.inRegisterPeriod ? "报名中" : "非报名期" }}
           </span>
-          </div>
+        </div>
 
         <div class="detail-info">
           <div class="info-item">
             <label>竞赛类型：</label>
-            <span>{{ currentCompetition.competitionType || '未设置' }}</span>
+            <span>{{ currentCompetition.competitionType || "未设置" }}</span>
           </div>
           <div class="info-item">
             <label>报名时间：</label>
-            <span>{{ formatDate(currentCompetition.registerStartTime) }} - {{ formatDate(currentCompetition.registerEndTime) }}</span>
+            <span
+              >{{ formatDate(currentCompetition.registerStartTime) }} -
+              {{ formatDate(currentCompetition.registerEndTime) }}</span
+            >
           </div>
           <div class="info-item">
             <label>竞赛描述：</label>
-            <p class="description-text">{{ currentCompetition.description || '暂无描述' }}</p>
+            <p class="description-text">
+              {{ currentCompetition.description || "暂无描述" }}
+            </p>
           </div>
 
           <!-- 已报名提示与队伍信息 -->
@@ -295,27 +348,47 @@
                 class="my-register-alert"
               >
                 <template #title>
-                  <span>你已报名本竞赛，队伍：{{ registerStatus.teamName || '未命名队伍' }}</span>
+                  <span
+                    >你已报名本竞赛，队伍：{{
+                      registerStatus.teamName || "未命名队伍"
+                    }}</span
+                  >
                 </template>
               </el-alert>
 
-              <div v-if="registerStatus.teamMembers && registerStatus.teamMembers.length" class="my-team-members">
+              <div
+                v-if="
+                  registerStatus.teamMembers &&
+                  registerStatus.teamMembers.length
+                "
+                class="my-team-members"
+              >
                 <h4>队伍成员</h4>
                 <ul>
                   <li v-for="(m, idx) in registerStatus.teamMembers" :key="idx">
-                    <span class="member-name">{{ m.name || '未填写姓名' }}</span>
-                    <span v-if="m.major" class="member-major">（{{ m.major }}）</span>
-                    <span v-if="m.studentNo" class="member-no"> - {{ m.studentNo }}</span>
+                    <span class="member-name">{{
+                      m.name || "未填写姓名"
+                    }}</span>
+                    <span v-if="m.major" class="member-major"
+                      >（{{ m.major }}）</span
+                    >
+                    <span v-if="m.studentNo" class="member-no">
+                      - {{ m.studentNo }}</span
+                    >
                     <el-button
-                      v-if="registerStatus.isLeader && String(m.role || '').toLowerCase() !== 'leader'"
+                      v-if="
+                        registerStatus.isLeader &&
+                        String(m.role || '').toLowerCase() !== 'leader'
+                      "
                       type="danger"
                       size="small"
                       text
                       @click="removeMemberFromTeam(m.studentNo)"
-                      style="margin-left: 8px;"
-                    >移除</el-button>
+                      style="margin-left: 8px"
+                      >移除</el-button
+                    >
                   </li>
-            </ul>
+                </ul>
               </div>
 
               <div v-if="registerStatus.isLeader" class="invite-section">
@@ -324,15 +397,22 @@
                   v-model="inviteStudentNo"
                   size="small"
                   placeholder="请输入学号"
-                  style="max-width: 240px; margin-right: 8px;"
+                  style="max-width: 240px; margin-right: 8px"
                 />
-                <el-button type="primary" size="small" @click="sendInvite">发送邀请</el-button>
+                <el-button type="primary" size="small" @click="sendInvite"
+                  >发送邀请</el-button
+                >
               </div>
             </div>
           </div>
         </div>
-        
-        <div v-if="currentCompetition.inRegisterPeriod && !registerStatus.registered" class="detail-actions">
+
+        <div
+          v-if="
+            currentCompetition.inRegisterPeriod && !registerStatus.registered
+          "
+          class="detail-actions"
+        >
           <el-button type="primary" size="large" @click="goToRegister">
             <i class="fas fa-edit"></i> 立即报名
           </el-button>
@@ -341,9 +421,9 @@
     </el-dialog>
 
     <!-- 报名弹窗 -->
-    <el-dialog 
-      v-model="registerDialogVisible" 
-      title="竞赛报名" 
+    <el-dialog
+      v-model="registerDialogVisible"
+      title="竞赛报名"
       width="700px"
       :close-on-click-modal="false"
     >
@@ -355,7 +435,10 @@
 
         <el-form :model="registerForm" label-width="120px">
           <el-form-item label="报名方式" required>
-            <el-radio-group v-model="registerForm.registerType" @change="handleRegisterTypeChange">
+            <el-radio-group
+              v-model="registerForm.registerType"
+              @change="handleRegisterTypeChange"
+            >
               <el-radio label="create">创建新队伍</el-radio>
               <el-radio label="join">加入已有队伍</el-radio>
             </el-radio-group>
@@ -364,8 +447,8 @@
           <!-- 加入已有队伍 -->
           <template v-if="registerForm.registerType === 'join'">
             <el-form-item label="选择队伍" required>
-              <el-select 
-                v-model="registerForm.selectedTeamId" 
+              <el-select
+                v-model="registerForm.selectedTeamId"
                 placeholder="请选择要加入的队伍"
                 filterable
                 @focus="loadTeams"
@@ -378,10 +461,12 @@
                   :label="`${team.teamName} (${team.memberCount}人)`"
                   :value="team.teamId"
                 >
-          <div>
+                  <div>
                     <div>{{ team.teamName }}</div>
-                    <div style="font-size: 12px; color: #909399;">成员数：{{ team.memberCount }}</div>
-          </div>
+                    <div style="font-size: 12px; color: #909399">
+                      成员数：{{ team.memberCount }}
+                    </div>
+                  </div>
                 </el-option>
               </el-select>
             </el-form-item>
@@ -390,78 +475,102 @@
           <!-- 创建新队伍 -->
           <template v-if="registerForm.registerType === 'create'">
             <el-form-item label="队伍名称" required>
-              <el-input v-model="registerForm.teamName" placeholder="请输入队伍名称" />
+              <el-input
+                v-model="registerForm.teamName"
+                placeholder="请输入队伍名称"
+              />
             </el-form-item>
           </template>
 
           <el-form-item label="队伍成员" required>
             <div v-if="registerForm.registerType === 'join'" class="join-tip">
-              <el-alert
-                type="info"
-                :closable="false"
-                show-icon
-              >
+              <el-alert type="info" :closable="false" show-icon>
                 <template #title>
                   <span>加入已有队伍时，请填写您的个人信息</span>
                 </template>
               </el-alert>
-          </div>
+            </div>
             <div class="members-list">
-              <div v-for="(member, index) in registerForm.members" :key="index" class="member-item">
+              <div
+                v-for="(member, index) in registerForm.members"
+                :key="index"
+                class="member-item"
+              >
                 <div class="member-header">
                   <span class="member-label">
-                    {{ registerForm.registerType === 'join' && index < registerForm.existingMemberCount ? `队员 ${index + 1}` : '您的信息' }}
+                    {{
+                      registerForm.registerType === "join" &&
+                      index < registerForm.existingMemberCount
+                        ? `队员 ${index + 1}`
+                        : "您的信息"
+                    }}
                   </span>
-                  <el-button 
-                    v-if="registerForm.members.length > 1 && registerForm.registerType === 'create'" 
-                    type="danger" 
-                    size="small" 
+                  <el-button
+                    v-if="
+                      registerForm.members.length > 1 &&
+                      registerForm.registerType === 'create'
+                    "
+                    type="danger"
+                    size="small"
                     text
                     @click="removeMember(index)"
-                  >删除</el-button>
+                    >删除</el-button
+                  >
                 </div>
                 <el-row :gutter="10">
                   <el-col :span="12">
-                    <el-input 
-                      v-model="member.name" 
-                      placeholder="姓名" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
+                    <el-input
+                      v-model="member.name"
+                      placeholder="姓名"
+                      size="small"
+                      :disabled="
+                        registerForm.registerType === 'join' &&
+                        index < registerForm.existingMemberCount
+                      "
                     />
                   </el-col>
                   <el-col :span="12">
-                    <el-input 
-                      v-model="member.studentNo" 
-                      placeholder="学号" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
+                    <el-input
+                      v-model="member.studentNo"
+                      placeholder="学号"
+                      size="small"
+                      :disabled="
+                        registerForm.registerType === 'join' &&
+                        index < registerForm.existingMemberCount
+                      "
                     />
                   </el-col>
                 </el-row>
-                <el-row :gutter="10" style="margin-top: 8px;">
+                <el-row :gutter="10" style="margin-top: 8px">
                   <el-col :span="12">
-                    <el-input 
-                      v-model="member.major" 
-                      placeholder="专业" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
+                    <el-input
+                      v-model="member.major"
+                      placeholder="专业"
+                      size="small"
+                      :disabled="
+                        registerForm.registerType === 'join' &&
+                        index < registerForm.existingMemberCount
+                      "
                     />
                   </el-col>
                   <el-col :span="12">
-                    <el-input 
-                      v-model="member.teacherName" 
-                      placeholder="指导老师" 
-                      size="small" 
-                      :disabled="registerForm.registerType === 'join' && index < registerForm.existingMemberCount"
+                    <el-input
+                      v-model="member.teacherName"
+                      placeholder="指导老师"
+                      size="small"
+                      :disabled="
+                        registerForm.registerType === 'join' &&
+                        index < registerForm.existingMemberCount
+                      "
                     />
                   </el-col>
                 </el-row>
               </div>
-              <el-button 
+              <el-button
                 v-if="registerForm.registerType === 'create'"
-                type="primary" 
-                text 
-                @click="addMember" 
+                type="primary"
+                text
+                @click="addMember"
                 class="btn-add-member"
               >
                 <i class="fas fa-plus"></i> 添加成员
@@ -469,20 +578,35 @@
             </div>
           </el-form-item>
         </el-form>
+        <!-- 在D:\wqq\competitionsystem\compserve\compserve-ui\src\views\student\competition.vue的详情弹窗中添加 -->
+        <el-form-item label="竞赛链接">
+          <el-link
+            v-if="currentCompetition.competitionLink"
+            :href="currentCompetition.competitionLink"
+            target="_blank"
+          >
+            {{ currentCompetition.competitionLink }}
+          </el-link>
+          <span v-else>无</span>
+        </el-form-item>
       </div>
 
       <template #footer>
         <el-button @click="registerDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="registerLoading" @click="submitRegister">
+        <el-button
+          type="primary"
+          :loading="registerLoading"
+          @click="submitRegister"
+        >
           提交报名
         </el-button>
       </template>
     </el-dialog>
 
     <!-- 材料提交弹窗 -->
-    <el-dialog 
-      v-model="materialDialogVisible" 
-      title="提交参赛材料" 
+    <el-dialog
+      v-model="materialDialogVisible"
+      title="提交参赛材料"
       width="700px"
     >
       <el-form :model="materialForm" label-width="100px">
@@ -493,7 +617,24 @@
           <FileUpload
             v-model="materialForm.pptPath"
             :limit="1"
-            :file-type="['ppt','pptx','doc','docx','xls','xlsx','pdf','zip','rar','7z','mp4','avi','mov','wmv','mkv','flv']"
+            :file-type="[
+              'ppt',
+              'pptx',
+              'doc',
+              'docx',
+              'xls',
+              'xlsx',
+              'pdf',
+              'zip',
+              'rar',
+              '7z',
+              'mp4',
+              'avi',
+              'mov',
+              'wmv',
+              'mkv',
+              'flv',
+            ]"
             :file-size="100"
             :drag="false"
           />
@@ -502,7 +643,24 @@
           <FileUpload
             v-model="materialForm.pdfPath"
             :limit="1"
-            :file-type="['ppt','pptx','doc','docx','xls','xlsx','pdf','zip','rar','7z','mp4','avi','mov','wmv','mkv','flv']"
+            :file-type="[
+              'ppt',
+              'pptx',
+              'doc',
+              'docx',
+              'xls',
+              'xlsx',
+              'pdf',
+              'zip',
+              'rar',
+              '7z',
+              'mp4',
+              'avi',
+              'mov',
+              'wmv',
+              'mkv',
+              'flv',
+            ]"
             :file-size="100"
             :drag="false"
           />
@@ -511,7 +669,11 @@
 
       <template #footer>
         <el-button @click="materialDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="materialLoading" @click="submitMaterial">
+        <el-button
+          type="primary"
+          :loading="materialLoading"
+          @click="submitMaterial"
+        >
           提交材料
         </el-button>
       </template>
@@ -522,14 +684,16 @@
       <div class="footer-container">
         <div class="footer-section">
           <h4><i class="fas fa-trophy"></i> 智启赛途</h4>
-          <p>专注为高校学生提供全方位的竞赛管理与培训服务，助力学生在各类编程竞赛中取得优异成绩。</p>
-          </div>
+          <p>
+            专注为高校学生提供全方位的竞赛管理与培训服务，助力学生在各类编程竞赛中取得优异成绩。
+          </p>
+        </div>
         <div class="footer-section">
           <h4>快速链接</h4>
           <div class="footer-links">
             <router-link to="/student" class="nav-item">首页</router-link>
-            <router-link to="/competition" class="nav-item">竞赛</router-link>
-           <!--
+            <router-link to="/competition" class="nav-item">赛事</router-link>
+            <!--
            <a href="#">经验圈</a>
             <a href="#">关于我们</a>
             -->
@@ -559,79 +723,88 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import useUserStore from '@/store/modules/user'
-import { ElMessageBox, ElMessage } from 'element-plus'
-import { listStudentCompetitions, registerCompetition, submitMaterials, getCompetitionTeams, getCompetitionStatus, getUploadedMaterials, getRecentRegistrations, applyJoinTeam, inviteTeamMember, removeTeamMember } from '@/api/competition'
-import FileUpload from '@/components/FileUpload'
+import { ref, onMounted, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import useUserStore from "@/store/modules/user";
+import { ElMessageBox, ElMessage } from "element-plus";
+import {
+  listStudentCompetitions,
+  registerCompetition,
+  submitMaterials,
+  getCompetitionTeams,
+  getCompetitionStatus,
+  getUploadedMaterials,
+  getRecentRegistrations,
+  applyJoinTeam,
+  inviteTeamMember,
+  removeTeamMember,
+} from "@/api/competition";
+import FileUpload from "@/components/FileUpload";
 
-const userStore = useUserStore()
-const route = useRoute()
-const router = useRouter()
+const userStore = useUserStore();
+const route = useRoute();
+const router = useRouter();
 
 // 搜索与筛选
-const searchKeyword = ref('')
-const filterType = ref('')
-const filterLevel = ref('')
-const filterStatus = ref('open')
-const filterParticipants = ref('')
+const searchKeyword = ref("");
+const filterType = ref("");
+const filterLevel = ref("");
+const filterStatus = ref("open");
+const filterParticipants = ref("");
 
 // 竞赛列表
-const competitions = ref([])  // 存储显示的竞赛数据
-const pageNum = ref(1)
-const pageSize = ref(10)
-const hasMore = ref(true)
-const loadingMore = ref(false)
+const competitions = ref([]); // 存储显示的竞赛数据
+const pageNum = ref(1);
+const pageSize = ref(10);
+const hasMore = ref(true);
+const loadingMore = ref(false);
 
 // 详情弹窗
-const detailDialogVisible = ref(false)
+const detailDialogVisible = ref(false);
 const registerStatus = ref({
   registered: false,
-  teamName: '',
+  teamName: "",
   teamMembers: [],
   registerId: null,
   teamId: null,
-  isLeader: false
-})
+  isLeader: false,
+});
 
 // 报名弹窗
-const registerDialogVisible = ref(false)
-const currentCompetition = ref(null)
+const registerDialogVisible = ref(false);
+const currentCompetition = ref(null);
 const registerForm = ref({
-  registerType: 'create', // 'create' 或 'join'
-  teamName: '',
+  registerType: "create", // 'create' 或 'join'
+  teamName: "",
   selectedTeamId: null,
   existingMemberCount: 0,
-  members: [
-    { name: '', major: '', studentNo: '', teacherName: '' }
-  ]
-})
-const registerLoading = ref(false)
-const availableTeams = ref([])
-const loadingTeams = ref(false)
+  members: [{ name: "", major: "", studentNo: "", teacherName: "" }],
+});
+const registerLoading = ref(false);
+const availableTeams = ref([]);
+const loadingTeams = ref(false);
 
 // 材料提交弹窗
-const materialDialogVisible = ref(false)
+const materialDialogVisible = ref(false);
 const materialForm = ref({
-  registerId: '',
-  pptPath: '',
-  pdfPath: ''
-})
-const materialLoading = ref(false)
+  registerId: "",
+  pptPath: "",
+  pdfPath: "",
+});
+const materialLoading = ref(false);
 
 // 智能功能下拉菜单
 const intelligentFeatures = [
-  { name: '学生组织管理', icon: 'fas fa-users-cog' },
-  { name: '智能组队匹配', icon: 'fas fa-user-friends' },
-  { name: '赛事进度追踪', icon: 'fas fa-tasks' },
-  { name: '学生能力画像', icon: 'fas fa-chart-pie' },
-  { name: '智能赛事推送', icon: 'fas fa-bell' }
-]
+  { name: "学生组织管理", icon: "fas fa-users-cog" },
+  { name: "智能组队匹配", icon: "fas fa-user-friends" },
+  { name: "赛事进度追踪", icon: "fas fa-tasks" },
+  { name: "学生能力画像", icon: "fas fa-chart-pie" },
+  { name: "智能赛事推送", icon: "fas fa-bell" },
+];
 
 // 近期报名
-const recentRegistrations = ref([])
-const inviteStudentNo = ref('')
+const recentRegistrations = ref([]);
+const inviteStudentNo = ref("");
 
 // 构建筛选参数
 function getFilters() {
@@ -639,519 +812,565 @@ function getFilters() {
     keyword: searchKeyword.value,
     type: filterType.value,
     level: filterLevel.value,
-    status: filterStatus.value
+    status: filterStatus.value,
     // 注意：filterParticipants 暂不传给后端，因为后端没有实现该筛选
-  }
+  };
 }
 
 // 获取竞赛列表（初始加载）
 function loadCompetitions() {
-  pageNum.value = 1
-  const filters = getFilters()
-  return listStudentCompetitions(pageNum.value, pageSize.value, filters).then(res => {
-    competitions.value = res.data.list || []
-    hasMore.value = res.data.hasMore || false
-    }).catch(() => {
-    ElMessage.error('加载竞赛列表失败')
-  })
+  pageNum.value = 1;
+  const filters = getFilters();
+  // 增加 loading 状态防止白屏感
+  loadingMore.value = true;
+  return listStudentCompetitions(pageNum.value, pageSize.value, filters)
+    .then((res) => {
+      competitions.value = res.data.list || [];
+      hasMore.value = res.data.hasMore || false;
+    })
+    .catch(() => {
+      ElMessage.error("加载竞赛列表失败");
+    })
+    .finally(() => {
+      loadingMore.value = false;
+    });
 }
 
 // 加载更多
 function loadMore() {
-  if (loadingMore.value || !hasMore.value) return
-  
-  loadingMore.value = true
-  pageNum.value += 1
-  
-  const filters = getFilters()
-  listStudentCompetitions(pageNum.value, pageSize.value, filters).then(res => {
-    const newList = res.data.list || []
-    competitions.value = [...competitions.value, ...newList]
-    hasMore.value = res.data.hasMore || false
-  }).catch(() => {
-    ElMessage.error('加载更多失败')
-    pageNum.value -= 1  // 失败时回退页码
-  }).finally(() => {
-    loadingMore.value = false
-  })
+  if (loadingMore.value || !hasMore.value) return;
+
+  loadingMore.value = true;
+  pageNum.value += 1;
+
+  const filters = getFilters();
+  listStudentCompetitions(pageNum.value, pageSize.value, filters)
+    .then((res) => {
+      const newList = res.data.list || [];
+      competitions.value = [...competitions.value, ...newList];
+      hasMore.value = res.data.hasMore || false;
+    })
+    .catch(() => {
+      ElMessage.error("加载更多失败");
+      pageNum.value -= 1; // 失败时回退页码
+    })
+    .finally(() => {
+      loadingMore.value = false;
+    });
 }
 
 // 应用筛选（重新加载数据）
 function applyFilters() {
-  loadCompetitions()
+  loadCompetitions();
 }
 
 // 重置筛选条件
 function resetFilters() {
-  searchKeyword.value = ''
-  filterType.value = ''
-  filterLevel.value = ''
-  filterStatus.value = ''
-  filterParticipants.value = ''
-  loadCompetitions()
-  ElMessage.success('筛选条件已重置')
+  searchKeyword.value = "";
+  filterType.value = "";
+  filterLevel.value = "";
+  filterStatus.value = "";
+  filterParticipants.value = "";
+  loadCompetitions();
+  ElMessage.success("筛选条件已重置");
 }
 
 // 监听搜索关键词变化（防抖）
-let searchTimer = null
+let searchTimer = null;
 watch(searchKeyword, () => {
-  if (searchTimer) clearTimeout(searchTimer)
+  if (searchTimer) clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
-    applyFilters()
-  }, 500)
-})
+    applyFilters();
+  }, 500);
+});
 
 // 判断竞赛类型（根据名称关键词）
 function getCompType(comp) {
-  const name = comp.competitionName || ''
-  const desc = comp.description || ''
-  const text = name + desc
-  
-  if (text.includes('团队') || text.includes('组队') || text.includes('团体')) {
-    return '团队赛'
-  } else if (text.includes('个人')) {
-    return '个人赛'
+  const name = comp.competitionName || "";
+  const desc = comp.description || "";
+  const text = name + desc;
+
+  if (text.includes("团队") || text.includes("组队") || text.includes("团体")) {
+    return "团队赛";
+  } else if (text.includes("个人")) {
+    return "个人赛";
   } else {
-    return '不限'
+    return "不限";
   }
 }
 
 // 打开报名弹窗
 function openRegisterDialog(comp) {
   if (comp && !comp.inRegisterPeriod) {
-    ElMessage.warning('当前不在报名时间范围内')
-    return
+    ElMessage.warning("当前不在报名时间范围内");
+    return;
   }
-  currentCompetition.value = comp
+  currentCompetition.value = comp;
   registerForm.value = {
-    registerType: 'create',
-    teamName: '',
+    registerType: "create",
+    teamName: "",
     selectedTeamId: null,
-    members: [{ name: '', major: '', studentNo: '', teacherName: '' }]
-  }
-  availableTeams.value = []
-  registerDialogVisible.value = true
+    members: [{ name: "", major: "", studentNo: "", teacherName: "" }],
+  };
+  availableTeams.value = [];
+  registerDialogVisible.value = true;
 }
 
 // 添加成员
 function addMember() {
-  registerForm.value.members.push({ name: '', major: '', studentNo: '', teacherName: '' })
+  registerForm.value.members.push({
+    name: "",
+    major: "",
+    studentNo: "",
+    teacherName: "",
+  });
 }
 
 // 移除成员
 function removeMember(index) {
   if (registerForm.value.members.length === 1) {
-    ElMessage.warning('至少保留一位成员')
-    return
+    ElMessage.warning("至少保留一位成员");
+    return;
   }
-  registerForm.value.members.splice(index, 1)
+  registerForm.value.members.splice(index, 1);
 }
 
 // 提交报名
 function submitRegister() {
-  if (!currentCompetition.value) return
-  
+  if (!currentCompetition.value) return;
+
   // 验证表单
-  if (registerForm.value.registerType === 'create') {
+  if (registerForm.value.registerType === "create") {
     if (!registerForm.value.teamName) {
-      ElMessage.warning('请填写队伍名称')
-      return
+      ElMessage.warning("请填写队伍名称");
+      return;
     }
   } else {
     if (!registerForm.value.selectedTeamId) {
-      ElMessage.warning('请选择要加入的队伍')
-      return
+      ElMessage.warning("请选择要加入的队伍");
+      return;
     }
   }
-  
-  if (registerForm.value.registerType === 'join') {
-    registerLoading.value = true
-    const me = registerForm.value.members[registerForm.value.members.length - 1] || { name: '', major: '', studentNo: '', teacherName: '' }
+
+  if (registerForm.value.registerType === "join") {
+    registerLoading.value = true;
+    const me = registerForm.value.members[
+      registerForm.value.members.length - 1
+    ] || { name: "", major: "", studentNo: "", teacherName: "" };
     applyJoinTeam(registerForm.value.selectedTeamId, me)
       .then(() => {
-        ElMessage.success('已提交申请，待队长同意')
-        registerDialogVisible.value = false
-        loadCompetitions()
+        ElMessage.success("已提交申请，待队长同意");
+        registerDialogVisible.value = false;
+        loadCompetitions();
       })
       .catch((err) => {
-        ElMessage.error(err.message || '申请失败')
+        ElMessage.error(err.message || "申请失败");
       })
       .finally(() => {
-        registerLoading.value = false
-      })
-    return
+        registerLoading.value = false;
+      });
+    return;
   }
-  
-  const hasEmptyMember = registerForm.value.members.some(m => !m.name || !m.studentNo || !m.major)
+
+  const hasEmptyMember = registerForm.value.members.some(
+    (m) => !m.name || !m.studentNo || !m.major,
+  );
   if (hasEmptyMember) {
-    ElMessage.warning('请完整填写所有成员信息')
-    return
+    ElMessage.warning("请完整填写所有成员信息");
+    return;
   }
-  
-  registerLoading.value = true
+
+  registerLoading.value = true;
   const payload = {
     competitionId: currentCompetition.value.competitionId,
     teamId: null,
     teamName: registerForm.value.teamName,
-    teamMembersJson: JSON.stringify(registerForm.value.members)
-  }
-  
+    teamMembersJson: JSON.stringify(registerForm.value.members),
+  };
+
   registerCompetition(payload)
     .then(() => {
-      const memberCount = Array.isArray(registerForm.value.members) ? registerForm.value.members.length : 0
+      const memberCount = Array.isArray(registerForm.value.members)
+        ? registerForm.value.members.length
+        : 0;
       if (memberCount > 1) {
-        ElMessage.success('队伍创建成功，已向成员发送邀请，待对方同意')
+        ElMessage.success("队伍创建成功，已向成员发送邀请，待对方同意");
       } else {
-        ElMessage.success('队伍创建成功，已成功报名')
+        ElMessage.success("队伍创建成功，已成功报名");
       }
-      registerDialogVisible.value = false
-      loadCompetitions()
+      registerDialogVisible.value = false;
+      loadCompetitions();
     })
     .catch((err) => {
-      ElMessage.error(err.message || '报名失败')
+      ElMessage.error(err.message || "报名失败");
     })
     .finally(() => {
-      registerLoading.value = false
-    })
+      registerLoading.value = false;
+    });
 }
 
 // 提交材料
 function submitMaterial() {
   if (!materialForm.value.registerId) {
-    ElMessage.warning('请填写报名ID')
-    return
+    ElMessage.warning("请填写报名ID");
+    return;
   }
-  
-  materialLoading.value = true
+
+  materialLoading.value = true;
   submitMaterials(materialForm.value)
     .then(() => {
-      ElMessage.success('提交成功')
-      materialDialogVisible.value = false
+      ElMessage.success("提交成功");
+      materialDialogVisible.value = false;
     })
     .catch(() => {
-      ElMessage.error('提交失败')
+      ElMessage.error("提交失败");
     })
     .finally(() => {
-      materialLoading.value = false
-    })
+      materialLoading.value = false;
+    });
 }
 
 // 从列表打开材料上传弹窗
 function openUploadDialog(comp) {
   if (!comp.registerId) {
-    ElMessage.warning('未找到您的报名记录')
-    return
+    ElMessage.warning("未找到您的报名记录");
+    return;
   }
-  
+
   // 先初始化表单
   materialForm.value = {
     registerId: comp.registerId,
-    pptPath: '',
-    pdfPath: ''
-  }
-  
+    pptPath: "",
+    pdfPath: "",
+  };
+
   // 查询已上传的材料信息
   getUploadedMaterials(comp.registerId)
-    .then(res => {
-      const data = res.data || {}
+    .then((res) => {
+      const data = res.data || {};
       if (data.pptPath) {
-        materialForm.value.pptPath = data.pptPath
+        materialForm.value.pptPath = data.pptPath;
       }
       if (data.pdfPath) {
-        materialForm.value.pdfPath = data.pdfPath
+        materialForm.value.pdfPath = data.pdfPath;
       }
     })
     .catch(() => {
       // 查询失败不影响打开弹窗，只是不反显已上传的文件
     })
     .finally(() => {
-      materialDialogVisible.value = true
-    })
+      materialDialogVisible.value = true;
+    });
 }
 
 // 查看竞赛详情
 function viewCompDetail(comp) {
-  currentCompetition.value = comp
+  currentCompetition.value = comp;
   registerStatus.value = {
     registered: false,
-    teamName: '',
+    teamName: "",
     teamMembers: [],
-    registerId: null
-  }
+    registerId: null,
+  };
 
   getCompetitionStatus(comp.competitionId)
-    .then(res => {
-      const data = res.data || {}
-      registerStatus.value.registered = !!data.registered
-      registerStatus.value.teamName = data.teamName || ''
-      registerStatus.value.registerId = data.registerId || null
-      registerStatus.value.teamId = data.teamId || null
-      registerStatus.value.isLeader = !!data.isLeader
+    .then((res) => {
+      const data = res.data || {};
+      registerStatus.value.registered = !!data.registered;
+      registerStatus.value.teamName = data.teamName || "";
+      registerStatus.value.registerId = data.registerId || null;
+      registerStatus.value.teamId = data.teamId || null;
+      registerStatus.value.isLeader = !!data.isLeader;
 
       // 尝试解析 teamMembers JSON，为前端展示准备
-      let members = []
+      let members = [];
       try {
-        members = data.teamMembers ? JSON.parse(data.teamMembers) : []
-        if (!Array.isArray(members)) members = []
+        members = data.teamMembers ? JSON.parse(data.teamMembers) : [];
+        if (!Array.isArray(members)) members = [];
       } catch (e) {
-        members = []
+        members = [];
       }
-      registerStatus.value.teamMembers = members.filter(m => {
-        const s = String(m.status || '').toLowerCase()
-        return s === '' || s === 'approved'
-      })
+      registerStatus.value.teamMembers = members.filter((m) => {
+        const s = String(m.status || "").toLowerCase();
+        return s === "" || s === "approved";
+      });
     })
     .catch(() => {
       // 查询失败不影响详情展示，只是不显示已报名信息
-      registerStatus.value.registered = false
+      registerStatus.value.registered = false;
     })
     .finally(() => {
-      detailDialogVisible.value = true
-    })
+      detailDialogVisible.value = true;
+    });
 }
 
 function sendInvite() {
   if (!registerStatus.value.teamId) {
-    ElMessage.warning('未找到队伍信息')
-    return
+    ElMessage.warning("未找到队伍信息");
+    return;
   }
-  const sno = (inviteStudentNo.value || '').trim()
+  const sno = (inviteStudentNo.value || "").trim();
   if (!sno) {
-    ElMessage.warning('请填写学号')
-    return
+    ElMessage.warning("请填写学号");
+    return;
   }
   inviteTeamMember(registerStatus.value.teamId, sno)
     .then(() => {
-      ElMessage.success('已发送邀请')
-      inviteStudentNo.value = ''
+      ElMessage.success("已发送邀请");
+      inviteStudentNo.value = "";
     })
     .catch((e) => {
-      const msg = (e && e.msg) || (e && e.message) || '邀请失败'
-      ElMessage.error(msg)
-    })
+      const msg = (e && e.msg) || (e && e.message) || "邀请失败";
+      ElMessage.error(msg);
+    });
 }
 
 function removeMemberFromTeam(studentNo) {
   if (!registerStatus.value.teamId) {
-    ElMessage.warning('未找到队伍信息')
-    return
+    ElMessage.warning("未找到队伍信息");
+    return;
   }
   if (!studentNo) {
-    ElMessage.warning('缺少队员学号')
-    return
+    ElMessage.warning("缺少队员学号");
+    return;
   }
-  ElMessageBox.confirm('确定移除该队员吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    return removeTeamMember(registerStatus.value.teamId, studentNo)
-  }).then(() => {
-    ElMessage.success('已移除队员')
-    return getCompetitionStatus(currentCompetition.value.competitionId)
-  }).then(res => {
-    const data = res.data || {}
-    registerStatus.value.registered = !!data.registered
-    registerStatus.value.teamName = data.teamName || ''
-    registerStatus.value.registerId = data.registerId || null
-    registerStatus.value.teamId = data.teamId || null
-    registerStatus.value.isLeader = !!data.isLeader
-    let members = []
-    try {
-      members = data.teamMembers ? JSON.parse(data.teamMembers) : []
-      if (!Array.isArray(members)) members = []
-    } catch (e) {
-      members = []
-    }
-    registerStatus.value.teamMembers = members.filter(m => {
-      const s = String(m.status || '').toLowerCase()
-      return s === '' || s === 'approved'
-    })
-  }).catch((e) => {
-    if (!e) return
-    const msg = (e && e.msg) || (e && e.message) || '移除失败'
-    ElMessage.error(msg)
+  ElMessageBox.confirm("确定移除该队员吗？", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
   })
+    .then(() => {
+      return removeTeamMember(registerStatus.value.teamId, studentNo);
+    })
+    .then(() => {
+      ElMessage.success("已移除队员");
+      return getCompetitionStatus(currentCompetition.value.competitionId);
+    })
+    .then((res) => {
+      const data = res.data || {};
+      registerStatus.value.registered = !!data.registered;
+      registerStatus.value.teamName = data.teamName || "";
+      registerStatus.value.registerId = data.registerId || null;
+      registerStatus.value.teamId = data.teamId || null;
+      registerStatus.value.isLeader = !!data.isLeader;
+      let members = [];
+      try {
+        members = data.teamMembers ? JSON.parse(data.teamMembers) : [];
+        if (!Array.isArray(members)) members = [];
+      } catch (e) {
+        members = [];
+      }
+      registerStatus.value.teamMembers = members.filter((m) => {
+        const s = String(m.status || "").toLowerCase();
+        return s === "" || s === "approved";
+      });
+    })
+    .catch((e) => {
+      if (!e) return;
+      const msg = (e && e.msg) || (e && e.message) || "移除失败";
+      ElMessage.error(msg);
+    });
 }
 
 // 根据路由参数打开详情或应用筛选
 function openFromQuery() {
-  const level = route.query.level
-  const gotoId = route.query.goto
-  const gotoName = route.query.gotoName
+  const level = route.query.level;
+  const gotoId = route.query.goto;
+  const gotoName = route.query.gotoName;
   if (level) {
-    filterLevel.value = level
+    filterLevel.value = level;
   }
   // 如果需要按级别筛选，先加载再打开
   loadCompetitions().then(() => {
-    let comp = null
+    let comp = null;
     if (gotoId) {
-      comp = competitions.value.find(c => String(c.competitionId) === String(gotoId))
+      comp = competitions.value.find(
+        (c) => String(c.competitionId) === String(gotoId),
+      );
     } else if (gotoName) {
-      comp = competitions.value.find(c => c.competitionName === gotoName)
+      comp = competitions.value.find((c) => c.competitionName === gotoName);
     }
-    if (comp) viewCompDetail(comp)
-  })
+    if (comp) viewCompDetail(comp);
+  });
 }
 
 // 从详情页跳转到报名
 function goToRegister() {
-  detailDialogVisible.value = false
+  detailDialogVisible.value = false;
   if (currentCompetition.value) {
-    router.push({ path: `/competition/register/${currentCompetition.value.competitionId}`, query: { name: currentCompetition.value.competitionName, desc: currentCompetition.value.description || '', type: currentCompetition.value.competitionType || '', start: currentCompetition.value.registerStartTime || '', end: currentCompetition.value.registerEndTime || '' } })
+    router.push({
+      path: `/competition/register/${currentCompetition.value.competitionId}`,
+      query: {
+        name: currentCompetition.value.competitionName,
+        desc: currentCompetition.value.description || "",
+        type: currentCompetition.value.competitionType || "",
+        start: currentCompetition.value.registerStartTime || "",
+        end: currentCompetition.value.registerEndTime || "",
+      },
+    });
   }
 }
 
 // 加载可用队伍列表
 function loadTeams() {
-  if (!currentCompetition.value || loadingTeams.value) return
-  
-  loadingTeams.value = true
+  if (!currentCompetition.value || loadingTeams.value) return;
+
+  loadingTeams.value = true;
   getCompetitionTeams(currentCompetition.value.competitionId)
-    .then(res => {
-      const list = Array.isArray(res.data) ? res.data : []
-      availableTeams.value = list.map(t => {
-        let members = []
+    .then((res) => {
+      const list = Array.isArray(res.data) ? res.data : [];
+      availableTeams.value = list.map((t) => {
+        let members = [];
         try {
-          members = t.teamMembers ? JSON.parse(t.teamMembers) : []
-          if (!Array.isArray(members)) members = []
+          members = t.teamMembers ? JSON.parse(t.teamMembers) : [];
+          if (!Array.isArray(members)) members = [];
         } catch (e) {
-          members = []
+          members = [];
         }
-        const approved = members.filter(m => {
-          const s = String(m.status || '').toLowerCase()
-          return s === '' || s === 'approved'
-        })
-        return { ...t, memberCount: approved.length, teamMembers: JSON.stringify(approved) }
-      })
+        const approved = members.filter((m) => {
+          const s = String(m.status || "").toLowerCase();
+          return s === "" || s === "approved";
+        });
+        return {
+          ...t,
+          memberCount: approved.length,
+          teamMembers: JSON.stringify(approved),
+        };
+      });
     })
     .catch(() => {
-      ElMessage.error('加载队伍列表失败')
-      availableTeams.value = []
+      ElMessage.error("加载队伍列表失败");
+      availableTeams.value = [];
     })
     .finally(() => {
-      loadingTeams.value = false
-    })
+      loadingTeams.value = false;
+    });
 }
 
 // 处理报名方式变化
 function handleRegisterTypeChange() {
-  if (registerForm.value.registerType === 'join') {
-    registerForm.value.teamName = ''
+  if (registerForm.value.registerType === "join") {
+    registerForm.value.teamName = "";
     // 加入队伍时只保留一个成员输入框（用户自己），已有成员从队伍信息中带出
-    registerForm.value.members = [{ name: '', major: '', studentNo: '', teacherName: '' }]
-    registerForm.value.existingMemberCount = 0
-    loadTeams()
+    registerForm.value.members = [
+      { name: "", major: "", studentNo: "", teacherName: "" },
+    ];
+    registerForm.value.existingMemberCount = 0;
+    loadTeams();
   } else {
-    registerForm.value.selectedTeamId = null
+    registerForm.value.selectedTeamId = null;
     // 创建队伍时至少保留一个成员
     if (registerForm.value.members.length === 0) {
-      registerForm.value.members = [{ name: '', major: '', studentNo: '', teacherName: '' }]
+      registerForm.value.members = [
+        { name: "", major: "", studentNo: "", teacherName: "" },
+      ];
     }
-    registerForm.value.existingMemberCount = 0
+    registerForm.value.existingMemberCount = 0;
   }
 }
 
 // 选择已有队伍后，反显队伍成员信息，并在末尾追加当前用户填写
 function handleTeamChange(teamId) {
-  const team = availableTeams.value.find(t => t.teamId === teamId)
-  if (!team) return
+  const team = availableTeams.value.find((t) => t.teamId === teamId);
+  if (!team) return;
 
-  let existing = []
+  let existing = [];
   try {
-    existing = team.teamMembers ? JSON.parse(team.teamMembers) : []
-    if (!Array.isArray(existing)) existing = []
+    existing = team.teamMembers ? JSON.parse(team.teamMembers) : [];
+    if (!Array.isArray(existing)) existing = [];
   } catch (e) {
-    existing = []
+    existing = [];
   }
 
-  const approved = existing.filter(m => {
-    const s = String(m.status || '').toLowerCase()
-    return s === '' || s === 'approved'
-  })
-  registerForm.value.existingMemberCount = approved.length
+  const approved = existing.filter((m) => {
+    const s = String(m.status || "").toLowerCase();
+    return s === "" || s === "approved";
+  });
+  registerForm.value.existingMemberCount = approved.length;
   registerForm.value.members = [
-    ...approved.map(m => ({
-      name: m.name || '',
-      major: m.major || '',
-      studentNo: m.studentNo || '',
-      teacherName: m.teacherName || ''
+    ...approved.map((m) => ({
+      name: m.name || "",
+      major: m.major || "",
+      studentNo: m.studentNo || "",
+      teacherName: m.teacherName || "",
     })),
-    { name: '', major: '', studentNo: '', teacherName: '' }
-  ]
+    { name: "", major: "", studentNo: "", teacherName: "" },
+  ];
 }
 
 // 格式化日期
 function formatDate(dateStr) {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return `${date.getMonth() + 1}月${date.getDate()}日`
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  return `${date.getMonth() + 1}月${date.getDate()}日`;
 }
 
 // 格式化相对时间（如"10分钟前"、"1小时前"、"2天前"等）
 function formatRelativeTime(dateStr) {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diff = now - date // 毫秒差
-  
-  const seconds = Math.floor(diff / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-  const months = Math.floor(days / 30)
-  const years = Math.floor(days / 365)
-  
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diff = now - date; // 毫秒差
+
+  const seconds = Math.floor(diff / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const months = Math.floor(days / 30);
+  const years = Math.floor(days / 365);
+
   if (years > 0) {
-    return `${years}年前`
+    return `${years}年前`;
   } else if (months > 0) {
-    return `${months}个月前`
+    return `${months}个月前`;
   } else if (days > 0) {
-    return `${days}天前`
+    return `${days}天前`;
   } else if (hours > 0) {
-    return `${hours}小时前`
+    return `${hours}小时前`;
   } else if (minutes > 0) {
-    return `${minutes}分钟前`
+    return `${minutes}分钟前`;
   } else {
-    return '刚刚'
+    return "刚刚";
   }
 }
 
 // 加载近期报名数据
 function loadRecentRegistrations() {
   getRecentRegistrations(10)
-    .then(res => {
-      const data = res.data || []
-      recentRegistrations.value = data.map(item => ({
-        title: item.competitionName || '未知竞赛',
-        date: formatRelativeTime(item.registerTime)
-      }))
+    .then((res) => {
+      const data = res.data || [];
+      recentRegistrations.value = data.map((item) => ({
+        title: item.competitionName || "未知竞赛",
+        date: formatRelativeTime(item.registerTime),
+      }));
     })
     .catch(() => {
-      ElMessage.error('加载近期报名失败')
-    })
+      ElMessage.error("加载近期报名失败");
+    });
 }
 
 // 退出登录
 function handleCommand(command) {
-  if (command === 'logout') {
-    ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }).then(() => {
-      userStore.logOut().then(() => {
-        location.href = '/login'
+  if (command === "logout") {
+    ElMessageBox.confirm("确定注销并退出系统吗？", "提示", {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning",
+    })
+      .then(() => {
+        userStore.logOut().then(() => {
+          location.href = "/login";
+        });
       })
-    }).catch(() => {})
+      .catch(() => {});
   }
 }
 
 onMounted(() => {
-  loadCompetitions()
-  loadRecentRegistrations()
-  openFromQuery()
-})
+  loadCompetitions();
+  loadRecentRegistrations();
+  openFromQuery();
+});
 </script>
 
 <style scoped>
@@ -1159,7 +1378,9 @@ onMounted(() => {
 .student-page {
   min-height: 100vh;
   background-color: #f5f5f5;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial,
+    sans-serif;
 }
 
 /* ==================== 顶部导航 ==================== */
@@ -1218,7 +1439,7 @@ onMounted(() => {
 }
 
 .nav-item.active::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: 0;
   left: 0;
@@ -1328,7 +1549,7 @@ onMounted(() => {
   height: 36px;
   border-radius: 50%;
   border: 2px solid #ffffff;
-  box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
 }
 
 /* ==================== 筛选区域 ==================== */
@@ -1888,7 +2109,9 @@ onMounted(() => {
 }
 
 /* 文件名部分可以换行，但整体不换行 */
-:deep(.el-dialog__body .upload-file-list .ele-upload-list__item-content > .el-link) {
+:deep(
+  .el-dialog__body .upload-file-list .ele-upload-list__item-content > .el-link
+) {
   flex: 1;
   min-width: 0;
   word-break: break-all;
@@ -1897,7 +2120,9 @@ onMounted(() => {
 }
 
 /* 删除按钮不换行，始终在右侧 */
-:deep(.el-dialog__body .upload-file-list .ele-upload-list__item-content-action) {
+:deep(
+  .el-dialog__body .upload-file-list .ele-upload-list__item-content-action
+) {
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -2205,11 +2430,11 @@ onMounted(() => {
   .comp-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .content-wrapper {
     grid-template-columns: 1fr;
   }
-  
+
   .footer-container {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -2221,27 +2446,47 @@ onMounted(() => {
     height: auto;
     padding: 12px 16px;
   }
-  
+
   .main-nav {
     flex-wrap: wrap;
     gap: 16px;
   }
-  
+
   .search-box input {
     width: 150px;
   }
-  
+
   .filter-container {
     flex-direction: column;
     align-items: stretch;
   }
-  
+
   .filter-item {
     width: 100%;
   }
-  
+
   .footer-container {
     grid-template-columns: 1fr;
   }
+}
+
+/* 在D:\wqq\competitionsystem\compserve\compserve-ui\src\views\student\competition.vue的style部分添加 */
+.comp-link {
+  margin: 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #6366f1;
+  font-size: 14px;
+}
+
+.link-url {
+  color: #6366f1;
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.link-url:hover {
+  text-decoration: underline;
 }
 </style>
