@@ -17,7 +17,7 @@
               </a>
             </div>
           </div>
-          <router-link to="/competition" class="nav-item">竞赛</router-link>
+          <router-link to="/competition" class="nav-item">赛事</router-link>
           <a href="#" class="nav-item">经验圈</a>
           <a href="#" class="nav-item">模拟考试</a>
           <a href="#" class="nav-item">刷题训练</a>

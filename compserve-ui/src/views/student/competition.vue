@@ -10,7 +10,7 @@
 
         <nav class="main-nav">
           <router-link to="/student" class="nav-item">首页</router-link>
-          <router-link to="/competition" class="nav-item">竞赛</router-link>
+          <router-link to="/competition" class="nav-item">赛事</router-link>
         </nav>
 
         <div class="nav-actions">
@@ -144,7 +144,7 @@
               <h3>热门竞赛</h3>
             </div>
 
-            <div class="comp-grid">
+            <div class="comp-grid" v-loading="loadingMore">
               <div
                 v-for="comp in competitions"
                 :key="comp.competitionId"
@@ -692,7 +692,7 @@
           <h4>快速链接</h4>
           <div class="footer-links">
             <router-link to="/student" class="nav-item">首页</router-link>
-            <router-link to="/competition" class="nav-item">竞赛</router-link>
+            <router-link to="/competition" class="nav-item">赛事</router-link>
             <!--
            <a href="#">经验圈</a>
             <a href="#">关于我们</a>
@@ -821,6 +821,8 @@ function getFilters() {
 function loadCompetitions() {
   pageNum.value = 1;
   const filters = getFilters();
+  // 增加 loading 状态防止白屏感
+  loadingMore.value = true;
   return listStudentCompetitions(pageNum.value, pageSize.value, filters)
     .then((res) => {
       competitions.value = res.data.list || [];
@@ -828,6 +830,9 @@ function loadCompetitions() {
     })
     .catch(() => {
       ElMessage.error("加载竞赛列表失败");
+    })
+    .finally(() => {
+      loadingMore.value = false;
     });
 }
 

@@ -96,8 +96,8 @@
                     <div class="info-lines-modern">
                       <div class="line name-line">{{ t.name }}</div>
                       <div class="line detail-line"><i class="fas fa-venus-mars icon-accent"></i> <span class="label">性别：</span><span class="value">{{ t.gender || '未填写' }}</span></div>
+                      <div class="line detail-line"><i class="fas fa-briefcase icon-accent"></i> <span class="label">职称：</span><span class="value">{{ t.title || '未填写' }}</span></div>
                       <div class="line detail-line"><i class="fas fa-phone-alt icon-accent"></i> <span class="label">电话：</span><span class="value">{{ t.phone || '未填写' }}</span></div>
-                      <div class="line detail-line"><i class="fas fa-envelope icon-accent"></i> <span class="label">邮箱：</span><span class="value">{{ t.email || '未填写' }}</span></div>
                       <div class="line tip-line">点击卡片查看详情，点击右上角编辑</div>
                     </div>
                   </div>
@@ -256,13 +256,15 @@
               >
                 <template #title>
                   已提交<span v-if="lastSubmitTime">：{{ fmt(lastSubmitTime) }}</span>
-                  <el-link
+                  <el-button
                     v-if="lastSubmittedUrl"
-                    :href="viewUrl(lastSubmittedUrl)"
-                    target="_blank"
+                    link
                     type="primary"
-                    style="margin-left: 10px;"
-                  >查看文件</el-link>
+                    style="margin-left: 10px; font-weight: 700;"
+                    @click="handlePreview(lastSubmittedUrl)"
+                  >
+                    <i class="fas fa-eye" style="margin-right: 4px;"></i> 在线预览
+                  </el-button>
                 </template>
               </el-alert>
               <!-- 隐藏队伍ID -->
@@ -277,7 +279,9 @@
                   </div>
                   <div class="upload-label">申报书资料</div>
                   <el-form-item label-width="0">
+                    <!-- 未上传：显示上传虚线框 -->
                     <FileUpload 
+                      v-if="!materialForm.docPath"
                       v-model="materialForm.docPath" 
                       :fileType="['doc','docx','pdf']" 
                       :fileSize="50" 
@@ -285,6 +289,31 @@
                       :dragUpload="true"
                       @update:files="(files) => materialForm.docFiles = files"
                     />
+                    <!-- 已上传：极简列表风格进度卡片 -->
+                    <div v-else class="file-minimal-item">
+                      <div class="item-main-content">
+                        <div :class="['file-icon-solid', getFileTypeClass(materialForm.docPath)]"><i :class="getFileIcon(materialForm.docPath)"></i></div>
+                        <div class="file-details-box">
+                          <div class="file-name-row">
+                            <span class="fname-text" :title="getFileName(materialForm.docPath)">{{ getFileName(materialForm.docPath) }}</span>
+                            <i class="fas fa-times remove-trigger" @click="confirmRemoveFile('docPath')" title="移除文件"></i>
+                          </div>
+                          <div class="file-meta-row">
+                            <span class="meta-tag success-state"><i class="fas fa-check-circle"></i> 已就绪</span>
+                            <span class="meta-dot">•</span>
+                            <span class="meta-size">{{ fileSizes.docPath || '获取中...' }}</span>
+                          </div>
+                          <div class="mini-progress-track">
+                            <div :class="['mini-progress-fill', getFileTypeClass(materialForm.docPath), 'pulse-active']"></div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="item-actions-footer">
+                        <el-button link class="mini-act-btn download" @click="downloadFile(materialForm.docPath)"><i class="fas fa-download"></i> 下载</el-button>
+                        <el-button link class="mini-act-btn update" @click="materialForm.docPath = ''"><i class="fas fa-sync-alt"></i> 更新</el-button>
+                        <el-button link class="mini-act-btn delete-btn" @click="confirmRemoveFile('docPath')"><i class="fas fa-trash-alt"></i> 删除</el-button>
+                      </div>
+                    </div>
                     <span class="help-text">支持 doc, docx, pdf，单个不超过50MB</span>
                   </el-form-item>
                 </div>
@@ -295,7 +324,9 @@
                   </div>
                   <div class="upload-label">PPT演示资料</div>
                   <el-form-item label-width="0">
+                    <!-- 未上传 -->
                     <FileUpload 
+                      v-if="!materialForm.pptPath"
                       v-model="materialForm.pptPath" 
                       :fileType="['ppt','pptx','pdf']" 
                       :fileSize="100" 
@@ -303,6 +334,31 @@
                       :dragUpload="true"
                       @update:files="(files) => materialForm.pptFiles = files"
                     />
+                    <!-- 已上传：极简列表风格PPT进度卡片 -->
+                    <div v-else class="file-minimal-item">
+                      <div class="item-main-content">
+                        <div :class="['file-icon-solid', getFileTypeClass(materialForm.pptPath)]"><i :class="getFileIcon(materialForm.pptPath)"></i></div>
+                        <div class="file-details-box">
+                          <div class="file-name-row">
+                            <span class="fname-text" :title="getFileName(materialForm.pptPath)">{{ getFileName(materialForm.pptPath) }}</span>
+                            <i class="fas fa-times remove-trigger" @click="confirmRemoveFile('pptPath')" title="移除文件"></i>
+                          </div>
+                          <div class="file-meta-row">
+                            <span class="meta-tag success-state"><i class="fas fa-check-circle"></i> 已就绪</span>
+                            <span class="meta-dot">•</span>
+                            <span class="meta-size">{{ fileSizes.pptPath || '获取中...' }}</span>
+                          </div>
+                          <div class="mini-progress-track">
+                            <div :class="['mini-progress-fill', getFileTypeClass(materialForm.pptPath), 'pulse-active']"></div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="item-actions-footer">
+                        <el-button link class="mini-act-btn download" @click="downloadFile(materialForm.pptPath)"><i class="fas fa-download"></i> 下载</el-button>
+                        <el-button link class="mini-act-btn update" @click="materialForm.pptPath = ''"><i class="fas fa-sync-alt"></i> 更新</el-button>
+                        <el-button link class="mini-act-btn delete-btn" @click="confirmRemoveFile('pptPath')"><i class="fas fa-trash-alt"></i> 删除</el-button>
+                      </div>
+                    </div>
                     <span class="help-text">支持 ppt, pptx, pdf，单个不超过100MB</span>
                   </el-form-item>
                 </div>
@@ -313,7 +369,9 @@
                   </div>
                   <div class="upload-label">其他补充资料</div>
                   <el-form-item label-width="0">
+                    <!-- 未上传 -->
                     <FileUpload 
+                      v-if="!materialForm.otherPath"
                       v-model="materialForm.otherPath" 
                       :fileType="['zip','rar','7z']" 
                       :fileSize="200" 
@@ -321,6 +379,31 @@
                       :dragUpload="true"
                       @update:files="(files) => materialForm.otherFiles = files"
                     />
+                    <!-- 已上传：极简列表风格其他资料进度卡片 -->
+                    <div v-else class="file-minimal-item">
+                      <div class="item-main-content">
+                        <div :class="['file-icon-solid', getFileTypeClass(materialForm.otherPath)]"><i :class="getFileIcon(materialForm.otherPath)"></i></div>
+                        <div class="file-details-box">
+                          <div class="file-name-row">
+                            <span class="fname-text" :title="getFileName(materialForm.otherPath)">{{ getFileName(materialForm.otherPath) }}</span>
+                            <i class="fas fa-times remove-trigger" @click="confirmRemoveFile('otherPath')" title="移除文件"></i>
+                          </div>
+                          <div class="file-meta-row">
+                            <span class="meta-tag success-state"><i class="fas fa-check-circle"></i> 已就绪</span>
+                            <span class="meta-dot">•</span>
+                            <span class="meta-size">{{ fileSizes.otherPath || '获取中...' }}</span>
+                          </div>
+                          <div class="mini-progress-track">
+                            <div :class="['mini-progress-fill', getFileTypeClass(materialForm.otherPath), 'pulse-active']"></div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="item-actions-footer">
+                        <el-button link class="mini-act-btn download" @click="downloadFile(materialForm.otherPath)"><i class="fas fa-download"></i> 下载</el-button>
+                        <el-button link class="mini-act-btn update" @click="materialForm.otherPath = ''"><i class="fas fa-sync-alt"></i> 更新</el-button>
+                        <el-button link class="mini-act-btn delete-btn" @click="confirmRemoveFile('otherPath')"><i class="fas fa-trash-alt"></i> 删除</el-button>
+                      </div>
+                    </div>
                     <span class="help-text">支持 zip, rar, 7z 压缩包，单个不超过200MB</span>
                   </el-form-item>
                 </div>
@@ -361,21 +444,40 @@
 
       <div class="form-section-card">
         <div class="form-grid-2">
-          <el-form-item label="出生年月">
-            <el-date-picker v-model="tempTeacher.birthDate" type="month" placeholder="选择年月" style="width: 100%;" :disabled="!isEditMode" class="custom-input" />
+          <el-form-item label="单位">
+            <el-input v-model="tempTeacher.unit" placeholder="请输入工作单位" :disabled="!isEditMode" class="custom-input" />
           </el-form-item>
-          <el-form-item label="入学年份">
-            <el-date-picker v-model="tempTeacher.enrollYear" type="year" placeholder="选择年份" style="width: 100%;" :disabled="!isEditMode" class="custom-input" />
+          <el-form-item label="职称">
+            <el-input v-model="tempTeacher.title" placeholder="请输入职称" :disabled="!isEditMode" class="custom-input" />
+          </el-form-item>
+        </div>
+        <div class="form-grid-2">
+          <el-form-item label="职务">
+            <el-input v-model="tempTeacher.position" placeholder="请输入职务" :disabled="!isEditMode" class="custom-input" />
+          </el-form-item>
+          <el-form-item label="政治面貌">
+            <el-select v-model="tempTeacher.politicalStatus" placeholder="请选择" :disabled="!isEditMode" style="width: 100%" class="custom-input">
+              <el-option label="中共党员" value="中共党员" />
+              <el-option label="中共预备党员" value="中共预备党员" />
+              <el-option label="共青团员" value="共青团员" />
+              <el-option label="群众" value="群众" />
+              <el-option label="其他" value="其他" />
+            </el-select>
           </el-form-item>
         </div>
       </div>
 
       <div class="form-section-card">
-        <el-form-item label="联系电话">
-          <el-input v-model="tempTeacher.phone" placeholder="请输入联系电话" :disabled="!isEditMode" class="custom-input">
-            <template #prefix><i class="fas fa-phone-alt icon-fade"></i></template>
-          </el-input>
-        </el-form-item>
+        <div class="form-grid-2">
+          <el-form-item label="出生年月">
+            <el-date-picker v-model="tempTeacher.birthDate" type="month" placeholder="选择年月" style="width: 100%;" :disabled="!isEditMode" class="custom-input" />
+          </el-form-item>
+          <el-form-item label="联系电话">
+            <el-input v-model="tempTeacher.phone" placeholder="请输入联系电话" :disabled="!isEditMode" class="custom-input">
+              <template #prefix><i class="fas fa-phone-alt icon-fade"></i></template>
+            </el-input>
+          </el-form-item>
+        </div>
         <el-form-item label="电子邮箱">
           <el-input v-model="tempTeacher.email" placeholder="请输入电子邮箱" :disabled="!isEditMode" class="custom-input">
             <template #prefix><i class="fas fa-envelope icon-fade"></i></template>
@@ -416,6 +518,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import FileUpload from '@/components/FileUpload'
 import { getCompetitionTeams, registerCompetition, applyJoinTeam, getCompetitionStatus, getUploadedMaterials, submitMaterials, inviteTeamMember, removeTeamMember, cancelRegistration, listStudentCompetitions } from '@/api/competition'
+import { getToken } from '@/utils/auth'
 import useUserStore from '@/store/modules/user'
 import defAva from '@/assets/images/profile.jpg'
 import { getUserProfile } from '@/api/system/user'
@@ -483,6 +586,54 @@ const submitBtnText = computed(() => hasAnyFiles.value ? '更新并提交资料'
   const showInvite = ref(false)
   const userStore = useUserStore()
   const myClass = ref('')
+  const fileSizes = ref({ docPath: '', pptPath: '', otherPath: '' })
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes === 0) return '0 B'
+    const k = 1024
+    const sizes = ['B', 'KB', 'MB', 'GB']
+    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+  }
+
+  async function fetchFileSize(path, field) {
+    if (!path) { fileSizes.value[field] = ''; return }
+    try {
+      let url = viewUrl(path)
+      if (!url.startsWith('http')) {
+        url = window.location.origin + url
+      }
+      
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 3000)
+
+      const response = await fetch(url, { 
+        method: 'HEAD',
+        headers: {
+          'Authorization': 'Bearer ' + getToken()
+        },
+        signal: controller.signal
+      })
+      clearTimeout(timeoutId)
+      
+      const size = response.headers.get('Content-Length')
+      if (size && parseInt(size) > 2048) { // 过滤掉极小的错误页面响应 (通常 < 2KB)
+        fileSizes.value[field] = formatBytes(parseInt(size))
+      } else if (size && parseInt(size) > 0) {
+        // 如果真的很小，也显示
+        fileSizes.value[field] = formatBytes(parseInt(size))
+      } else {
+        fileSizes.value[field] = '已就绪'
+      }
+    } catch (e) {
+      fileSizes.value[field] = '已就绪'
+    }
+  }
+
+  watch(() => materialForm.value.docPath, (v) => fetchFileSize(v, 'docPath'), { immediate: true })
+  watch(() => materialForm.value.pptPath, (v) => fetchFileSize(v, 'pptPath'), { immediate: true })
+  watch(() => materialForm.value.otherPath, (v) => fetchFileSize(v, 'otherPath'), { immediate: true })
+
   const avatarTs = ref(Date.now())
   watch(() => userStore.avatar, () => { avatarTs.value = Date.now() })
   const myStudentNo = ref('')
@@ -945,6 +1096,109 @@ function viewUrl(path) {
   return apiBase + realPath
 }
 
+function handlePreview(path) {
+  if (!path) return
+  let url = viewUrl(path)
+  
+  if (!url.startsWith('http')) {
+    url = window.location.origin + url
+  }
+  
+  const ext = path.split('.').pop().toLowerCase()
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.startsWith('192.168.')
+  
+  if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext)) {
+    if (isLocal) {
+      ElMessage.warning({
+        message: 'Word/PPT 在线预览需要公网环境支持。本地开发环境下，系统将为您直接下载文件。',
+        duration: 5000
+      })
+      window.open(url, '_blank')
+    } else {
+      // 使用微软 Office Online 预览服务
+      window.open(`https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(url)}`, '_blank')
+    }
+  } else if (ext === 'pdf' || ['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+    // 浏览器原生支持预览 PDF 和图片，无论是否本地均可
+    window.open(url, '_blank')
+  } else {
+    ElMessage.info('该文件类型暂不支持在线预览，请下载后查看')
+    window.open(url, '_blank')
+  }
+}
+
+function getFileName(path) {
+  if (!path) return '未知文件'
+  // 如果是合并路径，取第一个
+  const realPath = path.includes('|') ? path.split('|')[0] : path
+  if (!realPath) return '未知文件'
+  let filename = realPath.split('/').pop()
+  
+  // 深度清洗：移除后端自动添加的各种特征后缀 (时间戳、UUID、随机串)
+  // 支持格式：文件名_20260306.docx, 文件名-a1b2c3d4.pdf 等
+  const dotIndex = filename.lastIndexOf('.')
+  if (dotIndex !== -1) {
+    let namePart = filename.substring(0, dotIndex)
+    const extPart = filename.substring(dotIndex)
+    
+    // 1. 匹配 _ 或 - 后跟 8位以上数字或字母组合
+    namePart = namePart.replace(/[_-][a-zA-Z0-9]{8,}$/, '')
+    
+    // 2. 特殊处理：如果清洗后文件名为空（说明原名就是纯随机串），则保留原名
+    filename = (namePart || filename.substring(0, dotIndex)) + extPart
+  }
+  
+  return filename
+}
+
+function getFileTypeClass(path) {
+  if (!path) return 'default'
+  const ext = path.split('.').pop().toLowerCase()
+  if (['doc', 'docx'].includes(ext)) return 'word'
+  if (['ppt', 'pptx'].includes(ext)) return 'ppt'
+  if (ext === 'pdf') return 'pdf'
+  if (['xls', 'xlsx'].includes(ext)) return 'excel'
+  if (['zip', 'rar', '7z'].includes(ext)) return 'archive'
+  if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'image'
+  return 'default'
+}
+
+function getFileIcon(path) {
+  if (!path) return 'fas fa-file-alt'
+  const ext = path.split('.').pop().toLowerCase()
+  if (['doc', 'docx'].includes(ext)) return 'fas fa-file-word'
+  if (['ppt', 'pptx'].includes(ext)) return 'fas fa-file-powerpoint'
+  if (ext === 'pdf') return 'fas fa-file-pdf'
+  if (['xls', 'xlsx'].includes(ext)) return 'fas fa-file-excel'
+  if (['zip', 'rar', '7z'].includes(ext)) return 'fas fa-file-archive'
+  if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'fas fa-file-image'
+  return 'fas fa-file-alt'
+}
+
+function downloadFile(path) {
+  if (!path) return
+  const url = viewUrl(path)
+  // 创建一个隐藏的 a 标签进行下载
+  const link = document.createElement('a')
+  link.href = url
+  // 下载时还原纯净的文件名
+  link.download = getFileName(path)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
+
+function confirmRemoveFile(field) {
+  ElMessageBox.confirm('确定要移除该文件吗？移除后需重新上传或点击更新。', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    materialForm.value[field] = ''
+    ElMessage.success('文件已移除')
+  }).catch(() => {})
+}
+
 function sendInvite() {
   if (!userStatus.value.teamId) {
     ElMessage.warning('未找到队伍信息')
@@ -1118,8 +1372,8 @@ onMounted(async () => {
 <style scoped>
 .register-page {
   padding: 0 24px 48px;
-  --el-color-primary: #6366f1;
-  --el-color-primary-light: #eef2ff;
+  --el-color-primary: #8b5cf6; /* 修改为主色调为图二中的紫色 */
+  --el-color-primary-light: #f5f3ff;
   --panel-bg: #ffffff;
   --section-title-color: #1e293b;
   max-width: 1440px;
@@ -1135,10 +1389,10 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   gap: 24px;
-  padding: 32px 60px;
+  padding: 18px 60px; /* 压缩内边距，使其与图一风格一致 */
   margin-bottom: 0; /* 为步骤条留出空间 */
   color: #fff;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  background: #8b5cf6; /* 修改为图二中纯正的紫色背景 */
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
@@ -1224,15 +1478,15 @@ onMounted(async () => {
 }
 
 .step-item.active .step-num {
-  background: #4f46e5;
+  background: #8b5cf6;
   color: #fff;
-  border-color: #4f46e5;
-  box-shadow: 0 0 15px rgba(79, 70, 229, 0.4);
+  border-color: #8b5cf6;
+  box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
   transform: scale(1.1);
 }
 
 .step-item.active .step-label {
-  color: #4f46e5;
+  color: #8b5cf6;
 }
 
 .step-item.completed .step-num {
@@ -1331,6 +1585,236 @@ onMounted(async () => {
   margin-left: 0 !important; /* 强制消除可能的 label 留白 */
 }
 
+.preview-action-box {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.preview-btn {
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  color: var(--el-color-primary) !important;
+  background: var(--el-color-primary-light) !important;
+  padding: 6px 16px !important;
+  border-radius: 10px !important;
+  transition: all 0.3s !important;
+}
+
+.preview-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.15);
+  background: #ede9fe !important;
+}
+
+.preview-btn i {
+  margin-right: 6px;
+}
+
+/* 已上传文件极简列表风格 - 深度还原图片设计 */
+.file-minimal-item {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+  border: 1px solid #f1f5f9;
+  margin-bottom: 12px;
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+.file-minimal-item:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 12px 30px rgba(139, 92, 246, 0.12);
+}
+
+.item-main-content {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.file-icon-solid {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+/* 文件图标 3D 质感重构 - 对标图片风格 */
+.file-icon-solid {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: #fff;
+  flex-shrink: 0;
+  position: relative;
+  /* 底部深色投影效果，营造 3D 块状感 */
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
+}
+
+.file-icon-solid i {
+  /* 微调图标阴影增强对比度 */
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.1));
+}
+
+/* 匹配图片中的高饱和度实色 */
+.file-icon-solid.word { background-color: #2196f3; }    /* Word 亮蓝色 */
+.file-icon-solid.pdf { background-color: #ff4d4f; }     /* PDF 亮红色 */
+.file-icon-solid.ppt { background-color: #ff9800; }     /* PPT 亮橙色 */
+.file-icon-solid.excel { background-color: #4caf50; }   /* Excel 绿色 */
+.file-icon-solid.archive { background-color: #795548; } /* 归档 褐色 */
+.file-icon-solid.image { background-color: #9c27b0; }   /* 图片 紫色 */
+.file-icon-solid.default { background-color: #607d8b; } /* 默认 蓝灰色 */
+
+.file-details-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-name-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.fname-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  text-align: left;
+}
+
+.remove-trigger {
+  font-size: 14px;
+  color: #94a3b8;
+  cursor: pointer;
+  margin-left: 10px;
+  transition: all 0.2s;
+  padding: 2px;
+}
+
+.remove-trigger:hover {
+  color: #ef4444;
+  transform: scale(1.2) rotate(90deg);
+}
+
+.file-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.success-state {
+  color: #10b981;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.meta-dot {
+  color: #cbd5e1;
+}
+
+.mini-progress-track {
+  width: 100%;
+  height: 4px;
+  background: #f1f5f9;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.mini-progress-fill {
+  height: 100%;
+  width: 100%;
+}
+
+@keyframes progressPulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+.pulse-active {
+  animation: progressPulse 2s infinite ease-in-out;
+}
+
+/* 进度条颜色同步 - 使用实色以匹配图标 */
+.mini-progress-fill.word { background-color: #2196f3; }
+.mini-progress-fill.pdf { background-color: #f44336; }
+.mini-progress-fill.ppt { background-color: #ff9800; }
+.mini-progress-fill.excel { background-color: #4caf50; }
+.mini-progress-fill.archive { background-color: #795548; }
+.mini-progress-fill.image { background-color: #9c27b0; }
+.mini-progress-fill.default { background-color: #607d8b; }
+
+.item-actions-footer {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  padding-top: 12px;
+  border-top: 1px solid #f8fafc;
+}
+
+.mini-act-btn {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  padding: 6px 12px !important;
+  border-radius: 8px !important;
+  color: #64748b !important;
+  transition: all 0.2s !important;
+}
+
+.mini-act-btn:hover {
+  background: #f5f3ff !important;
+  color: var(--el-color-primary) !important;
+}
+
+.mini-act-btn.delete-btn:hover {
+  background: #fff1f0 !important;
+  color: #ef4444 !important;
+}
+
+.mini-act-btn i {
+  margin-right: 4px;
+  font-size: 11px;
+}
+
+.help-text {
+  font-size: 13px;
+  color: #64748b;
+  margin-top: 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.accent-tip {
+  color: var(--el-color-primary);
+  font-weight: 600;
+  font-size: 12px;
+}
+
 .cancel-registration-zone {
   margin-top: 48px;
   padding: 32px 0 0;
@@ -1408,14 +1892,14 @@ onMounted(async () => {
 .accent-icon {
   width: 56px;
   height: 56px;
-  background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
-  color: #6366f1;
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  color: #8b5cf6;
   border-radius: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 24px;
-  box-shadow: 0 8px 16px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 8px 16px rgba(139, 92, 246, 0.1);
 }
 
 .accent-text h3 {
@@ -1455,8 +1939,8 @@ onMounted(async () => {
 
 .custom-input :deep(.el-input__wrapper.is-focus) {
   background-color: #ffffff !important;
-  border-color: #6366f1 !important;
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.1) !important;
 }
 
 .icon-fade {
@@ -1497,10 +1981,10 @@ onMounted(async () => {
 }
 
 .premium-radio-group :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
-  background: #6366f1 !important;
+  background: #8b5cf6 !important;
   color: #ffffff !important;
-  border-color: #6366f1 !important;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3) !important;
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3) !important;
 }
 
 .dialog-footer-premium {
@@ -1522,9 +2006,9 @@ onMounted(async () => {
   border-radius: 14px !important;
   padding: 10px 28px !important;
   font-weight: 800 !important;
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%) !important;
   border: none !important;
-  box-shadow: 0 8px 15px rgba(99, 102, 241, 0.25);
+  box-shadow: 0 8px 15px rgba(139, 92, 246, 0.25);
 }
 
 /* 邀请弹窗特有 */
@@ -1536,8 +2020,8 @@ onMounted(async () => {
 .invite-icon {
   width: 80px;
   height: 80px;
-  background: #f5f7ff;
-  color: #6366f1;
+  background: #f5f3ff;
+  color: #8b5cf6;
   border-radius: 30px;
   display: flex;
   align-items: center;
@@ -1620,15 +2104,15 @@ onMounted(async () => {
 }
 
 .hero-title i {
-  font-size: 32px;
+  font-size: 24px; /* 减小图标大小 */
   background: rgba(255, 255, 255, 0.2);
-  padding: 12px;
-  border-radius: 16px;
+  padding: 8px; /* 减小内边距 */
+  border-radius: 12px;
   backdrop-filter: blur(4px);
 }
 
 .hero-title h1 {
-  font-size: 32px;
+  font-size: 24px; /* 减小标题字号 */
   font-weight: 800;
   margin: 0;
   letter-spacing: -0.5px;
@@ -1636,17 +2120,17 @@ onMounted(async () => {
 }
 
 .hero-desc {
-  margin-top: 12px;
-  font-size: 16px;
+  margin-top: 6px; /* 减小与标题的间距 */
+  font-size: 14px; /* 减小描述文字字号 */
   opacity: 0.85;
-  max-width: 700px;
-  line-height: 1.6;
+  max-width: 800px;
+  line-height: 1.4;
 }
 
 .hero-meta {
   display: flex;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 10px; /* 减小标签栏与上方的间距 */
 }
 
 .hero-chip {
@@ -1654,10 +2138,11 @@ onMounted(async () => {
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
   color: #fff !important;
   font-weight: 600 !important;
-  border-radius: 10px !important;
-  padding: 0 16px !important;
-  height: 32px !important;
-  line-height: 30px !important;
+  border-radius: 8px !important;
+  padding: 0 12px !important;
+  height: 28px !important; /* 减小标签高度 */
+  line-height: 26px !important;
+  font-size: 12px !important;
 }
 
 /* 提示栏美化 */
@@ -1826,8 +2311,8 @@ onMounted(async () => {
 }
 
 .teacher-avatar {
-  background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
-  color: #6366f1;
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  color: #8b5cf6;
   font-size: 48px;
 }
 
@@ -1876,7 +2361,7 @@ onMounted(async () => {
 .icon-accent {
   width: 22px;
   font-size: 14px;
-  color: #6366f1;
+  color: #8b5cf6;
   opacity: 0.7;
 }
 
@@ -1893,7 +2378,7 @@ onMounted(async () => {
 
 .tip-line::before {
   content: '•';
-  color: #6366f1;
+  color: #8b5cf6;
 }
 
 /* 徽章设计升级 */
@@ -1916,7 +2401,7 @@ onMounted(async () => {
   opacity: 0.7;
 }
 
-.teacher-badge { background: #eef2ff; color: #4f46e5; border: 1px solid rgba(79, 70, 229, 0.1); }
+.teacher-badge { background: #f5f3ff; color: #7c3aed; border: 1px solid rgba(124, 58, 237, 0.1); }
 .leader-badge { background: #fffbeb; color: #b45309; border: 1px solid rgba(245, 158, 11, 0.1); }
 .member-badge { background: #f8fafc; color: #64748b; border: 1px solid rgba(148, 163, 184, 0.1); }
 
@@ -1977,8 +2462,8 @@ onMounted(async () => {
 }
 
 .add-card-modern:hover {
-  border-color: #6366f1 !important;
-  background: #f5f7ff;
+  border-color: #8b5cf6 !important;
+  background: #f5f3ff;
   transform: translateY(-10px);
 }
 
@@ -1998,10 +2483,10 @@ onMounted(async () => {
 }
 
 .add-card-modern:hover .plus-circle {
-  background: #6366f1;
+  background: #8b5cf6;
   color: #fff;
   transform: rotate(90deg) scale(1.1);
-  box-shadow: 0 10px 25px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 10px 25px rgba(139, 92, 246, 0.3);
 }
 
 .add-text {

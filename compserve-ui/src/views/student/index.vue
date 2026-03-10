@@ -10,7 +10,7 @@
 
         <nav class="main-nav">
           <router-link to="/student" class="nav-item active">首页</router-link>
-          <router-link to="/competition" class="nav-item">竞赛</router-link>
+          <router-link to="/competition" class="nav-item">赛事</router-link>
         </nav>
 
        <div class="nav-actions">
@@ -245,7 +245,7 @@
           <h4>快速链接</h4>
           <div class="footer-links">
             <router-link to="/student" class="nav-item">首页</router-link>
-            <router-link to="/competition" class="nav-item">竞赛</router-link>
+            <router-link to="/competition" class="nav-item">赛事</router-link>
            <!--
             <a href="#">经验圈</a>
             <a href="#">关于我们</a>
