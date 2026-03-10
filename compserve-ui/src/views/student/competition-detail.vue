@@ -1,7 +1,22 @@
-<!-- src/views/student/competition-detail.vue -->
 <template>
   <div class="competition-detail-page">
-    <!-- 页面头部：替换为与报名页面相同的hero区域 -->
+    <!-- 顶部导航栏 -->
+    <header class="header-nav">
+      <div class="nav-container">
+        <div class="logo-section">
+          <i class="fas fa-trophy"></i>
+          <span class="logo-text">智启赛途</span>
+        </div>
+
+        <nav class="main-nav">
+          <router-link to="/student" class="nav-item">首页</router-link>
+          <router-link to="/competition" class="nav-item active"
+            >赛事</router-link
+          >
+        </nav>
+      </div>
+    </header>
+
     <section class="page-hero">
       <div class="hero-main">
         <div class="hero-title">
@@ -44,16 +59,19 @@
         </div>
       </div>
       <div class="hero-actions">
-        <el-button type="primary" @click="goBack">返回竞赛列表</el-button>
+        <el-button
+          v-if="!registerStatus.registered"
+          type="primary"
+          @click="goToRegister"
+          >立即报名</el-button
+        >
+        <el-button v-else @click="openUploadDialog">上传文件</el-button>
       </div>
     </section>
 
     <!-- 竞赛详情内容 -->
     <div class="detail-content">
-      <!-- 基本信息区域：移除重复的标题和状态标签 -->
-      <div class="detail-header">
-        <!-- 原标题和状态标签已移至hero区域 -->
-      </div>
+      <div class="detail-header"></div>
 
       <!-- 宣传图片展示区域 -->
       <div
@@ -63,7 +81,6 @@
         "
         class="external-content"
       >
-        <!-- 移除了标题 -->
         <div class="poster-container">
           <img
             :src="
@@ -81,11 +98,9 @@
             @click="openExternalLink"
             alt="竞赛宣传图"
           />
-          <!-- 移除了按钮 -->
         </div>
       </div>
 
-      <!-- 仍保留原有的链接展示（如果没有宣传图片） -->
       <div
         v-else-if="currentCompetition.competitionLink"
         class="external-content"
@@ -255,17 +270,6 @@
             </ul>
           </div>
         </div>
-
-        <!-- 操作按钮 -->
-        <div class="action-buttons">
-          <el-button
-            v-if="!registerStatus.registered"
-            type="primary"
-            @click="goToRegister"
-            >立即报名</el-button
-          >
-          <el-button v-else @click="openUploadDialog">上传文件</el-button>
-        </div>
       </div>
     </div>
   </div>
@@ -274,13 +278,15 @@
 <script setup name="CompetitionDetail">
 import { ref, onMounted, watch, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { getCompetitionStatus, getCompetitionDetail } from "@/api/competition";
 import { formatDate } from "@/utils";
 import { isExternal } from "@/utils/validate";
+import useUserStore from "@/store/modules/user";
 
 const router = useRouter();
 const route = useRoute();
+const userStore = useUserStore();
 
 // 从环境变量获取基础URL
 const baseUrl = import.meta.env.VITE_APP_BASE_API;
@@ -328,11 +334,9 @@ const fetchCompetitionDetail = async (competitionId) => {
 const getRegisterStatus = (competitionId) => {
   getCompetitionStatus(competitionId)
     .then((res) => {
-      // 直接使用 res 而不是 res.data
       registerStatus.value.registered = !!res.registered;
       registerStatus.value.teamName = res.teamName || "";
       registerStatus.value.registerId = res.registerId || null;
-      // ...其他状态处理
     })
     .catch(() => {
       registerStatus.value.registered = false;
@@ -465,81 +469,199 @@ const openUploadDialog = () => {
   // 这里需要实现上传文件的逻辑
   ElMessage.info("上传文件功能待实现");
 };
+
+// 处理用户操作命令
+const handleCommand = (command) => {
+  if (command === "logout") {
+    ElMessageBox.confirm("确定注销并退出系统吗？", "提示", {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning",
+    })
+      .then(() => {
+        userStore.logOut().then(() => {
+          location.href = "/index";
+        });
+      })
+      .catch(() => {});
+  }
+};
 </script>
 
 <style scoped>
-.competition-detail-page {
-  padding: 0 24px 24px;
-  /* 统一紫色基色（作用于本页面） */
-  --el-color-primary: #7c4dff;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.page-hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 20px;
-  margin-bottom: 16px;
-  color: #fff;
-  background: linear-gradient(135deg, #7c4dff 0%, #8c5bff 45%, #a784ff 100%);
-  /* 全幅铺满（超出容器） */
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  margin-right: calc(50% - 50vw);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 6px 18px rgba(124, 77, 255, 0.25);
-  /* 新增以下属性实现滚动固定在顶部 */
+/* 顶部导航栏样式 */
+.header-nav {
+  background: linear-gradient(135deg, #7c4dff 0%, #8c5bff 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   position: sticky;
   top: 0;
   z-index: 100;
 }
+
+.nav-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  gap: 40px;
+}
+
+.logo-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: white;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.logo-text {
+  font-size: 18px;
+  flex: 1;
+}
+
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.nav-item {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 0;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.nav-item:hover,
+.nav-item.active {
+  color: white;
+}
+
+.nav-item.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: white;
+  border-radius: 2px;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-container {
+  cursor: pointer;
+}
+
+.avatar-wrapper {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.user-avatar-circle {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.page-hero {
+  display: flex;
+  align-items: flex-start;
+  padding: 24px 40px;
+  margin-bottom: 16px;
+  color: #7c4dff; /* 统一文字颜色为紫色 */
+  background: linear-gradient(180deg, #ffffff 0%, #f8f6ff 100%);
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  border-radius: 0 0 20px 20px;
+  border-top: 1px solid rgba(124, 77, 255, 0.2);
+  border-bottom: none;
+  overflow: hidden;
+  box-shadow:
+    0 8px 24px rgba(124, 77, 255, 0.15),
+    0 2px 8px rgba(124, 77, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  position: sticky;
+  top: 64px;
+  z-index: 90;
+}
+
+/* 调整按钮样式以适应白色背景 */
+.hero-actions .el-button--primary {
+  background-color: #7c4dff;
+  color: #ffffff;
+  border-color: #7c4dff;
+  padding: 30px 60px;
+  font-size: 20px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+/* 竞赛类型和时间标签样式 */
+.hero-meta .el-tag {
+  border-color: rgba(124, 77, 255, 0.3);
+  color: #7c4dff; /* 文字颜色为紫色 */
+  background: rgba(124, 77, 255, 0.08);
+  margin-right: 8px;
+}
+
+/* 报名状态徽章样式 */
+.hero-badge {
+  background-color: rgba(82, 196, 26, 0.15);
+  color: #7c4dff; /* 文字颜色改为紫色 */
+  border: none;
+}
+
+/* 竞赛描述文字样式 */
+.hero-desc {
+  color: #7c4dff; /* 文字颜色改为紫色 */
+  margin: 12px 0 16px 0;
+  opacity: 0.92;
+}
+
+/* 图标颜色 */
+.hero-title .fa-trophy {
+  color: #7c4dff; /* 奖杯图标为紫色 */
+  font-size: 18px;
+}
+
+/* 其他样式 */
 .hero-main {
   flex: 1;
+  padding-top: 10px;
 }
 
 .hero-title {
   display: flex;
   align-items: center;
   gap: 10px;
+  justify-content: flex-start;
 }
 
 .hero-title h1 {
   font-size: 24px;
   font-weight: 700;
   margin: 0;
-}
-
-.hero-title .fa-trophy {
-  font-size: 18px;
-}
-
-.hero-badge {
-  background-color: rgba(255, 255, 255, 0.25);
-  border: none;
-}
-
-.hero-desc {
-  margin: 10px 0 8px 0;
-  opacity: 0.92;
-}
-
-.hero-meta .el-tag {
-  border-color: rgba(255, 255, 255, 0.5);
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  color: #7c4dff; /* 确保标题文字为紫色 */
 }
 
 .hero-chip + .hero-chip {
   margin-left: 8px;
-}
-
-.hero-actions .el-button--primary {
-  background-color: rgba(255, 255, 255, 0.18);
-  border-color: transparent;
 }
 
 /* 竞赛详情内容样式 */

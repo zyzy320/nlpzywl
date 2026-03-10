@@ -140,6 +140,15 @@ export const constantRoutes = [
         meta: { title: "仪表盘", roles: ["sys_admin", "admin", "comp_admin"] },
       },
       {
+        path: "competition-management", // 新增的赛事管理路由
+        component: () => import("@/views/sys-admin/competition-management"),
+        name: "SysAdminCompetitionManagement",
+        meta: {
+          title: "赛事管理",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
         path: "competition-list",
         component: () => import("@/views/sys-admin/competition-list"),
         name: "SysAdminCompetitionList",
