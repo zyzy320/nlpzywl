@@ -7,7 +7,7 @@
           <span class="logo-text">智启赛途</span>
         </div>
         <nav class="main-nav">
-          <router-link to="/student" class="nav-item">首页</router-link>
+          <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
           <div class="nav-item dropdown">
             <span>智能功能 <i class="fas fa-angle-down"></i></span>
             <div class="dropdown-menu">
@@ -17,10 +17,10 @@
               </a>
             </div>
           </div>
-          <router-link to="/competition" class="nav-item">竞赛</router-link>
+          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">竞赛</router-link>
           <a href="#" class="nav-item">经验圈</a>
-          <a href="#" class="nav-item">模拟考试</a>
-          <a href="#" class="nav-item">刷题训练</a>
+          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
+          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
         </nav>
         <div class="nav-actions">
           <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">

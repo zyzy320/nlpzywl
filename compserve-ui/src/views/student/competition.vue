@@ -9,8 +9,10 @@
         </div>
 
         <nav class="main-nav">
-          <router-link to="/student" class="nav-item">首页</router-link>
-          <router-link to="/competition" class="nav-item">竞赛</router-link>
+          <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
+          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">竞赛</router-link>
+          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
+          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
         </nav>
 
         <div class="nav-actions">

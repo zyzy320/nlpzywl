@@ -97,6 +97,24 @@ export const constantRoutes = [
     meta: { roles: ['student']}
   },
   {
+    path: '/mock-exam',
+    component: () => import('@/views/student/mock-exam'),
+    hidden: true,
+    meta: { roles: ['student'], title: '模拟考试' }
+  },
+  {
+    path: '/mock-exam/take/:id',
+    component: () => import('@/views/student/mock-exam-take.vue'),
+    hidden: true,
+    meta: { roles: ['student'], title: '模拟考试' }
+  },
+  {
+    path: '/practice',
+    component: () => import('@/views/student/practice'),
+    hidden: true,
+    meta: { roles: ['student'], title: '刷题训练' }
+  },
+  {
     path:'/competition/register/:id',
     component: () => import('@/views/student/competition-register.vue'),
     hidden: true,
