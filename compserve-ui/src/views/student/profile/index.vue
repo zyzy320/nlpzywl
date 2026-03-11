@@ -17,7 +17,7 @@
               </a>
             </div>
           </div>
-          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">竞赛</router-link>
+          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
           <a href="#" class="nav-item">经验圈</a>
           <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
           <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
@@ -296,8 +296,9 @@ import { formatDate as formatDateText } from "@/utils/index"
 import { ElMessageBox, ElMessage } from "element-plus"
 import useUserStore from "@/store/modules/user"
 const router = useRouter()
+const route = useRoute()
 
-const activeSection = ref('role')
+const activeSection = ref(route.query.tab || 'role')
 const sideNav = [
   { key: 'role', label: '角色信息', icon: 'fa fa-shield-alt' },
   { key: 'account', label: '账户信息', icon: 'fa fa-id-card' },
@@ -382,8 +383,20 @@ onMounted(() => {
   }).catch(() => {
     registeredCount.value = 0
   })
-  loadInvitations()
+  
+  // 初始化加载
+  if (activeSection.value === 'registered') {
+    loadRegistered()
+  } else if (activeSection.value === 'messages') {
+    loadInvitations()
+  }
 })
+watch(() => route.query.tab, (newTab) => {
+  if (newTab) {
+    activeSection.value = newTab
+  }
+})
+
 watch(activeSection, (val) => {
   if (val === 'registered') {
     loadRegistered()

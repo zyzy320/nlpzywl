@@ -9,63 +9,83 @@
         </div>
 
         <nav class="main-nav">
-          <router-link to="/student" class="nav-item">首页</router-link>
-          <router-link to="/competition" class="nav-item active"
-            >赛事</router-link
-          >
+          <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
+          <router-link to="/competition" class="nav-item" :class="{ active: $route.path.startsWith('/competition') }">赛事</router-link>
+          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
+          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
         </nav>
+
+        <div class="nav-actions">
+          <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
+            <div class="avatar-wrapper">
+              <img :src="userStore.avatar" class="user-avatar-circle" />
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <router-link to="/student-center/profile">
+                  <el-dropdown-item>个人中心</el-dropdown-item>
+                </router-link>
+                <el-dropdown-item divided command="logout">
+                  <span>退出登录</span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </div>
     </header>
 
     <section class="page-hero">
-      <div class="hero-main">
-        <div class="hero-title">
-          <i class="fas fa-trophy"></i>
-          <h1>{{ currentCompetition.competitionName || "竞赛详情" }}</h1>
-          <el-tag
-            v-if="currentCompetition.inRegisterPeriod"
-            size="small"
-            type="success"
-            effect="dark"
-            class="hero-badge"
-          >
-            {{ currentCompetition.inRegisterPeriod ? "报名中" : "非报名期" }}
-          </el-tag>
+      <div class="hero-container">
+        <div class="hero-main">
+          <div class="hero-title">
+            <i class="fas fa-trophy"></i>
+            <h1>{{ currentCompetition.competitionName || "竞赛详情" }}</h1>
+            <el-tag
+              v-if="currentCompetition.inRegisterPeriod"
+              size="small"
+              type="success"
+              effect="dark"
+              class="hero-badge"
+            >
+              {{ currentCompetition.inRegisterPeriod ? "报名中" : "非报名期" }}
+            </el-tag>
+          </div>
+          <p v-if="currentCompetition.description" class="hero-desc">
+            {{ currentCompetition.description }}
+          </p>
+          <div class="hero-meta">
+            <el-tag
+              effect="plain"
+              type="info"
+              v-if="currentCompetition.competitionType"
+              class="hero-chip"
+            >
+              {{ currentCompetition.competitionType }}
+            </el-tag>
+            <el-tag
+              effect="plain"
+              type="info"
+              class="hero-chip"
+              v-if="
+                currentCompetition.registerStartTime &&
+                currentCompetition.registerEndTime
+              "
+            >
+              报名时间：{{ formatDate(currentCompetition.registerStartTime) }} -
+              {{ formatDate(currentCompetition.registerEndTime) }}
+            </el-tag>
+          </div>
         </div>
-        <p v-if="currentCompetition.description" class="hero-desc">
-          {{ currentCompetition.description }}
-        </p>
-        <div class="hero-meta">
-          <el-tag
-            effect="plain"
-            type="info"
-            v-if="currentCompetition.competitionType"
-            class="hero-chip"
+        <div class="hero-actions">
+          <el-button
+            v-if="!registerStatus.registered"
+            type="primary"
+            @click="goToRegister"
+            >立即报名</el-button
           >
-            {{ currentCompetition.competitionType }}
-          </el-tag>
-          <el-tag
-            effect="plain"
-            type="info"
-            class="hero-chip"
-            v-if="
-              currentCompetition.registerStartTime &&
-              currentCompetition.registerEndTime
-            "
-          >
-            报名时间：{{ formatDate(currentCompetition.registerStartTime) }} -
-            {{ formatDate(currentCompetition.registerEndTime) }}
-          </el-tag>
+          <el-button v-else @click="openUploadDialog">上传文件</el-button>
         </div>
-      </div>
-      <div class="hero-actions">
-        <el-button
-          v-if="!registerStatus.registered"
-          type="primary"
-          @click="goToRegister"
-          >立即报名</el-button
-        >
-        <el-button v-else @click="openUploadDialog">上传文件</el-button>
       </div>
     </section>
 
@@ -491,7 +511,7 @@ const handleCommand = (command) => {
 <style scoped>
 /* 顶部导航栏样式 */
 .header-nav {
-  background: linear-gradient(135deg, #7c4dff 0%, #8c5bff 100%);
+  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   position: sticky;
   top: 0;
@@ -519,13 +539,13 @@ const handleCommand = (command) => {
 
 .logo-text {
   font-size: 18px;
-  flex: 1;
 }
 
 .main-nav {
   display: flex;
   align-items: center;
   gap: 32px;
+  flex: 1;
 }
 
 .nav-item {
@@ -579,26 +599,31 @@ const handleCommand = (command) => {
 }
 
 .page-hero {
-  display: flex;
-  align-items: flex-start;
-  padding: 24px 40px;
-  margin-bottom: 16px;
-  color: #7c4dff; /* 统一文字颜色为紫色 */
+  padding: 0;
+  margin-bottom: 32px;
+  color: #7c4dff;
   background: linear-gradient(180deg, #ffffff 0%, #f8f6ff 100%);
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  margin-right: calc(50% - 50vw);
-  border-radius: 0 0 20px 20px;
+  width: 100%;
   border-top: 1px solid rgba(124, 77, 255, 0.2);
   border-bottom: none;
-  overflow: hidden;
-  box-shadow:
-    0 8px 24px rgba(124, 77, 255, 0.15),
-    0 2px 8px rgba(124, 77, 255, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  border-radius: 0 0 24px 24px;
   position: sticky;
   top: 64px;
   z-index: 90;
+  box-shadow:
+    0 10px 30px rgba(124, 77, 255, 0.12),
+    0 4px 12px rgba(124, 77, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+}
+
+.hero-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px 40px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
 }
 
 /* 调整按钮样式以适应白色背景 */
@@ -606,10 +631,19 @@ const handleCommand = (command) => {
   background-color: #7c4dff;
   color: #ffffff;
   border-color: #7c4dff;
-  padding: 30px 60px;
-  font-size: 20px;
+  padding: 18px 36px;
+  font-size: 18px;
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: 12px;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(124, 77, 255, 0.2);
+}
+
+.hero-actions .el-button--primary:hover {
+  background-color: #6a3dd8;
+  border-color: #6a3dd8;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(124, 77, 255, 0.3);
 }
 
 /* 竞赛类型和时间标签样式 */
@@ -618,6 +652,7 @@ const handleCommand = (command) => {
   color: #7c4dff; /* 文字颜色为紫色 */
   background: rgba(124, 77, 255, 0.08);
   margin-right: 8px;
+  font-weight: 500;
 }
 
 /* 报名状态徽章样式 */
@@ -625,6 +660,7 @@ const handleCommand = (command) => {
   background-color: rgba(82, 196, 26, 0.15);
   color: #7c4dff; /* 文字颜色改为紫色 */
   border: none;
+  font-weight: 600;
 }
 
 /* 竞赛描述文字样式 */
@@ -632,6 +668,8 @@ const handleCommand = (command) => {
   color: #7c4dff; /* 文字颜色改为紫色 */
   margin: 12px 0 16px 0;
   opacity: 0.92;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 /* 图标颜色 */
@@ -670,6 +708,8 @@ const handleCommand = (command) => {
   border-radius: 12px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto 40px;
 }
 
 .detail-header {

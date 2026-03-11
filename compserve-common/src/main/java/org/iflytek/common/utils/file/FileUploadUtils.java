@@ -11,6 +11,7 @@ import org.iflytek.common.constant.Constants;
 import org.iflytek.common.exception.file.FileNameLengthLimitExceededException;
 import org.iflytek.common.exception.file.FileSizeLimitExceededException;
 import org.iflytek.common.exception.file.InvalidExtensionException;
+import org.iflytek.common.exception.file.FileException;
 import org.iflytek.common.utils.DateUtils;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.common.utils.uuid.IdUtils;
@@ -180,7 +181,6 @@ public class FileUploadUtils
      *
      * @param file 上传的文件
      * @return
-     * @throws FileSizeLimitExceededException 如果超出最大大小
      * @throws InvalidExtensionException
      */
     public static final void assertAllowed(MultipartFile file, String[] allowedExtension)

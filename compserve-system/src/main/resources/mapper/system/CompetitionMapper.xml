@@ -70,8 +70,24 @@
     <select id="selectCompetitionListByPageAndFilters" resultMap="CompetitionResult">
         <include refid="selectCompetitionVo"/>
         <where>
-            <if test="filters != null and filters.competitionName != null and filters.competitionName != ''">
-                AND competition_name like concat('%', #{filters.competitionName}, '%')
+            <if test="filters != null">
+                <if test="filters.keyword != null and filters.keyword != ''">
+                    AND (competition_name like concat('%', #{filters.keyword}, '%') 
+                         OR description like concat('%', #{filters.keyword}, '%'))
+                </if>
+                <if test="filters.type != null and filters.type != ''">
+                    AND competition_type = #{filters.type}
+                </if>
+                <if test="filters.status != null and filters.status != ''">
+                    <choose>
+                        <when test="filters.status == 'open'">
+                            AND NOW() BETWEEN register_start_time AND register_end_time
+                        </when>
+                        <when test="filters.status == 'closed'">
+                            AND (NOW() &lt; register_start_time OR NOW() &gt; register_end_time)
+                        </when>
+                    </choose>
+                </if>
             </if>
         </where>
         order by create_time desc
