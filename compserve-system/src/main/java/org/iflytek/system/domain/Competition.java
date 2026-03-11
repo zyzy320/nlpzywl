@@ -167,6 +167,7 @@ public class Competition
 
     // 添加对应的 Getter 和 Setter
     public Integer getTeamCount() {
+        //测试
         return teamCount;
     }
 
