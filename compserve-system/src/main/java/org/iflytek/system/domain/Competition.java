@@ -16,6 +16,7 @@ public class Competition
     /** 赛事状态 (用于查询接收参数：not_started, ongoing, finished) */
     private String status;
 
+
     /** 竞赛ID */
     private Long competitionId;
 
@@ -51,93 +52,59 @@ public class Competition
     /** 更新时间 */
     private Date updateTime;
 
-    public Long getCompetitionId()
-    {
+    public Integer getTeamCount() {
+        return teamCount;
+    }
+
+    public void setTeamCount(Integer teamCount) {
+        this.teamCount = teamCount;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public Long getCompetitionId() {
         return competitionId;
     }
 
-    public void setCompetitionId(Long competitionId)
-    {
+    public void setCompetitionId(Long competitionId) {
         this.competitionId = competitionId;
     }
 
-    public String getCompetitionName()
-    {
+    public String getCompetitionName() {
         return competitionName;
     }
 
-    public void setCompetitionName(String competitionName)
-    {
+    public void setCompetitionName(String competitionName) {
         this.competitionName = competitionName;
     }
 
-    public String getDescription()
-    {
+    public String getDescription() {
         return description;
     }
 
-    public void setDescription(String description)
-    {
+    public void setDescription(String description) {
         this.description = description;
     }
 
-    public String getCompetitionType()
-    {
+    public String getCompetitionType() {
         return competitionType;
     }
 
-    public void setCompetitionType(String competitionType)
-    {
+    public void setCompetitionType(String competitionType) {
         this.competitionType = competitionType;
     }
 
-    public Date getRegisterStartTime()
-    {
-        return registerStartTime;
-    }
-
-    public void setRegisterStartTime(Date registerStartTime)
-    {
-        this.registerStartTime = registerStartTime;
-    }
-
-    public Date getRegisterEndTime()
-    {
-        return registerEndTime;
-    }
-
-    public void setRegisterEndTime(Date registerEndTime)
-    {
-        this.registerEndTime = registerEndTime;
-    }
-
-    public Date getCreateTime()
-    {
-        return createTime;
-    }
-
-    public void setCreateTime(Date createTime)
-    {
-        this.createTime = createTime;
-    }
-
-    public Date getUpdateTime()
-    {
-        return updateTime;
-    }
-
-    public void setUpdateTime(Date updateTime)
-    {
-        this.updateTime = updateTime;
-    }
-
-    public String getCompetitionLink()
-    {
+    public String getCompetitionLink() {
         return competitionLink;
     }
 
-    public void setCompetitionLink(String competitionLink)
-    {
+    public void setCompetitionLink(String competitionLink) {
         this.competitionLink = competitionLink;
     }
 
@@ -157,22 +124,36 @@ public class Competition
         this.announcement = announcement;
     }
 
-    public void setStatus(String status) {
-        this.status = status;
+    public Date getRegisterStartTime() {
+        return registerStartTime;
     }
 
-    public String getStatus() {
-        return status;
+    public void setRegisterStartTime(Date registerStartTime) {
+        this.registerStartTime = registerStartTime;
     }
 
-    // 添加对应的 Getter 和 Setter
-    public Integer getTeamCount() {
-        //测试
-        return teamCount;
+    public Date getRegisterEndTime() {
+        return registerEndTime;
     }
 
-    public void setTeamCount(Integer teamCount) {
-        this.teamCount = teamCount;
+    public void setRegisterEndTime(Date registerEndTime) {
+        this.registerEndTime = registerEndTime;
+    }
+
+    public Date getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(Date createTime) {
+        this.createTime = createTime;
+    }
+
+    public Date getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(Date updateTime) {
+        this.updateTime = updateTime;
     }
 }
 

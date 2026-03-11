@@ -15,6 +15,8 @@ import org.iflytek.common.config.RuoYiConfig;
 import org.iflytek.common.constant.Constants;
 import org.iflytek.framework.interceptor.RepeatSubmitInterceptor;
 
+import static org.aspectj.weaver.tools.cache.SimpleCacheFactory.path;
+
 /**
  * 通用配置
  * 
