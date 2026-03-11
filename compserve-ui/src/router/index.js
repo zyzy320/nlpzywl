@@ -108,10 +108,16 @@ export const constantRoutes = [
     meta: { roles: ["student"] },
   },
   {
-    path: "/ai-assistant",
-    component: () => import("@/views/student/ai-assistant/index.vue"),
+    path: "/ai-assistant/mock-defense",
+    component: () => import("@/views/student/ai-assistant/mock-defense.vue"),
     hidden: true,
-    meta: { roles: ["student"] },
+    meta: { roles: ["student"], title: "模拟答辩" },
+  },
+  {
+    path: "/ai-assistant/material-optimization",
+    component: () => import("@/views/student/ai-assistant/material-optimization.vue"),
+    hidden: true,
+    meta: { roles: ["student"], title: "材料优化" },
   },
   {
     path: "/competition-guide",

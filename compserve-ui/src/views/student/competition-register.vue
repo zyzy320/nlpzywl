@@ -19,7 +19,13 @@
               <router-link to="/practice" class="dropdown-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
             </div>
           </div>
-          <router-link to="/ai-assistant" class="nav-item" :class="{ active: $route.path === '/ai-assistant' }">AI助手</router-link>
+          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/ai-assistant') }">
+            <span class="dropdown-trigger">AI助手 <i class="fa fa-angle-down"></i></span>
+            <div class="dropdown-menu">
+              <router-link to="/ai-assistant/mock-defense">模拟答辩</router-link>
+              <router-link to="/ai-assistant/material-optimization">材料优化</router-link>
+            </div>
+          </div>
           <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
 
