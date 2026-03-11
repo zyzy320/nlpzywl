@@ -18,6 +18,7 @@ public class MetaVo
      * 设置该路由的图标，对应路径src/assets/icons/svg
      */
     private String icon;
+    //测试
 
     /**
      * 设置为true，则不会被 <keep-alive>缓存
