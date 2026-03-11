@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper
-  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.iflytek.system.mapper.CompetitionRegisterMapper">
 
     <resultMap id="RegisterResult" type="org.iflytek.system.domain.CompetitionRegister">
@@ -9,6 +9,7 @@
         <result property="competitionId"  column="competition_id"/>
         <result property="teamId"         column="team_id"/>
         <result property="teamName"       column="team_name"/>
+        <result property="teamMembers"    column="team_members"/>
         <result property="userId"         column="user_id"/>
         <result property="registerTime"   column="register_time"/>
     </resultMap>
@@ -16,8 +17,8 @@
     <insert id="insertCompetitionRegister"
             parameterType="org.iflytek.system.domain.CompetitionRegister"
             useGeneratedKeys="true" keyProperty="registerId">
-        insert into competition_register (competition_id, team_id, team_name, user_id, register_time)
-        values (#{competitionId}, #{teamId}, #{teamName}, #{userId}, #{registerTime})
+        insert into competition_register (competition_id, team_id, team_name, team_members, user_id, register_time)
+        values (#{competitionId}, #{teamId}, #{teamName}, #{teamMembers}, #{userId}, #{registerTime})
     </insert>
 
     <select id="selectById" parameterType="long" resultMap="RegisterResult">
@@ -25,6 +26,7 @@
                competition_id,
                team_id,
                team_name,
+               team_members,
                user_id,
                register_time
         from competition_register
@@ -36,6 +38,7 @@
                competition_id,
                team_id,
                team_name,
+               team_members,
                user_id,
                register_time
         from competition_register
@@ -49,6 +52,7 @@
                competition_id,
                team_id,
                team_name,
+               team_members,
                user_id,
                register_time
         from competition_register
@@ -60,7 +64,8 @@
     <update id="updateCompetitionRegister" parameterType="org.iflytek.system.domain.CompetitionRegister">
         update competition_register
         set team_id = #{teamId},
-            team_name = #{teamName}
+            team_name = #{teamName},
+            team_members = #{teamMembers}
         where register_id = #{registerId}
     </update>
 
@@ -70,6 +75,7 @@
             cr.competition_id as competitionId,
             cr.team_id as teamId,
             cr.team_name as teamName,
+            cr.team_members as teamMembers,
             cr.register_time as registerTime,
             c.competition_name as competitionName
         from competition_register cr
@@ -84,6 +90,7 @@
                competition_id,
                team_id,
                team_name,
+               team_members,
                user_id,
                register_time
         from competition_register
@@ -95,6 +102,7 @@
                competition_id,
                team_id,
                team_name,
+               team_members,
                user_id,
                register_time
         from competition_register
@@ -104,5 +112,16 @@
     <delete id="deleteById" parameterType="long">
         delete from competition_register where register_id = #{registerId}
     </delete>
-</mapper>
 
+    <update id="updateTeamMembersByTeamId">
+        update competition_register
+        set team_members = #{teamMembers}
+        where team_id = #{teamId}
+    </update>
+
+    <select id="selectAllTeams" resultMap="RegisterResult">
+        select distinct team_id, team_name, team_members, competition_id
+        from competition_register
+        where team_id is not null
+    </select>
+</mapper>

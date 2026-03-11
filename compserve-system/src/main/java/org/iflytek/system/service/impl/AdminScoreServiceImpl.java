@@ -11,12 +11,10 @@ import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.domain.CompetitionScore;
-import org.iflytek.system.domain.Team;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.CompetitionScoreMapper;
-import org.iflytek.system.mapper.TeamMapper;
 import org.iflytek.system.service.IAdminScoreService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,9 +41,6 @@ public class AdminScoreServiceImpl implements IAdminScoreService
 
     @Autowired
     private CompetitionScoreMapper scoreMapper;
-
-    @Autowired
-    private TeamMapper teamMapper;
 
     @Override
     public List<Map<String, Object>> listScoreResults(Long competitionId)
@@ -85,8 +80,7 @@ public class AdminScoreServiceImpl implements IAdminScoreService
             }
             
             // 获取队伍信息
-            Team team = teamMapper.selectTeamById(register.getTeamId());
-            if (team == null)
+            if (register.getTeamId() == null)
             {
                 continue;
             }
@@ -95,8 +89,8 @@ public class AdminScoreServiceImpl implements IAdminScoreService
             item.put("scoreId", score.getScoreId());
             item.put("competitionId", competition.getCompetitionId());
             item.put("competitionName", competition.getCompetitionName());
-            item.put("teamId", team.getTeamId());
-            item.put("teamName", team.getTeamName());
+            item.put("teamId", register.getTeamId());
+            item.put("teamName", register.getTeamName());
             item.put("reviewerId", score.getReviewerId());
             item.put("reviewerName", score.getReviewerName());
             item.put("score", score.getScore());
@@ -161,15 +155,14 @@ public class AdminScoreServiceImpl implements IAdminScoreService
             BigDecimal avgScore = scoreCount > 0 ? totalScore.divide(new BigDecimal(scoreCount), 2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
             
             // 获取队伍信息
-            Team team = teamMapper.selectTeamById(register.getTeamId());
-            if (team == null)
+            if (register.getTeamId() == null)
             {
                 continue;
             }
             
             Map<String, Object> item = new HashMap<>();
-            item.put("teamId", team.getTeamId());
-            item.put("teamName", team.getTeamName());
+            item.put("teamId", register.getTeamId());
+            item.put("teamName", register.getTeamName());
             item.put("participationId", participation.getParticipationId());
             item.put("avgScore", avgScore);
             item.put("scoreCount", scoreCount);

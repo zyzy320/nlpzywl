@@ -205,6 +205,7 @@ const previewType = ref('') // pdf, image, video, zip, text
 const loadingPreview = ref(false)
 const zipTreeData = ref([])
 const textContent = ref('')
+const participationId = ref(null) // 存储从后端获取的 registerId/participationId
 
 const scoreForm = ref({
   score: null,
@@ -231,22 +232,39 @@ const init = async () => {
 
 const loadTeamInfo = async () => {
   try {
-    const res = await getReviewTeamDetail(competitionId, teamId)
+    // 动态获取当前的 teamId
+    const currentTeamId = route.params.teamId
+    const res = await getReviewTeamDetail(competitionId, currentTeamId)
     const data = res.data || {}
     teamName.value = data.teamName
     competitionName.value = data.competitionName // Assuming API returns this
-    
+    // 后端返回的 registerId 即为 participationId
+    participationId.value = data.registerId 
+
     // Parse attachments
     attachments.value = []
-    if (data.pptPath) {
-      attachments.value.push({ name: getFileName(data.pptPath), url: data.pptPath, type: getFileType(data.pptPath) })
-    }
-    if (data.pdfPath) {
-        // Handle multiple files separated by |
-        const paths = data.pdfPath.split('|')
-        paths.forEach(p => {
-            if(p) attachments.value.push({ name: getFileName(p), url: p, type: getFileType(p) })
+    
+    // 优先使用后端返回的详细文件列表（包含原始文件名）
+    if (data.files && data.files.length > 0) {
+      data.files.forEach(file => {
+        attachments.value.push({ 
+          name: file.name, 
+          url: file.url, 
+          type: getFileType(file.url) // 也可以直接使用后端返回的 type
         })
+      })
+    } else {
+      // 兼容旧逻辑
+      if (data.pptPath) {
+        attachments.value.push({ name: getFileName(data.pptPath), url: data.pptPath, type: getFileType(data.pptPath) })
+      }
+      if (data.pdfPath) {
+          // Handle multiple files separated by |
+          const paths = data.pdfPath.split('|')
+          paths.forEach(p => {
+              if(p) attachments.value.push({ name: getFileName(p), url: p, type: getFileType(p) })
+          })
+      }
     }
     
     // Select first file
@@ -261,7 +279,8 @@ const loadTeamInfo = async () => {
 
 const loadScores = async () => {
   try {
-    const res = await getTeamScores(competitionId, teamId)
+    const currentTeamId = route.params.teamId
+    const res = await getTeamScores(competitionId, currentTeamId)
     const scores = res.data || []
     if (scores.length > 0) {
       const latest = scores[0]
@@ -281,13 +300,23 @@ const loadScores = async () => {
   }
 }
 
+const teamsList = ref([]) // Store the list of teams for navigation
+
 const loadProgress = async () => {
-    // This requires an API to get prev/next team IDs and counts
-    // For now, we simulate or fetch all teams to calculate
-    const res = await getReviewTeams(competitionId)
-    const teams = res.data || []
-    totalCount.value = teams.length
-    reviewedCount.value = teams.filter(t => t.reviewed).length
+    try {
+      const res = await getReviewTeams(competitionId)
+      teamsList.value = res.data || []
+      // 按注册时间排序，与后端保持一致
+      teamsList.value.sort((a, b) => {
+          const t1 = new Date(a.registerTime).getTime()
+          const t2 = new Date(b.registerTime).getTime()
+          return t1 - t2
+      })
+      totalCount.value = teamsList.value.length
+      reviewedCount.value = teamsList.value.filter(t => t.reviewed).length
+    } catch (e) {
+      console.error(e)
+    }
 }
 
 const getFileName = (url) => {
@@ -383,46 +412,84 @@ const downloadCurrentFile = () => {
 
 const handleSave = async () => {
     if (scoreForm.value.score === null) {
-        ElMessage.warning('请输入分数')
-        return
+    ElMessage.warning('请输入分数')
+    return
+  }
+  
+  if (!participationId.value) {
+    ElMessage.error('无法获取参赛ID，请刷新重试')
+    return
+  }
+
+  try {
+    const payload = {
+      participationId: participationId.value,
+      score: scoreForm.value.score,
+      comment: scoreForm.value.comment
     }
     
-    try {
-        const payload = {
-            participationId: Number(teamId), // Need registerId actually, assumes teamId maps or logic handles it. 
-            // Wait, teamId is likely participationId/registerId in this context or we need to find it.
-            // Let's assume route param teamId IS the participationId/registerId for simplicity
-            // or we retrieved it in loadTeamInfo.
-            score: scoreForm.value.score,
-            comment: scoreForm.value.comment
-        }
-        
-        // We need participationId. In loadTeamInfo, data usually has it.
-        // Let's store it.
-        
-        if (originalScoreId.value) {
-            await updateScore(originalScoreId.value, payload)
-        } else {
-            // Need to fix API to accept payload directly or pass ID
-            // Assuming submitScore takes payload
-            payload.participationId = Number(teamId) // Assuming this is the registerId
-            await submitScore(payload)
-        }
-        ElMessage.success('保存成功')
-        await loadScores()
-        await loadProgress()
-    } catch (e) {
-        ElMessage.error('保存失败')
+    if (originalScoreId.value) {
+      await updateScore(originalScoreId.value, payload)
+    } else {
+      await submitScore(payload)
     }
+    ElMessage.success('保存成功')
+    await loadScores()
+    await loadProgress()
+  } catch (e) {
+    ElMessage.error('保存失败')
+  }
 }
 
 const addQuickComment = (tag) => {
     scoreForm.value.comment = (scoreForm.value.comment || '') + tag + '，'
 }
 
-// Navigation logic (needs list of IDs)
-const handlePrev = () => { ElMessage.info('功能开发中') }
-const handleNext = () => { ElMessage.info('功能开发中') }
+const handlePrev = async () => {
+  if (teamsList.value.length === 0) {
+      await loadProgress()
+  }
+  const currentTeamId = Number(route.params.teamId)
+  const currentIndex = teamsList.value.findIndex(t => t.teamId === currentTeamId)
+  
+  if (currentIndex > 0) {
+    const prevTeam = teamsList.value[currentIndex - 1]
+    await router.push(`/teacher/review/${competitionId}/${prevTeam.teamId}`)
+    // init() 会在 watch 中自动触发
+  } else {
+    ElMessage.info('已经是第一个队伍了')
+  }
+}
+
+const handleNext = async () => {
+  if (teamsList.value.length === 0) {
+      await loadProgress()
+  }
+  const currentTeamId = Number(route.params.teamId)
+  const currentIndex = teamsList.value.findIndex(t => t.teamId === currentTeamId)
+  
+  if (currentIndex !== -1 && currentIndex < teamsList.value.length - 1) {
+    const nextTeam = teamsList.value[currentIndex + 1]
+    await router.push(`/teacher/review/${competitionId}/${nextTeam.teamId}`)
+    // init() 会在 watch 中自动触发
+  } else {
+    ElMessage.info('已经是最后一个队伍了')
+  }
+}
+
+// 监听路由参数变化，重新加载数据
+watch(
+  () => route.params.teamId,
+  (newId) => {
+    if (newId) {
+      // 更新当前组件使用的 teamId 变量 (虽然它是 const，但在 init 中我们应该读取 route.params)
+      // 由于 init 内部使用了外层 const teamId，我们需要修改 init 使其动态获取
+      // 但为了最小化改动，我们可以简单地重新执行 init，但 init 内部使用了 teamId 变量
+      // 让我们修改 init 方法
+      init()
+    }
+  }
+)
 
 onMounted(() => {
   init()

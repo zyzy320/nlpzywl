@@ -13,23 +13,19 @@ import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionPermission;
 import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.domain.CompetitionScore;
-import org.iflytek.system.domain.Team;
+import org.iflytek.system.domain.CompetitionWork;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionPermissionMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.CompetitionScoreMapper;
-import org.iflytek.system.mapper.TeamMapper;
+import org.iflytek.system.mapper.CompetitionWorkMapper;
 import org.iflytek.system.service.ITeacherService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
 
 /**
  * 教师端服务实现
@@ -48,24 +44,21 @@ public class TeacherServiceImpl implements ITeacherService {
     private CompetitionRegisterMapper registerMapper;
 
     @Autowired
-    private TeamMapper teamMapper;
-
-    @Autowired
     private CompetitionParticipationMapper participationMapper;
 
     @Autowired
     private CompetitionScoreMapper scoreMapper;
 
+    @Autowired
+    private CompetitionWorkMapper competitionWorkMapper;
+
     @Override
     public List<Competition> listPublicCompetitions(String keyword, String status) {
-        // 在数据库层面进行筛选，让PageHelper能够正确计算总数
-        // 注意：PageHelper会在调用此方法之前启动分页，所以这里不需要手动处理分页
         return competitionMapper.selectCompetitionListWithFilters(keyword, status);
     }
 
     @Override
     public Map<String, Object> getCompetitionStats() {
-        // 查询所有竞赛（不考虑筛选条件）
         List<Competition> allCompetitions = competitionMapper.selectCompetitionList();
 
         Date now = new Date();
@@ -77,10 +70,8 @@ public class TeacherServiceImpl implements ITeacherService {
             Date startTime = comp.getRegisterStartTime();
             Date endTime = comp.getRegisterEndTime();
 
-            // 判断是否进行中
             if (now.compareTo(startTime) >= 0 && now.compareTo(endTime) <= 0) {
                 inProgressCount++;
-                // 判断是否即将结束（24小时内）
                 long hoursLeft = (endTime.getTime() - now.getTime()) / (1000 * 60 * 60);
                 if (hoursLeft > 0 && hoursLeft <= 24) {
                     endingSoonCount++;
@@ -92,7 +83,6 @@ public class TeacherServiceImpl implements ITeacherService {
         stats.put("totalCompetitions", totalCount);
         stats.put("inProgress", inProgressCount);
         stats.put("endingSoon", endingSoonCount);
-        // 平均参与率和平均得分需要从其他表查询，这里先使用默认值
         stats.put("avgParticipation", 75);
         stats.put("avgScore", 72.5);
         stats.put("competitionIncrease", 15);
@@ -109,7 +99,6 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public List<Map<String, Object>> getReviewableCompetitions(Long teacherId) {
-        // 查询教师有权限的竞赛ID列表
         List<Long> competitionIds = permissionMapper.selectCompetitionIdsByUser(teacherId);
 
         if (competitionIds == null || competitionIds.isEmpty()) {
@@ -123,7 +112,6 @@ public class TeacherServiceImpl implements ITeacherService {
                 continue;
             }
 
-            // 查询该竞赛的队伍数量和已评审数量
             Map<String, Object> stats = getReviewStats(competitionId, teacherId);
 
             Map<String, Object> item = new HashMap<>();
@@ -144,35 +132,54 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public List<Map<String, Object>> getReviewTeams(Long competitionId, Long teacherId) {
-        // 检查权限
         CompetitionPermission permission = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
         if (permission == null || permission.getPermissionId() != 1) {
             throw new ServiceException("您没有该竞赛的评审权限");
         }
 
-        // 查询该竞赛的所有报名记录
+        // Use selectByCompetitionId which returns all registers.
+        // We need to group by teamId to show one entry per team.
         List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
+        
+        // Filter unique teams
+        Map<Long, CompetitionRegister> uniqueTeams = new HashMap<>();
+        for (CompetitionRegister r : registers) {
+            if (r.getTeamId() != null && !uniqueTeams.containsKey(r.getTeamId())) {
+                uniqueTeams.put(r.getTeamId(), r);
+            }
+        }
 
         List<Map<String, Object>> result = new ArrayList<>();
-        for (CompetitionRegister register : registers) {
-            Team team = teamMapper.selectTeamById(register.getTeamId());
-            if (team == null) {
-                continue;
-            }
-
-            // 查询该队伍的评分记录（当前教师是否已评分）
+        for (CompetitionRegister register : uniqueTeams.values()) {
+            // Check if reviewed (any member reviewed? or just check participationId of this register row)
+            // Participation is per user/register. But usually submission is one per team.
+            // Wait, participation table has participation_id = register_id.
+            // If team submission, usually only one member submits?
+            // The system seems to use registerId as participationId.
+            // If any member submitted, is it visible?
+            // Usually we show the team.
+            // Let's assume we use the register record we picked (first one).
+            
             CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
             List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
-            boolean reviewed = scores.stream().anyMatch(s -> s.getReviewerId().equals(teacherId));
+            
+            // 获取当前教师的评分
+            BigDecimal myScore = null;
+            boolean reviewed = false;
+            for (CompetitionScore s : scores) {
+                if (s.getReviewerId().equals(teacherId)) {
+                    reviewed = true;
+                    myScore = s.getScore();
+                    break;
+                }
+            }
 
-            // 计算成员数量
             int memberCount = 0;
             String advisor = null;
-            if (team.getTeamMembers() != null && !team.getTeamMembers().isEmpty()) {
+            if (register.getTeamMembers() != null && !register.getTeamMembers().isEmpty()) {
                 try {
-                    com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(team.getTeamMembers());
+                    com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(register.getTeamMembers());
                     memberCount = members.size();
-                    // 尝试从成员信息中提取指导老师（如果有的话）
                     for (int i = 0; i < members.size(); i++) {
                         com.alibaba.fastjson2.JSONObject member = members.getJSONObject(i);
                         if (member != null && "advisor".equals(member.getString("role"))) {
@@ -181,40 +188,44 @@ public class TeacherServiceImpl implements ITeacherService {
                         }
                     }
                 } catch (Exception e) {
-                    // JSON解析失败，使用默认值
                 }
             }
 
             Map<String, Object> item = new HashMap<>();
-            item.put("teamId", team.getTeamId());
-            item.put("teamName", team.getTeamName());
+            item.put("teamId", register.getTeamId());
+            item.put("teamName", register.getTeamName());
             item.put("registerId", register.getRegisterId());
             item.put("participationId", register.getRegisterId());
             item.put("registerTime", register.getRegisterTime());
-            item.put("teamMembers", team.getTeamMembers());
+            item.put("teamMembers", register.getTeamMembers());
             item.put("memberCount", memberCount);
             item.put("advisor", advisor);
             item.put("reviewed", reviewed);
+            item.put("score", myScore);
+            item.put("submitTime", participation != null ? participation.getSubmitTime() : null);
             item.put("hasMaterials", participation != null &&
                     (participation.getPptPath() != null || participation.getPdfPath() != null));
 
             result.add(item);
         }
+        
+        // 按照注册时间排序，确保顺序一致
+        result.sort((a, b) -> {
+            Date t1 = (Date) a.get("registerTime");
+            Date t2 = (Date) b.get("registerTime");
+            if (t1 == null) return 1;
+            if (t2 == null) return -1;
+            return t1.compareTo(t2);
+        });
 
         return result;
     }
 
     @Override
     public Map<String, Object> getReviewTeamDetail(Long competitionId, Long teamId, Long teacherId) {
-        // 检查权限
         CompetitionPermission permission = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
         if (permission == null || permission.getPermissionId() != 1) {
             throw new ServiceException("您没有该竞赛的评审权限");
-        }
-
-        Team team = teamMapper.selectTeamById(teamId);
-        if (team == null) {
-            throw new ServiceException("队伍不存在");
         }
 
         CompetitionRegister register = registerMapper.selectByCompetitionAndTeam(competitionId, teamId);
@@ -225,14 +236,33 @@ public class TeacherServiceImpl implements ITeacherService {
         CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
 
         Map<String, Object> result = new HashMap<>();
-        result.put("teamId", team.getTeamId());
-        result.put("teamName", team.getTeamName());
+        result.put("teamId", register.getTeamId());
+        result.put("teamName", register.getTeamName());
         result.put("registerId", register.getRegisterId());
         result.put("registerTime", register.getRegisterTime());
-        result.put("teamMembers", team.getTeamMembers());
+        result.put("teamMembers", register.getTeamMembers());
         result.put("pptPath", participation != null ? participation.getPptPath() : null);
         result.put("pdfPath", participation != null ? participation.getPdfPath() : null);
         result.put("submitTime", participation != null ? participation.getSubmitTime() : null);
+
+        // 获取详细的文件信息（包含原始文件名）
+        if (participation != null) {
+            CompetitionWork query = new CompetitionWork();
+            query.setParticipationId(register.getRegisterId());
+            List<CompetitionWork> works = competitionWorkMapper.selectCompetitionWorkList(query);
+            
+            List<Map<String, String>> files = new ArrayList<>();
+            if (works != null && !works.isEmpty()) {
+                for (CompetitionWork work : works) {
+                    Map<String, String> file = new HashMap<>();
+                    file.put("name", work.getFileName());
+                    file.put("url", work.getFilePath());
+                    file.put("type", work.getFileType());
+                    files.add(file);
+                }
+            }
+            result.put("files", files);
+        }
 
         return result;
     }
@@ -259,14 +289,10 @@ public class TeacherServiceImpl implements ITeacherService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long submitScore(Long participationId, Long teacherId, String teacherNickName, BigDecimal score, String comment) {
-        // 检查参赛记录是否存在
         CompetitionParticipation participation = participationMapper.selectById(participationId);
         if (participation == null) {
             throw new ServiceException("参赛记录不存在");
         }
-
-        // 检查是否已评分（可选：允许多次评分）
-        // 这里允许同一教师对同一队伍多次评分，如果需要限制，可以添加检查逻辑
 
         CompetitionScore scoreRecord = new CompetitionScore();
         scoreRecord.setParticipationId(participationId);
@@ -289,7 +315,6 @@ public class TeacherServiceImpl implements ITeacherService {
             throw new ServiceException("评分记录不存在");
         }
 
-        // 检查权限：只能修改自己的评分
         if (!scoreRecord.getReviewerId().equals(teacherId)) {
             throw new ServiceException("您只能修改自己的评分");
         }
@@ -309,7 +334,6 @@ public class TeacherServiceImpl implements ITeacherService {
             throw new ServiceException("评分记录不存在");
         }
 
-        // 检查权限：只能删除自己的评分
         if (!scoreRecord.getReviewerId().equals(teacherId)) {
             throw new ServiceException("您只能删除自己的评分");
         }
@@ -319,13 +343,19 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public Map<String, Object> getReviewStats(Long competitionId, Long teacherId) {
-        // 查询该竞赛的所有报名记录
+        // Use unique teams
         List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
-        int totalTeams = registers.size();
-
-        // 查询当前教师已评审的队伍数
+        Map<Long, CompetitionRegister> uniqueTeams = new HashMap<>();
+        for (CompetitionRegister r : registers) {
+            if (r.getTeamId() != null && !uniqueTeams.containsKey(r.getTeamId())) {
+                uniqueTeams.put(r.getTeamId(), r);
+            }
+        }
+        
+        int totalTeams = uniqueTeams.size();
         int reviewedCount = 0;
-        for (CompetitionRegister register : registers) {
+        
+        for (CompetitionRegister register : uniqueTeams.values()) {
             List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
             boolean reviewed = scores.stream().anyMatch(s -> s.getReviewerId().equals(teacherId));
             if (reviewed) {
@@ -347,13 +377,12 @@ public class TeacherServiceImpl implements ITeacherService {
             return new ArrayList<>();
         }
 
-        // 查询所有队伍
-        List<Team> allTeams = teamMapper.selectAllTeams();
+        // Get all unique teams from registers
+        List<CompetitionRegister> allTeams = registerMapper.selectAllTeams();
         List<Map<String, Object>> result = new ArrayList<>();
         Map<Long, Map<String, Object>> competitionMap = new HashMap<>();
 
-        for (Team team : allTeams) {
-            // 解析队伍成员JSON，查找指导老师
+        for (CompetitionRegister team : allTeams) {
             if (team.getTeamMembers() != null && !team.getTeamMembers().isEmpty()) {
                 try {
                     com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(team.getTeamMembers());
@@ -363,8 +392,6 @@ public class TeacherServiceImpl implements ITeacherService {
                         com.alibaba.fastjson2.JSONObject member = members.getJSONObject(i);
                         if (member != null) {
                             String teacherName = member.getString("teacherName");
-
-                            // 检查teacherName是否与当前教师的nickName一致
                             if (teacherNickName.equals(teacherName)) {
                                 isAdvisor = true;
                                 break;
@@ -373,16 +400,18 @@ public class TeacherServiceImpl implements ITeacherService {
                     }
 
                     if (isAdvisor) {
-                        // 查询该队伍参加的竞赛
-                        List<CompetitionRegister> registers = registerMapper.selectByTeamId(team.getTeamId());
-
-                        for (CompetitionRegister register : registers) {
+                        // Find all registers for this team to check participation
+                        // Actually we already have competitionId in team (from selectAllTeams)
+                        // But we need the registerId for this team/competition to get participation
+                        // We can use selectByCompetitionAndTeam
+                        CompetitionRegister register = registerMapper.selectByCompetitionAndTeam(team.getCompetitionId(), team.getTeamId());
+                        
+                        if (register != null) {
                             Competition competition = competitionMapper.selectCompetitionById(register.getCompetitionId());
                             if (competition == null) {
                                 continue;
                             }
 
-                            // 使用竞赛ID作为key，避免重复
                             Long competitionId = competition.getCompetitionId();
                             if (!competitionMap.containsKey(competitionId)) {
                                 Map<String, Object> compItem = new HashMap<>();
@@ -397,7 +426,6 @@ public class TeacherServiceImpl implements ITeacherService {
                                 competitionMap.put(competitionId, compItem);
                             }
 
-                            // 添加队伍信息到该竞赛
                             @SuppressWarnings("unchecked")
                             List<Map<String, Object>> teams = (List<Map<String, Object>>) competitionMap.get(competitionId).get("teams");
 
@@ -408,7 +436,6 @@ public class TeacherServiceImpl implements ITeacherService {
                             teamItem.put("registerTime", register.getRegisterTime());
                             teamItem.put("teamMembers", team.getTeamMembers());
 
-                            // 查询参赛材料
                             CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
                             if (participation != null) {
                                 teamItem.put("pptPath", participation.getPptPath());

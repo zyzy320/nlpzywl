@@ -1,6 +1,7 @@
 package org.iflytek.system.mapper;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
 import org.iflytek.system.domain.CompetitionWork;
 
 /**
@@ -9,6 +10,7 @@ import org.iflytek.system.domain.CompetitionWork;
  * @author ruoyi
  * @date 2026-02-07
  */
+@Mapper
 public interface CompetitionWorkMapper 
 {
     /**

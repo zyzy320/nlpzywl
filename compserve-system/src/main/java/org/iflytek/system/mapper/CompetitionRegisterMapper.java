@@ -43,5 +43,19 @@ public interface CompetitionRegisterMapper
     List<CompetitionRegister> selectByTeamId(Long teamId);
 
     int deleteById(Long registerId);
+
+    /**
+     * 更新队伍成员
+     * @param teamId 队伍ID
+     * @param teamMembers 队伍成员JSON
+     * @return 影响行数
+     */
+    int updateTeamMembersByTeamId(Long teamId, String teamMembers);
+
+    /**
+     * 查询所有队伍
+     * @return 队伍列表
+     */
+    List<CompetitionRegister> selectAllTeams();
 }
 

@@ -9,12 +9,10 @@ import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionPermission;
 import org.iflytek.system.domain.CompetitionRegister;
-import org.iflytek.system.domain.Team;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionPermissionMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.SysUserMapper;
-import org.iflytek.system.mapper.TeamMapper;
 import org.iflytek.system.service.IAdminPermissionService;
 import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.common.core.domain.entity.SysRole;
@@ -40,9 +38,6 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
 
     @Autowired
     private CompetitionPermissionMapper permissionMapper;
-
-    @Autowired
-    private TeamMapper teamMapper;
 
     @Autowired
     private CompetitionRegisterMapper registerMapper;
@@ -244,18 +239,17 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
         // 遍历所有报名记录，检查队伍信息
         for (CompetitionRegister register : registers)
         {
-            Team team = teamMapper.selectTeamById(register.getTeamId());
-            if (team == null)
+            if (register.getTeamId() == null)
             {
                 continue;
             }
             
             // 从teamMembers JSON中查找指导老师
-            if (team.getTeamMembers() != null && !team.getTeamMembers().isEmpty())
+            if (register.getTeamMembers() != null && !register.getTeamMembers().isEmpty())
             {
                 try
                 {
-                    com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(team.getTeamMembers());
+                    com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(register.getTeamMembers());
                     for (int i = 0; i < members.size(); i++)
                     {
                         com.alibaba.fastjson2.JSONObject member = members.getJSONObject(i);
@@ -273,7 +267,7 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
                 }
                 catch (Exception e)
                 {
-                    log.warn("解析队伍成员JSON失败: {}", team.getTeamMembers(), e);
+                    log.warn("解析队伍成员JSON失败: {}", register.getTeamMembers(), e);
                 }
             }
         }

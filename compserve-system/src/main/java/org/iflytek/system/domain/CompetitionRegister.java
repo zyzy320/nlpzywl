@@ -25,6 +25,9 @@ public class CompetitionRegister
     /** 报名时间 */
     private Date registerTime;
 
+    /** 队伍成员 JSON 字符串 */
+    private String teamMembers;
+
     public Long getRegisterId()
     {
         return registerId;
@@ -83,6 +86,16 @@ public class CompetitionRegister
     public void setRegisterTime(Date registerTime)
     {
         this.registerTime = registerTime;
+    }
+
+    public String getTeamMembers()
+    {
+        return teamMembers;
+    }
+
+    public void setTeamMembers(String teamMembers)
+    {
+        this.teamMembers = teamMembers;
     }
 }
 

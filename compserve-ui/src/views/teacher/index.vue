@@ -229,6 +229,9 @@
               <el-button type="primary" @click="startReview(comp)">
                 开始评审
               </el-button>
+              <el-button type="info" plain @click="viewReviewDetail(comp)" style="margin-left: 10px">
+                查看详情
+              </el-button>
             </div>
             <div v-if="!loadingReviewable && reviewableCompetitions.length === 0" class="empty-review-list">
               <el-empty description="暂无待评审竞赛" />
@@ -726,12 +729,32 @@ function viewCompetitionDetail(comp) {
 
 // 开始评审
 function startReview(comp) {
-  currentReviewCompetition.value = comp
-  reviewDialogVisible.value = true
-  loadReviewTeams(comp.competitionId)
+  loadingReviewable.value = true
+  getReviewTeams(comp.competitionId)
+    .then(res => {
+      const teams = res.data || []
+      if (teams.length > 0) {
+        // 直接进入第一个队伍的评分界面
+        const firstTeam = teams[0]
+        router.push(`/teacher/review/${comp.competitionId}/${firstTeam.teamId}`)
+      } else {
+        ElMessage.info('暂无参赛队伍')
+      }
+    })
+    .catch(() => {
+      ElMessage.error('加载队伍列表失败')
+    })
+    .finally(() => {
+      loadingReviewable.value = false
+    })
 }
 
-// 加载评审队伍列表
+// 查看评审详情
+function viewReviewDetail(comp) {
+  router.push(`/teacher/review/${comp.competitionId}/detail`)
+}
+
+// 加载评审队伍列表 (This function is no longer used by startReview but kept if needed by other logic)
 function loadReviewTeams(competitionId) {
   loadingTeams.value = true
   getReviewTeams(competitionId)
