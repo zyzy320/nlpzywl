@@ -153,6 +153,7 @@ public class Competition
     }
 
     public void setUpdateTime(Date updateTime) {
+        //测试
         this.updateTime = updateTime;
     }
 }
