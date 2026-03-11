@@ -156,5 +156,22 @@ public class Competition
     public void setAnnouncement(String announcement) {
         this.announcement = announcement;
     }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    // 添加对应的 Getter 和 Setter
+    public Integer getTeamCount() {
+        return teamCount;
+    }
+
+    public void setTeamCount(Integer teamCount) {
+        this.teamCount = teamCount;
+    }
 }
 
