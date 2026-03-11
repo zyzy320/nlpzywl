@@ -172,6 +172,7 @@ public class Competition
     }
 
     public void setTeamCount(Integer teamCount) {
+        //测试
         this.teamCount = teamCount;
     }
 }
