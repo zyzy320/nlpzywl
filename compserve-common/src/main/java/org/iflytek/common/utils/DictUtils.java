@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import org.iflytek.common.constant.CacheConstants;
 import org.iflytek.common.core.domain.entity.SysDictData;
@@ -41,12 +42,21 @@ public class DictUtils
      */
     public static List<SysDictData> getDictCache(String key)
     {
-        JSONArray arrayCache = SpringUtils.getBean(RedisCache.class).getCacheObject(getCacheKey(key));
-        if (StringUtils.isNotNull(arrayCache))
+        Object cache = SpringUtils.getBean(RedisCache.class).getCacheObject(getCacheKey(key));
+        if (StringUtils.isNull(cache))
         {
+            return null;
+        }
+        if (cache instanceof JSONArray)
+        {
+            JSONArray arrayCache = (JSONArray) cache;
             return arrayCache.toList(SysDictData.class);
         }
-        return null;
+        if (cache instanceof List)
+        {
+            return JSON.parseArray(JSON.toJSONString(cache), SysDictData.class);
+        }
+        return JSON.parseArray(JSON.toJSONString(cache), SysDictData.class);
     }
 
     /**

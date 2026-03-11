@@ -8,19 +8,19 @@
         </div>
         <nav class="main-nav">
           <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
-          <div class="nav-item dropdown">
-            <span>智能功能 <i class="fas fa-angle-down"></i></span>
+          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
+          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
+          
+          <div class="nav-item dropdown" :class="{ active: ['/mock-exam', '/practice'].includes($route.path) }">
+            <span class="dropdown-trigger">备考中心 <i class="fas fa-angle-down"></i></span>
             <div class="dropdown-menu">
-              <div class="dropdown-header">AI赋能竞赛管理</div>
-              <a href="#" v-for="item in intelligentFeatures" :key="item.name">
-                <i :class="item.icon"></i> {{ item.name }}
-              </a>
+              <router-link to="/mock-exam">模拟考试</router-link>
+              <router-link to="/practice">刷题训练</router-link>
             </div>
           </div>
-          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
-          <a href="#" class="nav-item">经验圈</a>
-          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
-          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
+
+          <router-link to="/ai-assistant" class="nav-item" :class="{ active: $route.path === '/ai-assistant' }">AI助手</router-link>
+          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
         <div class="nav-actions">
           <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
@@ -744,6 +744,15 @@ function submitPwd() {
   box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
 }
 .dropdown { position: relative; }
+.dropdown::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+}
 .dropdown-menu {
   position: absolute;
   top: 100%;
@@ -777,7 +786,8 @@ function submitPwd() {
   font-size: 13px;
   transition: all 0.2s;
 }
-.dropdown-menu a:hover {
+.dropdown-menu a:hover,
+.dropdown-menu a.active {
   background: #f3f4f6;
   color: #6366f1;
 }

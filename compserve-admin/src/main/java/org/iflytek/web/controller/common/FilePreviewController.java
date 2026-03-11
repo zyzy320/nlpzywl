@@ -18,7 +18,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -88,14 +87,19 @@ public class FilePreviewController {
             FileUtils.copyURLToFile(remoteUrl, tempFile.toFile());
 
             List<Map<String, Object>> tree = new ArrayList<>();
-            try {
-                // Try UTF-8 first (default)
-                readZipEntries(tempFile.toFile(), tree, StandardCharsets.UTF_8);
-            } catch (IllegalArgumentException | java.util.zip.ZipException e) {
-                // If failed, try GBK
-                log.warn("Read ZIP with UTF-8 failed, retrying with GBK: {}", e.getMessage());
-                tree.clear();
-                readZipEntries(tempFile.toFile(), tree, Charset.forName("GBK"));
+            try (ZipFile zipFile = new ZipFile(tempFile.toFile())) {
+                Enumeration<? extends ZipEntry> entries = zipFile.entries();
+                while (entries.hasMoreElements()) {
+                    ZipEntry entry = entries.nextElement();
+                    // Build tree logic here. For simplicity, returning flat list with paths
+                    // Front-end can build the tree or we build it here.
+                    // Let's build a simple list first.
+                    Map<String, Object> node = new HashMap<>();
+                    node.put("path", entry.getName());
+                    node.put("isDirectory", entry.isDirectory());
+                    node.put("size", entry.getSize());
+                    tree.add(node);
+                }
             }
             
             // Convert flat list to tree if needed, or just return list and let frontend handle
@@ -109,20 +113,6 @@ public class FilePreviewController {
                 try {
                     Files.deleteIfExists(tempFile);
                 } catch (IOException ignored) {}
-            }
-        }
-    }
-
-    private void readZipEntries(File file, List<Map<String, Object>> tree, Charset charset) throws IOException {
-        try (ZipFile zipFile = new ZipFile(file, charset)) {
-            Enumeration<? extends ZipEntry> entries = zipFile.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                Map<String, Object> node = new HashMap<>();
-                node.put("path", entry.getName());
-                node.put("isDirectory", entry.isDirectory());
-                node.put("size", entry.getSize());
-                tree.add(node);
             }
         }
     }

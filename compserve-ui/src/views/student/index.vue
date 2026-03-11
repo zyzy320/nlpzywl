@@ -11,8 +11,18 @@
         <nav class="main-nav">
           <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
           <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
-          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
-          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
+          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
+          
+          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/mock-exam') || $route.path.includes('/practice') }">
+            <span class="dropdown-trigger">备考中心 <i class="fa fa-angle-down"></i></span>
+            <div class="dropdown-menu">
+              <router-link to="/mock-exam">模拟考试</router-link>
+              <router-link to="/practice">刷题训练</router-link>
+            </div>
+          </div>
+
+          <router-link to="/ai-assistant" class="nav-item" :class="{ active: $route.path === '/ai-assistant' }">AI助手</router-link>
+          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
 
        <div class="nav-actions">
@@ -606,6 +616,16 @@ body {
 
 .dropdown {
   position: relative;
+}
+
+.dropdown::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  background: transparent;
 }
 
 .dropdown-menu {

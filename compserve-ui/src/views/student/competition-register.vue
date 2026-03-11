@@ -11,8 +11,16 @@
         <nav class="main-nav">
           <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
           <router-link to="/competition" class="nav-item" :class="{ active: $route.path.startsWith('/competition') }">赛事</router-link>
-          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
-          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
+          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
+          <div class="nav-item-dropdown" :class="{ active: ['/mock-exam', '/practice'].includes($route.path) }">
+            <span class="nav-link">备考中心 <i class="fas fa-angle-down"></i></span>
+            <div class="dropdown-menu">
+              <router-link to="/mock-exam" class="dropdown-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
+              <router-link to="/practice" class="dropdown-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
+            </div>
+          </div>
+          <router-link to="/ai-assistant" class="nav-item" :class="{ active: $route.path === '/ai-assistant' }">AI助手</router-link>
+          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
 
         <div class="nav-actions">
@@ -2822,5 +2830,69 @@ onMounted(async () => {
   .card-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.nav-item-dropdown {
+  position: relative;
+  display: inline-block;
+  height: auto;
+}
+
+.nav-item-dropdown .nav-link {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 0;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-item-dropdown:hover .nav-link,
+.nav-item-dropdown.active .nav-link {
+  color: white;
+}
+
+.dropdown-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #fff;
+  min-width: 140px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  padding: 8px 0;
+  z-index: 1000;
+}
+
+.nav-item-dropdown:hover .dropdown-menu {
+  display: block;
+}
+
+.dropdown-item {
+  display: block;
+  padding: 10px 20px;
+  color: #333;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.2s;
+  font-size: 14px;
+  text-align: center;
+}
+
+.dropdown-item:hover {
+  background-color: #f3f4f6;
+  color: #6366f1;
+}
+
+.dropdown-item.active {
+  color: #6366f1;
+  background-color: #eef2ff;
+  font-weight: 600;
 }
 </style>

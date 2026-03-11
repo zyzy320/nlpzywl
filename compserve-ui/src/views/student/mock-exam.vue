@@ -10,8 +10,18 @@
         <nav class="main-nav">
           <router-link to="/student" class="nav-item">首页</router-link>
           <router-link to="/competition" class="nav-item">赛事</router-link>
-          <router-link to="/mock-exam" class="nav-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
-          <router-link to="/practice" class="nav-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
+          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
+          
+          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/mock-exam') || $route.path.includes('/practice') }">
+            <span class="dropdown-trigger">备考中心 <i class="fa fa-angle-down"></i></span>
+            <div class="dropdown-menu">
+              <router-link to="/mock-exam">模拟考试</router-link>
+              <router-link to="/practice">刷题训练</router-link>
+            </div>
+          </div>
+
+          <router-link to="/ai-assistant" class="nav-item" :class="{ active: $route.path === '/ai-assistant' }">AI助手</router-link>
+          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
         <div class="nav-actions">
           <div class="search-box">
@@ -631,5 +641,54 @@ onMounted(() => {
 @media (max-width: 600px) {
   .category-grid { grid-template-columns: 1fr; }
   .exam-list-item { flex-direction: column; align-items: flex-start; }
+}
+
+.dropdown {
+  position: relative;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 8px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 12px;
+  min-width: 200px;
+  display: none;
+  z-index: 1000;
+}
+
+.dropdown-menu::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 0;
+  width: 100%;
+  height: 8px;
+}
+
+.dropdown:hover .dropdown-menu {
+  display: block;
+}
+
+.dropdown-menu a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: #4b5563;
+  text-decoration: none;
+  border-radius: 4px;
+  font-size: 13px;
+  transition: all 0.2s;
+}
+
+.dropdown-menu a:hover {
+  background: #f3f4f6;
+  color: #6366f1;
 }
 </style>
