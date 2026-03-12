@@ -55,4 +55,12 @@ public interface IAdminCompetitionService
      * @return 结果
      */
     int deleteCompetitionById(Long competitionId);
+
+    // 路径：org.iflytek.system.service.IAdminCompetitionService
+
+    // 增加参数支持
+    List<Map<String, Object>> selectTeamListByCompId(Long competitionId, String sortType, Double minScore, Double maxScore);
+
+    // 增加查询评分明细接口
+    List<Map<String, Object>> selectScoresByParticipationId(Long participationId);
 }

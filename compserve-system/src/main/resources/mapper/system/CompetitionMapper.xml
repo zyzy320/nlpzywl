@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper
-  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.iflytek.system.mapper.CompetitionMapper">
 
     <resultMap id="CompetitionResult" type="org.iflytek.system.domain.Competition">
@@ -52,9 +52,9 @@
             </if>
             <if test="status != null and status != ''">
                 <choose>
-                    <when test="status == 'not_started'"> AND c.register_start_time &gt; NOW() </when>
-                    <when test="status == 'in_progress'"> AND NOW() BETWEEN c.register_start_time AND c.register_end_time </when>
-                    <when test="status == 'ended'"> AND c.register_end_time &lt; NOW() </when>
+                    <when test='status == "not_started"'> AND c.register_start_time &gt; NOW() </when>
+                    <when test='status == "in_progress"'> AND NOW() BETWEEN c.register_start_time AND c.register_end_time </when>
+                    <when test='status == "ended"'> AND c.register_end_time &lt; NOW() </when>
                 </choose>
             </if>
         </where>
@@ -72,18 +72,18 @@
         <where>
             <if test="filters != null">
                 <if test="filters.keyword != null and filters.keyword != ''">
-                    AND (competition_name like concat('%', #{filters.keyword}, '%') 
-                         OR description like concat('%', #{filters.keyword}, '%'))
+                    AND (competition_name like concat('%', #{filters.keyword}, '%')
+                    OR description like concat('%', #{filters.keyword}, '%'))
                 </if>
                 <if test="filters.type != null and filters.type != ''">
                     AND competition_type = #{filters.type}
                 </if>
                 <if test="filters.status != null and filters.status != ''">
                     <choose>
-                        <when test="filters.status == 'open'">
+                        <when test='filters.status == "open"'>
                             AND NOW() BETWEEN register_start_time AND register_end_time
                         </when>
-                        <when test="filters.status == 'closed'">
+                        <when test='filters.status == "closed"'>
                             AND (NOW() &lt; register_start_time OR NOW() &gt; register_end_time)
                         </when>
                     </choose>
@@ -109,9 +109,9 @@
             </if>
             <if test="status != null and status != ''">
                 <choose>
-                    <when test="status == 'not_started'"> AND register_start_time &gt; NOW() </when>
-                    <when test="status == 'in_progress'"> AND NOW() BETWEEN register_start_time AND register_end_time </when>
-                    <when test="status == 'ended'"> AND register_end_time &lt; NOW() </when>
+                    <when test='status == "not_started"'> AND register_start_time &gt; NOW() </when>
+                    <when test='status == "in_progress"'> AND NOW() BETWEEN register_start_time AND register_end_time </when>
+                    <when test='status == "ended"'> AND register_end_time &lt; NOW() </when>
                 </choose>
             </if>
         </where>
@@ -119,11 +119,46 @@
     </select>
 
     <select id="selectTeamListByCompId" resultType="map">
-        SELECT team_id, team_name, team_members, MIN(register_time) as create_time
-        FROM competition_register
-        WHERE competition_id = #{competitionId} AND team_id IS NOT NULL
-        GROUP BY team_id, team_name, team_members
-        ORDER BY create_time DESC
+        SELECT
+        r.register_id,
+        r.team_id,
+        r.team_name,
+        r.team_members,
+        r.work_name,
+        r.teacher_name,
+        r.work_description,
+        r.register_time,
+        COALESCE(AVG(s.score), 0) as avg_score
+        FROM competition_register r
+        LEFT JOIN competition_score s ON r.register_id = s.participation_id
+        WHERE r.competition_id = #{competitionId} AND r.team_id IS NOT NULL
+        GROUP BY
+        r.register_id, r.team_id, r.team_name, r.team_members,
+        r.work_name, r.teacher_name, r.work_description, r.register_time
+        <choose>
+            <when test="minScore != null or maxScore != null">
+                HAVING 1=1
+                <if test="minScore != null"> AND avg_score &gt;= #{minScore} </if>
+                <if test="maxScore != null"> AND avg_score &lt;= #{maxScore} </if>
+            </when>
+        </choose>
+        ORDER BY
+        <choose>
+            <when test='sortType != null and sortType.toString() == "desc"'> avg_score DESC </when>
+            <when test='sortType != null and sortType.toString() == "asc"'> avg_score ASC </when>
+            <otherwise> r.register_time DESC </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectScoresByParticipationId" resultType="map">
+        SELECT
+            reviewer_name,
+            score,
+            comment,
+            score_time
+        FROM competition_score
+        WHERE participation_id = #{participationId}
+        ORDER BY score_time DESC
     </select>
 
     <insert id="insertCompetition" parameterType="org.iflytek.system.domain.Competition" useGeneratedKeys="true" keyProperty="competitionId">
@@ -157,4 +192,3 @@
     </delete>
 
 </mapper>
-

@@ -127,4 +127,16 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
         }
         return competitionMapper.deleteCompetitionById(competitionId);
     }
+
+    // 路径：org.iflytek.system.service.impl.AdminCompetitionServiceImpl
+
+    @Override
+    public List<Map<String, Object>> selectTeamListByCompId(Long competitionId, String sortType, Double minScore, Double maxScore) {
+        return competitionMapper.selectTeamListByCompId(competitionId, sortType, minScore, maxScore);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectScoresByParticipationId(Long participationId) {
+        return competitionMapper.selectScoresByParticipationId(participationId);
+    }
 }

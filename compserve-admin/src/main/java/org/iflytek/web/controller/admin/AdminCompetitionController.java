@@ -1,6 +1,8 @@
 package org.iflytek.web.controller.admin;
 
 import java.util.List;
+import java.util.Map;
+
 import org.iflytek.common.annotation.Log;
 import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.AjaxResult;
@@ -12,16 +14,7 @@ import org.iflytek.system.service.IAdminCompetitionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-
+import org.springframework.web.bind.annotation.*;
 
 
 /**
@@ -35,14 +28,16 @@ public class AdminCompetitionController extends BaseController
     private IAdminCompetitionService adminCompetitionService;
 
 
-    // 路径：org.iflytek.web.controller.admin.AdminCompetitionController
     @GetMapping("/detail/{competitionId}")
-    public AjaxResult getDetail(@PathVariable Long competitionId) {
+    public AjaxResult getDetail(@PathVariable Long competitionId,
+                                @RequestParam(required = false) String sortType,
+                                @RequestParam(required = false) Double minScore,
+                                @RequestParam(required = false) Double maxScore) {
         AjaxResult ajax = AjaxResult.success();
-        // 1. 查询比赛基本信息（包含公告背景图等）
+        // 1. 查询比赛基本信息
         ajax.put("competition", adminCompetitionService.selectCompetitionById(competitionId));
-        // 2. 查询该比赛下的队伍列表
-        ajax.put("teams", adminCompetitionService.selectTeamListByCompId(competitionId));
+        // 2. 查询该比赛下的队伍列表（确保参数顺序正确：sortType 在前，两个 Double 在后）
+        ajax.put("teams", adminCompetitionService.selectTeamListByCompId(competitionId, sortType, minScore, maxScore));
         return ajax;
     }
     /**
@@ -64,17 +59,6 @@ public class AdminCompetitionController extends BaseController
         PageUtils.startPage();
         List<Competition> list = adminCompetitionService.selectCompetitionList(competition);
         return getDataTable(list);
-    }
-
-    /**
-     * 根据ID查询竞赛详情
-     */
-    @PreAuthorize("@ss.hasPermi('admin:competition:query')")
-    @GetMapping("/{competitionId}")
-    public AjaxResult getInfo(@PathVariable Long competitionId)
-    {
-        Competition competition = adminCompetitionService.selectCompetitionById(competitionId);
-        return success(competition);
     }
 
     /**
@@ -111,5 +95,34 @@ public class AdminCompetitionController extends BaseController
     {
         int result = adminCompetitionService.deleteCompetitionByIds(competitionIds);
         return result > 0 ? success() : error("删除竞赛失败");
+    }
+
+    // 路径：org.iflytek.web.controller.admin.AdminCompetitionController
+
+    @GetMapping("/{competitionId}")
+    public AjaxResult getInfo(@PathVariable Long competitionId,
+                              @RequestParam(required = false) String sortType,
+                              @RequestParam(required = false) Double minScore,
+                              @RequestParam(required = false) Double maxScore)
+    {
+        // 获取赛事基本信息
+        Competition competition = adminCompetitionService.selectCompetitionById(competitionId);
+
+        // 获取报名队伍列表（传入排序和筛选参数）
+        List<Map<String, Object>> teams = adminCompetitionService.selectTeamListByCompId(competitionId, sortType, minScore, maxScore);
+
+        AjaxResult ajax = AjaxResult.success();
+        ajax.put("competition", competition);
+        ajax.put("teams", teams);
+        return ajax;
+    }
+
+    /**
+     * 获取单支队伍的评审明细（用于前端大弹窗）
+     */
+    @GetMapping("/team-scores/{participationId}")
+    public AjaxResult getTeamScores(@PathVariable Long participationId)
+    {
+        return AjaxResult.success(adminCompetitionService.selectScoresByParticipationId(participationId));
     }
 }

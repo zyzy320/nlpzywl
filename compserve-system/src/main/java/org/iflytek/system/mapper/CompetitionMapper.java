@@ -76,5 +76,14 @@ public interface CompetitionMapper
      * 删除竞赛
      */
     int deleteCompetitionById(Long competitionId);
+
+    // 路径：org.iflytek.system.mapper.CompetitionMapper
+
+    public List<Map<String, Object>> selectTeamListByCompId(@Param("competitionId") Long competitionId,
+                                                            @Param("sortType") String sortType,
+                                                            @Param("minScore") Double minScore,
+                                                            @Param("maxScore") Double maxScore);
+
+    public List<Map<String, Object>> selectScoresByParticipationId(Long participationId);
 }
 
