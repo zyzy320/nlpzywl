@@ -44,7 +44,7 @@
 
     <select id="selectCompetitionList" parameterType="org.iflytek.system.domain.Competition" resultMap="CompetitionResult">
         select c.*,
-        (select count(distinct team_id) from competition_register t where t.competition_id = c.competition_id and t.team_id is not null) as team_count
+        (select count(register_id) from competition_register t where t.competition_id = c.competition_id and t.team_id is not null) as team_count
         from competition c
         <where>
             <if test="competitionName != null and competitionName != ''">
@@ -96,7 +96,7 @@
 
     <select id="selectCompetitionById" parameterType="long" resultMap="CompetitionResult">
         select c.*,
-               (select count(distinct team_id) from competition_register t where t.competition_id = c.competition_id and t.team_id is not null) as team_count
+               (select count(register_id) from competition_register t where t.competition_id = c.competition_id and t.team_id is not null) as team_count
         from competition c
         where c.competition_id = #{competitionId}
     </select>
@@ -128,25 +128,25 @@
         r.teacher_name,
         r.work_description,
         r.register_time,
-        COALESCE(AVG(s.score), 0) as avg_score
+        ROUND(COALESCE(AVG(s.score), 0), 2) as avg_score
         FROM competition_register r
         LEFT JOIN competition_score s ON r.register_id = s.participation_id
         WHERE r.competition_id = #{competitionId} AND r.team_id IS NOT NULL
         GROUP BY
         r.register_id, r.team_id, r.team_name, r.team_members,
         r.work_name, r.teacher_name, r.work_description, r.register_time
-        <choose>
-            <when test="minScore != null or maxScore != null">
-                HAVING 1=1
-                <if test="minScore != null"> AND avg_score &gt;= #{minScore} </if>
-                <if test="maxScore != null"> AND avg_score &lt;= #{maxScore} </if>
-            </when>
-        </choose>
+        HAVING 1=1
+        <if test="minScore != null">
+            AND AVG(s.score) &gt;= #{minScore}
+        </if>
+        <if test="maxScore != null">
+            AND AVG(s.score) &lt;= #{maxScore}
+        </if>
         ORDER BY
         <choose>
-            <when test='sortType != null and sortType.toString() == "desc"'> avg_score DESC </when>
-            <when test='sortType != null and sortType.toString() == "asc"'> avg_score ASC </when>
-            <otherwise> r.register_time DESC </otherwise>
+            <when test='sortType == "desc"'> AVG(s.score) DESC </when>
+            <when test='sortType == "asc"'> AVG(s.score) ASC </when>
+            <otherwise> r.register_time DESC, r.register_id DESC </otherwise>
         </choose>
     </select>
 

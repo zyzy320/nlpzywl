@@ -20,6 +20,7 @@ public interface CompetitionMapper
      */
     public List<Map<String, Object>> selectTeamListByCompId(Long competitionId);
 
+
     /**
      * 查询竞赛列表
      * @param competition 包含查询条件（名称、状态等）

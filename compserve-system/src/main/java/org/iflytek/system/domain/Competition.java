@@ -10,6 +10,29 @@ import com.fasterxml.jackson.annotation.JsonFormat;
  */
 public class Competition
 {
+
+    // 在类中添加以下字段
+    private String sortType;   // 用于接收 'asc' 或 'desc'
+
+    public Double getMinScore() {
+        return minScore;
+    }
+
+    public void setMinScore(Double minScore) {
+        this.minScore = minScore;
+    }
+
+    public Double getMaxScore() {
+        return maxScore;
+    }
+
+    public void setMaxScore(Double maxScore) {
+        this.maxScore = maxScore;
+    }
+
+    private Double minScore;   // 最小分
+    private Double maxScore;
+
     // 在 Competition 类中添加属性
     private Integer teamCount;
 
@@ -51,6 +74,15 @@ public class Competition
 
     /** 更新时间 */
     private Date updateTime;
+
+    public String getSortType() {
+        return sortType;
+    }
+
+    public void setSortType(String sortType) {
+        this.sortType = sortType;
+    }
+
 
     public Integer getTeamCount() {
         return teamCount;
