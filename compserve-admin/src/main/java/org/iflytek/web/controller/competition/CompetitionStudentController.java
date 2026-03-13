@@ -75,6 +75,9 @@ public class CompetitionStudentController extends BaseController
             m.put("competitionLink", c.getCompetitionLink());
             m.put("bannerImage", c.getBannerImage());
             m.put("announcement", c.getAnnouncement());
+            m.put("learningLink", c.getLearningLink());
+            m.put("learningImage", c.getLearningImage());
+            m.put("learningDescription", c.getLearningDescription());
             m.put("registerStartTime", c.getRegisterStartTime());
             m.put("registerEndTime", c.getRegisterEndTime());
             boolean inPeriod = c.getRegisterStartTime() != null 
@@ -124,6 +127,9 @@ public class CompetitionStudentController extends BaseController
         result.put("competitionLink", competition.getCompetitionLink());
         result.put("bannerImage", competition.getBannerImage());
         result.put("announcement", competition.getAnnouncement());
+        result.put("learningLink", competition.getLearningLink());
+        result.put("learningImage", competition.getLearningImage());
+        result.put("learningDescription", competition.getLearningDescription());
         result.put("registerStartTime", competition.getRegisterStartTime());
         result.put("registerEndTime", competition.getRegisterEndTime());
         boolean inPeriod = competition.getRegisterStartTime() != null

@@ -81,7 +81,7 @@ spring:
     redis:
       enabled: false
       # 地址
-      host: 113.46.143.239
+      host: 117.72.113.94
       # 端口，默认为6379
       port: 6379
       # 数据库索引

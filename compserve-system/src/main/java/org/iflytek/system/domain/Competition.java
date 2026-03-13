@@ -61,6 +61,13 @@ public class Competition
     /** 通知公告 */
     private String announcement;
 
+    /** 学习链接 */
+    private String learningLink;
+    /** 学习图片路径 */
+    private String learningImage;
+    /** 学习简介 */
+    private String learningDescription;
+
     /** 报名开始时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date registerStartTime;
@@ -187,6 +194,30 @@ public class Competition
     public void setUpdateTime(Date updateTime) {
         //测试2
         this.updateTime = updateTime;
+    }
+
+    public String getLearningLink() {
+        return learningLink;
+    }
+
+    public void setLearningLink(String learningLink) {
+        this.learningLink = learningLink;
+    }
+
+    public String getLearningImage() {
+        return learningImage;
+    }
+
+    public void setLearningImage(String learningImage) {
+        this.learningImage = learningImage;
+    }
+
+    public String getLearningDescription() {
+        return learningDescription;
+    }
+
+    public void setLearningDescription(String learningDescription) {
+        this.learningDescription = learningDescription;
     }
 }
 

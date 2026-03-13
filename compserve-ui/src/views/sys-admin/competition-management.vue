@@ -225,6 +225,42 @@
             placeholder="请输入竞赛通知公告"
           />
         </el-form-item>
+        <el-form-item label="学习链接" prop="learningLink">
+          <el-input
+            v-model="form.learningLink"
+            placeholder="请输入学习资源链接"
+          />
+        </el-form-item>
+        <el-form-item label="学习图片" prop="learningImage">
+          <el-upload
+            class="avatar-uploader"
+            :action="`${baseUrl}/common/upload`"
+            :show-file-list="false"
+            :on-success="handleLearningImageSuccess"
+            :on-error="handleImageError"
+            :before-upload="beforeImageUpload"
+            :headers="{ Authorization: 'Bearer ' + getToken() }"
+          >
+            <img
+              v-if="form.learningImage"
+              :src="
+                isExternal(form.learningImage)
+                  ? form.learningImage
+                  : baseUrl + form.learningImage
+              "
+              class="avatar"
+            />
+            <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="学习简介" prop="learningDescription">
+          <el-input
+            v-model="form.learningDescription"
+            type="textarea"
+            :rows="4"
+            placeholder="请输入学习资源简介"
+          />
+        </el-form-item>
         <el-form-item label="报名开始时间" prop="registerStartTime">
           <el-date-picker
             v-model="form.registerStartTime"
@@ -317,6 +353,11 @@ function handleQuery() {
   getList();
 }
 
+function cancel() {
+  dialogVisible.value = false;
+  reset();
+}
+
 // 重置
 function resetQuery() {
   queryParams.competitionName = null;
@@ -338,19 +379,27 @@ function handleAdd() {
   dialogVisible.value = true;
 }
 
-// 修改
 function handleUpdate(row) {
   reset();
   const competitionId = row.competitionId || ids.value[0];
-  getCompetition(competitionId).then((res) => {
-    form.value = res.data;
-    // 统一字段名，确保前后端一致
-    if (res.data.bannerImage && !res.data.posterImage) {
-      form.value.posterImage = res.data.bannerImage;
-    }
-    dialogTitle.value = "修改竞赛";
-    dialogVisible.value = true;
-  });
+  console.log("获取竞赛详情，ID:", competitionId);
+  getCompetition(competitionId)
+    .then((res) => {
+      console.log("API响应:", res);
+      const competitionData = res.competition || {};
+      console.log("竞赛数据:", competitionData);
+      form.value = competitionData;
+      // 统一字段名，确保前后端一致
+      if (competitionData.bannerImage && !competitionData.posterImage) {
+        form.value.posterImage = competitionData.bannerImage;
+      }
+      dialogTitle.value = "修改竞赛";
+      dialogVisible.value = true;
+    })
+    .catch((error) => {
+      console.error("获取竞赛详情失败:", error);
+      ElMessage.error("获取竞赛详情失败，请重试");
+    });
 }
 
 // 提交表单
@@ -422,6 +471,25 @@ const handleImageSuccess = (response, file, fileList) => {
 const handleImageError = (error, file, fileList) => {
   console.error("上传错误:", error);
   ElMessage.error("图片上传失败: 网络或服务器错误");
+};
+
+const handleLearningImageSuccess = (response, file, fileList) => {
+  console.log("学习图片上传成功响应:", response);
+  if (response && (response.code === 200 || response.success)) {
+    const imageUrl = response.data?.url || response.url;
+    if (imageUrl) {
+      form.value.learningImage = imageUrl;
+      ElMessage.success("学习图片上传成功");
+    } else {
+      console.error("响应中没有图片URL:", response);
+      ElMessage.error("学习图片URL获取失败");
+    }
+  } else {
+    console.error("上传失败响应:", response);
+    ElMessage.error(
+      "学习图片上传失败: " + (response?.msg || response?.message || "未知错误"),
+    );
+  }
 };
 
 // 图片上传前处理

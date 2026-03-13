@@ -12,6 +12,9 @@
         <result property="competitionLink"  column="competition_link"/>
         <result property="bannerImage"      column="banner_image"/>
         <result property="announcement"     column="announcement"/>
+        <result property="learningLink"     column="learning_link"/>
+        <result property="learningImage"    column="learning_image"/>
+        <result property="learningDescription" column="learning_description"/>
         <result property="registerStartTime" column="register_start_time"/>
         <result property="registerEndTime"  column="register_end_time"/>
         <result property="createTime"       column="create_time"/>
@@ -27,6 +30,9 @@
                competition_link,
                banner_image,
                announcement,
+               learning_link,
+               learning_image,
+               learning_description,
                register_start_time,
                register_end_time,
                create_time,
@@ -164,10 +170,10 @@
     <insert id="insertCompetition" parameterType="org.iflytek.system.domain.Competition" useGeneratedKeys="true" keyProperty="competitionId">
         insert into competition (
             competition_name, description, competition_type, competition_link,
-            banner_image, announcement, register_start_time, register_end_time, create_time
+            banner_image, announcement, learning_link, learning_image, learning_description,register_start_time, register_end_time, create_time
         ) values (
                      #{competitionName}, #{description}, #{competitionType}, #{competitionLink},
-                     #{bannerImage}, #{announcement}, #{registerStartTime}, #{registerEndTime}, sysdate()
+                     #{bannerImage}, #{announcement}, #{learningLink}, #{learningImage}, #{learningDescription},#{registerStartTime}, #{registerEndTime}, sysdate()
                  )
     </insert>
 
@@ -180,6 +186,9 @@
             <if test="competitionLink != null">competition_link = #{competitionLink},</if>
             <if test="bannerImage != null">banner_image = #{bannerImage},</if>
             <if test="announcement != null">announcement = #{announcement},</if>
+            <if test="learningLink != null">learning_link = #{learningLink},</if>
+            <if test="learningImage != null">learning_image = #{learningImage},</if>
+            <if test="learningDescription != null">learning_description = #{learningDescription},</if>
             <if test="registerStartTime != null">register_start_time = #{registerStartTime},</if>
             <if test="registerEndTime != null">register_end_time = #{registerEndTime},</if>
             update_time = sysdate()
