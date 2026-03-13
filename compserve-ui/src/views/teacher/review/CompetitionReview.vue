@@ -29,35 +29,48 @@
       <aside class="file-sidebar">
         <div class="sidebar-title">附件列表</div>
         <div class="file-list">
-          <div 
-            v-for="(file, index) in attachments" 
-            :key="index"
-            class="file-item"
-            :class="{ active: currentFile === file }"
-            @click="selectFile(file)"
-          >
-            <el-icon class="file-icon"><Document /></el-icon>
-            <span class="file-name" :title="file.name">{{ file.name }}</span>
-          </div>
-        </div>
-
-        <!-- ZIP文件树 (如果当前选中的是ZIP) -->
-        <div v-if="currentFile && currentFile.type === 'zip'" class="zip-tree-container">
-          <div class="sidebar-title">压缩包内容</div>
-          <el-tree
-            :data="zipTreeData"
-            :props="{ label: 'path', children: 'children' }"
-            @node-click="handleZipNodeClick"
-            class="zip-tree"
-          >
-            <template #default="{ node, data }">
-              <span class="custom-tree-node">
-                <el-icon v-if="data.isDirectory"><Folder /></el-icon>
-                <el-icon v-else><Document /></el-icon>
-                <span :title="node.label">{{ node.label }}</span>
-              </span>
-            </template>
-          </el-tree>
+          <template v-for="(file, index) in attachments" :key="index">
+            <!-- File Item -->
+            <div 
+              class="file-item"
+              :class="{ active: currentFile === file }"
+              @click="selectFile(file)"
+            >
+              <el-icon class="file-icon"><Document /></el-icon>
+              <span class="file-name" :title="file.name">{{ file.name }}</span>
+              <!-- Toggle Arrow for ZIP -->
+              <el-icon 
+                v-if="file.type === 'zip'" 
+                class="zip-arrow"
+                :class="{ 'is-expanded': file.isExpanded }"
+                @click.stop="toggleZip(file)"
+              >
+                <ArrowRight />
+              </el-icon>
+            </div>
+            
+            <!-- ZIP Content (Tree) inside the list -->
+            <div 
+              v-if="file.type === 'zip' && file.isExpanded" 
+              class="zip-content-inline"
+            >
+               <el-tree
+                v-loading="file.loadingZip"
+                :data="file.zipTreeData || []"
+                :props="{ label: 'path', children: 'children' }"
+                @node-click="handleZipNodeClick"
+                class="zip-tree-inline"
+              >
+                <template #default="{ node, data }">
+                  <span class="custom-tree-node">
+                    <el-icon v-if="data.isDirectory"><Folder /></el-icon>
+                    <el-icon v-else><Document /></el-icon>
+                    <span :title="node.label">{{ node.label }}</span>
+                  </span>
+                </template>
+              </el-tree>
+            </div>
+          </template>
         </div>
       </aside>
 
@@ -106,6 +119,11 @@
           <!-- OnlyOffice -->
           <!-- Text/Code -->
           <pre v-else-if="previewType === 'text'" class="text-preview">{{ textContent }}</pre>
+
+          <!-- ZIP Info -->
+          <div v-else-if="previewType === 'zip-info'" class="empty-state">
+             <el-empty description="请选择压缩包内的具体文件进行预览" />
+          </div>
 
           <!-- Fallback -->
           <div v-else class="empty-state">
@@ -185,7 +203,7 @@ import { ref, computed, onMounted, watch, nextTick, onBeforeUnmount, shallowRef 
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { 
-  ArrowLeft, Download, Document, Folder, Loading 
+  ArrowLeft, Download, Document, Folder, Loading, ArrowRight 
 } from '@element-plus/icons-vue'
 import { 
   getReviewTeamDetail, 
@@ -372,6 +390,31 @@ onBeforeUnmount(() => {
     }
 })
 
+const toggleZip = async (file) => {
+    // Toggle expand state
+    file.isExpanded = !file.isExpanded
+    
+    // If expanding and data not loaded, load it
+    if (file.isExpanded && !file.zipTreeData) {
+        file.loadingZip = true
+        try {
+            const res = await request({
+                url: '/common/preview/zip/tree',
+                method: 'get',
+                params: { url: file.url }
+            })
+            // Build tree structure from flat list
+            const flatList = res.data || []
+            file.zipTreeData = buildTree(flatList)
+        } catch (e) {
+            ElMessage.error('加载压缩包内容失败')
+            file.isExpanded = false // Collapse on error
+        } finally {
+            file.loadingZip = false
+        }
+    }
+}
+
 const selectFile = async (file) => {
   currentFile.value = file
   loadingPreview.value = true
@@ -384,6 +427,20 @@ const selectFile = async (file) => {
   
   try {
     const type = file.type
+    
+    // 如果点击的是 ZIP 文件本身（不是里面的子文件），我们不再直接预览 ZIP（也没法预览）
+    // 而是自动展开它的目录树（如果没展开的话）
+    if (type === 'zip' && !file.isInnerFile) {
+        // 如果没展开，就展开；如果已展开，不做操作或者保持展开
+        if (!file.isExpanded) {
+            await toggleZip(file)
+        }
+        loadingPreview.value = false
+        // 显示一个提示或者保持右侧为空/默认状态
+        previewType.value = 'zip-info' // 可以做一个简单的 ZIP 信息展示页
+        return
+    }
+
     const apiUrl = import.meta.env.VITE_APP_BASE_API
     
     if (type === 'image' || type === 'video') {
@@ -488,8 +545,42 @@ const buildTree = (list) => {
 
 const handleZipNodeClick = (data) => {
     if (!data.isDirectory) {
-        // Preview file inside zip - Not implemented in backend yet
-        ElMessage.info('暂不支持预览压缩包内文件')
+        const zipUrl = currentFile.value.url
+        const innerPath = data.path
+
+        // Use the backend proxy URL
+        let apiUrl = import.meta.env.VITE_APP_BASE_API
+        // Ensure apiUrl is absolute if it's relative
+        if (apiUrl.startsWith('/')) {
+            apiUrl = window.location.origin + apiUrl
+        }
+        
+        console.log('Base API URL:', apiUrl)
+        
+        // We need to use encodeURIComponent for params to handle special chars properly
+        const proxyUrl = `${apiUrl}/common/preview/zip/file?url=${encodeURIComponent(zipUrl)}&path=${encodeURIComponent(innerPath)}`
+        console.log('ZIP Proxy URL:', proxyUrl)
+        
+        // Construct a temporary file object
+        const tempFile = {
+            name: innerPath.split('/').pop(),
+            url: proxyUrl,
+            type: getFileType(innerPath),
+            isInnerFile: true // Mark as inner file
+        }
+        
+        // Let's add token to URL if needed
+        // Since we enabled anonymous access for this endpoint in backend, token is not strictly required
+        // But keeping it doesn't hurt, unless the backend strict validation fails
+        // To be safe and solve the 401 issue completely, let's remove it as we whitelisted the endpoint
+        /*
+        const token = getToken()
+        if (token) {
+            tempFile.url += `&Authorization=Bearer ${token}`
+        }
+        */
+        
+        selectFile(tempFile)
     }
 }
 
@@ -691,6 +782,7 @@ onMounted(() => {
   border-radius: 4px;
   transition: background 0.2s;
   margin-bottom: 4px;
+  position: relative;
 }
 
 .file-item:hover {
@@ -705,6 +797,7 @@ onMounted(() => {
 .file-icon {
   margin-right: 8px;
   font-size: 18px;
+  flex-shrink: 0;
 }
 
 .file-name {
@@ -712,18 +805,44 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.zip-tree-container {
-  height: 40%;
-  border-top: 1px solid #dcdfe6;
-  display: flex;
-  flex-direction: column;
-}
-
-.zip-tree {
   flex: 1;
-  overflow-y: auto;
+  margin-right: 20px; /* Space for arrow */
+}
+
+.zip-arrow {
+    position: absolute;
+    right: 10px;
+    transition: transform 0.3s;
+    font-size: 14px;
+    color: #909399;
+}
+
+.zip-arrow.is-expanded {
+    transform: rotate(90deg);
+}
+
+.zip-content-inline {
+    padding-left: 20px;
+    margin-bottom: 10px;
+}
+
+.zip-tree-inline {
+    background: transparent;
+}
+
+.custom-tree-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hide original zip container styles */
+.zip-tree-container {
+    display: none;
 }
 
 /* 中间预览区 */

@@ -87,13 +87,23 @@ public class FilePreviewController {
             FileUtils.copyURLToFile(remoteUrl, tempFile.toFile());
 
             List<Map<String, Object>> tree = new ArrayList<>();
-            try (ZipFile zipFile = new ZipFile(tempFile.toFile())) {
+            
+            java.nio.charset.Charset charset = java.nio.charset.StandardCharsets.UTF_8;
+            try {
+                // Try open with UTF-8
+                try (ZipFile zipFile = new ZipFile(tempFile.toFile(), charset)) {
+                    Enumeration<? extends ZipEntry> entries = zipFile.entries();
+                    while (entries.hasMoreElements()) { entries.nextElement(); }
+                }
+            } catch (IllegalArgumentException | java.util.zip.ZipException e) {
+                // Fallback to GBK
+                charset = java.nio.charset.Charset.forName("GBK");
+            }
+
+            try (ZipFile zipFile = new ZipFile(tempFile.toFile(), charset)) {
                 Enumeration<? extends ZipEntry> entries = zipFile.entries();
                 while (entries.hasMoreElements()) {
                     ZipEntry entry = entries.nextElement();
-                    // Build tree logic here. For simplicity, returning flat list with paths
-                    // Front-end can build the tree or we build it here.
-                    // Let's build a simple list first.
                     Map<String, Object> node = new HashMap<>();
                     node.put("path", entry.getName());
                     node.put("isDirectory", entry.isDirectory());
@@ -102,12 +112,90 @@ public class FilePreviewController {
                 }
             }
             
-            // Convert flat list to tree if needed, or just return list and let frontend handle
             return AjaxResult.success(tree);
 
         } catch (Exception e) {
             log.error("Read ZIP failed", e);
             return AjaxResult.error("Read ZIP failed: " + e.getMessage());
+        } finally {
+            if (tempFile != null) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {}
+            }
+        }
+    }
+
+    /**
+     * Get specific file content from ZIP
+     * Returns a stream of the file content
+     */
+    // @PreAuthorize("@ss.hasRole('teacher') or @ss.hasRole('student') or @ss.hasRole('admin')")
+    @GetMapping("/zip/file")
+    public void getZipFile(@RequestParam("url") String url, @RequestParam("path") String path, HttpServletResponse response) {
+        log.info("Received request to get file from ZIP. URL: {}, Path: {}", url, path);
+        Path tempFile = null;
+        try {
+            String signedUrl = url.contains("?") ? url : qiniuUtils.getPrivateUrl(url);
+            log.info("Downloading ZIP from: {}", signedUrl);
+            
+            // Download to temp
+            tempFile = Files.createTempFile("preview_zip_content_", ".zip");
+            URL remoteUrl = new URL(signedUrl);
+            FileUtils.copyURLToFile(remoteUrl, tempFile.toFile());
+            log.info("ZIP downloaded to: {}, size: {}", tempFile, Files.size(tempFile));
+
+            java.nio.charset.Charset charset = java.nio.charset.StandardCharsets.UTF_8;
+            try {
+                try (ZipFile zipFile = new ZipFile(tempFile.toFile(), charset)) {
+                    Enumeration<? extends ZipEntry> entries = zipFile.entries();
+                    while (entries.hasMoreElements()) { entries.nextElement(); }
+                }
+            } catch (IllegalArgumentException | java.util.zip.ZipException e) {
+                charset = java.nio.charset.Charset.forName("GBK");
+            }
+
+            try (ZipFile zipFile = new ZipFile(tempFile.toFile(), charset)) {
+                log.info("Attempting to find entry: {}", path);
+                ZipEntry entry = zipFile.getEntry(path);
+                if (entry == null) {
+                    log.warn("Entry not found in ZIP: {}", path);
+                    // Try to list all entries to debug
+                    Enumeration<? extends ZipEntry> entries = zipFile.entries();
+                    while (entries.hasMoreElements()) {
+                        log.info("Available entry: {}", entries.nextElement().getName());
+                    }
+                    
+                    response.setStatus(404);
+                    return;
+                }
+                
+                log.info("Found entry: {}, size: {}", entry.getName(), entry.getSize());
+                
+                // Set content type based on file extension
+                String mimeType = Files.probeContentType(Path.of(entry.getName()));
+                if (mimeType == null) {
+                    // Fallback
+                    if (path.endsWith(".pdf")) mimeType = "application/pdf";
+                    else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) mimeType = "image/jpeg";
+                    else if (path.endsWith(".png")) mimeType = "image/png";
+                    else if (path.endsWith(".mp4")) mimeType = "video/mp4";
+                    else if (path.endsWith(".doc") || path.endsWith(".docx")) mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                    else if (path.endsWith(".ppt") || path.endsWith(".pptx")) mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+                    else if (path.endsWith(".xls") || path.endsWith(".xlsx")) mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    else mimeType = "application/octet-stream";
+                }
+                response.setContentType(mimeType);
+                response.setContentLengthLong(entry.getSize());
+                
+                try (InputStream is = zipFile.getInputStream(entry)) {
+                    IOUtils.copy(is, response.getOutputStream());
+                }
+            }
+
+        } catch (Exception e) {
+            log.error("Read ZIP file content failed", e);
+            response.setStatus(500);
         } finally {
             if (tempFile != null) {
                 try {

@@ -20,6 +20,9 @@ public class OnlyOfficeService {
 
     @Value("${onlyoffice.secret}")
     private String jwtSecret;
+    
+    @Value("${onlyoffice.callback-prefix:}")
+    private String callbackPrefix;
 
     @Autowired
     private QiniuUtils qiniuUtils;
@@ -27,13 +30,28 @@ public class OnlyOfficeService {
     public OnlyOfficeConfigDto generateConfig(String fileUrl, String fileName, String userParams) {
         // 如果是七牛云私有链接，生成带签名的下载地址
         // QiniuUtils 内部会判断是否为配置的七牛域名，如果是则签名，否则原样返回
-        if (fileUrl != null) {
+        if (fileUrl != null && !fileUrl.contains("/common/preview/zip/file")) {
             fileUrl = qiniuUtils.getPrivateUrl(fileUrl);
         }
 
-        // 如果是在 Windows Docker 环境下运行 OnlyOffice，并且文件 URL 是 localhost，需要替换为 host.docker.internal
-        // 否则 OnlyOffice 容器会尝试访问自己的 8081 端口，导致下载失败
-        if (fileUrl != null && fileUrl.contains("localhost")) {
+        // 处理本地 Docker 或生产环境的网络连通性
+        // 如果配置了 callback-prefix，且当前 fileUrl 是指向本服务的代理链接（通常包含 /common/preview/zip/file）
+        // 我们将其替换为 OnlyOffice 容器可访问的内部地址
+        if (StringUtils.isNotEmpty(callbackPrefix) && fileUrl != null && fileUrl.contains("/common/preview/zip/file")) {
+            // 简单逻辑：如果是代理链接，我们不管它原来是什么 host/port，直接替换为配置的前缀 + 路径
+            // 假设 fileUrl 是 http://localhost:80/dev-api/common/preview/zip/file?...
+            // 我们只需要保留 /common/preview/zip/file?... 这一部分
+            
+            int pathIndex = fileUrl.indexOf("/common/preview/zip/file");
+            if (pathIndex >= 0) {
+                String pathAndQuery = fileUrl.substring(pathIndex);
+                // 确保 callbackPrefix 不以 / 结尾，path 以 / 开头
+                String prefix = callbackPrefix.endsWith("/") ? callbackPrefix.substring(0, callbackPrefix.length() - 1) : callbackPrefix;
+                fileUrl = prefix + pathAndQuery;
+            }
+        }
+        // 兼容旧逻辑：如果没配置 callback-prefix 但检测到 localhost，尝试替换
+        else if (StringUtils.isEmpty(callbackPrefix) && fileUrl != null && fileUrl.contains("localhost")) {
             fileUrl = fileUrl.replace("localhost", "host.docker.internal");
         }
         
