@@ -68,8 +68,12 @@
           <p>文件加载中...</p>
         </div>
         
-        <div v-else-if="!previewUrl" class="empty-state">
+        <div v-else-if="!previewUrl && previewType !== 'onlyoffice'" class="empty-state">
           <el-empty description="请选择左侧文件进行预览" />
+          <!-- Debug Info -->
+          <div style="font-size: 12px; color: #999; text-align: center; margin-top: 10px;">
+            Debug: Type={{ previewType }}, URL={{ previewUrl }}
+          </div>
         </div>
 
         <template v-else>
@@ -80,6 +84,11 @@
             class="preview-iframe"
             frameborder="0"
           ></iframe>
+
+          <!-- OnlyOffice -->
+          <div v-else-if="previewType === 'onlyoffice'" class="onlyoffice-container" style="width: 100%; height: 100%; background: #fff;">
+              <div id="onlyoffice-placeholder"></div>
+          </div>
 
           <!-- Image -->
           <div v-else-if="previewType === 'image'" class="image-preview">
@@ -94,6 +103,7 @@
             class="video-preview"
           ></video>
 
+          <!-- OnlyOffice -->
           <!-- Text/Code -->
           <pre v-else-if="previewType === 'text'" class="text-preview">{{ textContent }}</pre>
 
@@ -171,7 +181,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick, onBeforeUnmount, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { 
@@ -329,41 +339,119 @@ const getFileName = (url) => {
 const getFileType = (url) => {
   const ext = getFileName(url).split('.').pop().toLowerCase()
   if (['pdf'].includes(ext)) return 'pdf'
-  if (['doc', 'docx', 'ppt', 'pptx'].includes(ext)) return 'office'
+  if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext)) return 'office'
   if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return 'image'
   if (['mp4', 'webm'].includes(ext)) return 'video'
   if (['zip', 'rar', '7z'].includes(ext)) return 'zip'
   return 'unknown'
 }
 
+const docEditor = shallowRef(null)
+
+const loadOnlyOfficeScript = () => {
+  return new Promise((resolve, reject) => {
+    if (window.DocsAPI) {
+      resolve()
+      return
+    }
+    const script = document.createElement('script')
+    // 使用后端返回的 onlyOfficeUrl，如果没获取到则回退到默认
+    // 但此时我们还没获取 config，所以这是一个先有鸡还是先有蛋的问题
+    // 我们暂时硬编码或从环境变量获取
+    script.src = 'http://localhost:8090/web-apps/apps/api/documents/api.js'
+    script.onload = () => resolve()
+    script.onerror = (e) => reject(e)
+    document.head.appendChild(script)
+  })
+}
+
+onBeforeUnmount(() => {
+    if (docEditor.value) {
+        docEditor.value.destroyEditor()
+        docEditor.value = null
+    }
+})
+
 const selectFile = async (file) => {
   currentFile.value = file
   loadingPreview.value = true
   previewUrl.value = ''
   
+  if (docEditor.value) {
+      docEditor.value.destroyEditor()
+      docEditor.value = null
+  }
+  
   try {
     const type = file.type
     const apiUrl = import.meta.env.VITE_APP_BASE_API
     
-    if (type === 'pdf' || type === 'image' || type === 'video') {
+    if (type === 'image' || type === 'video') {
         // Direct proxy
         previewType.value = type
         previewUrl.value = `${apiUrl}/common/preview/url?url=${encodeURIComponent(file.url)}`
-        // Append token if needed, or use request interception way
-        // Since iframe src doesn't go through axios interceptor, we might need to append token to url manually
         const token = getToken()
         if (token) {
              previewUrl.value += `&Authorization=Bearer ${token}`
         }
-    } else if (type === 'office') {
-        // Convert to PDF
-        previewType.value = 'pdf'
-        previewUrl.value = `${apiUrl}/common/preview/convert/pdf?url=${encodeURIComponent(file.url)}`
-        const token = getToken()
-        if (token) {
-             previewUrl.value += `&Authorization=Bearer ${token}`
-        }
-    } else if (type === 'zip') {
+    } else if (type === 'office' || type === 'pdf') {
+         previewType.value = 'onlyoffice'
+         previewUrl.value = file.url // 设置 previewUrl 以绕过模板中的非空检查
+         
+         await loadOnlyOfficeScript()
+         
+         console.log('Requesting OnlyOffice config for:', file.name)
+         const res = await request({
+             url: '/common/onlyoffice/config',
+             method: 'get',
+             params: { url: file.url, name: file.name }
+         })
+         console.log('OnlyOffice config received:', res.data)
+          
+          // 关键修正：先关闭 loading 状态，让 Vue 渲染 DOM
+          loadingPreview.value = false
+          await nextTick()
+          
+          const config = res.data
+          if (config) {
+              console.log('Initializing DocEditor with config:', config)
+              if (window.DocsAPI) {
+                  const onAppReady = () => { console.log('OnlyOffice: App is ready') }
+                  const onError = (e) => { console.error('OnlyOffice: Error', e) }
+                  const onRequestClose = () => { console.log('OnlyOffice: Close requested') }
+                  
+                  // Add events to config
+                  config.events = {
+                      "onAppReady": onAppReady,
+                      "onError": onError,
+                      "onRequestClose": onRequestClose,
+                  }
+                  
+                  // Double check element
+                  const placeholder = document.getElementById("onlyoffice-placeholder")
+                 if (placeholder) {
+                     console.log('Found placeholder element:', placeholder)
+                     // Clear previous content if any (though logic should handle it)
+                     placeholder.innerHTML = ""
+                     try {
+                        docEditor.value = new window.DocsAPI.DocEditor("onlyoffice-placeholder", config)
+                        console.log('DocEditor initialized successfully', docEditor.value)
+                     } catch (err) {
+                        console.error('DocEditor constructor threw error:', err)
+                        ElMessage.error('OnlyOffice 初始化异常: ' + err.message)
+                     }
+                 } else {
+                     console.error('Placeholder element NOT found in DOM!')
+                     ElMessage.error('无法找到预览容器')
+                 }
+             } else {
+                 console.error('DocsAPI not found on window object')
+                 ElMessage.error('OnlyOffice 脚本加载失败')
+             }
+         } else {
+             ElMessage.error('获取 OnlyOffice 配置失败')
+         }
+     } else if (type === 'zip') {
         previewType.value = 'zip'
         // Load ZIP tree
         const res = await request({
@@ -378,6 +466,7 @@ const selectFile = async (file) => {
         previewType.value = 'unknown'
     }
   } catch (e) {
+      console.error(e)
       ElMessage.error('预览失败')
   } finally {
       loadingPreview.value = false
@@ -497,6 +586,23 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.onlyoffice-container {
+    width: 100%;
+    height: 100%;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+}
+#onlyoffice-placeholder {
+    width: 100%;
+    height: 100%;
+    flex: 1;
+}
+/* Force iframe to take full height */
+#onlyoffice-placeholder iframe {
+    width: 100% !important;
+    height: 100% !important;
+}
 .review-page {
   display: flex;
   flex-direction: column;
