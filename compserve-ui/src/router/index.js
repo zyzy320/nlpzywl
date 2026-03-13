@@ -87,6 +87,7 @@ export const constantRoutes = [
       },
     ],
   },
+
   {
     path: "/student",
     component: () => import("@/views/student/index"),
@@ -227,6 +228,12 @@ export const constantRoutes = [
         component: () => import("@/views/sys-admin/index"),
         name: "SysAdminIndex",
         meta: { title: "首页", roles: ["sys_admin", "admin", "comp_admin"] },
+      },
+      {
+        path: "profile",
+        component: () => import("@/views/admin/competition/profile.vue"),
+        name: "AdminProfile",
+        meta: { title: "个人中心", roles: ["sys_admin", "admin", "comp_admin"] }
       },
     ],
   },

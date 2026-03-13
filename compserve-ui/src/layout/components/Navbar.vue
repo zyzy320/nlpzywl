@@ -40,9 +40,7 @@
         </div>
         <template #dropdown>
           <el-dropdown-menu>
-            <router-link to="/user/profile">
-              <el-dropdown-item>个人中心</el-dropdown-item>
-            </router-link>
+            <el-dropdown-item @click="goToProfile">个人中心</el-dropdown-item>
             <el-dropdown-item command="setLayout" v-if="settingsStore.showSettings">
               <span>布局设置</span>
             </el-dropdown-item>
@@ -71,6 +69,7 @@ import RuoYiDoc from '@/components/RuoYi/Doc'
 import useAppStore from '@/store/modules/app'
 import useUserStore from '@/store/modules/user'
 import useSettingsStore from '@/store/modules/settings'
+import router from '@/router'
 
 //**测试*****
 const appStore = useAppStore()
@@ -109,6 +108,10 @@ function logout() {
 const emits = defineEmits(['setLayout'])
 function setLayout() {
   emits('setLayout')
+}
+
+function goToProfile() {
+  router.push('/sys-admin/profile')
 }
 
 async function toggleTheme(event) {

@@ -67,13 +67,8 @@
                     </p>
                   </div>
                   <div class="py-1">
-                    <router-link
-                        to="/student-center/profile"
-                        class="flex items-center px-5 py-3 text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-600 transition-colors group"
-                    >
-                      <div
-                          class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mr-3 group-hover:bg-primary-100 group-hover:text-primary-600 transition-colors"
-                      >
+                    <router-link to="/sys-admin/profile" class="flex items-center px-5 py-3 text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-600 transition-colors group">
+                      <div class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mr-3 group-hover:bg-primary-100 group-hover:text-primary-600 transition-colors">
                         <i class="fa fa-user-circle-o"></i>
                       </div>
                       <span class="font-medium">个人中心</span>
