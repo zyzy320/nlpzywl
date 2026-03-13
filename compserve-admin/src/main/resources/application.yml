@@ -154,3 +154,7 @@ xss:
   excludes: /system/notice
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
+
+onlyoffice:
+  url: http://localhost:8090
+  secret: fKIdSOj5Ubw4GXcWLsoeRl4wOTILuBCx
