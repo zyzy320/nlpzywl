@@ -242,88 +242,82 @@
 
         <!-- 我的队伍赛事 -->
         <div v-if="activeMenu === 'my-teams'" class="content-section">
+          <!-- 老师基本信息 -->
+          <div class="teacher-info-card">
+            <div class="info-header">
+              <div class="avatar">
+                <el-icon class="avatar-icon"><User /></el-icon>
+              </div>
+              <div class="personal-info">
+                <h3 class="teacher-name">{{ teacherInfo.name }}</h3>
+                <div class="teacher-details">
+                  <span class="detail-item">{{ teacherInfo.position }}</span>
+                  <span class="detail-item">{{ teacherInfo.department }}</span>
+                  <span class="detail-item">{{ teacherInfo.email }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="section-header">
             <h2 class="section-title">我的队伍赛事</h2>
             <p class="section-subtitle">查看我作为指导老师的队伍参加的竞赛</p>
           </div>
 
           <div v-loading="loadingMyTeams" class="my-teams-list-container">
-            <div class="my-teams-list">
-              <div
-                v-for="comp in myTeamCompetitions"
-                :key="comp.competitionId"
-                class="my-team-competition-card"
-              >
-              <div class="competition-header">
-                <h4 class="competition-title">{{ comp.competitionName }}</h4>
-                <el-tag type="info" size="small">{{ comp.competitionType }}</el-tag>
-              </div>
-              <div class="competition-info">
-                <div class="info-row">
-                  <span class="info-label">报名时间：</span>
-                  <span class="info-value">
-                    {{ formatDate(comp.registerStartTime) }} ~ {{ formatDate(comp.registerEndTime) }}
-                  </span>
-                </div>
-                <div class="info-row">
-                  <span class="info-label">队伍数量：</span>
-                  <span class="info-value">{{ comp.teams?.length || 0 }} 支队伍</span>
+            <!-- 队伍列表 -->
+            <div class="teams-table-container">
+              <div class="table-header">
+                <h3 class="table-title">已报名队伍展示</h3>
+                <div class="table-actions">
+                  <span class="team-count">{{ totalTeamsCount }} 活跃团队</span>
                 </div>
               </div>
               
-              <!-- 队伍列表 -->
-              <div class="teams-section">
-                <h5 class="teams-title">参赛队伍</h5>
-                <div
-                  v-for="team in comp.teams"
-                  :key="team.teamId"
-                  class="team-card"
-                >
-                  <div class="team-header">
-                    <span class="team-name">{{ team.teamName }}</span>
-                    <el-tag v-if="team.finalScore" type="success" size="small">
-                      得分：{{ team.finalScore }}
-                    </el-tag>
-                  </div>
-                  <div class="team-details">
-                    <div class="detail-row">
-                      <span class="detail-label">报名时间：</span>
-                      <span class="detail-value">{{ formatDate(team.registerTime) }}</span>
-                    </div>
-                    <div v-if="team.submitTime" class="detail-row">
-                      <span class="detail-label">提交时间：</span>
-                      <span class="detail-value">{{ formatDate(team.submitTime) }}</span>
-                    </div>
-                    <div class="detail-row">
-                      <span class="detail-label">参赛材料：</span>
-                      <div class="material-buttons">
-                        <el-button
-                          v-if="team.pptPath"
-                          type="success"
-                          size="small"
-                          @click="downloadMaterial(team.pptPath)"
-                        >
-                          下载PPT
-                        </el-button>
-                        <el-button
-                          v-if="team.pdfPath"
-                          type="success"
-                          size="small"
-                          @click="downloadMaterial(team.pdfPath)"
-                        >
-                          下载PDF
-                        </el-button>
-                        <span v-if="!team.pptPath && !team.pdfPath" class="no-material">暂无材料</span>
+              <div class="teams-table">
+                <div class="table-header-row">
+                  <div class="table-header-cell">队伍名称</div>
+                  <div class="table-header-cell">作品名称</div>
+                  <div class="table-header-cell">负责人</div>
+                  <div class="table-header-cell">指导老师</div>
+                  <div class="table-header-cell">平均分</div>
+                  <div class="table-header-cell">详情</div>
+                </div>
+                
+                <div v-if="allTeams.length > 0">
+                  <div 
+                    v-for="team in allTeams" 
+                    :key="team.teamId" 
+                    class="table-row"
+                  >
+                    <div class="table-cell">{{ team.teamName }}</div>
+                    <div class="table-cell">《{{ team.workName || '待提交作品' }}》</div>
+                    <div class="table-cell">
+                      <div class="leader-info">
+                        <span class="leader-avatar">{{ getLeaderInitial(team.leaderName) }}</span>
+                        <span class="leader-name">{{ team.leaderName || '未知' }}</span>
                       </div>
+                    </div>
+                    <div class="table-cell">{{ team.advisor || '未指定' }}</div>
+                    <div class="table-cell">
+                      <span class="score-tag">{{ team.finalScore || '0.00' }}</span>
+                    </div>
+                    <div class="table-cell">
+                      <el-button 
+                        type="primary" 
+                        size="small" 
+                        @click="viewTeamDetail(team)"
+                      >
+                        详情
+                      </el-button>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-            
-              <div v-if="!loadingMyTeams && myTeamCompetitions.length === 0" class="empty-my-teams">
-                <el-empty description="暂无队伍赛事" />
-                <p class="empty-tip">您还没有作为指导老师带领队伍参加任何竞赛</p>
+                
+                <div v-else-if="!loadingMyTeams" class="empty-table">
+                  <el-empty description="暂无队伍赛事" />
+                  <p class="empty-tip">您还没有作为指导老师带领队伍参加任何竞赛</p>
+                </div>
               </div>
             </div>
           </div>
@@ -632,9 +626,37 @@ const totalCompetitionsCount = ref(0) // 保存后端返回的总竞赛数
 const reviewableCompetitions = ref([])
 const loadingReviewable = ref(false)
 
+// 老师基本信息（静态）
+const teacherInfo = ref({
+  name: '李老师',
+  position: '副教授',
+  department: '计算机科学与技术学院',
+  email: 'teacher@example.com'
+})
+
 // 我的队伍赛事
 const myTeamCompetitions = ref([])
 const loadingMyTeams = ref(false)
+
+// 计算所有队伍
+const allTeams = computed(() => {
+  let teams = []
+  myTeamCompetitions.value.forEach(comp => {
+    if (comp.teams && Array.isArray(comp.teams)) {
+      teams = [...teams, ...comp.teams.map(team => ({
+        ...team,
+        competitionId: comp.competitionId,
+        competitionName: comp.competitionName
+      }))]
+    }
+  })
+  return teams
+})
+
+// 计算总队伍数
+const totalTeamsCount = computed(() => {
+  return allTeams.value.length
+})
 
 // 详情弹窗
 const detailDialogVisible = ref(false)
@@ -844,6 +866,12 @@ function getFileName(filePath) {
   if (!filePath) return ''
   const parts = filePath.split('/')
   return parts[parts.length - 1] || filePath
+}
+
+// 获取负责人首字母
+function getLeaderInitial(name) {
+  if (!name) return '未'
+  return name.charAt(0)
 }
 
 // 下载材料
@@ -2240,6 +2268,179 @@ onMounted(() => {
   justify-content: center;
   padding: 60px 20px;
   text-align: center;
+}
+
+/* 老师信息卡片 */
+.teacher-info-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+  margin-bottom: 24px;
+}
+
+.info-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.avatar {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
+.avatar-icon {
+  font-size: 40px;
+}
+
+.personal-info {
+  flex: 1;
+}
+
+.teacher-name {
+  font-size: 20px;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 8px;
+}
+
+.teacher-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.detail-item {
+  font-size: 14px;
+  color: #606266;
+  display: flex;
+  align-items: center;
+}
+
+/* 队伍表格 */
+.teams-table-container {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.table-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  margin: 0;
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+}
+
+.team-count {
+  background: #ecf5ff;
+  color: #409eff;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.teams-table {
+  width: 100%;
+}
+
+.table-header-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 100px;
+  background: #f5f7fa;
+  padding: 12px 24px;
+  font-weight: 600;
+  color: #606266;
+  font-size: 14px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.table-header-cell {
+  text-align: left;
+}
+
+.table-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 100px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #ebeef5;
+  align-items: center;
+  transition: background-color 0.3s;
+}
+
+.table-row:hover {
+  background-color: #f5f7fa;
+}
+
+.table-cell {
+  text-align: left;
+  font-size: 14px;
+  color: #303133;
+}
+
+.leader-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.leader-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ecf5ff;
+  color: #409eff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.leader-name {
+  font-size: 14px;
+  color: #303133;
+}
+
+.score-tag {
+  background: #ecf5ff;
+  color: #409eff;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* 空表格状态 */
+.empty-table {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+  grid-column: 1 / -1;
 }
 
 /* 响应式设计 */
