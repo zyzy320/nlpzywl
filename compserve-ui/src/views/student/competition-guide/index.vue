@@ -1,16 +1,18 @@
 <template>
-  <div class="student-page">
-    <header class="header-nav">
+  <div class="guide-page">
+    <!-- 顶部导航栏 -->
+                          <header class="header-nav">
       <div class="nav-container">
         <div class="logo-section">
           <i class="fas fa-trophy"></i>
           <span class="logo-text">智启赛途</span>
         </div>
+
         <nav class="main-nav">
           <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
           <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
           <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
-
+          
           <div class="nav-item dropdown" :class="{ active: $route.path.includes('/mock-exam') || $route.path.includes('/practice') }">
             <span class="dropdown-trigger">备考中心 <i class="fa fa-angle-down"></i></span>
             <div class="dropdown-menu">
@@ -28,6 +30,7 @@
           </div>
           <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
+
         <div class="nav-actions">
           <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
             <div class="avatar-wrapper">
@@ -47,17 +50,1009 @@
         </div>
       </div>
     </header>
-    <div class="content-box">
-      <h2>赛事指南</h2>
+
+    <!-- 1. 列表页视图 -->
+    <template v-if="viewMode === 'list'">
+      <section class="hero-section">
+        <!-- 装饰性元素 -->
+        <div class="hero-decor decor-1"><i class="fas fa-trophy"></i></div>
+        <div class="hero-decor decor-2"><i class="fas fa-code"></i></div>
+        <div class="hero-decor decor-3"><i class="fas fa-cog"></i></div>
+        <div class="hero-decor decor-4"><i class="fas fa-microchip"></i></div>
+        
+        <div class="hero-content animate-slide-up">
+          <span class="hero-badge">HELP CENTER</span>
+          <h1 class="hero-title">赛事指南 <span class="accent-text">中心</span></h1>
+          <p class="hero-subtitle">聚合全站赛事规则，一站式助你从报名到获奖</p>
+          
+          <div class="hero-search-wrap">
+            <div class="search-input-box">
+              <i class="fas fa-search"></i>
+              <input type="text" placeholder="搜索你感兴趣的竞赛指南..." v-model="searchQuery">
+              <button class="search-btn">搜索</button>
+            </div>
+            <div class="hot-tags-cloud">
+              <span class="hot-label">热门：</span>
+              <div class="tags-list">
+                <button 
+                  v-for="tag in ['互联网+', '数学建模', '挑战杯']" 
+                  :key="tag"
+                  class="tag-pill" 
+                  :class="{ active: searchQuery === tag }"
+                  @click="searchQuery = searchQuery === tag ? '' : tag"
+                >
+                  {{ tag }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main class="list-content-wrap">
+        <div class="container">
+          <div class="section-header">
+            <div class="title-group">
+              <h2 class="section-main-title">全部赛事指南</h2>
+            </div>
+          </div>
+
+          <div v-if="filteredCompetitions.length > 0" class="guide-cards-grid">
+            <div 
+              v-for="(comp, index) in filteredCompetitions" 
+              :key="comp.id" 
+              class="premium-card animate-fade-in"
+              :style="{ animationDelay: `${index * 0.1}s` }"
+              @click="enterDetail(comp.id)"
+            >
+              <div class="card-body">
+                <div class="card-badge">{{ comp.level }}</div>
+                <h3 class="card-title">{{ comp.name }}</h3>
+                <p class="card-desc">{{ comp.desc }}</p>
+                
+                <div class="card-footer">
+                  <div class="card-meta">
+                    <i class="far fa-clock"></i>
+                    <span>{{ comp.time }}</span>
+                  </div>
+                  <div class="card-link">
+                    <span>查看指南</span>
+                    <i class="fas fa-arrow-right"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 无搜索结果提示 -->
+          <div v-else class="empty-state animate-fade-in">
+            <div class="empty-icon"><i class="fas fa-search-minus"></i></div>
+            <h3>未找到相关指南</h3>
+            <p>试试其他关键词，或者清除搜索内容</p>
+            <button class="reset-search-btn" @click="searchQuery = ''">清除搜索内容</button>
+          </div>
+        </div>
+      </main>
+    </template>
+
+    <!-- 2. 详情页视图 -->
+    <template v-else-if="viewMode === 'detail'">
+      <div class="detail-page-container">
+        <div class="detail-header-nav">
+          <div class="container nav-container-col">
+            <div class="back-link-simple" @click="viewMode = 'list'">
+              <i class="fas fa-chevron-left"></i>
+              <span>返回列表</span>
+            </div>
+            <h1 class="page-main-title">{{ currentCompData.fullName }}</h1>
+          </div>
+        </div>
+
+        <div class="detail-main-wrap">
+          <div class="container detail-flex-layout">
+            <!-- 侧边导航 -->
+            <aside class="detail-sidebar">
+              <div class="sidebar-sticky">
+                <div class="comp-info-brief">
+                  <div class="brief-icon"><i :class="getCompIcon(selectedCompId)"></i></div>
+                  <div class="brief-text">
+                    <h4>竞赛指南</h4>
+                    <p>{{ currentCompData.level }}级别</p>
+                  </div>
+                </div>
+                <nav class="side-menu">
+                  <div 
+                    v-for="menu in sideMenus" 
+                    :key="menu.id"
+                    class="side-menu-item"
+                    :class="{ active: activeSection === menu.id }"
+                    @click="scrollToSection(menu.id)"
+                  >
+                    <div class="item-icon-wrap"><i :class="menu.icon"></i></div>
+                    <span>{{ menu.title }}</span>
+                  </div>
+                </nav>
+              </div>
+            </aside>
+
+            <!-- 主内容区 -->
+            <article class="detail-content-area">
+              <div class="premium-content-body">
+                <!-- 1. 赛事介绍 -->
+                <div id="intro" class="detail-section animate-fade-in">
+                  <div class="section-header">
+                    <h2 class="content-main-title">赛事介绍</h2>
+                    <div class="title-underline"></div>
+                  </div>
+                  <div class="info-grid">
+                    <div class="info-card">
+                      <label>赛事全称</label>
+                      <p>{{ currentCompData.fullName }}</p>
+                    </div>
+                    <div class="info-card">
+                      <label>主办单位</label>
+                      <p>{{ currentCompData.organizer }}</p>
+                    </div>
+                    <div class="info-card">
+                      <label>赛事级别</label>
+                      <p class="tag-p">{{ currentCompData.level }}</p>
+                    </div>
+                    <div class="info-card">
+                      <label>参赛对象</label>
+                      <p>{{ currentCompData.target }}</p>
+                    </div>
+                  </div>
+                  <div class="purpose-box">
+                    <label><i class="fas fa-bullseye"></i> 赛事目的</label>
+                    <p>{{ currentCompData.purpose }}</p>
+                  </div>
+                </div>
+
+                <!-- 2. 报名流程 -->
+                <div id="process" class="detail-section animate-fade-in">
+                  <div class="section-header">
+                    <h2 class="content-main-title">报名流程</h2>
+                    <div class="title-underline"></div>
+                  </div>
+                  <div class="modern-steps">
+                    <div v-for="(step, index) in currentCompData.process" :key="index" class="modern-step-item">
+                      <div class="step-circle">{{ index + 1 }}</div>
+                      <p class="step-desc">{{ step }}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. 时间安排 -->
+                <div id="schedule" class="detail-section animate-fade-in">
+                  <div class="section-header">
+                    <h2 class="content-main-title">时间安排</h2>
+                    <div class="title-underline"></div>
+                  </div>
+                  <div class="timeline-grid">
+                    <div v-for="item in currentCompData.schedule" :key="item.label" class="timeline-card">
+                      <div class="timeline-icon"><i class="far fa-clock"></i></div>
+                      <div class="timeline-info">
+                        <label>{{ item.label }}</label>
+                        <p>{{ item.time }}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4. 参赛要求 -->
+                <div id="require" class="detail-section animate-fade-in">
+                  <div class="section-header">
+                    <h2 class="content-main-title">参赛要求</h2>
+                    <div class="title-underline"></div>
+                  </div>
+                  <div class="require-grid">
+                    <div v-for="(req, key) in [{icon:'fas fa-users', label:'组队人数', val:currentCompData.requirements.teamSize}, {icon:'fas fa-user-graduate', label:'指导老师', val:currentCompData.requirements.teacher}, {icon:'fas fa-file-alt', label:'作品形式', val:currentCompData.requirements.workForm}, {icon:'fas fa-file-upload', label:'提交要求', val:currentCompData.requirements.fileType}]" :key="key" class="require-item">
+                      <i :class="req.icon"></i>
+                      <div class="req-text">
+                        <label>{{ req.label }}</label>
+                        <p>{{ req.val }}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 5. 评分标准 -->
+                <div id="standard" class="detail-section animate-fade-in">
+                  <div class="section-header">
+                    <h2 class="content-main-title">评分标准</h2>
+                    <div class="title-underline"></div>
+                  </div>
+                  <el-table :data="currentCompData.standards" class="premium-table">
+                    <el-table-column prop="item" label="评分维度" width="160">
+                      <template #default="scope">
+                        <span class="table-item-name">{{ scope.row.item }}</span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="desc" label="详细考察要点" />
+                  </el-table>
+                </div>
+
+                <!-- 6. 常见问题 FAQ -->
+                <div id="faq" class="detail-section animate-fade-in">
+                  <div class="section-header">
+                    <h2 class="content-main-title">常见问题 FAQ</h2>
+                    <div class="title-underline"></div>
+                  </div>
+                  <div class="faq-list-wrap">
+                    <div 
+                      v-for="(faq, index) in currentCompData.faqs" 
+                      :key="index" 
+                      class="faq-card"
+                      :class="{ expanded: activeFaq.includes(index.toString()) }"
+                    >
+                      <div class="faq-q" @click="toggleFaq(index)">
+                        <span class="q-icon"><i class="fas fa-question"></i></span>
+                        <h4>{{ faq.q }}</h4>
+                        <span class="faq-arrow"><i class="fas fa-chevron-down"></i></span>
+                      </div>
+                      <div class="faq-a-wrapper">
+                        <div class="faq-a">
+                          <span class="a-icon"><i class="fas fa-check"></i></span>
+                          <p>{{ faq.a }}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 未找到答案入口 -->
+                  <div class="faq-footer-contact" @click="viewMode = 'ai'">
+                    <div class="contact-text">
+                      <i class="fas fa-comment-dots"></i>
+                      <span>未找到答案？联系我们的 <strong>AI 助学官</strong> 进一步咨询</span>
+                    </div>
+                    <i class="fas fa-arrow-right"></i>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- 3. 综合赛事智能体视图 -->
+    <template v-else-if="viewMode === 'ai'">
+      <div class="ai-view-container">
+        <div class="ai-view-header">
+          <div class="container flex-between">
+            <div class="ai-header-left">
+              <div class="back-circle" @click="viewMode = 'list'"><i class="fas fa-arrow-left"></i></div>
+              <div class="ai-header-info">
+                <h2>综合赛事智能助手</h2>
+                <p><span class="online-dot"></span> 智启赛途 AI 已就绪</p>
+              </div>
+            </div>
+            <div class="ai-header-tags">
+              <span>#规则咨询</span>
+              <span>#材料优化</span>
+              <span>#答辩辅导</span>
+            </div>
+          </div>
+        </div>
+
+        <main class="ai-frame-content">
+          <div class="container">
+            <div class="iframe-wrapper">
+              <iframe 
+                src="https://udify.app/chatbot/744pg5jCXq0FcFfs" 
+                style="width: 100%; height: 780px; border: none;" 
+                frameborder="0" 
+                allow="microphone"> 
+              </iframe>
+            </div>
+          </div>
+        </main>
+      </div>
+    </template>
+
+    <!-- 底部栏 (仅在详情页) -->
+    <footer v-if="viewMode === 'detail'" class="premium-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-contact">
+            <div class="contact-pill"><i class="fas fa-phone-alt"></i> {{ currentCompData.contact.phone }}</div>
+            <div class="contact-pill"><i class="fas fa-user-tie"></i> {{ currentCompData.contact.teacher }}</div>
+          </div>
+          <div class="footer-org">
+            <p>主办单位：{{ currentCompData.organizer }}</p>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- AI 悬浮球 -->
+    <div class="ai-float-bubble" v-if="viewMode !== 'ai'" @click="viewMode = 'ai'">
+      <div class="ai-bubble-tip">有问题？问问 AI 助学官</div>
+      <div class="ai-bubble-inner">
+        <i class="fas fa-robot"></i>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup name="CompetitionGuide">
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
+import { listStudentCompetitions, getCompetitionDetail } from '@/api/competition'
 
 const userStore = useUserStore()
+const viewMode = ref('list')
+const activeSection = ref('intro')
+const selectedCompId = ref(1)
+const searchQuery = ref('')
+const activeFaq = ref([])
+const competitionOptions = ref([])
+
+function toggleFaq(index) {
+  const idx = index.toString()
+  const pos = activeFaq.value.indexOf(idx)
+  if (pos > -1) {
+    activeFaq.value.splice(pos, 1)
+  } else {
+    activeFaq.value.push(idx)
+  }
+}
+
+// 用于控制滚动时是否更新 activeSection
+let isManualScrolling = false
+
+const sideMenus = [
+  { id: 'intro', title: '赛事介绍', icon: 'fas fa-info-circle' },
+  { id: 'process', title: '报名流程', icon: 'fas fa-tasks' },
+  { id: 'schedule', title: '时间安排', icon: 'fas fa-calendar-alt' },
+  { id: 'require', title: '参赛要求', icon: 'fas fa-clipboard-check' },
+  { id: 'standard', title: '评分标准', icon: 'fas fa-star' },
+  { id: 'faq', title: '常见问题 FAQ', icon: 'fas fa-question-circle' }
+]
+
+function scrollToSection(id) {
+  isManualScrolling = true
+  activeSection.value = id
+  const el = document.getElementById(id)
+  if (el) {
+    const headerOffset = 140 // 顶部导航栏 + 详情页二级导航的高度
+    const elementPosition = el.getBoundingClientRect().top
+    const offsetPosition = elementPosition + window.pageYOffset - headerOffset
+
+    window.scrollTo({
+      top: offsetPosition,
+      behavior: 'smooth'
+    })
+
+    // 滚动结束后恢复自动监听
+    setTimeout(() => {
+      isManualScrolling = false
+    }, 1000)
+  }
+}
+
+// 滚动监听逻辑
+let observer = null
+const initObserver = () => {
+  const options = {
+    root: null,
+    rootMargin: '-140px 0px -60% 0px',
+    threshold: 0
+  }
+
+  observer = new IntersectionObserver((entries) => {
+    if (isManualScrolling) return
+    
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        activeSection.value = entry.target.id
+      }
+    })
+  }, options)
+
+  sideMenus.forEach(menu => {
+    const el = document.getElementById(menu.id)
+    if (el) observer.observe(el)
+  })
+}
+
+onMounted(async () => {
+  await loadCompetitionList()
+  if (viewMode.value === 'detail') {
+    initObserver()
+  }
+})
+
+onUnmounted(() => {
+  if (observer) observer.disconnect()
+})
+
+// 监听视图切换，重新初始化观察者
+import { watch } from 'vue'
+watch(viewMode, (newVal) => {
+  if (newVal === 'detail') {
+    setTimeout(initObserver, 100)
+  } else {
+    if (observer) observer.disconnect()
+  }
+})
+
+const filteredCompetitions = computed(() => {
+  if (!searchQuery.value) return competitionOptions.value
+  return competitionOptions.value.filter(c => c.name.toLowerCase().includes(searchQuery.value.toLowerCase()))
+})
+
+const createDefaultGuideData = () => ({
+  fullName: '',
+  organizer: '赛事组委会',
+  purpose: '以当年官方通知为准',
+  target: '在校学生',
+  level: '未设置',
+  process: [],
+  schedule: [],
+  requirements: {
+    teamSize: '待维护',
+    teacher: '待维护',
+    workForm: '待维护',
+    fileType: '待维护'
+  },
+  standards: [],
+  contact: { phone: '待维护', teacher: '待维护' },
+  faqs: []
+})
+
+const currentCompData = ref(createDefaultGuideData())
+const currentMenuTitle = computed(() => sideMenus.find(m => m.id === activeSection.value)?.title)
+
+const guideTemplates = {
+  defaultNational: {
+    level: '国家级（以官方发布为准）',
+    organizer: '赛事组委会',
+    purpose: '以赛促学、以赛促创，提升学生实践与创新能力。',
+    target: '高校在校学生（以当年通知为准）',
+    process: ['官网报名', '校赛/初赛', '区域赛/省赛', '全国赛/总决赛', '获奖公示'],
+    schedule: [
+      { label: '报名阶段', time: '按官网通知' },
+      { label: '初赛阶段', time: '按官网通知' },
+      { label: '决赛阶段', time: '按官网通知' },
+      { label: '结果公布', time: '按官网通知' }
+    ],
+    requirements: {
+      teamSize: '按赛项要求组队',
+      teacher: '可设指导老师',
+      workForm: '方案/代码/论文/演示材料',
+      fileType: 'PDF、PPT、源代码、视频（按官网要求）'
+    },
+    standards: [
+      { item: '技术能力', desc: '考察基础能力、工程实现与问题求解能力。' },
+      { item: '创新程度', desc: '考察创新点、应用价值与方案完整性。' },
+      { item: '规范性', desc: '考察提交材料完整性与答辩展示质量。' },
+      { item: '综合表现', desc: '考察团队协作、现场发挥与成果落地潜力。' }
+    ]
+  },
+  internetPlus: {
+    level: '国家级（教育部等多部委主办）',
+    organizer: '教育部等中央部委与地方政府联合主办',
+    purpose: '聚焦新工科、新医科、新农科、新文科与产业需求，推动高校创新成果转化与高质量创业就业。',
+    target: '普通高等学校在校生及毕业5年内毕业生（按当年赛道方案执行）',
+    process: [
+      '团队在全国大学生创业服务网（cy.ncss.cn）完成账号注册与项目报名',
+      '按赛道要求提交商业计划书、路演PPT、视频与证明材料',
+      '参加校级初赛，入围后由学校推荐进入省级复赛',
+      '通过省赛后参加全国总决赛项目网评、路演答辩与现场评审',
+      '根据成绩评定奖项并进入成果对接与落地转化环节'
+    ],
+    schedule: [
+      { label: '报名阶段', time: '4月-7月（以当年通知为准）' },
+      { label: '校级初赛', time: '5月-6月' },
+      { label: '省级复赛', time: '7月-9月' },
+      { label: '全国总决赛', time: '10月左右' }
+    ],
+    requirements: {
+      teamSize: '一般不超过15人，项目仅可选择1个赛道申报',
+      teacher: '可配指导教师，建议由创新创业导师或专业教师担任',
+      workForm: '商业计划书、路演展示材料、项目视频、佐证附件',
+      fileType: 'PDF、PPT/PPTX、MP4（按系统要求上传）'
+    },
+    standards: [
+      { item: '创新维度', desc: '考察技术创新、模式创新、场景创新与差异化竞争力。' },
+      { item: '商业与社会价值', desc: '考察市场需求匹配度、可持续性、就业带动与社会贡献。' },
+      { item: '团队能力', desc: '考察核心成员结构、执行能力、项目推进与资源整合能力。' },
+      { item: '落地可行性', desc: '考察技术可实现性、阶段成果、风险控制与转化潜力。' }
+    ]
+  },
+  lanqiaoAlgo: {
+    level: '国家级（工业和信息化部人才交流中心组织）',
+    organizer: '蓝桥杯全国软件和信息技术专业人才大赛组委会',
+    purpose: '推动软件与信息技术人才培养，提升程序设计与工程实践能力。',
+    target: '全日制在籍研究生、本科生、高职高专学生',
+    process: ['官网报名', '省赛（选拔赛）', '晋级总决赛', '总决赛评奖', '证书公示'],
+    schedule: [
+      { label: '报名', time: '每年秋季至次年春季（按官网）' },
+      { label: '省赛', time: '每年春季（按官网）' },
+      { label: '总决赛', time: '每年春末夏初（按官网）' },
+      { label: '结果发布', time: '赛后官网公示' }
+    ],
+    requirements: {
+      teamSize: '个人赛为主，部分赛项按章程执行',
+      teacher: '每位参赛者需关联指导教师（按当届要求）',
+      workForm: '在线编程答题或赛项作品提交',
+      fileType: '代码与文档按蓝桥杯平台要求'
+    },
+    standards: [
+      { item: '算法与编码', desc: '考察编程基本功、算法设计与实现效率。' },
+      { item: '工程实践', desc: '考察对软件开发流程与工程能力的掌握。' },
+      { item: '稳定性', desc: '考察程序正确性、边界处理与鲁棒性。' },
+      { item: '竞赛成绩', desc: '按赛题得分与排名评定奖项。' }
+    ]
+  },
+  lanqiaoSecurity: {
+    level: '国家级（工业和信息化部人才交流中心组织）',
+    organizer: '蓝桥杯大赛组委会',
+    purpose: '培养网络安全技术能力与攻防实战能力。',
+    target: '高校在籍学生（按赛道要求）',
+    process: ['官网报名', '赛道训练/答疑', '省赛', '全国总决赛', '成绩公示'],
+    schedule: [
+      { label: '报名', time: '按蓝桥杯官网通知' },
+      { label: '省赛', time: '按赛道安排' },
+      { label: '总决赛', time: '按赛道安排' },
+      { label: '公示', time: '赛后统一发布' }
+    ],
+    requirements: {
+      teamSize: '按赛道规则（个人/团队）',
+      teacher: '建议配置指导教师',
+      workForm: '漏洞分析、攻防实操、题目解答',
+      fileType: '线上答题记录及赛项要求材料'
+    },
+    standards: [
+      { item: '安全基础', desc: '考察密码学、系统安全、网络安全基础知识。' },
+      { item: '攻防能力', desc: '考察漏洞利用、防护思路与应急处理能力。' },
+      { item: '实战表现', desc: '考察规定时限内完成任务的准确性与效率。' },
+      { item: '规范合规', desc: '考察比赛纪律与提交材料规范性。' }
+    ]
+  },
+  mathModeling: {
+    level: '国家级（中国工业与应用数学学会主办）',
+    organizer: '中国工业与应用数学学会主办',
+    purpose: '培养学生运用数学方法和计算机技术解决实际问题的综合能力。',
+    target: '全国普通高校本科生及高职高专学生（按组别参赛）',
+    process: [
+      '学校完成组队与报名，参赛队赛前熟悉论文规范与提交流程',
+      '竞赛开始时统一发布赛题，队伍在规定时段内选题并建模求解',
+      '队伍独立完成论文撰写、结果分析与支撑材料整理',
+      '按要求提交论文与相关文件，进入省赛和国赛评阅',
+      '经评阅与复核后公布获奖名单'
+    ],
+    schedule: [
+      { label: '赛题发布', time: '每年9月上旬周四18:00' },
+      { label: '竞赛作答', time: '连续72小时（周日20:00截止）' },
+      { label: '论文提交', time: '按国赛系统与省赛通知执行' },
+      { label: '评阅公布', time: '秋季学期陆续公布' }
+    ],
+    requirements: {
+      teamSize: '每队3名学生，独立完成，不得与队外讨论赛题',
+      teacher: '可配置指导教师，竞赛期间原则上不得进行赛题指导',
+      workForm: '数学建模论文为主，可附程序和支撑材料',
+      fileType: '论文PDF及规定格式附件，按竞赛系统要求提交'
+    },
+    standards: [
+      { item: '模型科学性', desc: '建模假设合理、方法选择恰当、推导过程严谨。' },
+      { item: '结果有效性', desc: '结果可靠，具备验证与对比分析，结论可信。' },
+      { item: '应用解释力', desc: '能解释实际问题并提出可执行建议。' },
+      { item: '论文规范性', desc: '结构完整、表达清晰、格式合规、引用规范。' }
+    ]
+  },
+  ncccu: {
+    level: '国家级（全国高等学校计算机教育研究会主办）',
+    organizer: '全国高等学校计算机教育研究会',
+    purpose: '提升大学生计算机应用能力与综合实践创新能力。',
+    target: '全日制高校专科、本科、研究生',
+    process: ['官网报名', '区域赛（初赛）', '晋级国赛', '国赛评审', '获奖发布'],
+    schedule: [
+      { label: '报名', time: '每年下半年（按官网）' },
+      { label: '区域赛', time: '按赛区通知' },
+      { label: '国赛', time: '区域赛后组织' },
+      { label: '证书发布', time: '官网统一公示' }
+    ],
+    requirements: {
+      teamSize: '个人赛与团队赛并行（团队通常1-3人）',
+      teacher: '可设1名指导教师',
+      workForm: '机试答题或作品提交',
+      fileType: '答卷、作品与附件按官网规范上传'
+    },
+    standards: [
+      { item: '知识与技能', desc: '考察Office、编程、AI/大数据等专项能力。' },
+      { item: '应用能力', desc: '考察将计算机技术用于实际问题的能力。' },
+      { item: '创新表现', desc: '考察方案创意、实现质量与展示效果。' },
+      { item: '竞赛成绩', desc: '按成绩分布与排名评定奖项。' }
+    ]
+  },
+  gplt: {
+    level: '国家级（中国高校计算机大赛竞赛版块）',
+    organizer: '中国高校计算机大赛-团体程序设计天梯赛组委会',
+    purpose: '考察程序设计基础与数据结构算法能力，强化团队协作。',
+    target: '高校本科与专科在校生',
+    process: ['组队报名', '模拟赛', '全国赛/决赛', '成绩评定', '奖项公布'],
+    schedule: [
+      { label: '报名与赛前会', time: '每年冬春季（按通知）' },
+      { label: '模拟赛', time: '赛前2-3周' },
+      { label: '正式比赛', time: '每年春季' },
+      { label: '获奖公示', time: '比赛后官网公布' }
+    ],
+    requirements: {
+      teamSize: '每队最多10人，个人独立答题、团队计分',
+      teacher: '每队至少1名教练（校内正式教师）',
+      workForm: '在线编程题（基础/进阶/登顶梯级）',
+      fileType: '系统在线提交代码'
+    },
+    standards: [
+      { item: '程序设计能力', desc: '考察算法思维、编码效率与正确性。' },
+      { item: '分层突破能力', desc: '考察基础、进阶、登顶梯级的综合发挥。' },
+      { item: '团队贡献', desc: '考察团队整体得分与协作水平。' },
+      { item: '竞赛纪律', desc: '考察比赛规范执行与诚信参赛。' }
+    ]
+  },
+  icpc: {
+    level: '国际级（ICPC基金会主办）',
+    organizer: 'ICPC Foundation',
+    purpose: '提升高水平算法与工程实现能力，锻炼高压下团队协作解题能力。',
+    target: '高校在校学生（按ICPC参赛资格规则）',
+    process: ['校内选拔', '区域赛报名', '区域赛比赛', '晋级世界总决赛', '全球排名'],
+    schedule: [
+      { label: '区域赛季', time: '每年9-12月' },
+      { label: '晋级确认', time: '区域赛后' },
+      { label: '世界总决赛', time: '次年春季至夏季' },
+      { label: '赛季总结', time: '官网发布' }
+    ],
+    requirements: {
+      teamSize: '3人1机',
+      teacher: '由学校教练团队组织与带队',
+      workForm: '5小时现场编程解题',
+      fileType: '在线评测系统提交代码'
+    },
+    standards: [
+      { item: '解题数量', desc: '优先按通过题目数量排名。' },
+      { item: '总罚时', desc: '同题数下按总用时与罚时判定名次。' },
+      { item: '算法深度', desc: '考察复杂问题建模与实现能力。' },
+      { item: '团队协同', desc: '考察三人协作分工与现场决策能力。' }
+    ]
+  },
+  iscc: {
+    level: '国家级（ISCC组委会组织）',
+    organizer: '中国兵工学会、北京理工大学及ISCC组委会',
+    purpose: '提升信息安全意识与网络攻防实战能力，发现安全人才。',
+    target: '高校在校学生（含本科、专科、研究生等分赛项）',
+    process: ['线上报名', '线上挑战赛', '选拔晋级', '线下对抗赛/专项赛', '结果公示'],
+    schedule: [
+      { label: '报名', time: '每年春夏季（按官网）' },
+      { label: '线上赛', time: '按赛项通知' },
+      { label: '线下赛', time: '按晋级通知' },
+      { label: '颁奖公示', time: '官网统一发布' }
+    ],
+    requirements: {
+      teamSize: '按赛项设置（个人赛/团队赛）',
+      teacher: '团队赛建议配置指导教师',
+      workForm: 'CTF破阵夺旗、攻防对抗、专项赛作品',
+      fileType: '线上提交flag/报告/作品材料'
+    },
+    standards: [
+      { item: '安全技术能力', desc: '考察Web、逆向、PWN、MISC等安全能力。' },
+      { item: '攻防对抗能力', desc: '考察真实环境下攻防博弈与防守能力。' },
+      { item: '创新融合能力', desc: '考察安全技术与行业场景融合创新。' },
+      { item: '规范性', desc: '考察原创性、规则遵循与材料质量。' }
+    ]
+  },
+  raicom: {
+    level: '国家级（睿抗机器人开发者大赛）',
+    organizer: 'RAICOM国际公开赛组委会',
+    purpose: '促进机器人、人工智能与数字技术创新应用，提升工程实践能力。',
+    target: '全日制在籍高校学生（本科/研究生）',
+    process: ['官网报名', '省赛/区域选拔', '晋级国赛', '总决赛答辩或实操', '结果发布'],
+    schedule: [
+      { label: '报名阶段', time: '每年春季至夏季（按官网）' },
+      { label: '省赛/区域赛', time: '5-7月左右' },
+      { label: '总决赛', time: '7-11月（按赛道）' },
+      { label: '公示颁奖', time: '赛后公布' }
+    ],
+    requirements: {
+      teamSize: '团队赛常见不超过6人，个人赛按赛项规则',
+      teacher: '指导老师通常不超过2人',
+      workForm: '工程竞技、信息技术创新、创客与数字创意作品',
+      fileType: '报名表、技术文档、演示材料按官网要求提交'
+    },
+    standards: [
+      { item: '工程实现', desc: '考察系统集成、调试能力与现场稳定性。' },
+      { item: '创新性', desc: '考察技术路线、创意设计与应用价值。' },
+      { item: '实战表现', desc: '考察任务完成度、效率与容错能力。' },
+      { item: '成果展示', desc: '考察报告表达、答辩质量与可推广性。' }
+    ]
+  },
+  globalAiAlgo: {
+    level: '国家级（纳入高校竞赛榜单）',
+    organizer: '江苏省人工智能学会、全球校园人工智能算法精英大赛组委会',
+    purpose: '搭建全球高校算法竞技平台，推动人工智能前沿技术实践。',
+    target: '全球在校研究生、本科生、高职高专学生',
+    process: ['官网报名', '赛道参赛', '省赛/区域赛', '全国总决赛', '奖项公示'],
+    schedule: [
+      { label: '赛事周期', time: '每年6-12月（原则）' },
+      { label: '省赛阶段', time: '每年10月左右' },
+      { label: '国赛阶段', time: '每年12月前后' },
+      { label: '证书发布', time: '赛后统一公示' }
+    ],
+    requirements: {
+      teamSize: '按赛道规则组队（常见1-5人）',
+      teacher: '可设置指导教师',
+      workForm: '算法挑战、创新应用、产业命题等赛道作品',
+      fileType: '代码、说明文档、结果文件按赛题要求提交'
+    },
+    standards: [
+      { item: '算法效果', desc: '考察模型性能、泛化能力与指标得分。' },
+      { item: '工程能力', desc: '考察训练效率、复现实验与部署可行性。' },
+      { item: '创新应用', desc: '考察算法与实际场景结合深度。' },
+      { item: '规范性', desc: '考察作品完整度与提交材料合规性。' }
+    ]
+  },
+  iflytekAi: {
+    level: '国家级（AI应用与算法竞赛平台）',
+    organizer: '科大讯飞发起，中国信息协会联合主办',
+    purpose: '推动AI算法与应用创新，促进产学研协同与成果转化。',
+    target: '高校学生与开发者团队（按赛题规则）',
+    process: ['平台注册报名', '选择赛题', '提交方案与代码/应用', '复赛答辩', '决赛评审'],
+    schedule: [
+      { label: '赛题发布', time: '按年度赛程滚动发布' },
+      { label: '初赛提交', time: '按题目周期进行' },
+      { label: '复赛决赛', time: '按题目通知组织' },
+      { label: '颁奖公示', time: '官网统一发布' }
+    ],
+    requirements: {
+      teamSize: '个人或团队均可（按赛题限制）',
+      teacher: '高校赛可配指导教师',
+      workForm: '算法模型、应用系统、创新作品',
+      fileType: '代码、技术报告、演示视频与路演材料'
+    },
+    standards: [
+      { item: '模型能力', desc: '考察算法性能、鲁棒性与可解释性。' },
+      { item: '应用价值', desc: '考察业务场景适配与实际落地价值。' },
+      { item: '创新与体验', desc: '考察方案创新度与用户体验质量。' },
+      { item: '综合答辩', desc: '考察技术表达、方案完整性与团队协作。' }
+    ]
+  },
+  huaweiIct: {
+    level: '国际级（华为面向全球高校年度赛事）',
+    organizer: '华为ICT大赛组委会',
+    purpose: '提升ICT理论与实践能力，培养网络、云、计算与AI方向人才。',
+    target: '全球高校学生（按赛道规则）',
+    process: ['校内/区域报名', '国家赛', '区域赛', '全球总决赛', '颁奖与人才对接'],
+    schedule: [
+      { label: '报名启动', time: '每赛季由官网发布' },
+      { label: '国家赛', time: '按赛季安排' },
+      { label: '区域赛', time: '按赛季安排' },
+      { label: '全球总决赛', time: '次年春季左右' }
+    ],
+    requirements: {
+      teamSize: '常见3名学生+1名指导老师',
+      teacher: '通常每队配1名指导老师',
+      workForm: '实践赛实验任务、创新赛项目展示',
+      fileType: '实验结果、作品说明、答辩材料按规则提交'
+    },
+    standards: [
+      { item: '理论基础', desc: '考察ICT核心知识掌握情况。' },
+      { item: '上机实践', desc: '考察网络、云、计算、AI等实操能力。' },
+      { item: '创新能力', desc: '考察创新方案设计与技术实现水平。' },
+      { item: '团队协作', desc: '考察分工协同、沟通与现场执行能力。' }
+    ]
+  },
+  softwareCup: {
+    level: '国家级（中国软件杯）',
+    organizer: '中国软件杯大学生软件设计大赛组委会',
+    purpose: '促进产教融合，提升大学生软件设计与工程开发能力。',
+    target: '全日制普通高校在籍学生（含本科、研究生、高职）',
+    process: ['官网报名', '赛题辅导与开发', '初赛提交', '决赛答辩', '获奖公布'],
+    schedule: [
+      { label: '报名', time: '每年春季（按官网）' },
+      { label: '辅导开发', time: '4-7月左右' },
+      { label: '初赛评审', time: '按赛题通知' },
+      { label: '全国总决赛', time: '8月中旬左右' }
+    ],
+    requirements: {
+      teamSize: '按赛题组队，通常团队参赛',
+      teacher: '同一指导老师可指导多支队伍',
+      workForm: '企业命题软件作品、演示视频与技术文档',
+      fileType: '源代码、可执行程序、文档、视频按官网提交'
+    },
+    standards: [
+      { item: '功能完整度', desc: '考察需求覆盖度与功能实现质量。' },
+      { item: '工程质量', desc: '考察代码规范、架构设计与可维护性。' },
+      { item: '创新实用性', desc: '考察场景价值与用户体验。' },
+      { item: '答辩表现', desc: '考察演示效果、技术阐述与问题回应。' }
+    ]
+  },
+  fwwb: {
+    level: '国家级（服务外包领域权威赛事）',
+    organizer: '中国大学生服务外包创新创业大赛组委会',
+    purpose: '强化服务外包与创新创业能力，促进高校人才与产业需求衔接。',
+    target: '高校在校生及毕业5年内大学生（按当届规则）',
+    process: ['官网报名', 'A/B/C类赛道参赛', '区域赛', '全国总决赛', '成果对接'],
+    schedule: [
+      { label: '报名周期', time: '通常上一年末至当年春季' },
+      { label: '区域赛', time: '春夏季' },
+      { label: '总决赛', time: '暑期' },
+      { label: '结果发布', time: '决赛后官网公布' }
+    ],
+    requirements: {
+      teamSize: '按赛道要求组队，鼓励跨专业互补',
+      teacher: '可设置指导教师',
+      workForm: '企业命题方案、创业实践项目与路演材料',
+      fileType: '方案书PDF、PPT、路演视频等'
+    },
+    standards: [
+      { item: '需求匹配度', desc: '考察方案对企业/产业真实需求的解决能力。' },
+      { item: '商业可行性', desc: '考察项目商业模式、实施路径与成长性。' },
+      { item: '技术与交付', desc: '考察技术实现质量与交付完整度。' },
+      { item: '展示答辩', desc: '考察路演表达与现场答辩质量。' }
+    ]
+  },
+  smartCar: {
+    level: '国家级（中国自动化学会主办）',
+    organizer: '全国大学生智能汽车竞赛组委会',
+    purpose: '培养自动控制、感知、嵌入式与系统集成综合能力。',
+    target: '全国高校在校大学生',
+    process: ['校内组队', '分赛区比赛', '晋级全国总决赛', '提交技术报告', '成绩公布'],
+    schedule: [
+      { label: '报名与备赛', time: '按当届竞赛通知' },
+      { label: '分赛区赛', time: '每年7-8月左右' },
+      { label: '全国总决赛', time: '分赛区后组织' },
+      { label: '结果公示', time: '赛后官网公布' }
+    ],
+    requirements: {
+      teamSize: '按车模/赛项规则组队',
+      teacher: '建议配置指导教师',
+      workForm: '现场竞速/创意赛表现与技术报告',
+      fileType: '技术报告、调试记录等按规则提交'
+    },
+    standards: [
+      { item: '竞赛成绩', desc: '以现场完成赛道任务时间与稳定性计分。' },
+      { item: '系统设计', desc: '考察硬件选型、控制策略与软硬件协同。' },
+      { item: '创新能力', desc: '考察创意赛与高阶赛项的技术创新点。' },
+      { item: '工程规范', desc: '考察技术报告质量与复现实验能力。' }
+    ]
+  },
+  challengeCup: {
+    level: '国家级（团中央等部委联合主办）',
+    organizer: '共青团中央、中国科协、教育部、中国社会科学院、全国学联等联合主办',
+    purpose: '引导学生崇尚科学、追求真知，提升学术研究与科技创新实践能力。',
+    target: '高校在校学生，按个人作品与集体作品分类申报',
+    process: [
+      '围绕自然科学、哲学社会科学、科技发明制作三大类准备作品',
+      '参加校级遴选并完成作品资格审查与校内答辩',
+      '入围作品参加省级竞赛评审与展示交流',
+      '省赛推荐优秀项目进入全国终审决赛',
+      '通过文本评审、现场问辩和展示后确定奖项'
+    ],
+    schedule: [
+      { label: '校赛启动', time: '每届竞赛周期内由学校发布通知' },
+      { label: '省赛评审', time: '校赛后由各省赛区组织' },
+      { label: '全国终审', time: '两年一届，具体时间以组委会公告为准' },
+      { label: '成果展示', time: '终审期间同步开展展示交流活动' }
+    ],
+    requirements: {
+      teamSize: '个人作品需本人承担60%以上研究工作；作者超过3人申报集体作品',
+      teacher: '需按通知提交指导意见与推荐材料',
+      workForm: '学术论文、调查报告、科技发明制作及相关证明材料',
+      fileType: '申报书、论文/报告、附件证明（按赛区系统格式）'
+    },
+    standards: [
+      { item: '学术与技术水平', desc: '关注理论深度、技术先进性与研究方法规范性。' },
+      { item: '创新性', desc: '关注原创点、关键问题突破和跨学科融合能力。' },
+      { item: '实践与应用价值', desc: '关注社会效益、推广前景和现实问题解决能力。' },
+      { item: '现场表现', desc: '关注答辩表达、证据支撑与团队协作展示。' }
+    ]
+  }
+}
+
+const formatDate = (value) => {
+  if (!value) return ''
+  return String(value).replace('T', ' ').slice(0, 10)
+}
+
+const resolveGuideTemplate = (competitionName = '') => {
+  const text = String(competitionName).toLowerCase()
+  if (text.includes('互联网') || text.includes('中国国际大学生创新大赛')) return guideTemplates.internetPlus
+  if (text.includes('数学建模')) return guideTemplates.mathModeling
+  if (text.includes('蓝桥杯') && text.includes('网络安全')) return guideTemplates.lanqiaoSecurity
+  if (text.includes('蓝桥杯')) return guideTemplates.lanqiaoAlgo
+  if (text.includes('高校计算机能力挑战赛')) return guideTemplates.ncccu
+  if (text.includes('天梯赛')) return guideTemplates.gplt
+  if (text.includes('acm-icpc') || text.includes('icpc')) return guideTemplates.icpc
+  if (text.includes('信息安全与对抗') || text.includes('iscc')) return guideTemplates.iscc
+  if (text.includes('睿抗')) return guideTemplates.raicom
+  if (text.includes('全球校园人工智能算法精英')) return guideTemplates.globalAiAlgo
+  if (text.includes('科大讯飞') || text.includes('iflytek')) return guideTemplates.iflytekAi
+  if (text.includes('华为ict')) return guideTemplates.huaweiIct
+  if (text.includes('软件杯')) return guideTemplates.softwareCup
+  if (text.includes('服务外包')) return guideTemplates.fwwb
+  if (text.includes('智能汽车')) return guideTemplates.smartCar
+  if (text.includes('挑战杯') || text.includes('课外学术')) return guideTemplates.challengeCup
+  return guideTemplates.defaultNational
+}
+
+const buildGuideData = (detail = {}) => {
+  const start = formatDate(detail.registerStartTime)
+  const end = formatDate(detail.registerEndTime)
+  const template = resolveGuideTemplate(detail.competitionName)
+  const defaults = createDefaultGuideData()
+
+  const schedule = template?.schedule?.length
+    ? template.schedule
+    : [
+        { label: '报名开始时间', time: start || '待维护' },
+        { label: '报名截止时间', time: end || '待维护' }
+      ]
+
+  const process = template?.process?.length
+    ? template.process
+    : ['阅读赛事说明', '完成队伍信息填写', '提交报名并等待审核']
+
+  const standards = template?.standards?.length
+    ? template.standards
+    : [
+        { item: '完整性', desc: '请根据赛事要求准备完整申报材料。' },
+        { item: '规范性', desc: '请保证提交内容格式规范、信息真实。' }
+      ]
+
+  return {
+    fullName: detail.competitionName || '未命名竞赛',
+    organizer: template?.organizer || defaults.organizer,
+    purpose: template?.purpose || detail.description || defaults.purpose,
+    target: template?.target || defaults.target,
+    level: template?.level || '国家级',
+    process,
+    schedule,
+    requirements: template?.requirements || defaults.requirements,
+    standards,
+    contact: defaults.contact,
+    faqs: [
+      { q: '如何报名？', a: '在报名时间内进入赛事页面点击报名即可。' },
+      { q: '规则在哪里看？', a: detail.description || '请查看赛事说明。' }
+    ]
+  }
+}
+
+const loadCompetitionList = async () => {
+  const res = await listStudentCompetitions(1, 100, {})
+  const list = res?.data?.list || []
+  competitionOptions.value = list.map(item => ({
+    template: resolveGuideTemplate(item.competitionName),
+    id: item.competitionId,
+    name: item.competitionName,
+    time: formatDate(item.registerStartTime),
+    level: resolveGuideTemplate(item.competitionName)?.level || '国家级',
+    desc: item.description || '暂无竞赛说明'
+  }))
+}
+
+const loadGuideDetail = async (competitionId) => {
+  const res = await getCompetitionDetail(competitionId)
+  currentCompData.value = buildGuideData(res?.data || {})
+}
+
+function getCompIcon(id) {
+  const comp = competitionOptions.value.find(item => item.id === id)
+  const text = `${comp?.name || ''}${comp?.level || ''}`.toLowerCase()
+  if (text.includes('数学') || text.includes('建模')) return 'fas fa-calculator'
+  if (text.includes('互联网') || text.includes('创新')) return 'fas fa-rocket'
+  if (text.includes('挑战') || text.includes('科技')) return 'fas fa-lightbulb'
+  return 'fas fa-trophy'
+}
+
+async function enterDetail(id) {
+  selectedCompId.value = id
+  await loadGuideDetail(id)
+  activeSection.value = 'intro'
+  viewMode.value = 'detail'
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 
 function handleCommand(command) {
   if (command === 'logout') {
@@ -75,22 +1070,42 @@ function handleCommand(command) {
 </script>
 
 <style scoped>
-:global(html, body) {
-  margin: 0;
-  padding: 0;
+/* ==================== 基础样式与变量 ==================== */
+:root {
+  --primary-color: #6366f1;
+  --primary-gradient: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+  --bg-soft-blue: #f0f9ff;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
 }
 
-.student-page {
-  min-height: 100vh;
-  background-color: #f5f7fa;
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 24px;
 }
+
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==================== 顶部导航 ==================== */
 .header-nav {
   background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 1000;
 }
+
 .nav-container {
   max-width: 1400px;
   margin: 0 auto;
@@ -100,6 +1115,7 @@ function handleCommand(command) {
   height: 64px;
   gap: 40px;
 }
+
 .logo-section {
   display: flex;
   align-items: center;
@@ -108,13 +1124,18 @@ function handleCommand(command) {
   font-size: 20px;
   font-weight: 600;
 }
-.logo-text { font-size: 18px; }
+
+.logo-text {
+  font-size: 18px;
+}
+
 .main-nav {
   display: flex;
   align-items: center;
   gap: 32px;
   flex: 1;
 }
+
 .nav-item {
   color: rgba(255, 255, 255, 0.9);
   text-decoration: none;
@@ -125,6 +1146,7 @@ function handleCommand(command) {
   cursor: pointer;
   transition: all 0.3s;
 }
+
 .nav-item:hover,
 .nav-item.active {
   color: white;
@@ -141,38 +1163,18 @@ function handleCommand(command) {
   border-radius: 2px;
 }
 
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.avatar-wrapper {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-.user-avatar-circle {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
-}
-.content-box {
-  max-width: 1400px;
-  margin: 24px auto;
-  padding: 24px;
-  background: #fff;
-  border-radius: 8px;
-  min-height: 400px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-}
-
 .dropdown {
   position: relative;
+}
+
+.dropdown::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  background: transparent;
 }
 
 .dropdown-menu {
@@ -188,15 +1190,6 @@ function handleCommand(command) {
   min-width: 200px;
   display: none;
   z-index: 1000;
-}
-
-.dropdown-menu::before {
-  content: '';
-  position: absolute;
-  top: -8px;
-  left: 0;
-  width: 100%;
-  height: 8px;
 }
 
 .dropdown:hover .dropdown-menu {
@@ -219,4 +1212,1117 @@ function handleCommand(command) {
   background: #f3f4f6;
   color: #6366f1;
 }
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-container {
+  display: flex;
+  align-items: center;
+}
+.avatar-wrapper {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.user-avatar-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
+}
+
+/* ==================== Hero 区域 ==================== */
+.hero-section {
+  position: relative;
+  padding: 80px 0 20px;
+  background-color: #ffffff;
+  /* 采用现代 Mesh Gradient (网格渐变) 设计，营造通透高级感 */
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(168, 85, 247, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
+    radial-gradient(at 0% 100%, rgba(168, 85, 247, 0.08) 0px, transparent 50%);
+  color: #1e293b;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* 装饰性图标 */
+.hero-decor {
+  position: absolute;
+  font-size: 48px;
+  color: rgba(99, 102, 241, 0.05);
+  pointer-events: none;
+  z-index: 1;
+  animation: float 6s ease-in-out infinite;
+}
+
+.decor-1 { top: 15%; left: 10%; animation-delay: 0s; }
+.decor-2 { top: 60%; left: 15%; animation-delay: 1s; font-size: 36px; }
+.decor-3 { top: 20%; right: 12%; animation-delay: 2s; font-size: 42px; }
+.decor-4 { bottom: 15%; right: 15%; animation-delay: 3s; }
+
+.hero-section::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -10%;
+  width: 60%;
+  height: 100%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 70%);
+  z-index: 0;
+  filter: blur(80px);
+}
+
+.hero-section::after {
+  content: '';
+  position: absolute;
+  bottom: -20%;
+  right: -10%;
+  width: 60%;
+  height: 100%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, transparent 70%);
+  z-index: 0;
+  filter: blur(80px);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.hero-badge {
+  display: inline-block;
+  padding: 8px 20px;
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.15);
+  border-radius: 100px;
+  color: #6366f1;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  margin-bottom: 24px;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.hero-title {
+  font-size: 52px;
+  font-weight: 900;
+  margin-bottom: 20px;
+  letter-spacing: -1.5px;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.accent-text {
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+  -webkit-background-clip: text;
+  color: transparent;
+  position: relative;
+  display: inline-block;
+  filter: drop-shadow(0 0 20px rgba(99, 102, 241, 0.4));
+}
+
+.accent-text::after {
+  content: '';
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 8px;
+  height: 10px;
+  background: rgba(99, 102, 241, 0.12);
+  border-radius: 5px;
+  z-index: -1;
+}
+
+.hero-subtitle {
+  font-size: 18px;
+  color: #64748b;
+  margin-bottom: 40px;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+}
+
+.hero-search-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.search-input-box {
+  display: flex;
+  align-items: center;
+  background: white;
+  border-radius: 20px;
+  padding: 10px 10px 10px 24px;
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.05), 
+    0 20px 40px -8px rgba(99, 102, 241, 0.12);
+  border: 1px solid #e2e8f0;
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.search-input-box:focus-within {
+  border-color: #6366f1;
+  box-shadow: 
+    0 10px 15px -3px rgba(99, 102, 241, 0.1),
+    0 30px 60px -12px rgba(99, 102, 241, 0.2);
+  transform: translateY(-4px);
+}
+
+.search-input-box i {
+  color: #94a3b8;
+  font-size: 18px;
+}
+
+.search-input-box input {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 12px 16px;
+  font-size: 17px;
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.search-btn {
+  background: #6366f1;
+  color: white;
+  border: none;
+  padding: 12px 36px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.search-btn:hover {
+  background: #4f46e5;
+  transform: scale(1.02);
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.2);
+}
+
+.search-btn:active {
+  transform: scale(0.98);
+}
+
+/* 标签云样式 */
+.hot-tags-cloud {
+  margin-top: 28px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.hot-label {
+  font-size: 14px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.tags-list {
+  display: flex;
+  gap: 10px;
+}
+
+.tag-pill {
+  padding: 6px 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 100px;
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tag-pill:hover {
+  border-color: #6366f1;
+  color: #6366f1;
+  background: rgba(99, 102, 241, 0.05);
+  transform: translateY(-2px);
+}
+
+.tag-pill.active {
+  background: #6366f1;
+  border-color: #6366f1;
+  color: white;
+  box-shadow: 0 8px 16px -4px rgba(99, 102, 241, 0.3);
+}
+
+/* ==================== 列表内容 ==================== */
+.list-content-wrap {
+  padding: 20px 0 100px;
+  background: #f8fafc;
+}
+
+.empty-state {
+  padding: 80px 0;
+  text-align: center;
+}
+
+.empty-icon {
+  font-size: 64px;
+  color: #cbd5e1;
+  margin-bottom: 24px;
+}
+
+.empty-state h3 {
+  font-size: 24px;
+  color: #1e293b;
+  margin-bottom: 12px;
+}
+
+.empty-state p {
+  color: #64748b;
+  margin-bottom: 32px;
+}
+
+.reset-search-btn {
+  background: white;
+  border: 1px solid #e2e8f0;
+  padding: 12px 32px;
+  border-radius: 12px;
+  color: #6366f1;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.reset-search-btn:hover {
+  background: #f1f5f9;
+  border-color: #6366f1;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.section-main-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: #1e293b;
+  position: relative;
+  padding-left: 18px;
+}
+
+.section-main-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 20px;
+  background: #6366f1;
+  border-radius: 4px;
+}
+
+.ai-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #6366f1;
+  color: white;
+  padding: 10px 24px;
+  border-radius: 100px;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 10px 20px rgba(99, 102, 241, 0.2);
+}
+
+.ai-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 30px rgba(99, 102, 241, 0.3);
+  background: #4f46e5;
+}
+
+.guide-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.premium-card {
+  background: white;
+  border-radius: 20px;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid #f1f5f9;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+}
+
+.premium-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+  border-color: #e2e8f0;
+}
+
+.card-body {
+  padding: 28px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  background: #eef2ff;
+  color: #6366f1;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  width: fit-content;
+}
+
+.card-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 12px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  height: 50px;
+}
+
+.card-desc {
+  color: #64748b;
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin-bottom: 24px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  height: 44px;
+}
+
+.card-footer {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.card-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #6366f1;
+  font-weight: 700;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.premium-card:hover .card-link {
+  transform: translateX(4px);
+  color: #4f46e5;
+}
+
+/* ==================== 详情页 ==================== */
+.detail-page-container {
+  background: #f8fafc;
+  min-height: 100vh;
+}
+
+.detail-header-nav {
+  background: rgba(240, 249, 255, 0.6); /* 淡蓝色背景 */
+  backdrop-filter: blur(10px);
+  padding: 24px 0 32px;
+  position: static;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.5);
+}
+
+.nav-container-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.back-link-simple {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #6366f1; /* 主题紫色/蓝色 */
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s;
+  align-self: flex-start;
+}
+
+.back-link-simple i {
+  font-size: 12px;
+  transition: transform 0.3s;
+}
+
+.back-link-simple:hover {
+  color: #4f46e5;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.back-link-simple:hover i {
+  transform: translateX(-3px);
+}
+
+.page-main-title {
+  font-size: 32px;
+  font-weight: 800;
+  color: #0f172a; /* 深色文字 */
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.detail-main-wrap {
+  padding: 40px 0 80px;
+}
+
+.detail-flex-layout {
+  display: flex;
+  gap: 32px;
+}
+
+.detail-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+}
+
+.sidebar-sticky {
+  position: sticky;
+  top: 130px;
+}
+
+.comp-info-brief {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 32px;
+  padding: 0 4px;
+}
+
+.brief-icon {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 24px;
+  box-shadow: 0 10px 20px rgba(99, 102, 241, 0.2);
+}
+
+.brief-text {
+  text-align: left;
+}
+
+.brief-text h4 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 4px;
+  letter-spacing: -0.5px;
+}
+
+.brief-text p {
+  font-size: 13px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.side-menu {
+  background: white;
+  border-radius: 24px;
+  padding: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+  border: 1px solid #f1f5f9;
+}
+
+.side-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  color: #64748b;
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.side-menu-item:last-child {
+  margin-bottom: 0;
+}
+
+.side-menu-item:hover {
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.side-menu-item.active {
+  background: #f5f3ff;
+  color: #6366f1;
+}
+
+.item-icon-wrap {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.detail-content-area {
+  flex: 1;
+  background: white;
+  border-radius: 20px;
+  padding: 40px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+  border: 1px solid #f1f5f9;
+}
+
+.detail-section {
+  padding: 40px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.detail-section:last-child {
+  border-bottom: none;
+}
+
+.detail-section:first-child {
+  padding-top: 0;
+}
+
+.section-header {
+  margin-bottom: 32px;
+}
+
+.content-main-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 0;
+  letter-spacing: -0.5px;
+  position: relative;
+  padding-left: 18px;
+  display: flex;
+  align-items: center;
+}
+
+.content-main-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 4px;
+  height: 24px;
+  background: #6366f1;
+  border-radius: 2px;
+}
+
+.title-underline {
+  display: none;
+}
+
+/* AI 悬浮球 */
+.ai-float-bubble {
+  position: fixed;
+  right: 40px;
+  bottom: 40px;
+  z-index: 2000;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.ai-bubble-inner {
+  width: 60px;
+  height: 60px;
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 26px;
+  box-shadow: 0 16px 32px rgba(99, 102, 241, 0.4);
+  position: relative;
+}
+
+.ai-bubble-inner::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  background: #10b981;
+  border: 3px solid white;
+  border-radius: 50%;
+}
+
+.ai-float-bubble:hover {
+  transform: scale(1.1) translateY(-8px);
+}
+
+.ai-float-bubble:hover .ai-bubble-inner {
+  box-shadow: 0 30px 60px rgba(99, 102, 241, 0.6);
+}
+
+.ai-bubble-tip {
+  position: absolute;
+  right: 90px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: white;
+  padding: 12px 24px;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  white-space: nowrap;
+  font-weight: 700;
+  color: #1e293b;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s;
+}
+
+.ai-float-bubble:hover .ai-bubble-tip {
+  opacity: 1;
+  right: 100px;
+}
+
+/* 内容组件样式 */
+.info-grid { 
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 32px; 
+}
+.info-card { 
+  display: flex; 
+  align-items: center;
+  padding: 16px 20px; 
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+.info-card:hover {
+  background: white;
+  border-color: #6366f1;
+}
+.info-card label { 
+  width: 100px;
+  font-size: 13px; 
+  font-weight: 700; 
+  color: #94a3b8; 
+  margin-bottom: 0; 
+  text-transform: none;
+  letter-spacing: 0;
+  flex-shrink: 0;
+}
+.info-card p { 
+  font-size: 15px; 
+  font-weight: 600; 
+  color: #1e293b; 
+  margin: 0;
+  line-height: 1.4;
+}
+.tag-p { 
+  display: inline-flex;
+  padding: 2px 10px;
+  background: #6366f1;
+  color: white !important;
+  border-radius: 6px;
+  font-size: 12px !important;
+  width: fit-content;
+  box-shadow: none;
+}
+
+.purpose-box { 
+  padding: 20px 24px; 
+  background: #f1f5f9;
+  border-radius: 16px;
+  border-left: 4px solid #6366f1;
+}
+.purpose-box label { 
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700; 
+  color: #1e293b; 
+  margin-bottom: 10px; 
+}
+.purpose-box label i {
+  color: #6366f1;
+  font-size: 16px;
+}
+.purpose-box p { 
+  font-size: 14px; 
+  line-height: 1.6; 
+  color: #475569; 
+  margin: 0;
+}
+
+.modern-steps { 
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 0;
+}
+
+.modern-step-item { 
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 24px;
+  background: #f8fafc;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+
+.modern-step-item:hover {
+  background: #f1f5f9;
+}
+
+.step-circle {
+  width: 32px; 
+  height: 32px;
+  background: #6366f1; 
+  border-radius: 50%;
+  display: flex; 
+  align-items: center; 
+  justify-content: center;
+  font-weight: 700; 
+  color: white; 
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.step-desc { 
+  color: #1e293b; 
+  font-size: 16px; 
+  font-weight: 600;
+  margin: 0;
+}
+
+.timeline-grid { display: flex; flex-direction: column; gap: 8px; }
+.timeline-card {
+  display: flex; 
+  align-items: center; 
+  gap: 16px; 
+  padding: 12px 16px; 
+  background: #f8fafc;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  margin-bottom: 0;
+}
+.timeline-card:hover {
+  background: white;
+  border-color: #6366f1;
+  transform: none;
+  box-shadow: none;
+}
+.timeline-icon {
+  width: 32px; 
+  height: 32px; 
+  background: white; 
+  border-radius: 8px;
+  display: flex; 
+  align-items: center; 
+  justify-content: center;
+  color: #6366f1; 
+  font-size: 14px;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+.timeline-info { display: flex; align-items: center; flex: 1; gap: 16px; }
+.timeline-info label { 
+  width: 100px; 
+  font-size: 13px; 
+  color: #94a3b8; 
+  font-weight: 700; 
+  flex-shrink: 0;
+  text-transform: none;
+}
+.timeline-info p { 
+  font-size: 14px; 
+  font-weight: 700; 
+  color: #1e293b; 
+  margin: 0; 
+}
+
+.require-grid { display: flex; flex-direction: column; gap: 8px; }
+.require-item {
+  display: flex; 
+  align-items: center; 
+  gap: 16px; 
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-radius: 10px;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+.require-item:hover {
+  background: white;
+  border-color: #6366f1;
+  transform: none;
+  box-shadow: none;
+}
+.require-item i { font-size: 16px; color: #6366f1; width: 20px; text-align: center; }
+.req-text { display: flex; align-items: center; flex: 1; gap: 16px; }
+.req-text label { 
+  width: 100px; 
+  font-size: 13px; 
+  color: #94a3b8; 
+  font-weight: 700; 
+  flex-shrink: 0;
+  text-transform: none;
+}
+.req-text p { font-size: 14px; font-weight: 700; color: #1e293b; margin: 0; }
+
+.premium-table { border-radius: 12px; overflow: hidden; border: 1px solid #f1f5f9; }
+.table-item-name { font-weight: 700; color: #6366f1; }
+
+.faq-list-wrap { 
+  display: flex; 
+  flex-direction: column; 
+  gap: 6px; 
+}
+
+.faq-card { 
+  background: #f8fafc;
+  border-radius: 8px;
+  border: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  position: relative;
+}
+
+.faq-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #6366f1;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.faq-card.expanded::after {
+  opacity: 1;
+}
+
+.faq-q { 
+  display: flex; 
+  gap: 12px; 
+  align-items: flex-start; /* 改为顶对齐，通过 padding 控制视觉居中 */
+  padding: 14px 24px;
+  min-height: 48px;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.faq-card.expanded {
+  background: #f8fafc;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.q-icon { 
+  color: #6366f1; 
+  font-size: 14px; 
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px; /* 给图标一个固定大小，便于对齐 */
+  margin-top: 1px; /* 微调图标对齐第一行文字 */
+}
+
+.faq-q h4 { 
+  font-size: 15px; 
+  font-weight: 700; 
+  color: #1e293b; 
+  margin: 0; 
+  flex: 1;
+  line-height: 20px; /* 与图标高度保持一致 */
+}
+
+.faq-arrow {
+  color: #94a3b8;
+  font-size: 12px;
+  transition: transform 0.3s;
+  display: flex;
+  align-items: center;
+  height: 20px; /* 与图标/行高对齐 */
+}
+
+.faq-card.expanded .faq-arrow {
+  transform: rotate(180deg);
+}
+
+.faq-a-wrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.faq-card.expanded .faq-a-wrapper {
+  grid-template-rows: 1fr;
+}
+
+.faq-a { 
+  min-height: 0;
+  display: flex; 
+  gap: 12px; 
+  padding: 0 24px 24px 24px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.faq-card.expanded .faq-a {
+  opacity: 1;
+}
+
+.a-icon { 
+  color: #10b981; 
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.faq-a p { 
+  color: #64748b; 
+  line-height: 1.7; 
+  margin: 0; 
+  font-size: 14px; 
+  flex: 1;
+}
+
+.faq-footer-contact {
+  margin-top: 32px;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 16px;
+  padding: 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.faq-footer-contact:hover {
+  background: #f5f3ff;
+  border-color: #6366f1;
+  transform: translateY(-2px);
+}
+
+.contact-text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.contact-text i {
+  font-size: 20px;
+  color: #6366f1;
+}
+
+.contact-text strong {
+  color: #6366f1;
+}
+
+.faq-footer-contact > i {
+  color: #94a3b8;
+  font-size: 14px;
+  transition: transform 0.3s;
+}
+
+.faq-footer-contact:hover > i {
+  transform: translateX(4px);
+  color: #6366f1;
+}
+
+/* ==================== AI 视图 ==================== */
+.ai-view-container { background: #f5f3ff; min-height: 100vh; }
+.ai-view-header { background: white; padding: 20px 0; border-bottom: 1px solid #ddd6fe; }
+.ai-header-left { display: flex; align-items: center; gap: 20px; }
+.back-circle {
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e2e8f0;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: all 0.2s;
+}
+.back-circle:hover { background: #f8fafc; color: var(--primary-color); border-color: var(--primary-color); }
+.ai-header-info h2 { font-size: 22px; font-weight: 800; color: #1e293b; }
+.online-dot { display: inline-block; width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin-right: 6px; }
+.ai-header-info p { font-size: 13px; color: #64748b; }
+.ai-header-tags { display: flex; gap: 10px; }
+.ai-header-tags span { padding: 6px 14px; background: #f3f4f6; border-radius: 100px; font-size: 12px; font-weight: 600; color: #64748b; }
+
+.ai-frame-content { padding: 40px 0; }
+.iframe-wrapper { background: white; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.1); }
+
+/* ==================== 底部 ==================== */
+.premium-footer { background: #0f172a; padding: 40px 0; color: white; }
+.footer-grid { display: flex; justify-content: space-between; align-items: center; }
+.footer-contact { display: flex; gap: 24px; }
+.contact-pill {
+  padding: 10px 20px; background: rgba(255,255,255,0.05); border-radius: 100px;
+  font-size: 14px; font-weight: 500;
+}
+.contact-pill i { color: #818cf8; margin-right: 8px; }
+.footer-org p { font-size: 14px; color: #94a3b8; }
+
 </style>
