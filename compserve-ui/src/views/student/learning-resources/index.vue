@@ -92,8 +92,81 @@
     <div class="content-container">
       <div class="content-box">
         <div class="section-header">
-          <h2 class="section-title">学习资源</h2>
-          <p class="section-subtitle">探索精选学习资料，提升你的竞赛技能</p>
+          <div class="filter-row">
+            <!-- 左侧分类 -->
+            <div class="filter-left">
+              <!-- 资源类型分类 -->
+              <div class="category-section">
+                <div class="category-title">资源类型：</div>
+                <div class="category-tags">
+                  <span
+                    v-for="type in resourceTypes"
+                    :key="type.value"
+                    class="category-tag"
+                    :class="{ active: selectedResourceType === type.value }"
+                    @click="selectResourceType(type.value)"
+                  >
+                    {{ type.label }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- 主题分类 -->
+              <div class="category-section">
+                <div class="category-title">主题分类：</div>
+                <div class="category-tags">
+                  <span
+                    v-for="category in categories"
+                    :key="category.value"
+                    class="category-tag"
+                    :class="{ active: selectedCategory === category.value }"
+                    @click="selectCategory(category.value)"
+                  >
+                    {{ category.label }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 右侧搜索和重置 -->
+            <div class="filter-right">
+              <div class="search-actions">
+                <div class="search-container">
+                  <div class="search-box">
+                    <i class="fas fa-search"></i>
+                    <input
+                      type="text"
+                      placeholder="搜索学习资源..."
+                      v-model="searchKeyword"
+                      @keyup.enter="applyFilters"
+                    />
+                    <button class="btn-search" @click="applyFilters">
+                      搜索
+                    </button>
+                  </div>
+                </div>
+                <button class="btn-reset" @click="resetFilters">
+                  <i class="fas fa-redo"></i> 重置
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 排序选项 -->
+          <div class="sort-section">
+            <div class="sort-title">排序方式：</div>
+            <div class="sort-options">
+              <span
+                v-for="option in sortOptions"
+                :key="option.value"
+                class="sort-option"
+                :class="{ active: selectedSort === option.value }"
+                @click="selectSort(option.value)"
+              >
+                {{ option.label }}
+              </span>
+            </div>
+          </div>
         </div>
         <div
           v-if="loading && learningResources.length === 0"
@@ -107,7 +180,7 @@
             v-for="resource in learningResources"
             :key="resource.id"
             class="learning-card"
-            @click="navigateToLink(resource.link)"
+            @click="navigateToLink(resource)"
           >
             <div class="card-image-container">
               <el-image
@@ -118,16 +191,18 @@
                 :loading="getLoadingImage(resource.theme)"
                 fit="cover"
               />
-              <div class="card-overlay">
-                <i class="fas fa-external-link-alt"></i>
-              </div>
-              <div class="card-badge">
-                <i class="fas fa-book-open"></i>
-              </div>
             </div>
             <div class="card-content">
-              <h3 class="card-title">{{ resource.title }}</h3>
+              <h3 class="card-title">
+                <span class="title-icon"><i class="fas fa-book-open"></i></span>
+                {{ resource.title }}
+              </h3>
+              <!-- 将简介移到学习人数上面 -->
               <p class="card-description">{{ resource.description }}</p>
+              <!-- 添加学习人数显示 -->
+              <div class="card-learners" v-if="resource.learners !== undefined">
+                <i class="fas fa-users"></i> {{ resource.learners }}人学过
+              </div>
               <div class="card-meta">
                 <div class="meta-item" v-if="resource.author !== '未知'">
                   <i class="fas fa-user-circle"></i>
@@ -150,11 +225,20 @@
 </template>
 
 <script setup name="LearningResources">
-import { ElMessageBox, ElMessage, ElImage, ElIcon } from "element-plus";
+import {
+  ElMessageBox,
+  ElMessage,
+  ElImage,
+  ElIcon,
+  ElSelect,
+  ElOption,
+} from "element-plus";
 import { Loading } from "@element-plus/icons-vue";
 import useUserStore from "@/store/modules/user";
-import { ref, onMounted, onUnmounted } from "vue";
+import { ref, onMounted, onUnmounted, watch } from "vue";
+import axios from "axios";
 import { listStudentCompetitions } from "@/api/competition";
+import request from "@/utils/request";
 
 const userStore = useUserStore();
 const loading = ref(false);
@@ -166,10 +250,58 @@ const hasMore = ref(true);
 let totalCompetitions = ref([]);
 let processedCompetitions = ref([]);
 
-// 导航到学习链接
-const navigateToLink = (link) => {
-  if (link) {
-    window.open(link, "_blank", "noopener,noreferrer");
+// 搜索和筛选
+const searchKeyword = ref("");
+const selectedCategory = ref("");
+const selectedResourceType = ref("");
+const selectedSort = ref("comprehensive");
+
+// 资源类型分类
+const resourceTypes = [
+  { label: "全部", value: "" },
+  { label: "学习资料", value: "material" },
+  { label: "学习视频", value: "video" },
+];
+
+// 主题分类选项
+const categories = [
+  { label: "全部", value: "" },
+  { label: "算法设计", value: "algorithm" },
+  { label: "软件开发", value: "software" },
+  { label: "创新创业", value: "innovation" },
+  { label: "机器人", value: "robot" },
+  { label: "设计", value: "design" },
+  { label: "通用基础", value: "general" },
+];
+
+// 排序选项
+const sortOptions = [
+  { label: "综合", value: "comprehensive" },
+  { label: "最新", value: "latest" },
+  { label: "最热", value: "hottest" },
+];
+
+const navigateToLink = async (resource) => {
+  if (resource.link) {
+    try {
+      await request({
+        url: `/student/competition/${resource.id}/learning`,
+        method: "post",
+        headers: {
+          isToken: false,
+        },
+      });
+
+      // 更新本地学习人数
+      resource.learners = (resource.learners || 0) + 1;
+
+      // 打开资源链接
+      window.open(resource.link, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      console.error("记录学习次数失败:", error);
+      // 即使API调用失败，也允许用户打开链接
+      window.open(resource.link, "_blank", "noopener,noreferrer");
+    }
   } else {
     ElMessage.warning("该学习资源暂无链接");
   }
@@ -198,6 +330,48 @@ onMounted(() => {
   window.addEventListener("scroll", handleScroll);
 });
 
+// 监听搜索关键词变化（防抖）
+let searchTimer = null;
+watch(searchKeyword, () => {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    applyFilters();
+  }, 300); // 减少防抖时间，提升响应速度
+});
+
+// 选择资源类型
+const selectResourceType = (type) => {
+  selectedResourceType.value = type;
+  applyFilters();
+};
+
+// 选择分类
+const selectCategory = (category) => {
+  selectedCategory.value = category;
+  applyFilters();
+};
+
+// 选择排序
+const selectSort = (sort) => {
+  selectedSort.value = sort;
+  applyFilters();
+};
+
+// 应用筛选
+const applyFilters = () => {
+  fetchLearningResources();
+};
+
+// 重置筛选
+const resetFilters = () => {
+  searchKeyword.value = "";
+  selectedCategory.value = "";
+  selectedResourceType.value = "";
+  selectedSort.value = "comprehensive";
+  fetchLearningResources();
+  ElMessage.success("筛选条件已重置");
+};
+
 onUnmounted(() => {
   window.removeEventListener("scroll", handleScroll);
 });
@@ -220,12 +394,118 @@ const handleScroll = () => {
 
 // 加载更多数据
 const loadMore = async () => {
-  if (!hasMore.value) return;
+  if (!hasMore.value || loadingMore.value) return;
 
   loadingMore.value = true;
   try {
     const nextPage = pageNum.value + 1;
-    await loadPageResources(nextPage);
+
+    // 构建筛选参数
+    const filters = {
+      keyword: searchKeyword.value,
+      theme: selectedCategory.value,
+      sort: selectedSort.value,
+    };
+
+    // 调用API加载更多数据
+    const response = await listStudentCompetitions(
+      nextPage,
+      pageSize.value,
+      filters,
+    );
+    const newCompetitions = response.data.list || [];
+
+    if (newCompetitions.length > 0) {
+      // 对新数据进行排序和筛选
+      let filteredCompetitions = newCompetitions;
+
+      // 筛选资源
+      if (searchKeyword.value) {
+        const keyword = searchKeyword.value.toLowerCase();
+        filteredCompetitions = filteredCompetitions.filter((comp) => {
+          const title = (
+            comp.learningTitle ||
+            comp.competitionName ||
+            ""
+          ).toLowerCase();
+          const description = (
+            comp.learningDescription ||
+            comp.description ||
+            ""
+          ).toLowerCase();
+          const author = (comp.organizer || "").toLowerCase();
+          return (
+            title.includes(keyword) ||
+            description.includes(keyword) ||
+            author.includes(keyword)
+          );
+        });
+      }
+
+      // 按主题筛选
+      if (selectedCategory.value) {
+        filteredCompetitions = filteredCompetitions.filter((comp) => {
+          const theme = detectCompetitionTheme(comp);
+          return theme === selectedCategory.value;
+        });
+      }
+
+      // 按资源类型筛选
+      if (selectedResourceType.value) {
+        // 暂时不做特殊处理，保持所有资源可见
+        // 后续可以根据实际需求添加具体的筛选逻辑
+        // 例如：根据资源链接类型判断是视频还是资料
+      }
+
+      // 对竞赛进行排序
+      let sortedCompetitions = filteredCompetitions;
+
+      if (selectedSort.value === "latest") {
+        sortedCompetitions = filteredCompetitions.sort((a, b) => {
+          return (b.competitionId || 0) - (a.competitionId || 0);
+        });
+      } else if (selectedSort.value === "hottest") {
+        // 按最热排序（基于学习人数）
+        sortedCompetitions = filteredCompetitions.sort((a, b) => {
+          const learnersA = a.learningCount || 0;
+          const learnersB = b.learningCount || 0;
+          return learnersB - learnersA;
+        });
+      } else {
+        sortedCompetitions = filteredCompetitions.sort((a, b) => {
+          const hasResourceA = !!(
+            a.learningLink ||
+            a.learningImage ||
+            a.learningTitle ||
+            a.learningDescription
+          );
+          const hasResourceB = !!(
+            b.learningLink ||
+            b.learningImage ||
+            b.learningTitle ||
+            b.learningDescription
+          );
+
+          if (hasResourceA && !hasResourceB) return -1;
+          if (!hasResourceA && hasResourceB) return 1;
+          return 0;
+        });
+      }
+
+      // 添加到总数据中
+      totalCompetitions.value = [
+        ...totalCompetitions.value,
+        ...sortedCompetitions,
+      ];
+
+      // 加载新页数据
+      await loadPageResources(nextPage);
+
+      // 检查是否还有更多数据
+      hasMore.value = response.data.hasMore || false;
+    } else {
+      hasMore.value = false;
+    }
   } catch (error) {
     console.error("Failed to load more resources:", error);
     ElMessage.error("加载更多资源失败");
@@ -243,31 +523,101 @@ const fetchLearningResources = async () => {
     hasMore.value = true;
     processedCompetitions.value = [];
 
-    // 调用赛事列表API，一次性获取所有数据用于排序
-    const response = await listStudentCompetitions(1, 100, {});
-    totalCompetitions.value = response.data.list || [];
+    // 构建筛选参数
+    const filters = {
+      keyword: searchKeyword.value,
+      theme: selectedCategory.value,
+      sort: selectedSort.value,
+    };
 
-    // 对竞赛进行排序：有学习资源的排在前面，保持原有顺序
-    const sortedCompetitions = totalCompetitions.value.sort((a, b) => {
-      const hasResourceA = !!(
-        a.learningLink ||
-        a.learningImage ||
-        a.learningTitle ||
-        a.learningDescription
-      );
-      const hasResourceB = !!(
-        b.learningLink ||
-        b.learningImage ||
-        b.learningTitle ||
-        b.learningDescription
-      );
+    // 使用更小的初始数据量，加快加载速度
+    const response = await listStudentCompetitions(1, 24, filters);
+    let competitions = response.data.list || [];
 
-      if (hasResourceA && !hasResourceB) return -1;
-      if (!hasResourceA && hasResourceB) return 1;
-      return 0;
-    });
+    // 检查是否有更多数据
+    hasMore.value = response.data.hasMore || false;
 
-    totalCompetitions.value = sortedCompetitions;
+    // 对竞赛进行排序和筛选
+    if (competitions.length > 0) {
+      // 筛选资源
+      if (searchKeyword.value) {
+        const keyword = searchKeyword.value.toLowerCase();
+        competitions = competitions.filter((comp) => {
+          const title = (
+            comp.learningTitle ||
+            comp.competitionName ||
+            ""
+          ).toLowerCase();
+          const description = (
+            comp.learningDescription ||
+            comp.description ||
+            ""
+          ).toLowerCase();
+          const author = (comp.organizer || "").toLowerCase();
+          return (
+            title.includes(keyword) ||
+            description.includes(keyword) ||
+            author.includes(keyword)
+          );
+        });
+      }
+
+      // 按主题筛选
+      if (selectedCategory.value) {
+        competitions = competitions.filter((comp) => {
+          const theme = detectCompetitionTheme(comp);
+          return theme === selectedCategory.value;
+        });
+      }
+
+      // 按资源类型筛选
+      if (selectedResourceType.value) {
+        // 暂时不做特殊处理，保持所有资源可见
+        // 后续可以根据实际需求添加具体的筛选逻辑
+        // 例如：根据资源链接类型判断是视频还是资料
+      }
+
+      // 对竞赛进行排序
+      let sortedCompetitions = competitions;
+
+      if (selectedSort.value === "latest") {
+        // 按最新排序（假设competitionId越大越新）
+        sortedCompetitions = competitions.sort((a, b) => {
+          return (b.competitionId || 0) - (a.competitionId || 0);
+        });
+      } else if (selectedSort.value === "hottest") {
+        // 按最热排序（基于学习人数）
+        sortedCompetitions = competitions.sort((a, b) => {
+          const learnersA = a.learningCount || 0;
+          const learnersB = b.learningCount || 0;
+          return learnersB - learnersA;
+        });
+      } else {
+        // 综合排序：有学习资源的排在前面，保持原有顺序
+        sortedCompetitions = competitions.sort((a, b) => {
+          const hasResourceA = !!(
+            a.learningLink ||
+            a.learningImage ||
+            a.learningTitle ||
+            a.learningDescription
+          );
+          const hasResourceB = !!(
+            b.learningLink ||
+            b.learningImage ||
+            b.learningTitle ||
+            b.learningDescription
+          );
+
+          if (hasResourceA && !hasResourceB) return -1;
+          if (!hasResourceA && hasResourceB) return 1;
+          return 0;
+        });
+      }
+
+      totalCompetitions.value = sortedCompetitions;
+    } else {
+      totalCompetitions.value = [];
+    }
 
     // 加载第一页数据
     await loadPageResources(1);
@@ -315,10 +665,17 @@ const loadPageResources = async (page) => {
       link: comp.learningLink,
       author: comp.organizer || "未知",
       theme: theme,
+      learners: comp.learningCount || 0, // 直接使用后端返回的 learningCount
     };
   });
 
-  learningResources.value = [...learningResources.value, ...resources];
+  // 只在第一页时替换数据，否则追加
+  if (page === 1) {
+    learningResources.value = resources;
+  } else {
+    learningResources.value = [...learningResources.value, ...resources];
+  }
+
   processedCompetitions.value = [
     ...processedCompetitions.value,
     ...pageCompetitions,
@@ -332,8 +689,13 @@ const loadPageResources = async (page) => {
 
 // 检测竞赛主题
 const detectCompetitionTheme = (competition) => {
+  // 先检查是否已有主题标记
+  if (competition.theme) {
+    return competition.theme;
+  }
+
   const { competitionName, description } = competition;
-  const text = `${competitionName} ${description}`.toLowerCase();
+  const text = `${competitionName || ""} ${description || ""}`.toLowerCase();
 
   if (
     text.includes("算法") ||
@@ -373,14 +735,14 @@ const detectCompetitionTheme = (competition) => {
 
 // 获取主题占位图
 const getThemePlaceholderImage = (theme) => {
-  // 使用内联SVG作为占位图，减少外部请求
+  // 使用更简单的内联SVG作为占位图，减少大小
   const placeholders = {
-    algorithm: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%23667eea'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='24' font-weight='bold'%3E算法设计%3C/text%3E%3C/svg%3E`,
-    software: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%23764ba2'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='24' font-weight='bold'%3E软件开发%3C/text%3E%3C/svg%3E`,
-    innovation: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%23f093fb'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='24' font-weight='bold'%3E创新创业%3C/text%3E%3C/svg%3E`,
-    robot: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%234facfe'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='24' font-weight='bold'%3E机器人%3C/text%3E%3C/svg%3E`,
-    design: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%2343e97b'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='24' font-weight='bold'%3E设计%3C/text%3E%3C/svg%3E`,
-    general: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%23fa709a'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='24' font-weight='bold'%3E竞赛学习%3C/text%3E%3C/svg%3E`,
+    algorithm: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Crect width='150' height='100' fill='%23667eea'/%3E%3C/svg%3E`,
+    software: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Crect width='150' height='100' fill='%23764ba2'/%3E%3C/svg%3E`,
+    innovation: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Crect width='150' height='100' fill='%23f093fb'/%3E%3C/svg%3E`,
+    robot: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Crect width='150' height='100' fill='%234facfe'/%3E%3C/svg%3E`,
+    design: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Crect width='150' height='100' fill='%2343e97b'/%3E%3C/svg%3E`,
+    general: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Crect width='150' height='100' fill='%23fa709a'/%3E%3C/svg%3E`,
   };
 
   return placeholders[theme] || placeholders.general;
@@ -543,24 +905,236 @@ const generateExampleResources = () => {
 }
 
 .section-header {
-  text-align: center;
   margin-bottom: 32px;
   padding-bottom: 20px;
   border-bottom: 2px solid #f3f4f6;
 }
 
-.section-title {
-  margin: 0 0 8px 0;
-  color: #111827;
-  font-size: 32px;
-  font-weight: 700;
+.section-header {
+  margin-bottom: 32px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid #f3f4f6;
 }
 
-.section-subtitle {
-  margin: 0;
+.filter-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.filter-left {
+  flex: 1;
+  min-width: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.filter-right {
+  min-width: 300px;
+}
+
+.category-section {
+  margin-bottom: 0;
+}
+
+.category-section .category-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.category-title,
+.sort-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 8px;
+}
+
+.category-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.category-tag {
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 16px;
+  font-size: 13px;
+  color: #4b5563;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.category-tag:hover {
+  border-color: #8b5cf6;
+  color: #8b5cf6;
+}
+
+.category-tag.active {
+  background: #8b5cf6;
+  border-color: #8b5cf6;
+  color: white;
+}
+
+.search-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 300px;
+}
+
+.search-container {
+  min-width: 200px;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.search-box i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9ca3af;
+  font-size: 14px;
+  z-index: 1;
+}
+
+.search-box input {
+  flex: 1;
+  padding: 10px 100px 10px 36px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px 0 0 8px;
+  font-size: 14px;
+  transition: all 0.3s ease;
+  border-right: none;
+  min-width: 150px;
+}
+
+.search-box input:focus {
+  outline: none;
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+}
+
+.btn-search {
+  padding: 10px 20px;
+  background: #8b5cf6;
+  border: 1px solid #8b5cf6;
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  color: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.btn-search:hover {
+  background: #7c3aed;
+  border-color: #7c3aed;
+}
+
+.btn-reset {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: #f9fafb;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #4b5563;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.btn-reset:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.sort-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.sort-options {
+  display: flex;
+  gap: 16px;
+}
+
+.sort-option {
+  font-size: 14px;
   color: #6b7280;
-  font-size: 16px;
-  font-weight: 400;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
+}
+
+.sort-option:hover {
+  color: #8b5cf6;
+}
+
+.sort-option.active {
+  color: #8b5cf6;
+  border-bottom-color: #8b5cf6;
+  font-weight: 600;
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .filter-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .filter-left,
+  .filter-right {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .filter-left {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .category-section.inline {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .search-actions {
+    width: 100%;
+  }
+
+  .search-container {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .search-box input {
+    min-width: 0;
+  }
 }
 
 .loading-container {
@@ -600,16 +1174,16 @@ const generateExampleResources = () => {
 .learning-card {
   background: #ffffff;
   border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   overflow: hidden;
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: all 0.2s ease;
   cursor: pointer;
   border: 1px solid #e5e7eb;
 }
 
 .learning-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   border-color: #d1d5db;
 }
 
@@ -625,47 +1199,30 @@ const generateExampleResources = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s ease;
+  transition: transform 0.3s ease;
 }
 
 .learning-card:hover .card-image {
-  transform: scale(1.05);
+  transform: scale(1.03);
 }
 
-.card-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  justify-content: center;
+.title-icon {
+  display: inline-flex;
   align-items: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: rgba(102, 126, 234, 0.9);
   color: white;
-  font-size: 40px;
-}
-
-.learning-card:hover .card-overlay {
-  opacity: 1;
-}
-
-.card-badge {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  background: white;
-  color: #8b5cf6;
-  width: 40px;
-  height: 40px;
   border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 18px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+  margin-right: 8px;
+  vertical-align: middle;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.title-icon i {
+  font-size: 10px;
 }
 
 .card-content {
@@ -764,5 +1321,19 @@ const generateExampleResources = () => {
 .dropdown-menu a:hover {
   background: #f9fafb;
   color: #6366f1;
+}
+
+.card-learners {
+  color: #666;
+  font-size: 12px;
+  margin: 4px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.card-learners i {
+  color: #667eea;
+  font-size: 12px;
 }
 </style>

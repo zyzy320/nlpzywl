@@ -166,6 +166,9 @@ public interface ICompetitionStudentService
      */
     boolean cancelRegistration(Long registerId, Long userId);
 
+    // 添加记录学习次数的方法
+    void recordLearning(Long competitionId);
+
 
 }
 

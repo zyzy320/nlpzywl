@@ -63,6 +63,10 @@ public class Competition
 
     /** 学习链接 */
     private String learningLink;
+
+    /** 学习人数 */
+    private Integer learningCount;
+
     /** 学习图片路径 */
     private String learningImage;
     /** 学习简介 */
@@ -218,6 +222,14 @@ public class Competition
 
     public void setLearningDescription(String learningDescription) {
         this.learningDescription = learningDescription;
+    }
+
+    public Integer getLearningCount() {
+        return learningCount;
+    }
+
+    public void setLearningCount(Integer learningCount) {
+        this.learningCount = learningCount;
     }
 }
 
