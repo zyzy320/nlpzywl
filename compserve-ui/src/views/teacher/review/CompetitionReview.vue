@@ -373,10 +373,8 @@ const loadOnlyOfficeScript = () => {
       return
     }
     const script = document.createElement('script')
-    // 使用后端返回的 onlyOfficeUrl，如果没获取到则回退到默认
-    // 但此时我们还没获取 config，所以这是一个先有鸡还是先有蛋的问题
-    // 我们暂时硬编码或从环境变量获取
-    script.src = 'http://localhost:8090/web-apps/apps/api/documents/api.js'
+    // 使用环境变量配置的 OnlyOffice API 地址
+    script.src = import.meta.env.VITE_APP_ONLYOFFICE_API
     script.onload = () => resolve()
     script.onerror = (e) => reject(e)
     document.head.appendChild(script)
