@@ -1227,4 +1227,16 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
         return result;
     }
+    // 实现recordLearning方法
+    @Override
+    public void recordLearning(Long competitionId) {
+        // 这里需要根据您的实际代码结构来实现
+        // 示例代码：
+        Competition competition = competitionMapper.selectCompetitionById(competitionId);
+        if (competition != null) {
+            competition.setLearningCount((competition.getLearningCount() == null ? 0 : competition.getLearningCount()) + 1);
+            competitionMapper.updateCompetition(competition);
+        }
+    }
+
 }

@@ -15,6 +15,7 @@
         <result property="learningLink"     column="learning_link"/>
         <result property="learningImage"    column="learning_image"/>
         <result property="learningDescription" column="learning_description"/>
+        <result property="learningCount"    column="learning_count"/>
         <result property="registerStartTime" column="register_start_time"/>
         <result property="registerEndTime"  column="register_end_time"/>
         <result property="createTime"       column="create_time"/>
@@ -33,6 +34,7 @@
                learning_link,
                learning_image,
                learning_description,
+               learning_count,
                register_start_time,
                register_end_time,
                create_time,
@@ -189,6 +191,7 @@
             <if test="learningLink != null">learning_link = #{learningLink},</if>
             <if test="learningImage != null">learning_image = #{learningImage},</if>
             <if test="learningDescription != null">learning_description = #{learningDescription},</if>
+            <if test="learningCount != null">learning_count = #{learningCount},</if>
             <if test="registerStartTime != null">register_start_time = #{registerStartTime},</if>
             <if test="registerEndTime != null">register_end_time = #{registerEndTime},</if>
             update_time = sysdate()

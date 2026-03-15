@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.iflytek.common.annotation.Anonymous;
 import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.system.domain.Competition;
@@ -78,6 +79,7 @@ public class CompetitionStudentController extends BaseController
             m.put("learningLink", c.getLearningLink());
             m.put("learningImage", c.getLearningImage());
             m.put("learningDescription", c.getLearningDescription());
+            m.put("learningCount", c.getLearningCount());
             m.put("registerStartTime", c.getRegisterStartTime());
             m.put("registerEndTime", c.getRegisterEndTime());
             boolean inPeriod = c.getRegisterStartTime() != null 
@@ -130,6 +132,7 @@ public class CompetitionStudentController extends BaseController
         result.put("learningLink", competition.getLearningLink());
         result.put("learningImage", competition.getLearningImage());
         result.put("learningDescription", competition.getLearningDescription());
+        result.put("learningCount", competition.getLearningCount());
         result.put("registerStartTime", competition.getRegisterStartTime());
         result.put("registerEndTime", competition.getRegisterEndTime());
         boolean inPeriod = competition.getRegisterStartTime() != null
@@ -294,6 +297,18 @@ public class CompetitionStudentController extends BaseController
         Long userId = getUserId();
         boolean ok = competitionStudentService.cancelRegistration(registerId, userId);
         return ok ? success() : error("取消报名失败");
+    }
+
+    // 添加 @Anonymous 注解，允许匿名访问
+    @Anonymous
+    @PostMapping("/{id}/learning")
+    public AjaxResult recordLearning(@PathVariable("id") Long competitionId) {
+        try {
+            competitionStudentService.recordLearning(competitionId);
+            return AjaxResult.success();
+        } catch (Exception e) {
+            return AjaxResult.error();
+        }
     }
 }
 
