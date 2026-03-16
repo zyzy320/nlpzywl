@@ -97,10 +97,19 @@
             </div>
           </div>
 
-          <div v-if="filteredCompetitions.length > 0" class="guide-cards-grid">
-            <div 
-              v-for="(comp, index) in filteredCompetitions" 
-              :key="comp.id" 
+          <!-- 加载中状态 -->
+          <div v-if="loading" class="loading-state">
+            <div class="loading-spinner">
+              <i class="fas fa-spinner fa-spin"></i>
+            </div>
+            <p>正在加载赛事指南...</p>
+          </div>
+
+          <!-- 数据展示 -->
+          <div v-else-if="filteredCompetitions.length > 0" class="guide-cards-grid">
+            <div
+              v-for="(comp, index) in filteredCompetitions"
+              :key="comp.id"
               class="premium-card animate-fade-in"
               :style="{ animationDelay: `${index * 0.1}s` }"
               @click="enterDetail(comp.id)"
@@ -109,7 +118,7 @@
                 <div class="card-badge">{{ comp.level }}</div>
                 <h3 class="card-title">{{ comp.name }}</h3>
                 <p class="card-desc">{{ comp.desc }}</p>
-                
+
                 <div class="card-footer">
                   <div class="card-meta">
                     <i class="far fa-clock"></i>
@@ -178,6 +187,75 @@
             <!-- 主内容区 -->
             <article class="detail-content-area">
               <div class="premium-content-body">
+                <!-- 官方文件下载 -->
+                <div id="files" class="detail-section animate-fade-in">
+                  <div class="section-header">
+                    <h2 class="content-main-title">官方文件</h2>
+                    <div class="title-underline"></div>
+                  </div>
+                  <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 16px;">
+                    <a href="#" target="_blank" style="text-decoration: none;">
+                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
+                        <div style="display: flex; align-items: center; gap: 20px;">
+                          <div style="width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); border-radius: 10px; color: white; font-size: 20px; flex-shrink: 0;">
+                            <i class="fas fa-file-pdf"></i>
+                          </div>
+                          <div style="flex: 1;">
+                            <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">2025年赛事官方通知</h3>
+                            <p style="margin: 0; font-size: 14px; color: #64748b;">赛事官方发布的详细通知文件</p>
+                          </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 16px;">
+                          <span style="font-size: 14px; color: #94a3b8;">2.3 MB · PDF</span>
+                          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
+                            下载 <i class="fas fa-arrow-right"></i>
+                          </span>
+                        </div>
+                      </div>
+                    </a>
+                    
+                    <a href="#" target="_blank" style="text-decoration: none;">
+                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
+                        <div style="display: flex; align-items: center; gap: 20px;">
+                          <div style="width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #4ecdc4 0%, #45b7d1 100%); border-radius: 10px; color: white; font-size: 20px; flex-shrink: 0;">
+                            <i class="fas fa-file-word"></i>
+                          </div>
+                          <div style="flex: 1;">
+                            <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">参赛指南与规则说明</h3>
+                            <p style="margin: 0; font-size: 14px; color: #64748b;">详细的参赛指南和规则说明</p>
+                          </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 16px;">
+                          <span style="font-size: 14px; color: #94a3b8;">1.8 MB · DOCX</span>
+                          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
+                            下载 <i class="fas fa-arrow-right"></i>
+                          </span>
+                        </div>
+                      </div>
+                    </a>
+                    
+                    <a href="#" target="_blank" style="text-decoration: none;">
+                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
+                        <div style="display: flex; align-items: center; gap: 20px;">
+                          <div style="width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #a855f7 0%, #8b5cf6 100%); border-radius: 10px; color: white; font-size: 20px; flex-shrink: 0;">
+                            <i class="fas fa-file-archive"></i>
+                          </div>
+                          <div style="flex: 1;">
+                            <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">报名材料模板</h3>
+                            <p style="margin: 0; font-size: 14px; color: #64748b;">包含各类报名所需模板文件</p>
+                          </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 16px;">
+                          <span style="font-size: 14px; color: #94a3b8;">5.6 MB · ZIP</span>
+                          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
+                            下载 <i class="fas fa-arrow-right"></i>
+                          </span>
+                        </div>
+                      </div>
+                    </a>
+                  </div>
+                </div>
+
                 <!-- 1. 赛事介绍 -->
                 <div id="intro" class="detail-section animate-fade-in">
                   <div class="section-header">
@@ -388,6 +466,7 @@ const selectedCompId = ref(1)
 const searchQuery = ref('')
 const activeFaq = ref([])
 const competitionOptions = ref([])
+const loading = ref(false)
 
 function toggleFaq(index) {
   const idx = index.toString()
@@ -403,6 +482,7 @@ function toggleFaq(index) {
 let isManualScrolling = false
 
 const sideMenus = [
+  { id: 'files', title: '官方文件', icon: 'fas fa-file-download' },
   { id: 'intro', title: '赛事介绍', icon: 'fas fa-info-circle' },
   { id: 'process', title: '报名流程', icon: 'fas fa-tasks' },
   { id: 'schedule', title: '时间安排', icon: 'fas fa-calendar-alt' },
@@ -1020,16 +1100,21 @@ const buildGuideData = (detail = {}) => {
 }
 
 const loadCompetitionList = async () => {
-  const res = await listStudentCompetitions(1, 100, {})
-  const list = res?.data?.list || []
-  competitionOptions.value = list.map(item => ({
-    template: resolveGuideTemplate(item.competitionName),
-    id: item.competitionId,
-    name: item.competitionName,
-    time: formatDate(item.registerStartTime),
-    level: resolveGuideTemplate(item.competitionName)?.level || '国家级',
-    desc: item.description || '暂无竞赛说明'
-  }))
+  loading.value = true
+  try {
+    const res = await listStudentCompetitions(1, 100, {})
+    const list = res?.data?.list || []
+    competitionOptions.value = list.map(item => ({
+      template: resolveGuideTemplate(item.competitionName),
+      id: item.competitionId,
+      name: item.competitionName,
+      time: formatDate(item.registerStartTime),
+      level: resolveGuideTemplate(item.competitionName)?.level || '国家级',
+      desc: item.description || '暂无竞赛说明'
+    }))
+  } finally {
+    loading.value = false
+  }
 }
 
 const loadGuideDetail = async (competitionId) => {
@@ -1095,6 +1180,27 @@ function handleCommand(command) {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==================== 加载状态 ==================== */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  color: #64748b;
+}
+
+.loading-spinner {
+  font-size: 48px;
+  color: #6366f1;
+  margin-bottom: 16px;
+}
+
+.loading-state p {
+  font-size: 16px;
+  color: #64748b;
 }
 
 /* ==================== 顶部导航 ==================== */

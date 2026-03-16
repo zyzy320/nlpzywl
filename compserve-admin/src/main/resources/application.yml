@@ -156,14 +156,5 @@ xss:
   urlPatterns: /system/*,/monitor/*,/tool/*
 
 onlyoffice:
-  url: http://localhost:8090
-  secret: fKIdSOj5Ubw4GXcWLsoeRl4wOTILuBCx
-  # 用于替换前端传来的代理地址，指向后端服务的内网/Docker网络地址
-  # 在本地Docker环境，通常是 http://host.docker.internal:8081
-  # 在生产环境，可能是 http://backend-service:8080 或公网IP
-  callback-prefix: http://host.docker.internal:8081
-
-spark:
-  api-url: https://spark-api-open.xf-yun.com/v1/chat/completions
-  api-key: b73e6ca5c1bec11b251d1485b9393a28
-  app-id: 6e8afda6
+  url: http://117.72.79.75:8080
+  secret: qgQATdithR5zkZ9jy2bEDXFEosDGxiHd
