@@ -194,65 +194,37 @@
                     <div class="title-underline"></div>
                   </div>
                   <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 16px;">
-                    <a href="#" target="_blank" style="text-decoration: none;">
-                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
-                        <div style="display: flex; align-items: center; gap: 20px;">
-                          <div style="width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); border-radius: 10px; color: white; font-size: 20px; flex-shrink: 0;">
-                            <i class="fas fa-file-pdf"></i>
+                    <template v-if="currentCompData.officialFiles && currentCompData.officialFiles.length > 0">
+                      <a 
+                        v-for="(file, index) in currentCompData.officialFiles" 
+                        :key="index" 
+                        :href="file.fileUrl" 
+                        target="_blank" 
+                        style="text-decoration: none;"
+                      >
+                        <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
+                          <div style="display: flex; align-items: center; gap: 20px;">
+                            <div :style="{ width: '50px', height: '50px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: getFileColor(file.fileType), borderRadius: '10px', color: 'white', fontSize: '20px', flexShrink: 0 }">
+                              <i :class="getFileIcon(file.fileType)"></i>
+                            </div>
+                            <div style="flex: 1;">
+                              <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">{{ file.fileName }}</h3>
+                              <p style="margin: 0; font-size: 14px; color: #64748b;">{{ file.fileDesc || '官方文件' }}</p>
+                            </div>
                           </div>
-                          <div style="flex: 1;">
-                            <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">2025年赛事官方通知</h3>
-                            <p style="margin: 0; font-size: 14px; color: #64748b;">赛事官方发布的详细通知文件</p>
-                          </div>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 16px;">
-                          <span style="font-size: 14px; color: #94a3b8;">2.3 MB · PDF</span>
-                          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
-                            下载 <i class="fas fa-arrow-right"></i>
-                          </span>
-                        </div>
-                      </div>
-                    </a>
-                    
-                    <a href="#" target="_blank" style="text-decoration: none;">
-                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
-                        <div style="display: flex; align-items: center; gap: 20px;">
-                          <div style="width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #4ecdc4 0%, #45b7d1 100%); border-radius: 10px; color: white; font-size: 20px; flex-shrink: 0;">
-                            <i class="fas fa-file-word"></i>
-                          </div>
-                          <div style="flex: 1;">
-                            <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">参赛指南与规则说明</h3>
-                            <p style="margin: 0; font-size: 14px; color: #64748b;">详细的参赛指南和规则说明</p>
+                          <div style="display: flex; align-items: center; gap: 16px;">
+                            <span style="font-size: 14px; color: #94a3b8;">{{ file.fileSize }} · {{ file.fileType || '文件' }}</span>
+                            <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
+                              下载 <i class="fas fa-arrow-right"></i>
+                            </span>
                           </div>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 16px;">
-                          <span style="font-size: 14px; color: #94a3b8;">1.8 MB · DOCX</span>
-                          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
-                            下载 <i class="fas fa-arrow-right"></i>
-                          </span>
-                        </div>
-                      </div>
-                    </a>
-                    
-                    <a href="#" target="_blank" style="text-decoration: none;">
-                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
-                        <div style="display: flex; align-items: center; gap: 20px;">
-                          <div style="width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #a855f7 0%, #8b5cf6 100%); border-radius: 10px; color: white; font-size: 20px; flex-shrink: 0;">
-                            <i class="fas fa-file-archive"></i>
-                          </div>
-                          <div style="flex: 1;">
-                            <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">报名材料模板</h3>
-                            <p style="margin: 0; font-size: 14px; color: #64748b;">包含各类报名所需模板文件</p>
-                          </div>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 16px;">
-                          <span style="font-size: 14px; color: #94a3b8;">5.6 MB · ZIP</span>
-                          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
-                            下载 <i class="fas fa-arrow-right"></i>
-                          </span>
-                        </div>
-                      </div>
-                    </a>
+                      </a>
+                    </template>
+                    <div v-else style="text-align: center; padding: 40px; color: #94a3b8;">
+                      <i class="fas fa-file-alt" style="font-size: 48px; margin-bottom: 16px;"></i>
+                      <p>暂无官方文件</p>
+                    </div>
                   </div>
                 </div>
 
@@ -584,6 +556,36 @@ const createDefaultGuideData = () => ({
 
 const currentCompData = ref(createDefaultGuideData())
 const currentMenuTitle = computed(() => sideMenus.find(m => m.id === activeSection.value)?.title)
+
+// 根据文件类型获取图标
+const getFileIcon = (fileType) => {
+  if (!fileType) return 'fas fa-file';
+  const type = fileType.toLowerCase();
+  if (type.includes('pdf')) return 'fas fa-file-pdf';
+  if (type.includes('word') || type.includes('doc')) return 'fas fa-file-word';
+  if (type.includes('excel') || type.includes('xls') || type.includes('sheet')) return 'fas fa-file-excel';
+  if (type.includes('powerpoint') || type.includes('ppt') || type.includes('presentation')) return 'fas fa-file-powerpoint';
+  if (type.includes('zip') || type.includes('rar') || type.includes('7z') || type.includes('archive')) return 'fas fa-file-archive';
+  if (type.includes('image') || type.includes('jpg') || type.includes('png') || type.includes('jpeg')) return 'fas fa-file-image';
+  if (type.includes('video') || type.includes('mp4') || type.includes('avi')) return 'fas fa-file-video';
+  if (type.includes('audio') || type.includes('mp3') || type.includes('wav')) return 'fas fa-file-audio';
+  if (type.includes('text') || type.includes('txt')) return 'fas fa-file-alt';
+  if (type.includes('code') || type.includes('json') || type.includes('js') || type.includes('java')) return 'fas fa-file-code';
+  return 'fas fa-file';
+};
+
+// 根据文件类型获取背景颜色
+const getFileColor = (fileType) => {
+  if (!fileType) return 'linear-gradient(135deg, #94a3b8 0%, #64748b 100%)';
+  const type = fileType.toLowerCase();
+  if (type.includes('pdf')) return 'linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%)';
+  if (type.includes('word') || type.includes('doc')) return 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)';
+  if (type.includes('excel') || type.includes('xls') || type.includes('sheet')) return 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)';
+  if (type.includes('powerpoint') || type.includes('ppt') || type.includes('presentation')) return 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)';
+  if (type.includes('zip') || type.includes('rar') || type.includes('7z') || type.includes('archive')) return 'linear-gradient(135deg, #a855f7 0%, #8b5cf6 100%)';
+  if (type.includes('image') || type.includes('jpg') || type.includes('png')) return 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)';
+  return 'linear-gradient(135deg, #94a3b8 0%, #64748b 100%)';
+};
 
 const guideTemplates = {
   defaultNational: {
@@ -1095,7 +1097,8 @@ const buildGuideData = (detail = {}) => {
     faqs: [
       { q: '如何报名？', a: '在报名时间内进入赛事页面点击报名即可。' },
       { q: '规则在哪里看？', a: detail.description || '请查看赛事说明。' }
-    ]
+    ],
+    officialFiles: detail.officialFiles || []
   }
 }
 

@@ -11,6 +11,8 @@ import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.service.ICompetitionStudentService;
+import org.iflytek.system.service.ICompetitionFileService;
+import org.iflytek.system.domain.CompetitionFile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +33,9 @@ public class CompetitionStudentController extends BaseController
 {
     @Autowired
     private ICompetitionStudentService competitionStudentService;
+
+    @Autowired
+    private ICompetitionFileService competitionFileService;
 
     /**
      * 查询竞赛信息（支持分页和筛选），并带上是否在报名期的标识
@@ -140,6 +145,16 @@ public class CompetitionStudentController extends BaseController
                 && competition.getRegisterStartTime().compareTo(now) <= 0
                 && competition.getRegisterEndTime().compareTo(now) >= 0;
         result.put("inRegisterPeriod", inPeriod);
+        
+        // 获取竞赛官方文件列表
+        List<CompetitionFile> files = competitionFileService.getCompetitionFilesByCompetitionId(competitionId);
+        // 为每个文件生成带签名的下载链接
+        for (CompetitionFile file : files) {
+            String signedUrl = competitionFileService.generateSignedUrl(file.getFileUrl());
+            file.setFileUrl(signedUrl);
+        }
+        result.put("officialFiles", files);
+        
         return success(result);
     }
 

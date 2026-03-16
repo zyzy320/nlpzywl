@@ -280,6 +280,42 @@
             value-format="YYYY-MM-DD HH:mm:ss"
           />
         </el-form-item>
+        <el-form-item label="官方文件">
+          <el-upload
+            class="file-uploader"
+            :action="`${baseUrl}/common/upload`"
+            :multiple="true"
+            :on-success="handleFileSuccess"
+            :on-error="handleFileError"
+            :before-upload="beforeFileUpload"
+            :headers="{ Authorization: 'Bearer ' + getToken() }"
+          >
+            <el-button type="primary" icon="Upload">上传文件</el-button>
+            <template #tip>
+              <div class="el-upload__tip">
+                支持上传PDF、Word、Excel等格式文件，单个文件不超过10MB
+              </div>
+            </template>
+          </el-upload>
+          <el-list v-if="form.officialFiles && form.officialFiles.length > 0" class="file-list">
+            <el-list-item v-for="(file, index) in form.officialFiles" :key="index">
+              <el-button
+                link
+                type="primary"
+                @click="downloadFile(file)"
+              >
+                {{ file.fileName }}
+              </el-button>
+              <el-button
+                link
+                type="danger"
+                @click="removeFile(index)"
+              >
+                删除
+              </el-button>
+            </el-list-item>
+          </el-list>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="cancel">取消</el-button>
@@ -440,6 +476,7 @@ function reset() {
     announcement: null,
     registerStartTime: null,
     registerEndTime: null,
+    officialFiles: [],
     // bannerImage: null, // 可以保留，但确保与posterImage同步
   };
   formRef.value?.resetFields();
@@ -505,6 +542,60 @@ function beforeImageUpload(file) {
     return false;
   }
   return true;
+}
+
+// 文件上传成功处理
+const handleFileSuccess = (response, file, fileList) => {
+  console.log("文件上传成功响应:", response);
+  if (response && (response.code === 200 || response.success)) {
+    const fileUrl = response.data?.url || response.url;
+    if (fileUrl) {
+      if (!form.value.officialFiles) {
+        form.value.officialFiles = [];
+      }
+      form.value.officialFiles.push({
+        fileName: file.name,
+        fileUrl: fileUrl,
+        fileType: file.type,
+        fileSize: (file.size / 1024 / 1024).toFixed(2) + ' MB'
+      });
+      ElMessage.success("文件上传成功");
+    } else {
+      console.error("响应中没有文件URL:", response);
+      ElMessage.error("文件URL获取失败");
+    }
+  } else {
+    console.error("上传失败响应:", response);
+    ElMessage.error(
+      "文件上传失败: " + (response?.msg || response?.message || "未知错误"),
+    );
+  }
+};
+
+// 文件上传失败处理
+const handleFileError = (error, file, fileList) => {
+  console.error("文件上传错误:", error);
+  ElMessage.error("文件上传失败: 网络或服务器错误");
+};
+
+// 文件上传前处理
+function beforeFileUpload(file) {
+  const isLt10M = file.size / 1024 / 1024 < 10;
+  if (!isLt10M) {
+    ElMessage.error("文件大小不能超过 10MB");
+    return false;
+  }
+  return true;
+}
+
+// 文件下载
+function downloadFile(file) {
+  window.open(file.fileUrl, "_blank");
+}
+
+// 删除文件
+function removeFile(index) {
+  form.value.officialFiles.splice(index, 1);
 }
 
 getList();
