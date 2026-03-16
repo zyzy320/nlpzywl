@@ -12,6 +12,7 @@ import org.iflytek.common.utils.PageUtils;
 import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionFile;
+import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.service.IAdminCompetitionService;
 import org.iflytek.system.service.ICompetitionFileService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,15 @@ public class AdminCompetitionController extends BaseController
     @Autowired
     private ICompetitionFileService competitionFileService;
 
+    @GetMapping("/team-detail/{registerId}")
+    public AjaxResult getTeamDetail(@PathVariable("registerId") Long registerId) {
+        // 官僚核对：拿到 ID -> 查档 -> 返回
+        CompetitionRegister detail = adminCompetitionService.selectTeamDetailById(registerId);
+        if (detail == null) {
+            return AjaxResult.error("档案不存在");
+        }
+        return AjaxResult.success(detail);
+    }
 
     @GetMapping("/detail/{competitionId}")
     public AjaxResult getDetail(@PathVariable Long competitionId,

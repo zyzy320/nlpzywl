@@ -203,4 +203,15 @@
         delete from competition where competition_id = #{competitionId}
     </delete>
 
+    <select id="selectTeamDetailById" parameterType="Long" resultType="org.iflytek.system.domain.CompetitionRegister">
+        SELECT
+            r.register_id as registerId,
+            r.team_name as teamName,
+            r.team_members as teamMembers,
+            r.work_name as workName,            r.work_description as workDescription, r.teacher_name as teacherName,      r.register_time as registerTime,
+            (SELECT AVG(score) FROM competition_score WHERE register_id = r.register_id) as avgScore
+        FROM competition_register r
+        WHERE r.register_id = #{registerId}
+    </select>
+
 </mapper>
