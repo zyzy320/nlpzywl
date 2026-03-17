@@ -492,10 +492,16 @@ const loadMore = async () => {
         });
       }
 
-      // 添加到总数据中
+      // 添加到总数据中（去重）
+      const existingIds = new Set(
+        totalCompetitions.value.map((comp) => comp.competitionId),
+      );
+      const uniqueCompetitions = sortedCompetitions.filter(
+        (comp) => !existingIds.has(comp.competitionId),
+      );
       totalCompetitions.value = [
         ...totalCompetitions.value,
-        ...sortedCompetitions,
+        ...uniqueCompetitions,
       ];
 
       // 加载新页数据
@@ -539,6 +545,12 @@ const fetchLearningResources = async () => {
 
     // 对竞赛进行排序和筛选
     if (competitions.length > 0) {
+      // 去重
+      competitions = [
+        ...new Map(
+          competitions.map((comp) => [comp.competitionId, comp]),
+        ).values(),
+      ];
       // 筛选资源
       if (searchKeyword.value) {
         const keyword = searchKeyword.value.toLowerCase();

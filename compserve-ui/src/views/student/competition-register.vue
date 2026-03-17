@@ -9,28 +9,78 @@
         </div>
 
         <nav class="main-nav">
-          <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
-          <router-link to="/competition" class="nav-item" :class="{ active: $route.path.startsWith('/competition') }">赛事</router-link>
-          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
-          <div class="nav-item-dropdown" :class="{ active: ['/mock-exam', '/practice'].includes($route.path) }">
-            <span class="nav-link">备考中心 <i class="fas fa-angle-down"></i></span>
+          <router-link
+            to="/student"
+            class="nav-item"
+            :class="{ active: $route.path === '/student' }"
+            >首页</router-link
+          >
+          <router-link
+            to="/competition"
+            class="nav-item"
+            :class="{ active: $route.path.startsWith('/competition') }"
+            >赛事</router-link
+          >
+          <router-link
+            to="/learning-resources"
+            class="nav-item"
+            :class="{ active: $route.path === '/learning-resources' }"
+            >学习资源</router-link
+          >
+          <div
+            class="nav-item-dropdown"
+            :class="{
+              active: ['/mock-exam', '/practice'].includes($route.path),
+            }"
+          >
+            <span class="nav-link"
+              >备考中心 <i class="fas fa-angle-down"></i
+            ></span>
             <div class="dropdown-menu">
-              <router-link to="/mock-exam" class="dropdown-item" :class="{ active: $route.path === '/mock-exam' }">模拟考试</router-link>
-              <router-link to="/practice" class="dropdown-item" :class="{ active: $route.path === '/practice' }">刷题训练</router-link>
+              <router-link
+                to="/mock-exam"
+                class="dropdown-item"
+                :class="{ active: $route.path === '/mock-exam' }"
+                >模拟考试</router-link
+              >
+              <router-link
+                to="/practice"
+                class="dropdown-item"
+                :class="{ active: $route.path === '/practice' }"
+                >刷题训练</router-link
+              >
             </div>
           </div>
-          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/ai-assistant') }">
-            <span class="dropdown-trigger">AI助手 <i class="fa fa-angle-down"></i></span>
+          <div
+            class="nav-item dropdown"
+            :class="{ active: $route.path.includes('/ai-assistant') }"
+          >
+            <span class="dropdown-trigger"
+              >AI助手 <i class="fa fa-angle-down"></i
+            ></span>
             <div class="dropdown-menu">
-              <router-link to="/ai-assistant/mock-defense">模拟答辩</router-link>
-              <router-link to="/ai-assistant/material-optimization">材料优化</router-link>
+              <router-link to="/ai-assistant/mock-defense"
+                >模拟答辩</router-link
+              >
+              <router-link to="/ai-assistant/material-optimization"
+                >材料优化</router-link
+              >
             </div>
           </div>
-          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
+          <router-link
+            to="/competition-guide"
+            class="nav-item"
+            :class="{ active: $route.path === '/competition-guide' }"
+            >赛事指南</router-link
+          >
         </nav>
 
         <div class="nav-actions">
-          <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
+          <el-dropdown
+            @command="handleCommand"
+            class="avatar-container"
+            trigger="hover"
+          >
             <div class="avatar-wrapper">
               <img :src="userStore.avatar" class="user-avatar-circle" />
             </div>
@@ -88,33 +138,47 @@
           </div>
         </div>
         <div class="hero-actions">
-          <el-button 
+          <el-button
             v-if="registered"
-            type="success" 
+            type="success"
             class="premium-submit-btn"
-            :loading="materialLoading" 
+            :loading="materialLoading"
             @click="submitMaterial"
           >
             <i class="fas fa-cloud-upload-alt"></i>
             {{ submitBtnText }}
           </el-button>
-          <el-button v-else type="primary" @click="router.push('/competition')">返回列表</el-button>
+          <el-button v-else type="primary" @click="router.push('/competition')"
+            >返回列表</el-button
+          >
         </div>
       </div>
     </section>
 
     <div class="process-steps">
-      <div class="step-item" :class="{ active: !registered, completed: registered }">
+      <div
+        class="step-item"
+        :class="{ active: !registered, completed: registered }"
+      >
         <div class="step-num">1</div>
         <div class="step-label">完善报名信息</div>
       </div>
       <div class="step-line" :class="{ completed: registered }"></div>
-      <div class="step-item" :class="{ active: registered && !hasAnyFiles, completed: hasAnyFiles }">
+      <div
+        class="step-item"
+        :class="{ active: registered && !hasAnyFiles, completed: hasAnyFiles }"
+      >
         <div class="step-num">2</div>
         <div class="step-label">上传参赛资料</div>
       </div>
       <div class="step-line" :class="{ completed: isFinalSuccess }"></div>
-      <div class="step-item" :class="{ active: hasAnyFiles && !isFinalSuccess, completed: isFinalSuccess }">
+      <div
+        class="step-item"
+        :class="{
+          active: hasAnyFiles && !isFinalSuccess,
+          completed: isFinalSuccess,
+        }"
+      >
         <div class="step-num">3</div>
         <div class="step-label">报名成功</div>
       </div>
@@ -144,23 +208,50 @@
               class="my-register-alert"
             >
               <template #title>
-                <span class="alert-title">你已报名本竞赛，队伍：<span class="team-name-highlight">{{ userStatus.teamName || '未命名队伍' }}</span></span>
-                <span v-if="advisorNames" class="advisor-sub">（指导老师：{{ advisorNames }}）</span>
+                <span class="alert-title"
+                  >你已报名本竞赛，队伍：<span class="team-name-highlight">{{
+                    userStatus.teamName || "未命名队伍"
+                  }}</span></span
+                >
+                <span v-if="advisorNames" class="advisor-sub"
+                  >（指导老师：{{ advisorNames }}）</span
+                >
               </template>
             </el-alert>
-            
+
             <div class="info-section">
               <div class="section-title-wrapper">
                 <i class="fas fa-chalkboard-teacher section-icon"></i>
                 <span class="section-title">指导老师信息</span>
               </div>
               <div class="card-grid">
-                <div class="info-card teacher-card-styled clickable-card" v-for="(t, ti) in teacherList" :key="ti" @click="viewTeacher(ti)">
+                <div
+                  class="info-card teacher-card-styled clickable-card"
+                  v-for="(t, ti) in teacherList"
+                  :key="ti"
+                  @click="viewTeacher(ti)"
+                >
                   <div class="card-shine"></div>
                   <div class="card-badge teacher-badge">指导老师</div>
                   <div class="card-actions-overlay">
-                    <el-button type="primary" circle size="small" @click.stop="editTeacher(ti)" title="编辑详情" class="action-btn-mini"><i class="fas fa-edit"></i></el-button>
-                    <el-button type="danger" circle size="small" @click.stop="deleteTeacher(ti)" title="删除老师" class="action-btn-mini"><i class="fas fa-trash"></i></el-button>
+                    <el-button
+                      type="primary"
+                      circle
+                      size="small"
+                      @click.stop="editTeacher(ti)"
+                      title="编辑详情"
+                      class="action-btn-mini"
+                      ><i class="fas fa-edit"></i
+                    ></el-button>
+                    <el-button
+                      type="danger"
+                      circle
+                      size="small"
+                      @click.stop="deleteTeacher(ti)"
+                      title="删除老师"
+                      class="action-btn-mini"
+                      ><i class="fas fa-trash"></i
+                    ></el-button>
                   </div>
                   <div class="card-body">
                     <div class="avatar-container-outer">
@@ -170,10 +261,24 @@
                     </div>
                     <div class="info-lines-modern">
                       <div class="line name-line">{{ t.name }}</div>
-                      <div class="line detail-line"><i class="fas fa-venus-mars icon-accent"></i> <span class="label">性别：</span><span class="value">{{ t.gender || '未填写' }}</span></div>
-                      <div class="line detail-line"><i class="fas fa-briefcase icon-accent"></i> <span class="label">职称：</span><span class="value">{{ t.title || '未填写' }}</span></div>
-                      <div class="line detail-line"><i class="fas fa-phone-alt icon-accent"></i> <span class="label">电话：</span><span class="value">{{ t.phone || '未填写' }}</span></div>
-                      <div class="line tip-line">点击卡片查看详情，点击右上角编辑</div>
+                      <div class="line detail-line">
+                        <i class="fas fa-venus-mars icon-accent"></i>
+                        <span class="label">性别：</span
+                        ><span class="value">{{ t.gender || "未填写" }}</span>
+                      </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-briefcase icon-accent"></i>
+                        <span class="label">职称：</span
+                        ><span class="value">{{ t.title || "未填写" }}</span>
+                      </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-phone-alt icon-accent"></i>
+                        <span class="label">电话：</span
+                        ><span class="value">{{ t.phone || "未填写" }}</span>
+                      </div>
+                      <div class="line tip-line">
+                        点击卡片查看详情，点击右上角编辑
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -192,22 +297,45 @@
                 <i class="fas fa-user-graduate section-icon"></i>
                 <span class="section-title">学生成员信息</span>
               </div>
-              
+
               <!-- 队长区域：单独一行 -->
-              <div class="card-grid leader-grid" v-if="leaderMember" style="margin-bottom: 24px;">
+              <div
+                class="card-grid leader-grid"
+                v-if="leaderMember"
+                style="margin-bottom: 24px"
+              >
                 <div class="info-card leader-card-modern">
                   <div class="card-shine"></div>
-                  <div class="card-badge leader-badge"><i class="fas fa-crown"></i> 队长</div>
+                  <div class="card-badge leader-badge">
+                    <i class="fas fa-crown"></i> 队长
+                  </div>
                   <div class="card-body">
                     <div class="avatar-container-outer">
                       <div class="avatar-circle-modern">
-                        <img :src="avatarFor(leaderMember)" class="avatar-img-modern" />
+                        <img
+                          :src="avatarFor(leaderMember)"
+                          class="avatar-img-modern"
+                        />
                       </div>
                     </div>
                     <div class="info-lines-modern">
-                      <div class="line name-line">{{ leaderMember.name || '未填写' }}</div>
-                      <div class="line detail-line"><i class="fas fa-book icon-accent"></i> <span class="label">专业：</span><span class="value">{{ leaderMember.major || '未填写' }}</span></div>
-                      <div class="line detail-line"><i class="fas fa-id-card icon-accent"></i> <span class="label">学号：</span><span class="value">{{ leaderMember.studentNo || '未填写' }}</span></div>
+                      <div class="line name-line">
+                        {{ leaderMember.name || "未填写" }}
+                      </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-book icon-accent"></i>
+                        <span class="label">专业：</span
+                        ><span class="value">{{
+                          leaderMember.major || "未填写"
+                        }}</span>
+                      </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-id-card icon-accent"></i>
+                        <span class="label">学号：</span
+                        ><span class="value">{{
+                          leaderMember.studentNo || "未填写"
+                        }}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -216,11 +344,22 @@
               <!-- 队员区域：另起一行 -->
               <div class="card-grid members-grid">
                 <!-- 队员卡片 -->
-                <div class="info-card member-card-modern" v-for="(m, mi) in otherMembers" :key="mi">
+                <div
+                  class="info-card member-card-modern"
+                  v-for="(m, mi) in otherMembers"
+                  :key="mi"
+                >
                   <div class="card-shine"></div>
                   <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
                   <div class="card-actions-overlay" v-if="userStatus.isLeader">
-                    <el-button type="danger" circle size="small" @click="removeMemberFromTeam(m.studentNo)" class="action-btn-mini"><i class="fas fa-user-minus"></i></el-button>
+                    <el-button
+                      type="danger"
+                      circle
+                      size="small"
+                      @click="removeMemberFromTeam(m.studentNo)"
+                      class="action-btn-mini"
+                      ><i class="fas fa-user-minus"></i
+                    ></el-button>
                   </div>
                   <div class="card-body">
                     <div class="avatar-container-outer">
@@ -229,16 +368,31 @@
                       </div>
                     </div>
                     <div class="info-lines-modern">
-                      <div class="line name-line">{{ m.name || '未填写' }}</div>
-                      <div class="line detail-line"><i class="fas fa-book icon-accent"></i> <span class="label">专业：</span><span class="value">{{ m.major || '未填写' }}</span></div>
-                      <div class="line detail-line"><i class="fas fa-id-card icon-accent"></i> <span class="label">学号：</span><span class="value">{{ m.studentNo || '未填写' }}</span></div>
+                      <div class="line name-line">{{ m.name || "未填写" }}</div>
+                      <div class="line detail-line">
+                        <i class="fas fa-book icon-accent"></i>
+                        <span class="label">专业：</span
+                        ><span class="value">{{ m.major || "未填写" }}</span>
+                      </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-id-card icon-accent"></i>
+                        <span class="label">学号：</span
+                        ><span class="value">{{
+                          m.studentNo || "未填写"
+                        }}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
                 <!-- 添加队员卡片 -->
-                <div class="info-card add-card-modern" @click="openInviteDialog">
+                <div
+                  class="info-card add-card-modern"
+                  @click="openInviteDialog"
+                >
                   <div class="add-content">
-                    <div class="plus-circle"><i class="fas fa-user-plus"></i></div>
+                    <div class="plus-circle">
+                      <i class="fas fa-user-plus"></i>
+                    </div>
                     <div class="add-text">邀请其他队员</div>
                   </div>
                 </div>
@@ -246,7 +400,12 @@
             </div>
 
             <div class="cancel-registration-zone">
-              <el-button type="danger" link @click="cancelMyRegistration" class="cancel-btn-text">
+              <el-button
+                type="danger"
+                link
+                @click="cancelMyRegistration"
+                class="cancel-btn-text"
+              >
                 <i class="fas fa-sign-out-alt"></i> 取消本次竞赛报名
               </el-button>
             </div>
@@ -255,7 +414,10 @@
           <!-- 未报名：显示报名表单 -->
           <el-form v-else :model="registerForm" label-width="110px">
             <el-form-item label="报名方式" required>
-              <el-radio-group v-model="registerForm.registerType" @change="handleRegisterTypeChange">
+              <el-radio-group
+                v-model="registerForm.registerType"
+                @change="handleRegisterTypeChange"
+              >
                 <el-radio label="create">创建新队伍</el-radio>
                 <el-radio label="join">加入已有队伍</el-radio>
               </el-radio-group>
@@ -263,18 +425,18 @@
 
             <template v-if="registerForm.registerType === 'join'">
               <el-form-item label="选择队伍" required>
-                <el-select 
-                  v-model="registerForm.selectedTeamId" 
+                <el-select
+                  v-model="registerForm.selectedTeamId"
                   placeholder="请选择要加入的队伍"
                   filterable
                   @focus="loadTeams"
-                  style="width: 100%;"
+                  style="width: 100%"
                 >
-                  <el-option 
-                    v-for="t in availableTeams" 
-                    :key="t.teamId" 
-                    :label="`${t.teamName}（${t.memberCount}人）`" 
-                    :value="t.teamId" 
+                  <el-option
+                    v-for="t in availableTeams"
+                    :key="t.teamId"
+                    :label="`${t.teamName}（${t.memberCount}人）`"
+                    :value="t.teamId"
                   />
                 </el-select>
               </el-form-item>
@@ -286,25 +448,57 @@
 
             <template v-else>
               <el-form-item label="队伍名称" required>
-                <el-input v-model="registerForm.teamName" placeholder="请输入队伍名称" />
+                <el-input
+                  v-model="registerForm.teamName"
+                  placeholder="请输入队伍名称"
+                />
               </el-form-item>
 
               <el-form-item label="队伍成员" required>
                 <div class="member-list">
-                  <div v-for="(m, idx) in registerForm.members" :key="idx" class="member-item">
-                    <el-input v-model="m.name" placeholder="姓名" style="width: 24%;" />
-                    <el-input v-model="m.studentNo" placeholder="学号" style="width: 24%; margin-left: 8px;" />
-                    <el-input v-model="m.major" placeholder="专业" style="width: 24%; margin-left: 8px;" />
-                    <el-input v-model="m.teacherName" placeholder="指导老师" style="width: 24%; margin-left: 8px;" />
-                    <el-button text type="danger" @click="removeMember(idx)" style="margin-left: 8px;">删除</el-button>
+                  <div
+                    v-for="(m, idx) in registerForm.members"
+                    :key="idx"
+                    class="member-item"
+                  >
+                    <el-input
+                      v-model="m.name"
+                      placeholder="姓名"
+                      style="width: 24%"
+                    />
+                    <el-input
+                      v-model="m.studentNo"
+                      placeholder="学号"
+                      style="width: 24%; margin-left: 8px"
+                    />
+                    <el-input
+                      v-model="m.major"
+                      placeholder="专业"
+                      style="width: 24%; margin-left: 8px"
+                    />
+                    <!-- <el-input v-model="m.teacherName" placeholder="指导老师" style="width: 24%; margin-left: 8px;" /> -->
+                    <el-button
+                      text
+                      type="danger"
+                      @click="removeMember(idx)"
+                      style="margin-left: 8px"
+                      >删除</el-button
+                    >
                   </div>
-                  <el-button type="primary" link @click="addMember">+ 添加成员</el-button>
+                  <el-button type="primary" link @click="addMember"
+                    >+ 添加成员</el-button
+                  >
                 </div>
               </el-form-item>
             </template>
 
             <el-form-item>
-              <el-button type="primary" :loading="registerLoading" @click="submitRegister">提交报名</el-button>
+              <el-button
+                type="primary"
+                :loading="registerLoading"
+                @click="submitRegister"
+                >提交报名</el-button
+              >
             </el-form-item>
           </el-form>
         </el-card>
@@ -316,21 +510,33 @@
             <div class="card-header">
               <i class="fas fa-upload card-icon"></i>
               <span>资料上传</span>
-              <el-tag v-if="!registered" type="primary" effect="plain" style="margin-left: 8px;">请先完成报名</el-tag>
+              <el-tag
+                v-if="!registered"
+                type="primary"
+                effect="plain"
+                style="margin-left: 8px"
+                >请先完成报名</el-tag
+              >
             </div>
           </template>
 
-        <div class="upload-form">
-            <el-form label-width="90px" label-position="left" class="upload-el-form">
+          <div class="upload-form">
+            <el-form
+              label-width="90px"
+              label-position="left"
+              class="upload-el-form"
+            >
               <el-alert
                 v-if="lastSubmitTime && !hasUnsavedChanges"
                 type="success"
                 :closable="false"
                 show-icon
-                style="margin-bottom: 10px;"
+                style="margin-bottom: 10px"
               >
                 <template #title>
-                  已提交<span v-if="lastSubmitTime">：{{ fmt(lastSubmitTime) }}</span>
+                  已提交<span v-if="lastSubmitTime"
+                    >：{{ fmt(lastSubmitTime) }}</span
+                  >
                 </template>
               </el-alert>
 
@@ -339,7 +545,7 @@
                 type="warning"
                 :closable="false"
                 show-icon
-                style="margin-bottom: 10px;"
+                style="margin-bottom: 10px"
               >
                 <template #title>
                   检测到本地有未提交的更改，请点击下方按钮完成更新。
@@ -358,43 +564,112 @@
                   <div class="upload-label">申报书资料</div>
                   <el-form-item label-width="0">
                     <!-- 未上传：显示上传虚线框 -->
-                    <FileUpload 
+                    <FileUpload
                       v-if="!materialForm.docPath"
-                      v-model="materialForm.docPath" 
-                      :fileType="['doc','docx','pdf']" 
-                      :fileSize="50" 
+                      v-model="materialForm.docPath"
+                      :fileType="['doc', 'docx', 'pdf']"
+                      :fileSize="50"
                       :limit="1"
                       :dragUpload="true"
-                      @update:files="(files) => materialForm.docFiles = files"
+                      @update:files="(files) => (materialForm.docFiles = files)"
                     />
                     <!-- 已上传：极简列表风格进度卡片 -->
                     <div v-else class="file-minimal-item">
                       <div class="item-main-content">
-                        <div :class="['file-icon-solid', getFileTypeClass(materialForm.docPath, materialForm.docFiles)]"><i :class="getFileIcon(materialForm.docPath, materialForm.docFiles)"></i></div>
+                        <div
+                          :class="[
+                            'file-icon-solid',
+                            getFileTypeClass(
+                              materialForm.docPath,
+                              materialForm.docFiles,
+                            ),
+                          ]"
+                        >
+                          <i
+                            :class="
+                              getFileIcon(
+                                materialForm.docPath,
+                                materialForm.docFiles,
+                              )
+                            "
+                          ></i>
+                        </div>
                         <div class="file-details-box">
                           <div class="file-name-row">
-                            <span class="fname-text" :title="getSafeName(materialForm.docFiles, materialForm.docPath)">{{ getSafeName(materialForm.docFiles, materialForm.docPath) }}</span>
-                            <i class="fas fa-times remove-trigger" @click="confirmRemoveFile('docPath')" title="移除文件"></i>
+                            <span
+                              class="fname-text"
+                              :title="
+                                getSafeName(
+                                  materialForm.docFiles,
+                                  materialForm.docPath,
+                                )
+                              "
+                              >{{
+                                getSafeName(
+                                  materialForm.docFiles,
+                                  materialForm.docPath,
+                                )
+                              }}</span
+                            >
+                            <i
+                              class="fas fa-times remove-trigger"
+                              @click="confirmRemoveFile('docPath')"
+                              title="移除文件"
+                            ></i>
                           </div>
                           <div class="file-meta-row">
-                            <span class="meta-tag success-state"><i class="fas fa-check-circle"></i> 已就绪</span>
+                            <span class="meta-tag success-state"
+                              ><i class="fas fa-check-circle"></i> 已就绪</span
+                            >
                             <span class="meta-dot">•</span>
-                            <span class="meta-size">{{ fileSizes.docPath || '获取中...' }}</span>
+                            <span class="meta-size">{{
+                              fileSizes.docPath || "获取中..."
+                            }}</span>
                           </div>
                           <div class="mini-progress-track">
-                            <div :class="['mini-progress-fill', getFileTypeClass(materialForm.docPath, materialForm.docFiles), 'pulse-active']"></div>
+                            <div
+                              :class="[
+                                'mini-progress-fill',
+                                getFileTypeClass(
+                                  materialForm.docPath,
+                                  materialForm.docFiles,
+                                ),
+                                'pulse-active',
+                              ]"
+                            ></div>
                           </div>
                         </div>
                       </div>
                       <div class="item-actions-footer">
-                        <el-button link class="mini-act-btn download" @click="downloadFile(getSafePath(materialForm.docPath), materialForm.docFiles)">
+                        <el-button
+                          link
+                          class="mini-act-btn download"
+                          @click="
+                            downloadFile(
+                              getSafePath(materialForm.docPath),
+                              materialForm.docFiles,
+                            )
+                          "
+                        >
                           <i class="fas fa-download"></i> 下载
                         </el-button>
-                        <el-button link class="mini-act-btn update" @click="materialForm.docPath = ''"><i class="fas fa-sync-alt"></i> 更新</el-button>
-                        <el-button link class="mini-act-btn delete-btn" @click="confirmRemoveFile('docPath')"><i class="fas fa-trash-alt"></i> 删除</el-button>
+                        <el-button
+                          link
+                          class="mini-act-btn update"
+                          @click="materialForm.docPath = ''"
+                          ><i class="fas fa-sync-alt"></i> 更新</el-button
+                        >
+                        <el-button
+                          link
+                          class="mini-act-btn delete-btn"
+                          @click="confirmRemoveFile('docPath')"
+                          ><i class="fas fa-trash-alt"></i> 删除</el-button
+                        >
                       </div>
                     </div>
-                    <span class="help-text">支持 doc, docx, pdf，单个不超过50MB</span>
+                    <span class="help-text"
+                      >支持 doc, docx, pdf，单个不超过50MB</span
+                    >
                   </el-form-item>
                 </div>
 
@@ -405,43 +680,112 @@
                   <div class="upload-label">PPT演示资料</div>
                   <el-form-item label-width="0">
                     <!-- 未上传 -->
-                    <FileUpload 
+                    <FileUpload
                       v-if="!materialForm.pptPath"
-                      v-model="materialForm.pptPath" 
-                      :fileType="['ppt','pptx','pdf']" 
-                      :fileSize="100" 
+                      v-model="materialForm.pptPath"
+                      :fileType="['ppt', 'pptx', 'pdf']"
+                      :fileSize="100"
                       :limit="1"
                       :dragUpload="true"
-                      @update:files="(files) => materialForm.pptFiles = files"
+                      @update:files="(files) => (materialForm.pptFiles = files)"
                     />
                     <!-- 已上传：极简列表风格PPT进度卡片 -->
                     <div v-else class="file-minimal-item">
                       <div class="item-main-content">
-                        <div :class="['file-icon-solid', getFileTypeClass(materialForm.pptPath, materialForm.pptFiles)]"><i :class="getFileIcon(materialForm.pptPath, materialForm.pptFiles)"></i></div>
+                        <div
+                          :class="[
+                            'file-icon-solid',
+                            getFileTypeClass(
+                              materialForm.pptPath,
+                              materialForm.pptFiles,
+                            ),
+                          ]"
+                        >
+                          <i
+                            :class="
+                              getFileIcon(
+                                materialForm.pptPath,
+                                materialForm.pptFiles,
+                              )
+                            "
+                          ></i>
+                        </div>
                         <div class="file-details-box">
                           <div class="file-name-row">
-                            <span class="fname-text" :title="getSafeName(materialForm.pptFiles, materialForm.pptPath)">{{ getSafeName(materialForm.pptFiles, materialForm.pptPath) }}</span>
-                            <i class="fas fa-times remove-trigger" @click="confirmRemoveFile('pptPath')" title="移除文件"></i>
+                            <span
+                              class="fname-text"
+                              :title="
+                                getSafeName(
+                                  materialForm.pptFiles,
+                                  materialForm.pptPath,
+                                )
+                              "
+                              >{{
+                                getSafeName(
+                                  materialForm.pptFiles,
+                                  materialForm.pptPath,
+                                )
+                              }}</span
+                            >
+                            <i
+                              class="fas fa-times remove-trigger"
+                              @click="confirmRemoveFile('pptPath')"
+                              title="移除文件"
+                            ></i>
                           </div>
                           <div class="file-meta-row">
-                            <span class="meta-tag success-state"><i class="fas fa-check-circle"></i> 已就绪</span>
+                            <span class="meta-tag success-state"
+                              ><i class="fas fa-check-circle"></i> 已就绪</span
+                            >
                             <span class="meta-dot">•</span>
-                            <span class="meta-size">{{ fileSizes.pptPath || '获取中...' }}</span>
+                            <span class="meta-size">{{
+                              fileSizes.pptPath || "获取中..."
+                            }}</span>
                           </div>
                           <div class="mini-progress-track">
-                            <div :class="['mini-progress-fill', getFileTypeClass(materialForm.pptPath, materialForm.pptFiles), 'pulse-active']"></div>
+                            <div
+                              :class="[
+                                'mini-progress-fill',
+                                getFileTypeClass(
+                                  materialForm.pptPath,
+                                  materialForm.pptFiles,
+                                ),
+                                'pulse-active',
+                              ]"
+                            ></div>
                           </div>
                         </div>
                       </div>
                       <div class="item-actions-footer">
-                        <el-button link class="mini-act-btn download" @click="downloadFile(getSafePath(materialForm.pptPath), materialForm.pptFiles)">
+                        <el-button
+                          link
+                          class="mini-act-btn download"
+                          @click="
+                            downloadFile(
+                              getSafePath(materialForm.pptPath),
+                              materialForm.pptFiles,
+                            )
+                          "
+                        >
                           <i class="fas fa-download"></i> 下载
                         </el-button>
-                        <el-button link class="mini-act-btn update" @click="materialForm.pptPath = ''"><i class="fas fa-sync-alt"></i> 更新</el-button>
-                        <el-button link class="mini-act-btn delete-btn" @click="confirmRemoveFile('pptPath')"><i class="fas fa-trash-alt"></i> 删除</el-button>
+                        <el-button
+                          link
+                          class="mini-act-btn update"
+                          @click="materialForm.pptPath = ''"
+                          ><i class="fas fa-sync-alt"></i> 更新</el-button
+                        >
+                        <el-button
+                          link
+                          class="mini-act-btn delete-btn"
+                          @click="confirmRemoveFile('pptPath')"
+                          ><i class="fas fa-trash-alt"></i> 删除</el-button
+                        >
                       </div>
                     </div>
-                    <span class="help-text">支持 ppt, pptx, pdf，单个不超过100MB</span>
+                    <span class="help-text"
+                      >支持 ppt, pptx, pdf，单个不超过100MB</span
+                    >
                   </el-form-item>
                 </div>
 
@@ -452,43 +796,114 @@
                   <div class="upload-label">其他补充资料</div>
                   <el-form-item label-width="0">
                     <!-- 未上传 -->
-                    <FileUpload 
+                    <FileUpload
                       v-if="!materialForm.otherPath"
-                      v-model="materialForm.otherPath" 
-                      :fileType="['zip','rar','7z']" 
-                      :fileSize="200" 
+                      v-model="materialForm.otherPath"
+                      :fileType="['zip', 'rar', '7z']"
+                      :fileSize="200"
                       :limit="1"
                       :dragUpload="true"
-                      @update:files="(files) => materialForm.otherFiles = files"
+                      @update:files="
+                        (files) => (materialForm.otherFiles = files)
+                      "
                     />
                     <!-- 已上传：极简列表风格其他资料进度卡片 -->
                     <div v-else class="file-minimal-item">
                       <div class="item-main-content">
-                        <div :class="['file-icon-solid', getFileTypeClass(materialForm.otherPath, materialForm.otherFiles)]"><i :class="getFileIcon(materialForm.otherPath, materialForm.otherFiles)"></i></div>
+                        <div
+                          :class="[
+                            'file-icon-solid',
+                            getFileTypeClass(
+                              materialForm.otherPath,
+                              materialForm.otherFiles,
+                            ),
+                          ]"
+                        >
+                          <i
+                            :class="
+                              getFileIcon(
+                                materialForm.otherPath,
+                                materialForm.otherFiles,
+                              )
+                            "
+                          ></i>
+                        </div>
                         <div class="file-details-box">
                           <div class="file-name-row">
-                            <span class="fname-text" :title="getSafeName(materialForm.otherFiles, materialForm.otherPath)">{{ getSafeName(materialForm.otherFiles, materialForm.otherPath) }}</span>
-                            <i class="fas fa-times remove-trigger" @click="confirmRemoveFile('otherPath')" title="移除文件"></i>
+                            <span
+                              class="fname-text"
+                              :title="
+                                getSafeName(
+                                  materialForm.otherFiles,
+                                  materialForm.otherPath,
+                                )
+                              "
+                              >{{
+                                getSafeName(
+                                  materialForm.otherFiles,
+                                  materialForm.otherPath,
+                                )
+                              }}</span
+                            >
+                            <i
+                              class="fas fa-times remove-trigger"
+                              @click="confirmRemoveFile('otherPath')"
+                              title="移除文件"
+                            ></i>
                           </div>
                           <div class="file-meta-row">
-                            <span class="meta-tag success-state"><i class="fas fa-check-circle"></i> 已就绪</span>
+                            <span class="meta-tag success-state"
+                              ><i class="fas fa-check-circle"></i> 已就绪</span
+                            >
                             <span class="meta-dot">•</span>
-                            <span class="meta-size">{{ fileSizes.otherPath || '获取中...' }}</span>
+                            <span class="meta-size">{{
+                              fileSizes.otherPath || "获取中..."
+                            }}</span>
                           </div>
                           <div class="mini-progress-track">
-                            <div :class="['mini-progress-fill', getFileTypeClass(materialForm.otherPath, materialForm.otherFiles), 'pulse-active']"></div>
+                            <div
+                              :class="[
+                                'mini-progress-fill',
+                                getFileTypeClass(
+                                  materialForm.otherPath,
+                                  materialForm.otherFiles,
+                                ),
+                                'pulse-active',
+                              ]"
+                            ></div>
                           </div>
                         </div>
                       </div>
                       <div class="item-actions-footer">
-                        <el-button link class="mini-act-btn download" @click="downloadFile(getSafePath(materialForm.otherPath), materialForm.otherFiles)">
+                        <el-button
+                          link
+                          class="mini-act-btn download"
+                          @click="
+                            downloadFile(
+                              getSafePath(materialForm.otherPath),
+                              materialForm.otherFiles,
+                            )
+                          "
+                        >
                           <i class="fas fa-download"></i> 下载
                         </el-button>
-                        <el-button link class="mini-act-btn update" @click="materialForm.otherPath = ''"><i class="fas fa-sync-alt"></i> 更新</el-button>
-                        <el-button link class="mini-act-btn delete-btn" @click="confirmRemoveFile('otherPath')"><i class="fas fa-trash-alt"></i> 删除</el-button>
+                        <el-button
+                          link
+                          class="mini-act-btn update"
+                          @click="materialForm.otherPath = ''"
+                          ><i class="fas fa-sync-alt"></i> 更新</el-button
+                        >
+                        <el-button
+                          link
+                          class="mini-act-btn delete-btn"
+                          @click="confirmRemoveFile('otherPath')"
+                          ><i class="fas fa-trash-alt"></i> 删除</el-button
+                        >
                       </div>
                     </div>
-                    <span class="help-text">支持 zip, rar, 7z 压缩包，单个不超过200MB</span>
+                    <span class="help-text"
+                      >支持 zip, rar, 7z 压缩包，单个不超过200MB</span
+                    >
                   </el-form-item>
                 </div>
               </div>
@@ -499,1023 +914,1305 @@
         </el-card>
       </div>
     </section>
-<el-dialog v-model="showTeacherDialog" :title="isEditMode ? '编辑指导老师' : '查看指导老师'" width="580px" class="premium-dialog">
-  <div class="dialog-body-scroller">
-    <div class="dialog-header-accent">
-      <div class="accent-icon"><i class="fas fa-chalkboard-teacher"></i></div>
-      <div class="accent-text">
-        <h3>{{ isEditMode ? '编辑信息' : '详细资料' }}</h3>
-        <p>{{ isEditMode ? '请准确填写导师的相关信息' : '以下是该导师的完整登记资料' }}</p>
-      </div>
-    </div>
-    
-    <el-form :model="tempTeacher" label-width="90px" label-position="top" class="premium-form">
-      <div class="form-section-card">
-        <div class="form-grid-2">
-          <el-form-item label="姓名">
-            <el-input v-model="tempTeacher.name" placeholder="请输入老师姓名" :disabled="!isEditMode" class="custom-input" />
-          </el-form-item>
-          <el-form-item label="性别">
-            <el-radio-group v-model="tempTeacher.gender" :disabled="!isEditMode" class="premium-radio-group">
-              <el-radio-button label="男">男</el-radio-button>
-              <el-radio-button label="女">女</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
+    <el-dialog
+      v-model="showTeacherDialog"
+      :title="isEditMode ? '编辑指导老师' : '查看指导老师'"
+      width="580px"
+      class="premium-dialog"
+    >
+      <div class="dialog-body-scroller">
+        <div class="dialog-header-accent">
+          <div class="accent-icon">
+            <i class="fas fa-chalkboard-teacher"></i>
+          </div>
+          <div class="accent-text">
+            <h3>{{ isEditMode ? "编辑信息" : "详细资料" }}</h3>
+            <p>
+              {{
+                isEditMode
+                  ? "请准确填写导师的相关信息"
+                  : "以下是该导师的完整登记资料"
+              }}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div class="form-section-card">
-        <div class="form-grid-2">
-          <el-form-item label="单位">
-            <el-input v-model="tempTeacher.unit" placeholder="请输入工作单位" :disabled="!isEditMode" class="custom-input" />
-          </el-form-item>
-          <el-form-item label="职称">
-            <el-input v-model="tempTeacher.title" placeholder="请输入职称" :disabled="!isEditMode" class="custom-input" />
-          </el-form-item>
-        </div>
-        <div class="form-grid-2">
-          <el-form-item label="职务">
-            <el-input v-model="tempTeacher.position" placeholder="请输入职务" :disabled="!isEditMode" class="custom-input" />
-          </el-form-item>
-          <el-form-item label="政治面貌">
-            <el-select v-model="tempTeacher.politicalStatus" placeholder="请选择" :disabled="!isEditMode" style="width: 100%" class="custom-input">
-              <el-option label="中共党员" value="中共党员" />
-              <el-option label="中共预备党员" value="中共预备党员" />
-              <el-option label="共青团员" value="共青团员" />
-              <el-option label="群众" value="群众" />
-              <el-option label="其他" value="其他" />
-            </el-select>
-          </el-form-item>
-        </div>
-      </div>
+        <el-form
+          :model="tempTeacher"
+          label-width="90px"
+          label-position="top"
+          class="premium-form"
+        >
+          <div class="form-section-card">
+            <div class="form-grid-2">
+              <el-form-item label="姓名">
+                <el-input
+                  v-model="tempTeacher.name"
+                  placeholder="请输入老师姓名"
+                  :disabled="!isEditMode"
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="性别">
+                <el-radio-group
+                  v-model="tempTeacher.gender"
+                  :disabled="!isEditMode"
+                  class="premium-radio-group"
+                >
+                  <el-radio-button label="男">男</el-radio-button>
+                  <el-radio-button label="女">女</el-radio-button>
+                </el-radio-group>
+              </el-form-item>
+            </div>
+          </div>
 
-      <div class="form-section-card">
-        <div class="form-grid-2">
-          <el-form-item label="出生年月">
-            <el-date-picker v-model="tempTeacher.birthDate" type="month" placeholder="选择年月" style="width: 100%;" :disabled="!isEditMode" class="custom-input" />
-          </el-form-item>
-          <el-form-item label="联系电话">
-            <el-input v-model="tempTeacher.phone" placeholder="请输入联系电话" :disabled="!isEditMode" class="custom-input">
-              <template #prefix><i class="fas fa-phone-alt icon-fade"></i></template>
-            </el-input>
-          </el-form-item>
-        </div>
-        <el-form-item label="电子邮箱">
-          <el-input v-model="tempTeacher.email" placeholder="请输入电子邮箱" :disabled="!isEditMode" class="custom-input">
-            <template #prefix><i class="fas fa-envelope icon-fade"></i></template>
-          </el-input>
-        </el-form-item>
-      </div>
-    </el-form>
-  </div>
-  <template #footer>
-    <div class="dialog-footer-premium">
-      <el-button @click="showTeacherDialog = false" class="btn-cancel">{{ isEditMode ? '取消' : '关闭' }}</el-button>
-      <el-button v-if="isEditMode" type="primary" @click="confirmTeacherEdit" class="btn-confirm">保存修改</el-button>
-    </div>
-  </template>
-</el-dialog>
+          <div class="form-section-card">
+            <div class="form-grid-2">
+              <el-form-item label="单位">
+                <el-input
+                  v-model="tempTeacher.unit"
+                  placeholder="请输入工作单位"
+                  :disabled="!isEditMode"
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="职称">
+                <el-input
+                  v-model="tempTeacher.title"
+                  placeholder="请输入职称"
+                  :disabled="!isEditMode"
+                  class="custom-input"
+                />
+              </el-form-item>
+            </div>
+            <div class="form-grid-2">
+              <el-form-item label="职务">
+                <el-input
+                  v-model="tempTeacher.position"
+                  placeholder="请输入职务"
+                  :disabled="!isEditMode"
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="政治面貌">
+                <el-select
+                  v-model="tempTeacher.politicalStatus"
+                  placeholder="请选择"
+                  :disabled="!isEditMode"
+                  style="width: 100%"
+                  class="custom-input"
+                >
+                  <el-option label="中共党员" value="中共党员" />
+                  <el-option label="中共预备党员" value="中共预备党员" />
+                  <el-option label="共青团员" value="共青团员" />
+                  <el-option label="群众" value="群众" />
+                  <el-option label="其他" value="其他" />
+                </el-select>
+              </el-form-item>
+            </div>
+          </div>
 
-<el-dialog v-model="showInvite" title="邀请队员" width="400px" class="premium-dialog">
-  <div class="invite-dialog-content">
-    <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
-    <p class="invite-tip">请输入对方的学号以发送入队邀请</p>
-    <el-input v-model="inviteStudentNo" placeholder="请输入队员学号" class="invite-input">
-      <template #prefix><i class="fas fa-id-card"></i></template>
-    </el-input>
-  </div>
-  <template #footer>
-    <div class="dialog-footer-premium">
-      <el-button @click="showInvite = false" class="btn-cancel">取消</el-button>
-      <el-button type="primary" @click="() => { showInvite = false; sendInvite(); }" class="btn-confirm">发送邀请</el-button>
-    </div>
-  </template>
-</el-dialog>
+          <div class="form-section-card">
+            <div class="form-grid-2">
+              <el-form-item label="出生年月">
+                <el-date-picker
+                  v-model="tempTeacher.birthDate"
+                  type="month"
+                  placeholder="选择年月"
+                  style="width: 100%"
+                  :disabled="!isEditMode"
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="联系电话">
+                <el-input
+                  v-model="tempTeacher.phone"
+                  placeholder="请输入联系电话"
+                  :disabled="!isEditMode"
+                  class="custom-input"
+                >
+                  <template #prefix
+                    ><i class="fas fa-phone-alt icon-fade"></i
+                  ></template>
+                </el-input>
+              </el-form-item>
+            </div>
+            <el-form-item label="电子邮箱">
+              <el-input
+                v-model="tempTeacher.email"
+                placeholder="请输入电子邮箱"
+                :disabled="!isEditMode"
+                class="custom-input"
+              >
+                <template #prefix
+                  ><i class="fas fa-envelope icon-fade"></i
+                ></template>
+              </el-input>
+            </el-form-item>
+          </div>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="showTeacherDialog = false" class="btn-cancel">{{
+            isEditMode ? "取消" : "关闭"
+          }}</el-button>
+          <el-button
+            v-if="isEditMode"
+            type="primary"
+            @click="confirmTeacherEdit"
+            class="btn-confirm"
+            >保存修改</el-button
+          >
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="showInvite"
+      title="邀请队员"
+      width="400px"
+      class="premium-dialog"
+    >
+      <div class="invite-dialog-content">
+        <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
+        <p class="invite-tip">请输入对方的学号以发送入队邀请</p>
+        <el-input
+          v-model="inviteStudentNo"
+          placeholder="请输入队员学号"
+          class="invite-input"
+        >
+          <template #prefix><i class="fas fa-id-card"></i></template>
+        </el-input>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="showInvite = false" class="btn-cancel"
+            >取消</el-button
+          >
+          <el-button
+            type="primary"
+            @click="
+              () => {
+                showInvite = false;
+                sendInvite();
+              }
+            "
+            class="btn-confirm"
+            >发送邀请</el-button
+          >
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, reactive, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
-import FileUpload from '@/components/FileUpload'
-import { getCompetitionTeams, registerCompetition, applyJoinTeam, getCompetitionStatus, getUploadedMaterials, submitMaterials, inviteTeamMember, removeTeamMember, cancelRegistration, listStudentCompetitions } from '@/api/competition'
-import { getToken } from '@/utils/auth'
-import useUserStore from '@/store/modules/user'
-import defAva from '@/assets/images/profile.jpg'
-import { getUserProfile } from '@/api/system/user'
-import { getStudentAvatars, getUserAvatarsByIds, getStudentAvatarsByNames } from '@/api/admin/user'
+import { ref, computed, onMounted, reactive, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { ElMessage, ElMessageBox, ElLoading } from "element-plus";
+import FileUpload from "@/components/FileUpload";
+import {
+  getCompetitionTeams,
+  registerCompetition,
+  applyJoinTeam,
+  getCompetitionStatus,
+  getUploadedMaterials,
+  submitMaterials,
+  inviteTeamMember,
+  removeTeamMember,
+  cancelRegistration,
+  listStudentCompetitions,
+} from "@/api/competition";
+import { getToken } from "@/utils/auth";
+import useUserStore from "@/store/modules/user";
+import defAva from "@/assets/images/profile.jpg";
+import { getUserProfile } from "@/api/system/user";
+import {
+  getStudentAvatars,
+  getUserAvatarsByIds,
+  getStudentAvatarsByNames,
+} from "@/api/admin/user";
 
-const route = useRoute()
-const router = useRouter()
-const competitionId = route.params.id
-const apiBase = import.meta.env.VITE_APP_BASE_API
-const compName = ref(route.query.name || '')
-const compDesc = ref(route.query.desc || '')
-const compType = ref(route.query.type || '')
-const startRaw = ref(route.query.start || '')
-const endRaw = ref(route.query.end || '')
+const route = useRoute();
+const router = useRouter();
+const competitionId = route.params.id;
+const apiBase = import.meta.env.VITE_APP_BASE_API;
+const compName = ref(route.query.name || "");
+const compDesc = ref(route.query.desc || "");
+const compType = ref(route.query.type || "");
+const startRaw = ref(route.query.start || "");
+const endRaw = ref(route.query.end || "");
 
-const availableTeams = ref([])
-const loadingTeams = ref(false)
-const registerLoading = ref(false)
+const availableTeams = ref([]);
+const loadingTeams = ref(false);
+const registerLoading = ref(false);
 
 const registerForm = ref({
-  registerType: 'create',
-  teamName: '',
+  registerType: "create",
+  teamName: "",
   selectedTeamId: null,
   existingMemberCount: 0,
-  members: [{ name: '', major: '', studentNo: '', teacherName: '' }]
-})
+  members: [{ name: "", major: "", studentNo: "", teacherName: "" }],
+});
 
 const userStatus = ref({
   registered: false,
-  teamName: '',
+  teamName: "",
   isLeader: false,
   teamMembers: [],
   allMembers: [],
-  teamId: null
-})
+  teamId: null,
+});
 
 const lastSubmittedPaths = ref({
-  docPath: '',
-  pptPath: '',
-  otherPath: ''
-})
+  docPath: "",
+  pptPath: "",
+  otherPath: "",
+});
 
 const hasUnsavedChanges = computed(() => {
   const current = {
     docPath: getPathString(materialForm.value.docPath),
     pptPath: getPathString(materialForm.value.pptPath),
-    otherPath: getPathString(materialForm.value.otherPath)
-  }
-  return current.docPath !== lastSubmittedPaths.value.docPath ||
-         current.pptPath !== lastSubmittedPaths.value.pptPath ||
-         current.otherPath !== lastSubmittedPaths.value.otherPath
-})
+    otherPath: getPathString(materialForm.value.otherPath),
+  };
+  return (
+    current.docPath !== lastSubmittedPaths.value.docPath ||
+    current.pptPath !== lastSubmittedPaths.value.pptPath ||
+    current.otherPath !== lastSubmittedPaths.value.otherPath
+  );
+});
 
 // Helper function to get URL string from potential array/object
 const getPathString = (pathVal) => {
-  if (!pathVal) return ''
+  if (!pathVal) return "";
   // If it's a string (e.g. from FileUpload modelValue), return it
-  if (typeof pathVal === 'string') {
-      // Remove any trailing commas if multiple files
-      return pathVal.split(',')[0].trim()
+  if (typeof pathVal === "string") {
+    // Remove any trailing commas if multiple files
+    return pathVal.split(",")[0].trim();
   }
   // If it's an array of objects (e.g. from initial load)
   if (Array.isArray(pathVal)) {
-      if (pathVal.length > 0) {
-          const first = pathVal[0]
-          if (typeof first === 'object' && first !== null) {
-              return first.url || first.path || ''
-          }
-          return String(first)
+    if (pathVal.length > 0) {
+      const first = pathVal[0];
+      if (typeof first === "object" && first !== null) {
+        return first.url || first.path || "";
       }
-      return ''
+      return String(first);
+    }
+    return "";
   }
-  if (typeof pathVal === 'object' && pathVal !== null) {
-      return pathVal.url || pathVal.path || ''
+  if (typeof pathVal === "object" && pathVal !== null) {
+    return pathVal.url || pathVal.path || "";
   }
-  return String(pathVal)
-}
+  return String(pathVal);
+};
 
-const registered = ref(false)
+const registered = ref(false);
 const materialForm = ref({
-  registerId: '',
-  docPath: '',
+  registerId: "",
+  docPath: "",
   docFiles: [],
-  pptPath: '',
+  pptPath: "",
   pptFiles: [],
-  otherPath: '',
-  otherFiles: []
-})
-const materialLoading = ref(false)
-const inviteStudentNo = ref('')
-const lastSubmitTime = ref('')
-const participationStatus = ref('')
-const hasAnyFiles = computed(() => !!(materialForm.value.docPath || materialForm.value.pptPath || materialForm.value.otherPath))
+  otherPath: "",
+  otherFiles: [],
+});
+const materialLoading = ref(false);
+const inviteStudentNo = ref("");
+const lastSubmitTime = ref("");
+const participationStatus = ref("");
+const hasAnyFiles = computed(
+  () =>
+    !!(
+      materialForm.value.docPath ||
+      materialForm.value.pptPath ||
+      materialForm.value.otherPath
+    ),
+);
 const isFinalSuccess = computed(() => {
   // 必须有文件，且没有未保存的更改，且上一次提交的路径不为空
-  if (hasUnsavedChanges.value) return false
-  if (!hasAnyFiles.value) return false
-  return !!(lastSubmittedPaths.value.docPath || lastSubmittedPaths.value.pptPath || lastSubmittedPaths.value.otherPath)
-})
-const submitBtnText = computed(() => hasAnyFiles.value ? '更新并提交资料' : '提交资料')
-  const showTeacherDialog = ref(false)
-  const isEditMode = ref(false)
-  const editTeacherIndex = ref(null)
-  const tempTeacher = reactive({
-    name: '',
-    gender: '',
-    birthDate: '',
-    enrollYear: '',
-    phone: '',
-    email: ''
-  })
-  const showInvite = ref(false)
-  const userStore = useUserStore()
-  const myClass = ref('')
-  const fileSizes = ref({ docPath: '', pptPath: '', otherPath: '' })
+  if (hasUnsavedChanges.value) return false;
+  if (!hasAnyFiles.value) return false;
+  return !!(
+    lastSubmittedPaths.value.docPath ||
+    lastSubmittedPaths.value.pptPath ||
+    lastSubmittedPaths.value.otherPath
+  );
+});
+const submitBtnText = computed(() =>
+  hasAnyFiles.value ? "更新并提交资料" : "提交资料",
+);
+const showTeacherDialog = ref(false);
+const isEditMode = ref(false);
+const editTeacherIndex = ref(null);
+const tempTeacher = reactive({
+  name: "",
+  gender: "",
+  birthDate: "",
+  enrollYear: "",
+  phone: "",
+  email: "",
+});
+const showInvite = ref(false);
+const userStore = useUserStore();
+const myClass = ref("");
+const fileSizes = ref({ docPath: "", pptPath: "", otherPath: "" });
 
-  function formatBytes(bytes) {
-    if (!bytes || bytes === 0) return '0 B'
-    const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+function formatBytes(bytes) {
+  if (!bytes || bytes === 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+}
+
+async function fetchFileSize(path, field) {
+  if (!path) {
+    fileSizes.value[field] = "";
+    return;
   }
-
-  async function fetchFileSize(path, field) {
-    if (!path) { fileSizes.value[field] = ''; return }
-    try {
-      let url = viewUrl(path)
-      if (!url.startsWith('http')) {
-        url = window.location.origin + url
-      }
-      
-      const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), 3000)
-
-      const response = await fetch(url, { 
-        method: 'HEAD',
-        headers: {
-          'Authorization': 'Bearer ' + getToken()
-        },
-        signal: controller.signal
-      })
-      clearTimeout(timeoutId)
-      
-      const size = response.headers.get('Content-Length')
-      if (size && parseInt(size) > 2048) { // 过滤掉极小的错误页面响应 (通常 < 2KB)
-        fileSizes.value[field] = formatBytes(parseInt(size))
-      } else if (size && parseInt(size) > 0) {
-        // 如果真的很小，也显示
-        fileSizes.value[field] = formatBytes(parseInt(size))
-      } else {
-        fileSizes.value[field] = '已就绪'
-      }
-    } catch (e) {
-      fileSizes.value[field] = '已就绪'
+  try {
+    let url = viewUrl(path);
+    if (!url.startsWith("http")) {
+      url = window.location.origin + url;
     }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+    const response = await fetch(url, {
+      method: "HEAD",
+      headers: {
+        Authorization: "Bearer " + getToken(),
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    const size = response.headers.get("Content-Length");
+    if (size && parseInt(size) > 2048) {
+      // 过滤掉极小的错误页面响应 (通常 < 2KB)
+      fileSizes.value[field] = formatBytes(parseInt(size));
+    } else if (size && parseInt(size) > 0) {
+      // 如果真的很小，也显示
+      fileSizes.value[field] = formatBytes(parseInt(size));
+    } else {
+      fileSizes.value[field] = "已就绪";
+    }
+  } catch (e) {
+    fileSizes.value[field] = "已就绪";
   }
+}
 
-  watch(() => materialForm.value.docPath, (v) => fetchFileSize(v, 'docPath'), { immediate: true })
-  watch(() => materialForm.value.pptPath, (v) => fetchFileSize(v, 'pptPath'), { immediate: true })
-  watch(() => materialForm.value.otherPath, (v) => fetchFileSize(v, 'otherPath'), { immediate: true })
+watch(
+  () => materialForm.value.docPath,
+  (v) => fetchFileSize(v, "docPath"),
+  { immediate: true },
+);
+watch(
+  () => materialForm.value.pptPath,
+  (v) => fetchFileSize(v, "pptPath"),
+  { immediate: true },
+);
+watch(
+  () => materialForm.value.otherPath,
+  (v) => fetchFileSize(v, "otherPath"),
+  { immediate: true },
+);
 
-  const avatarTs = ref(Date.now())
-  watch(() => userStore.avatar, () => { avatarTs.value = Date.now() })
-  const myStudentNo = ref('')
+const avatarTs = ref(Date.now());
+watch(
+  () => userStore.avatar,
+  () => {
+    avatarTs.value = Date.now();
+  },
+);
+const myStudentNo = ref("");
 
 function fmt(d) {
-  if (!d) return ''
-  const dt = new Date(d)
-  if (isNaN(dt.getTime())) return String(d).slice(0, 16)
-  const y = dt.getFullYear()
-  const m = String(dt.getMonth() + 1).padStart(2, '0')
-  const da = String(dt.getDate()).padStart(2, '0')
-  const hh = String(dt.getHours()).padStart(2, '0')
-  const mm = String(dt.getMinutes()).padStart(2, '0')
-  return `${y}-${m}-${da} ${hh}:${mm}`
+  if (!d) return "";
+  const dt = new Date(d);
+  if (isNaN(dt.getTime())) return String(d).slice(0, 16);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const da = String(dt.getDate()).padStart(2, "0");
+  const hh = String(dt.getHours()).padStart(2, "0");
+  const mm = String(dt.getMinutes()).padStart(2, "0");
+  return `${y}-${m}-${da} ${hh}:${mm}`;
 }
 
 const registerRange = computed(() => {
-  const s = fmt(startRaw.value)
-  const e = fmt(endRaw.value)
-  if (!s && !e) return ''
-  return `${s || '未设定'} ~ ${e || '未设定'}`
-})
+  const s = fmt(startRaw.value);
+  const e = fmt(endRaw.value);
+  if (!s && !e) return "";
+  return `${s || "未设定"} ~ ${e || "未设定"}`;
+});
 
 const statusText = computed(() => {
-  if (!startRaw.value || !endRaw.value) return ''
-  const now = Date.now()
-  const s = new Date(startRaw.value).getTime()
-  const e = new Date(endRaw.value).getTime()
-  if (isNaN(s) || isNaN(e)) return ''
-  if (now < s) return '未开始'
-  if (now > e) return '已结束'
-  return '报名中'
-})
+  if (!startRaw.value || !endRaw.value) return "";
+  const now = Date.now();
+  const s = new Date(startRaw.value).getTime();
+  const e = new Date(endRaw.value).getTime();
+  if (isNaN(s) || isNaN(e)) return "";
+  if (now < s) return "未开始";
+  if (now > e) return "已结束";
+  return "报名中";
+});
 
 async function ensureCompMeta() {
-  if (compName.value && compDesc.value && compType.value && startRaw.value && endRaw.value) return
-  const cacheKey = `comp_meta_${competitionId}`
+  if (
+    compName.value &&
+    compDesc.value &&
+    compType.value &&
+    startRaw.value &&
+    endRaw.value
+  )
+    return;
+  const cacheKey = `comp_meta_${competitionId}`;
   try {
-    const cached = sessionStorage.getItem(cacheKey)
+    const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
-      const m = JSON.parse(cached)
-      compName.value = compName.value || m.competitionName || ''
-      compDesc.value = compDesc.value || m.description || ''
-      compType.value = compType.value || m.competitionType || ''
-      startRaw.value = startRaw.value || m.registerStartTime || ''
-      endRaw.value = endRaw.value || m.registerEndTime || ''
-      return
+      const m = JSON.parse(cached);
+      compName.value = compName.value || m.competitionName || "";
+      compDesc.value = compDesc.value || m.description || "";
+      compType.value = compType.value || m.competitionType || "";
+      startRaw.value = startRaw.value || m.registerStartTime || "";
+      endRaw.value = endRaw.value || m.registerEndTime || "";
+      return;
     }
   } catch {}
-  let page = 1
-  const size = 100
+  let page = 1;
+  const size = 100;
   for (let i = 0; i < 3; i++) {
-    const res = await listStudentCompetitions(page, size, {})
-    const list = (res && res.data && res.data.list) || []
-    const m = list.find(c => String(c.competitionId) === String(competitionId))
+    const res = await listStudentCompetitions(page, size, {});
+    const list = (res && res.data && res.data.list) || [];
+    const m = list.find(
+      (c) => String(c.competitionId) === String(competitionId),
+    );
     if (m) {
-      compName.value = compName.value || m.competitionName || ''
-      compDesc.value = compDesc.value || m.description || ''
-      compType.value = compType.value || m.competitionType || ''
-      startRaw.value = startRaw.value || m.registerStartTime || ''
-      endRaw.value = endRaw.value || m.registerEndTime || ''
-      try { sessionStorage.setItem(cacheKey, JSON.stringify(m)) } catch {}
-      break
+      compName.value = compName.value || m.competitionName || "";
+      compDesc.value = compDesc.value || m.description || "";
+      compType.value = compType.value || m.competitionType || "";
+      startRaw.value = startRaw.value || m.registerStartTime || "";
+      endRaw.value = endRaw.value || m.registerEndTime || "";
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify(m));
+      } catch {}
+      break;
     }
-    if (!res || !res.data || !res.data.hasMore) break
-    page++
+    if (!res || !res.data || !res.data.hasMore) break;
+    page++;
   }
 }
 
-  const advisorNames = computed(() => {
-    return teacherList.value.map(t => t.name).join('、')
-  })
-  const teacherList = ref([])
+const advisorNames = computed(() => {
+  return teacherList.value.map((t) => t.name).join("、");
+});
+const teacherList = ref([]);
 
-  const leaderMember = computed(() => {
-    const all = userStatus.value.allMembers || []
-    const found = all.find(m => String(m.role || '').toLowerCase() === 'leader')
-    return found || all[0] || null
-  })
-  const otherMembers = computed(() => {
-    const all = userStatus.value.teamMembers || []
-    return all.filter(m => String(m.role || '').toLowerCase() !== 'leader')
-  })
+const leaderMember = computed(() => {
+  const all = userStatus.value.allMembers || [];
+  const found = all.find(
+    (m) => String(m.role || "").toLowerCase() === "leader",
+  );
+  return found || all[0] || null;
+});
+const otherMembers = computed(() => {
+  const all = userStatus.value.teamMembers || [];
+  return all.filter((m) => String(m.role || "").toLowerCase() !== "leader");
+});
 
 function avatarFor(member) {
   try {
-    if (!member) return (userStore.avatar ? `${userStore.avatar}?__t=${avatarTs.value}` : defAva)
-    
+    if (!member)
+      return userStore.avatar
+        ? `${userStore.avatar}?__t=${avatarTs.value}`
+        : defAva;
+
     // 1. 优先判断是否是“我本人” - 本人头像始终以 store 为准，确保实时性
-    const isMe = (String(member.userId || '') !== '' && String(member.userId) === String(userStore.id || '')) ||
-                 (!!myStudentNo.value && String(member.studentNo || '') === String(myStudentNo.value || ''))
-    
+    const isMe =
+      (String(member.userId || "") !== "" &&
+        String(member.userId) === String(userStore.id || "")) ||
+      (!!myStudentNo.value &&
+        String(member.studentNo || "") === String(myStudentNo.value || ""));
+
     if (isMe) {
-      return userStore.avatar ? `${userStore.avatar}?__t=${avatarTs.value}` : defAva
+      return userStore.avatar
+        ? `${userStore.avatar}?__t=${avatarTs.value}`
+        : defAva;
     }
 
     // 2. 其他成员：使用团队数据中回填的 avatarUrl
-    if (member.avatarUrl && typeof member.avatarUrl === 'string') {
-      return member.avatarUrl
+    if (member.avatarUrl && typeof member.avatarUrl === "string") {
+      return member.avatarUrl;
     }
-    
+
     // 3. 兜底：占位图
-    return defAva
+    return defAva;
   } catch {
-    return defAva
+    return defAva;
   }
 }
 
 function classFor(member) {
   try {
-    if (!member) return myClass.value || ''
-    if (String(member.userId || '') !== '' && String(member.userId) === String(userStore.id || '')) {
-      return myClass.value || member.class || member.className || member.clazz || '未填写'
+    if (!member) return myClass.value || "";
+    if (
+      String(member.userId || "") !== "" &&
+      String(member.userId) === String(userStore.id || "")
+    ) {
+      return (
+        myClass.value ||
+        member.class ||
+        member.className ||
+        member.clazz ||
+        "未填写"
+      );
     }
-    const myName = (userStore.name || userStore.nickName || '').trim()
-    if ((member.name || '').trim() && (member.name || '').trim() === myName) {
-      return myClass.value || member.class || member.className || member.clazz || '未填写'
+    const myName = (userStore.name || userStore.nickName || "").trim();
+    if ((member.name || "").trim() && (member.name || "").trim() === myName) {
+      return (
+        myClass.value ||
+        member.class ||
+        member.className ||
+        member.clazz ||
+        "未填写"
+      );
     }
-    return member.class || member.className || member.clazz || '未填写'
+    return member.class || member.className || member.clazz || "未填写";
   } catch {
-    return member?.class || member?.className || member?.clazz || '未填写'
+    return member?.class || member?.className || member?.clazz || "未填写";
   }
 }
 
 function loadTeams() {
-  if (loadingTeams.value) return
-  loadingTeams.value = true
-  getCompetitionTeams(competitionId).then(res => {
-    const list = Array.isArray(res.data) ? res.data : []
-    availableTeams.value = list.map(t => {
-      let members = []
-      try {
-        members = t.teamMembers ? JSON.parse(t.teamMembers) : []
-        if (!Array.isArray(members)) members = []
-      } catch (e) {
-        members = []
-      }
-      const approved = members.filter(m => {
-        const s = String(m.status || '').toLowerCase()
-        return s === '' || s === 'approved'
-      })
-      return { ...t, memberCount: approved.length, teamMembers: JSON.stringify(approved) }
+  if (loadingTeams.value) return;
+  loadingTeams.value = true;
+  getCompetitionTeams(competitionId)
+    .then((res) => {
+      const list = Array.isArray(res.data) ? res.data : [];
+      availableTeams.value = list.map((t) => {
+        let members = [];
+        try {
+          members = t.teamMembers ? JSON.parse(t.teamMembers) : [];
+          if (!Array.isArray(members)) members = [];
+        } catch (e) {
+          members = [];
+        }
+        const approved = members.filter((m) => {
+          const s = String(m.status || "").toLowerCase();
+          return s === "" || s === "approved";
+        });
+        return {
+          ...t,
+          memberCount: approved.length,
+          teamMembers: JSON.stringify(approved),
+        };
+      });
     })
-  }).finally(() => {
-    loadingTeams.value = false
-  })
+    .finally(() => {
+      loadingTeams.value = false;
+    });
 }
 
 function handleRegisterTypeChange() {
-  if (registerForm.value.registerType === 'join') {
-    registerForm.value.teamName = ''
-    registerForm.value.members = [{ name: '', major: '', studentNo: '', teacherName: '' }]
-    registerForm.value.existingMemberCount = 0
-    loadTeams()
+  if (registerForm.value.registerType === "join") {
+    registerForm.value.teamName = "";
+    registerForm.value.members = [
+      { name: "", major: "", studentNo: "", teacherName: "" },
+    ];
+    registerForm.value.existingMemberCount = 0;
+    loadTeams();
   }
 }
 
 function addMember() {
-  registerForm.value.members.push({ name: '', major: '', studentNo: '', teacherName: '' })
+  registerForm.value.members.push({
+    name: "",
+    major: "",
+    studentNo: "",
+    teacherName: "",
+  });
 }
 
 function removeMember(index) {
   if (registerForm.value.members.length === 1) {
-    ElMessage.warning('至少保留一位成员')
-    return
+    ElMessage.warning("至少保留一位成员");
+    return;
   }
-  registerForm.value.members.splice(index, 1)
+  registerForm.value.members.splice(index, 1);
 }
 
 function submitRegister() {
   // 表单校验
-  if (registerForm.value.registerType === 'create') {
+  if (registerForm.value.registerType === "create") {
     if (!registerForm.value.teamName) {
-      ElMessage.warning('请填写队伍名称')
-      return
+      ElMessage.warning("请填写队伍名称");
+      return;
     }
-    const hasEmpty = registerForm.value.members.some(m => !m.name || !m.studentNo || !m.major)
+    const hasEmpty = registerForm.value.members.some(
+      (m) => !m.name || !m.studentNo || !m.major,
+    );
     if (hasEmpty) {
-      ElMessage.warning('请完整填写所有成员信息')
-      return
+      ElMessage.warning("请完整填写所有成员信息");
+      return;
     }
   } else {
     if (!registerForm.value.selectedTeamId) {
-      ElMessage.warning('请选择要加入的队伍')
-      return
+      ElMessage.warning("请选择要加入的队伍");
+      return;
     }
   }
 
-  registerLoading.value = true
+  registerLoading.value = true;
 
-  if (registerForm.value.registerType === 'join') {
-    const me = registerForm.value.members[registerForm.value.members.length - 1] || { name: '', major: '', studentNo: '', teacherName: '' }
+  if (registerForm.value.registerType === "join") {
+    const me = registerForm.value.members[
+      registerForm.value.members.length - 1
+    ] || { name: "", major: "", studentNo: "", teacherName: "" };
     applyJoinTeam(registerForm.value.selectedTeamId, me)
       .then(() => {
-        ElMessage.success('已提交申请，待队长同意')
-        refreshStatus()
+        ElMessage.success("已提交申请，待队长同意");
+        refreshStatus();
       })
       .catch((err) => {
-        ElMessage.error(err.message || '申请失败')
+        ElMessage.error(err.message || "申请失败");
       })
       .finally(() => {
-        registerLoading.value = false
-      })
-    return
+        registerLoading.value = false;
+      });
+    return;
   }
 
   const payload = {
     competitionId: competitionId,
     teamId: null,
     teamName: registerForm.value.teamName,
-    teamMembersJson: JSON.stringify(registerForm.value.members)
-  }
+    teamMembersJson: JSON.stringify(registerForm.value.members),
+  };
   registerCompetition(payload)
     .then(() => {
-      const count = Array.isArray(registerForm.value.members) ? registerForm.value.members.length : 0
+      const count = Array.isArray(registerForm.value.members)
+        ? registerForm.value.members.length
+        : 0;
       if (count > 1) {
-        ElMessage.success('队伍创建成功，已向成员发送邀请，待对方同意')
+        ElMessage.success("队伍创建成功，已向成员发送邀请，待对方同意");
       } else {
-        ElMessage.success('队伍创建成功，已成功报名')
+        ElMessage.success("队伍创建成功，已成功报名");
       }
-      refreshStatus()
+      refreshStatus();
     })
     .catch((err) => {
-      ElMessage.error(err.message || '报名失败')
+      ElMessage.error(err.message || "报名失败");
     })
     .finally(() => {
-      registerLoading.value = false
-    })
+      registerLoading.value = false;
+    });
 }
 
 function refreshStatus() {
-  getCompetitionStatus(competitionId).then(async res => {
-    const data = res.data || {}
-    registered.value = !!data.registered
-    userStatus.value.registered = registered.value
-    userStatus.value.teamName = data.teamName || ''
-    userStatus.value.isLeader = !!data.isLeader
-    userStatus.value.teamId = data.teamId || null
+  getCompetitionStatus(competitionId).then(async (res) => {
+    const data = res.data || {};
+    registered.value = !!data.registered;
+    userStatus.value.registered = registered.value;
+    userStatus.value.teamName = data.teamName || "";
+    userStatus.value.isLeader = !!data.isLeader;
+    userStatus.value.teamId = data.teamId || null;
 
     // 确保拿到本人学号，用于后续识别“我本人”
-    console.log('Competition Status Data:', data)
-    
+    console.log("Competition Status Data:", data);
+
     if (!myStudentNo.value) {
       try {
-        const uRes = await getUserProfile()
-        const u = uRes?.data || {}
-        myStudentNo.value = u.studentNo || ''
-        myClass.value = u.className || u.clazz || ''
+        const uRes = await getUserProfile();
+        const u = uRes?.data || {};
+        myStudentNo.value = u.studentNo || "";
+        myClass.value = u.className || u.clazz || "";
       } catch {}
     }
 
     // 解析队伍成员
-    let members = []
+    let members = [];
     try {
-      members = data.teamMembers ? JSON.parse(data.teamMembers) : []
-      if (!Array.isArray(members)) members = []
+      members = data.teamMembers ? JSON.parse(data.teamMembers) : [];
+      if (!Array.isArray(members)) members = [];
     } catch (e) {
-      members = []
+      members = [];
     }
-    
-    userStatus.value.allMembers = members
-    userStatus.value.teamMembers = members.filter(m => {
-      const s = String(m.status || '').toLowerCase()
-      return s === '' || s === 'approved'
-    })
+
+    userStatus.value.allMembers = members;
+    userStatus.value.teamMembers = members.filter((m) => {
+      const s = String(m.status || "").toLowerCase();
+      return s === "" || s === "approved";
+    });
 
     // 解析指导老师详情
     // 我们约定将老师列表存在队长(Leader)的 teacherDetails 字段中，或者从每个成员的 teacherDetails 字段同步
-    const leader = members.find(m => String(m.role).toLowerCase() === 'leader') || members[0]
+    const leader =
+      members.find((m) => String(m.role).toLowerCase() === "leader") ||
+      members[0];
     if (leader && leader.teacherDetails) {
       try {
-        teacherList.value = typeof leader.teacherDetails === 'string' ? JSON.parse(leader.teacherDetails) : leader.teacherDetails
+        teacherList.value =
+          typeof leader.teacherDetails === "string"
+            ? JSON.parse(leader.teacherDetails)
+            : leader.teacherDetails;
       } catch {
-        teacherList.value = []
+        teacherList.value = [];
       }
     } else {
       // 兼容老数据：从 teacherName 字符串解析
-      const names = Array.from(new Set(members.map(m => (m.teacherName || '').trim()).filter(Boolean)))
-      teacherList.value = names.map(n => ({ name: n, gender: '', phone: '', email: '', birthDate: '', enrollYear: '' }))
+      const names = Array.from(
+        new Set(
+          members.map((m) => (m.teacherName || "").trim()).filter(Boolean),
+        ),
+      );
+      teacherList.value = names.map((n) => ({
+        name: n,
+        gender: "",
+        phone: "",
+        email: "",
+        birthDate: "",
+        enrollYear: "",
+      }));
     }
 
     // 批量同步头像逻辑... (保持不变，但需要确保不覆盖老师信息)
     try {
-      const nos = Array.from(new Set(members.map(m => m.studentNo).filter(Boolean)))
-      const ids = Array.from(new Set(members.map(m => Number(m.userId)).filter(n => !isNaN(n) && n > 0)))
-      const names = Array.from(new Set(members.map(m => (m.name || '').trim()).filter(Boolean)))
+      const nos = Array.from(
+        new Set(members.map((m) => m.studentNo).filter(Boolean)),
+      );
+      const ids = Array.from(
+        new Set(
+          members
+            .map((m) => Number(m.userId))
+            .filter((n) => !isNaN(n) && n > 0),
+        ),
+      );
+      const names = Array.from(
+        new Set(members.map((m) => (m.name || "").trim()).filter(Boolean)),
+      );
 
       const [mapByNo, mapById, mapByName] = await Promise.all([
-        nos.length ? getStudentAvatars(nos).then(r => r.data || {}) : Promise.resolve({}),
-        ids.length ? getUserAvatarsByIds(ids).then(r => r.data || {}) : Promise.resolve({}),
-        names.length ? getStudentAvatarsByNames(names).then(r => r.data || {}) : Promise.resolve({})
-      ])
+        nos.length
+          ? getStudentAvatars(nos).then((r) => r.data || {})
+          : Promise.resolve({}),
+        ids.length
+          ? getUserAvatarsByIds(ids).then((r) => r.data || {})
+          : Promise.resolve({}),
+        names.length
+          ? getStudentAvatarsByNames(names).then((r) => r.data || {})
+          : Promise.resolve({}),
+      ]);
 
-      let anyChanged = false
-      const ts = Date.now()
-      members.forEach(m => {
-        let rawPath = mapByNo[m.studentNo] || mapById[m.userId] || mapByName[m.name]
-        if (!rawPath) return
-        const fullUrl = (rawPath.startsWith('http') ? rawPath : `${apiBase}${rawPath}`) + `?__t=${ts}`
-        const oldBase = (m.avatarUrl || '').split('?')[0]
-        const newBase = fullUrl.split('?')[0]
+      let anyChanged = false;
+      const ts = Date.now();
+      members.forEach((m) => {
+        let rawPath =
+          mapByNo[m.studentNo] || mapById[m.userId] || mapByName[m.name];
+        if (!rawPath) return;
+        const fullUrl =
+          (rawPath.startsWith("http") ? rawPath : `${apiBase}${rawPath}`) +
+          `?__t=${ts}`;
+        const oldBase = (m.avatarUrl || "").split("?")[0];
+        const newBase = fullUrl.split("?")[0];
         if (oldBase !== newBase) {
-          m.avatarUrl = fullUrl
-          anyChanged = true
+          m.avatarUrl = fullUrl;
+          anyChanged = true;
         } else {
-          m.avatarUrl = fullUrl
+          m.avatarUrl = fullUrl;
         }
-      })
+      });
 
       if (anyChanged && userStatus.value.isLeader && userStatus.value.teamId) {
         const payload = {
           competitionId: competitionId,
           teamId: userStatus.value.teamId,
           teamName: userStatus.value.teamName,
-          teamMembersJson: JSON.stringify(members)
-        }
-        registerCompetition(payload).catch(() => {})
+          teamMembersJson: JSON.stringify(members),
+        };
+        registerCompetition(payload).catch(() => {});
       }
     } catch (err) {
-      console.error('头像同步失败:', err)
+      console.error("头像同步失败:", err);
     }
 
-    materialForm.value.registerId = data.registerId || ''
+    materialForm.value.registerId = data.registerId || "";
     if (materialForm.value.registerId) {
-      getUploadedMaterials(materialForm.value.registerId).then(mres => {
-        const d = mres.data || {}
-        const pdfVal = d.pdfPath || ''
-        
+      getUploadedMaterials(materialForm.value.registerId).then((mres) => {
+        const d = mres.data || {};
+        const pdfVal = d.pdfPath || "";
+
         if (pdfVal) {
-          const parts = pdfVal.split('|')
+          const parts = pdfVal.split("|");
           // 假设后端返回的 pdfNames 也是以 | 分隔的字符串
-          const nameParts = (d.pdfNames || '').split('|')
-          
+          const nameParts = (d.pdfNames || "").split("|");
+
           // 第一部分是 doc
           if (parts[0]) {
-             const name = nameParts[0] || parts[0].split('/').pop()
-             materialForm.value.docPath = [{ name: name, url: parts[0] }]
-             materialForm.value.docFiles = [{ name: name, url: parts[0] }]
-             lastSubmittedPaths.value.docPath = parts[0]
+            const name = nameParts[0] || parts[0].split("/").pop();
+            materialForm.value.docPath = [{ name: name, url: parts[0] }];
+            materialForm.value.docFiles = [{ name: name, url: parts[0] }];
+            lastSubmittedPaths.value.docPath = parts[0];
           } else {
-             lastSubmittedPaths.value.docPath = ''
+            lastSubmittedPaths.value.docPath = "";
           }
-          
+
           // 第二部分是 other
           if (parts[1]) {
-             const name = nameParts[1] || parts[1].split('/').pop()
-             materialForm.value.otherPath = [{ name: name, url: parts[1] }]
-             materialForm.value.otherFiles = [{ name: name, url: parts[1] }]
-             lastSubmittedPaths.value.otherPath = parts[1]
+            const name = nameParts[1] || parts[1].split("/").pop();
+            materialForm.value.otherPath = [{ name: name, url: parts[1] }];
+            materialForm.value.otherFiles = [{ name: name, url: parts[1] }];
+            lastSubmittedPaths.value.otherPath = parts[1];
           } else {
-             lastSubmittedPaths.value.otherPath = ''
+            lastSubmittedPaths.value.otherPath = "";
           }
         } else {
-          lastSubmittedPaths.value.docPath = ''
-          lastSubmittedPaths.value.otherPath = ''
+          lastSubmittedPaths.value.docPath = "";
+          lastSubmittedPaths.value.otherPath = "";
         }
 
         // 处理 PPT
-        materialForm.value.pptPath = d.pptPath || ''
+        materialForm.value.pptPath = d.pptPath || "";
         if (d.pptPath) {
-          const name = d.pptName || d.pptPath.split('/').pop()
-          materialForm.value.pptFiles = [{ name: name, url: d.pptPath }]
-          materialForm.value.pptPath = [{ name: name, url: d.pptPath }]
-          lastSubmittedPaths.value.pptPath = d.pptPath
+          const name = d.pptName || d.pptPath.split("/").pop();
+          materialForm.value.pptFiles = [{ name: name, url: d.pptPath }];
+          materialForm.value.pptPath = [{ name: name, url: d.pptPath }];
+          lastSubmittedPaths.value.pptPath = d.pptPath;
         } else {
-          materialForm.value.pptFiles = []
-          lastSubmittedPaths.value.pptPath = ''
+          materialForm.value.pptFiles = [];
+          lastSubmittedPaths.value.pptPath = "";
         }
-        
+
         // 只有当至少有一个文件路径非空时，才显示“已提交”状态
-        if (materialForm.value.docPath || materialForm.value.pptPath || materialForm.value.otherPath) {
-          lastSubmitTime.value = d.submitTime || ''
-          participationStatus.value = d.participationStatus || ''
+        if (
+          materialForm.value.docPath ||
+          materialForm.value.pptPath ||
+          materialForm.value.otherPath
+        ) {
+          lastSubmitTime.value = d.submitTime || "";
+          participationStatus.value = d.participationStatus || "";
         } else {
-          lastSubmitTime.value = ''
-          participationStatus.value = '未提交'
+          lastSubmitTime.value = "";
+          participationStatus.value = "未提交";
         }
-      })
+      });
     }
-  })
+  });
 }
 
 function submitMaterial() {
   if (!materialForm.value.registerId) {
-    ElMessage.warning('请先完成报名')
-    return
-  }
-  
-  const hasFiles = materialForm.value.docPath || materialForm.value.pptPath || materialForm.value.otherPath
-  
-  materialLoading.value = true
-  
-  // 构造文件信息 JSON
-  const filesInfo = {
-    ppt: materialForm.value.pptFiles && materialForm.value.pptFiles.length ? materialForm.value.pptFiles[0].name : '',
-    doc: materialForm.value.docFiles && materialForm.value.docFiles.length ? materialForm.value.docFiles[0].name : '',
-    other: materialForm.value.otherFiles && materialForm.value.otherFiles.length ? materialForm.value.otherFiles[0].name : ''
+    ElMessage.warning("请先完成报名");
+    return;
   }
 
-  const pptPathStr = getPathString(materialForm.value.pptPath)
-  const docPathStr = getPathString(materialForm.value.docPath)
-  const otherPathStr = getPathString(materialForm.value.otherPath)
+  const hasFiles =
+    materialForm.value.docPath ||
+    materialForm.value.pptPath ||
+    materialForm.value.otherPath;
+
+  materialLoading.value = true;
+
+  // 构造文件信息 JSON
+  const filesInfo = {
+    ppt:
+      materialForm.value.pptFiles && materialForm.value.pptFiles.length
+        ? materialForm.value.pptFiles[0].name
+        : "",
+    doc:
+      materialForm.value.docFiles && materialForm.value.docFiles.length
+        ? materialForm.value.docFiles[0].name
+        : "",
+    other:
+      materialForm.value.otherFiles && materialForm.value.otherFiles.length
+        ? materialForm.value.otherFiles[0].name
+        : "",
+  };
+
+  const pptPathStr = getPathString(materialForm.value.pptPath);
+  const docPathStr = getPathString(materialForm.value.docPath);
+  const otherPathStr = getPathString(materialForm.value.otherPath);
 
   // 将申报书和其他资料合并存入 pdfPath，PPT 存入 pptPath
   // Ensure we don't send just "|" if both are empty, though backend handles it
-  let combinedPdfPath = ''
+  let combinedPdfPath = "";
   if (docPathStr || otherPathStr) {
-      combinedPdfPath = `${docPathStr}|${otherPathStr}`
+    combinedPdfPath = `${docPathStr}|${otherPathStr}`;
   }
 
   submitMaterials({
     registerId: materialForm.value.registerId,
     pptPath: pptPathStr,
     pdfPath: combinedPdfPath,
-    fileNames: JSON.stringify(filesInfo)
-  }).then(() => {
-    ElMessage.success(hasFiles ? '提交成功' : '已清空并保存状态')
-    if (!hasFiles) {
-      lastSubmitTime.value = ''
-      participationStatus.value = '未提交'
-    }
-    refreshStatus()
-    // 提交成功后跳转到个人中心-已报名的竞赛
-    setTimeout(() => {
-      router.push({
-        path: '/student-center/profile',
-        query: { tab: 'registered' }
-      })
-    }, 1500)
-  }).catch(() => {
-    ElMessage.error('提交失败')
-  }).finally(() => {
-    materialLoading.value = false
+    fileNames: JSON.stringify(filesInfo),
   })
+    .then(() => {
+      ElMessage.success(hasFiles ? "提交成功" : "已清空并保存状态");
+      if (!hasFiles) {
+        lastSubmitTime.value = "";
+        participationStatus.value = "未提交";
+      }
+      refreshStatus();
+      // 提交成功后跳转到个人中心-已报名的竞赛
+      setTimeout(() => {
+        router.push({
+          path: "/student-center/profile",
+          query: { tab: "registered" },
+        });
+      }, 1500);
+    })
+    .catch(() => {
+      ElMessage.error("提交失败");
+    })
+    .finally(() => {
+      materialLoading.value = false;
+    });
 }
 
 function viewUrl(path) {
-  if (!path) return '#'
+  if (!path) return "#";
   // 如果是合并路径，取第一个
-  const realPath = path.includes('|') ? path.split('|')[0] : path
-  if (!realPath) return '#'
-  if (realPath.indexOf('http://') === 0 || realPath.indexOf('https://') === 0) return realPath
-  return apiBase + realPath
+  const realPath = path.includes("|") ? path.split("|")[0] : path;
+  if (!realPath) return "#";
+  if (realPath.indexOf("http://") === 0 || realPath.indexOf("https://") === 0)
+    return realPath;
+  return apiBase + realPath;
 }
 
 function getFileName(path) {
-  if (!path) return '未知文件'
+  if (!path) return "未知文件";
   // 如果是合并路径，取第一个
-  const realPath = path.includes('|') ? path.split('|')[0] : path
-  if (!realPath) return '未知文件'
-  let filename = realPath.split('/').pop()
-  
+  const realPath = path.includes("|") ? path.split("|")[0] : path;
+  if (!realPath) return "未知文件";
+  let filename = realPath.split("/").pop();
+
   // 深度清洗：移除后端自动添加的各种特征后缀 (时间戳、UUID、随机串)
   // 支持格式：文件名_20260306.docx, 文件名-a1b2c3d4.pdf 等
-  const dotIndex = filename.lastIndexOf('.')
+  const dotIndex = filename.lastIndexOf(".");
   if (dotIndex !== -1) {
-    let namePart = filename.substring(0, dotIndex)
-    const extPart = filename.substring(dotIndex)
-    
+    let namePart = filename.substring(0, dotIndex);
+    const extPart = filename.substring(dotIndex);
+
     // 1. 匹配 _ 或 - 后跟 8位以上数字或字母组合
-    namePart = namePart.replace(/[_-][a-zA-Z0-9]{8,}$/, '')
-    
+    namePart = namePart.replace(/[_-][a-zA-Z0-9]{8,}$/, "");
+
     // 2. 特殊处理：如果清洗后文件名为空（说明原名就是纯随机串），则保留原名
-    filename = (namePart || filename.substring(0, dotIndex)) + extPart
+    filename = (namePart || filename.substring(0, dotIndex)) + extPart;
   }
-  
-  return filename
+
+  return filename;
 }
 
 function getSafePath(val) {
-  if (!val) return ''
-  if (typeof val === 'string') return val.includes('|') ? val.split('|')[0] : val
+  if (!val) return "";
+  if (typeof val === "string")
+    return val.includes("|") ? val.split("|")[0] : val;
   if (Array.isArray(val) && val.length > 0) {
-    const item = val[0]
-    return typeof item === 'object' ? (item.url || item.path || '') : String(item)
+    const item = val[0];
+    return typeof item === "object"
+      ? item.url || item.path || ""
+      : String(item);
   }
-  if (typeof val === 'object' && val !== null) return val.url || val.path || ''
-  return String(val)
+  if (typeof val === "object" && val !== null) return val.url || val.path || "";
+  return String(val);
 }
 
 function getSafeName(val, fallbackPath) {
-  const files = Array.isArray(val) ? val : []
+  const files = Array.isArray(val) ? val : [];
   if (files.length > 0 && files[0].name) {
-    return files[0].name
+    return files[0].name;
   }
-  return getFileName(getSafePath(fallbackPath))
+  return getFileName(getSafePath(fallbackPath));
 }
 
 function getFileTypeClass(val, files) {
   // 优先从文件对象中获取原始名称来判断类型
-  const fileList = Array.isArray(files) ? files : []
-  let name = ''
+  const fileList = Array.isArray(files) ? files : [];
+  let name = "";
   if (fileList.length > 0 && fileList[0].name) {
-    name = fileList[0].name
+    name = fileList[0].name;
   } else {
-    name = getSafePath(val)
+    name = getSafePath(val);
   }
-  
-  if (!name) return 'default'
-  
+
+  if (!name) return "default";
+
   // 关键修复：移除 URL 中的查询参数（如 ?token=...），再提取后缀
-  const cleanName = name.split('?')[0]
-  const parts = cleanName.split('.')
-  const ext = parts.length > 1 ? parts.pop().toLowerCase() : ''
-  
-  if (['doc', 'docx'].includes(ext)) return 'word'
-  if (['ppt', 'pptx'].includes(ext)) return 'ppt'
-  if (ext === 'pdf') return 'pdf'
-  if (['xls', 'xlsx'].includes(ext)) return 'excel'
-  if (['zip', 'rar', '7z'].includes(ext)) return 'archive'
-  if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'image'
-  return 'default'
+  const cleanName = name.split("?")[0];
+  const parts = cleanName.split(".");
+  const ext = parts.length > 1 ? parts.pop().toLowerCase() : "";
+
+  if (["doc", "docx"].includes(ext)) return "word";
+  if (["ppt", "pptx"].includes(ext)) return "ppt";
+  if (ext === "pdf") return "pdf";
+  if (["xls", "xlsx"].includes(ext)) return "excel";
+  if (["zip", "rar", "7z"].includes(ext)) return "archive";
+  if (["jpg", "jpeg", "png", "gif"].includes(ext)) return "image";
+  return "default";
 }
 
 function getFileIcon(val, files) {
-  const fileList = Array.isArray(files) ? files : []
-  let name = ''
+  const fileList = Array.isArray(files) ? files : [];
+  let name = "";
   if (fileList.length > 0 && fileList[0].name) {
-    name = fileList[0].name
+    name = fileList[0].name;
   } else {
-    name = getSafePath(val)
+    name = getSafePath(val);
   }
-  
+
   // 关键修复：移除 URL 中的查询参数，再提取后缀
-  const cleanName = name.split('?')[0]
-  const ext = cleanName.split('.').pop().toLowerCase()
-  
-  if (['doc', 'docx'].includes(ext)) return 'fas fa-file-word'
-  if (['ppt', 'pptx'].includes(ext)) return 'fas fa-file-powerpoint'
-  if (ext === 'pdf') return 'fas fa-file-pdf'
-  if (['xls', 'xlsx'].includes(ext)) return 'fas fa-file-excel'
-  if (['zip', 'rar', '7z'].includes(ext)) return 'fas fa-file-archive'
-  if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'fas fa-file-image'
-  return 'fas fa-file-alt'
+  const cleanName = name.split("?")[0];
+  const ext = cleanName.split(".").pop().toLowerCase();
+
+  if (["doc", "docx"].includes(ext)) return "fas fa-file-word";
+  if (["ppt", "pptx"].includes(ext)) return "fas fa-file-powerpoint";
+  if (ext === "pdf") return "fas fa-file-pdf";
+  if (["xls", "xlsx"].includes(ext)) return "fas fa-file-excel";
+  if (["zip", "rar", "7z"].includes(ext)) return "fas fa-file-archive";
+  if (["jpg", "jpeg", "png", "gif"].includes(ext)) return "fas fa-file-image";
+  return "fas fa-file-alt";
 }
 
 function downloadFile(path, originalFiles) {
-  if (!path) return
-  let url = viewUrl(path)
-  const filename = getSafeName(originalFiles, path)
-  
+  if (!path) return;
+  let url = viewUrl(path);
+  const filename = getSafeName(originalFiles, path);
+
   // 针对云端存储（如七牛），追加 attname 参数以强制下载并还原原始文件名
   // 这样不需要 fetch 预下载，浏览器会立即响应下载请求
-  if (url.includes('token=')) {
-    const separator = url.includes('?') ? '&' : '?'
-    url += `${separator}attname=${encodeURIComponent(filename)}`
+  if (url.includes("token=")) {
+    const separator = url.includes("?") ? "&" : "?";
+    url += `${separator}attname=${encodeURIComponent(filename)}`;
   }
 
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.style.display = 'none'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 function confirmRemoveFile(field) {
-  ElMessageBox.confirm('确定要移除该文件吗？移除后需重新上传或点击更新。', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    materialForm.value[field] = ''
-    ElMessage.success('文件已移除')
-  }).catch(() => {})
+  ElMessageBox.confirm(
+    "确定要移除该文件吗？移除后需重新上传或点击更新。",
+    "提示",
+    {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning",
+    },
+  )
+    .then(() => {
+      materialForm.value[field] = "";
+      ElMessage.success("文件已移除");
+    })
+    .catch(() => {});
 }
 
 function sendInvite() {
   if (!userStatus.value.teamId) {
-    ElMessage.warning('未找到队伍信息')
-    return
+    ElMessage.warning("未找到队伍信息");
+    return;
   }
-  const sno = (inviteStudentNo.value || '').trim()
+  const sno = (inviteStudentNo.value || "").trim();
   if (!sno) {
-    ElMessage.warning('请填写学号')
-    return
+    ElMessage.warning("请填写学号");
+    return;
   }
-  inviteTeamMember(userStatus.value.teamId, sno).then(() => {
-    ElMessage.success('已发送邀请')
-    inviteStudentNo.value = ''
-  }).catch((e) => {
-    const msg = (e && e.msg) || (e && e.message) || '邀请失败'
-    ElMessage.error(msg)
-  })
+  inviteTeamMember(userStatus.value.teamId, sno)
+    .then(() => {
+      ElMessage.success("已发送邀请");
+      inviteStudentNo.value = "";
+    })
+    .catch((e) => {
+      const msg = (e && e.msg) || (e && e.message) || "邀请失败";
+      ElMessage.error(msg);
+    });
 }
 
 function removeMemberFromTeam(studentNo) {
   if (!userStatus.value.teamId) {
-    ElMessage.warning('未找到队伍信息')
-    return
+    ElMessage.warning("未找到队伍信息");
+    return;
   }
   if (!studentNo) {
-    ElMessage.warning('缺少队员学号')
-    return
+    ElMessage.warning("缺少队员学号");
+    return;
   }
-  ElMessageBox.confirm('确定移除该队员吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    return removeTeamMember(userStatus.value.teamId, studentNo)
-  }).then(() => {
-    ElMessage.success('已移除队员')
-    refreshStatus()
-  }).catch(() => {})
+  ElMessageBox.confirm("确定移除该队员吗？", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  })
+    .then(() => {
+      return removeTeamMember(userStatus.value.teamId, studentNo);
+    })
+    .then(() => {
+      ElMessage.success("已移除队员");
+      refreshStatus();
+    })
+    .catch(() => {});
 }
 
 function cancelMyRegistration() {
   if (!materialForm.value.registerId) {
-    ElMessage.warning('未找到报名记录')
-    return
+    ElMessage.warning("未找到报名记录");
+    return;
   }
-  ElMessageBox.confirm('确认取消该竞赛的报名？', '提示', { type: 'warning' })
+  ElMessageBox.confirm("确认取消该竞赛的报名？", "提示", { type: "warning" })
     .then(() => cancelRegistration(materialForm.value.registerId))
     .then(() => {
-      ElMessage.success('已取消报名')
-      registered.value = false
-      inviteStudentNo.value = ''
-      materialForm.value = { registerId: '', docPath: '', pptPath: '', otherPath: '' }
-      refreshStatus()
+      ElMessage.success("已取消报名");
+      registered.value = false;
+      inviteStudentNo.value = "";
+      materialForm.value = {
+        registerId: "",
+        docPath: "",
+        pptPath: "",
+        otherPath: "",
+      };
+      refreshStatus();
     })
-    .catch(() => {})
+    .catch(() => {});
 }
 
 function saveAdvisor() {
   if (!userStatus.value.teamId) {
-    ElMessage.warning('未找到队伍信息')
-    return
+    ElMessage.warning("未找到队伍信息");
+    return;
   }
-  
-  const namesStr = teacherList.value.map(t => t.name).join('、')
-  const detailsJson = JSON.stringify(teacherList.value)
-  
-  const members = (userStatus.value.allMembers || []).map(m => ({ 
-    ...m, 
+
+  const namesStr = teacherList.value.map((t) => t.name).join("、");
+  const detailsJson = JSON.stringify(teacherList.value);
+
+  const members = (userStatus.value.allMembers || []).map((m) => ({
+    ...m,
     teacherName: namesStr,
-    teacherDetails: detailsJson
-  }))
-  
+    teacherDetails: detailsJson,
+  }));
+
   const payload = {
     competitionId: competitionId,
     teamId: userStatus.value.teamId,
     teamName: userStatus.value.teamName,
-    teamMembersJson: JSON.stringify(members)
-  }
-  registerCompetition(payload).then(() => {
-    ElMessage.success('已保存指导老师信息')
-    refreshStatus()
-  }).catch(err => {
-    ElMessage.error(err?.message || '保存失败')
-  })
+    teamMembersJson: JSON.stringify(members),
+  };
+  registerCompetition(payload)
+    .then(() => {
+      ElMessage.success("已保存指导老师信息");
+      refreshStatus();
+    })
+    .catch((err) => {
+      ElMessage.error(err?.message || "保存失败");
+    });
 }
 
 function editTeacher(i) {
-  const t = teacherList.value[i]
-  tempTeacher.name = t.name || ''
-  tempTeacher.gender = t.gender || ''
-  tempTeacher.birthDate = t.birthDate || ''
-  tempTeacher.enrollYear = t.enrollYear || ''
-  tempTeacher.phone = t.phone || ''
-  tempTeacher.email = t.email || ''
-  editTeacherIndex.value = i
-  isEditMode.value = true
-  showTeacherDialog.value = true
+  const t = teacherList.value[i];
+  tempTeacher.name = t.name || "";
+  tempTeacher.gender = t.gender || "";
+  tempTeacher.birthDate = t.birthDate || "";
+  tempTeacher.enrollYear = t.enrollYear || "";
+  tempTeacher.phone = t.phone || "";
+  tempTeacher.email = t.email || "";
+  editTeacherIndex.value = i;
+  isEditMode.value = true;
+  showTeacherDialog.value = true;
 }
 
 function viewTeacher(i) {
-  const t = teacherList.value[i]
-  tempTeacher.name = t.name || ''
-  tempTeacher.gender = t.gender || ''
-  tempTeacher.birthDate = t.birthDate || ''
-  tempTeacher.enrollYear = t.enrollYear || ''
-  tempTeacher.phone = t.phone || ''
-  tempTeacher.email = t.email || ''
-  editTeacherIndex.value = i
-  isEditMode.value = false
-  showTeacherDialog.value = true
+  const t = teacherList.value[i];
+  tempTeacher.name = t.name || "";
+  tempTeacher.gender = t.gender || "";
+  tempTeacher.birthDate = t.birthDate || "";
+  tempTeacher.enrollYear = t.enrollYear || "";
+  tempTeacher.phone = t.phone || "";
+  tempTeacher.email = t.email || "";
+  editTeacherIndex.value = i;
+  isEditMode.value = false;
+  showTeacherDialog.value = true;
 }
 
 function deleteTeacher(i) {
-  ElMessageBox.confirm('确定要删除这位指导老师吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    teacherList.value.splice(i, 1)
-    saveAdvisor()
-  }).catch(() => {})
+  ElMessageBox.confirm("确定要删除这位指导老师吗？", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  })
+    .then(() => {
+      teacherList.value.splice(i, 1);
+      saveAdvisor();
+    })
+    .catch(() => {});
 }
 
 function openAddTeacher() {
-  tempTeacher.name = ''
-  tempTeacher.gender = ''
-  tempTeacher.birthDate = ''
-  tempTeacher.enrollYear = ''
-  tempTeacher.phone = ''
-  tempTeacher.email = ''
-  editTeacherIndex.value = null
-  isEditMode.value = true
-  showTeacherDialog.value = true
+  tempTeacher.name = "";
+  tempTeacher.gender = "";
+  tempTeacher.birthDate = "";
+  tempTeacher.enrollYear = "";
+  tempTeacher.phone = "";
+  tempTeacher.email = "";
+  editTeacherIndex.value = null;
+  isEditMode.value = true;
+  showTeacherDialog.value = true;
 }
 
 function confirmTeacherEdit() {
   if (!tempTeacher.name) {
-    ElMessage.warning('请输入老师姓名')
-    return
+    ElMessage.warning("请输入老师姓名");
+    return;
   }
-  
-  const newTeacher = { ...tempTeacher }
+
+  const newTeacher = { ...tempTeacher };
   if (editTeacherIndex.value === null) {
-    teacherList.value.push(newTeacher)
+    teacherList.value.push(newTeacher);
   } else {
-    teacherList.value[editTeacherIndex.value] = newTeacher
+    teacherList.value[editTeacherIndex.value] = newTeacher;
   }
-  
-  showTeacherDialog.value = false
-  saveAdvisor()
+
+  showTeacherDialog.value = false;
+  saveAdvisor();
 }
 
 function openInviteDialog() {
-  showInvite.value = true
+  showInvite.value = true;
 }
 
 // 处理用户操作命令
 const handleCommand = (command) => {
-  if (command === 'logout') {
-    ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+  if (command === "logout") {
+    ElMessageBox.confirm("确定注销并退出系统吗？", "提示", {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning",
     })
       .then(() => {
         userStore.logOut().then(() => {
-          location.href = '/index'
-        })
+          location.href = "/index";
+        });
       })
-      .catch(() => {})
+      .catch(() => {});
   }
-}
+};
 
 onMounted(async () => {
-  await ensureCompMeta()
-  await refreshStatus()
+  await ensureCompMeta();
+  await refreshStatus();
   try {
-    const res = await getUserProfile()
-    const u = res?.data || {}
-    myClass.value = u.className || u.clazz || ''
-    myStudentNo.value = u.studentNo || ''
+    const res = await getUserProfile();
+    const u = res?.data || {};
+    myClass.value = u.className || u.clazz || "";
+    myStudentNo.value = u.studentNo || "";
   } catch (e) {
-    myClass.value = ''
+    myClass.value = "";
   }
-})
+});
 </script>
 
 <style scoped>
@@ -1739,7 +2436,7 @@ onMounted(async () => {
   width: 100%;
   max-width: 1400px;
   margin: 0 auto 32px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
   border-radius: 16px;
   border: 1px solid #f1f5f9;
 }
@@ -1850,7 +2547,7 @@ onMounted(async () => {
 
 .upload-item-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 15px 30px rgba(0,0,0,0.08);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.08);
   border-color: var(--el-color-primary-light);
 }
 
@@ -1865,9 +2562,18 @@ onMounted(async () => {
   margin-bottom: 16px;
 }
 
-.doc-icon { background: #eff6ff; color: #2563eb; }
-.ppt-icon { background: #fff7ed; color: #ea580c; }
-.zip-icon { background: #fdf2f8; color: #db2777; }
+.doc-icon {
+  background: #eff6ff;
+  color: #2563eb;
+}
+.ppt-icon {
+  background: #fff7ed;
+  color: #ea580c;
+}
+.zip-icon {
+  background: #fdf2f8;
+  color: #db2777;
+}
 
 .upload-label {
   font-size: 16px;
@@ -1983,17 +2689,31 @@ onMounted(async () => {
 
 .file-icon-solid i {
   /* 微调图标阴影增强对比度 */
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.1));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
 }
 
 /* 匹配图片中的高饱和度实色 */
-.file-icon-solid.word { background-color: #2196f3; }    /* Word 亮蓝色 */
-.file-icon-solid.pdf { background-color: #ff4d4f; }     /* PDF 亮红色 */
-.file-icon-solid.ppt { background-color: #ff9800; }     /* PPT 亮橙色 */
-.file-icon-solid.excel { background-color: #4caf50; }   /* Excel 绿色 */
-.file-icon-solid.archive { background-color: #795548; } /* 归档 褐色 */
-.file-icon-solid.image { background-color: #9c27b0; }   /* 图片 紫色 */
-.file-icon-solid.default { background-color: #607d8b; } /* 默认 蓝灰色 */
+.file-icon-solid.word {
+  background-color: #2196f3;
+} /* Word 亮蓝色 */
+.file-icon-solid.pdf {
+  background-color: #ff4d4f;
+} /* PDF 亮红色 */
+.file-icon-solid.ppt {
+  background-color: #ff9800;
+} /* PPT 亮橙色 */
+.file-icon-solid.excel {
+  background-color: #4caf50;
+} /* Excel 绿色 */
+.file-icon-solid.archive {
+  background-color: #795548;
+} /* 归档 褐色 */
+.file-icon-solid.image {
+  background-color: #9c27b0;
+} /* 图片 紫色 */
+.file-icon-solid.default {
+  background-color: #607d8b;
+} /* 默认 蓝灰色 */
 
 .file-details-box {
   flex: 1;
@@ -2068,9 +2788,15 @@ onMounted(async () => {
 }
 
 @keyframes progressPulse {
-  0% { opacity: 1; }
-  50% { opacity: 0.6; }
-  100% { opacity: 1; }
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 .pulse-active {
@@ -2078,13 +2804,27 @@ onMounted(async () => {
 }
 
 /* 进度条颜色同步 - 使用实色以匹配图标 */
-.mini-progress-fill.word { background-color: #2196f3; }
-.mini-progress-fill.pdf { background-color: #f44336; }
-.mini-progress-fill.ppt { background-color: #ff9800; }
-.mini-progress-fill.excel { background-color: #4caf50; }
-.mini-progress-fill.archive { background-color: #795548; }
-.mini-progress-fill.image { background-color: #9c27b0; }
-.mini-progress-fill.default { background-color: #607d8b; }
+.mini-progress-fill.word {
+  background-color: #2196f3;
+}
+.mini-progress-fill.pdf {
+  background-color: #f44336;
+}
+.mini-progress-fill.ppt {
+  background-color: #ff9800;
+}
+.mini-progress-fill.excel {
+  background-color: #4caf50;
+}
+.mini-progress-fill.archive {
+  background-color: #795548;
+}
+.mini-progress-fill.image {
+  background-color: #9c27b0;
+}
+.mini-progress-fill.default {
+  background-color: #607d8b;
+}
 
 .item-actions-footer {
   display: flex;
@@ -2193,8 +2933,9 @@ onMounted(async () => {
   padding: 0 32px 32px;
   max-height: 70vh;
   overflow-y: auto;
-  background-image: radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.03) 0px, transparent 50%),
-                    radial-gradient(at 100% 100%, rgba(124, 77, 255, 0.03) 0px, transparent 50%);
+  background-image:
+    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.03) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(124, 77, 255, 0.03) 0px, transparent 50%);
 }
 
 .dialog-header-accent {
@@ -2299,7 +3040,8 @@ onMounted(async () => {
   transition: all 0.3s;
 }
 
-.premium-radio-group :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+.premium-radio-group
+  :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
   background: #8b5cf6 !important;
   color: #ffffff !important;
   border-color: #8b5cf6 !important;
@@ -2435,7 +3177,7 @@ onMounted(async () => {
   font-weight: 800;
   margin: 0;
   letter-spacing: -0.5px;
-  text-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }
 
 .hero-desc {
@@ -2473,7 +3215,7 @@ onMounted(async () => {
   padding: 14px 24px;
   border: 1px solid #e2e8f0;
   background-color: #fff;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
 }
 
 /* 卡片容器面板 */
@@ -2543,7 +3285,11 @@ onMounted(async () => {
   width: 100%;
   max-width: 520px;
   height: 200px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(250, 251, 255, 0.95) 100%);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(250, 251, 255, 0.95) 100%
+  );
   backdrop-filter: blur(10px);
   border-radius: 28px;
   border: 1px solid rgba(255, 255, 255, 0.6);
@@ -2551,7 +3297,7 @@ onMounted(async () => {
   transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
   display: flex;
   overflow: hidden;
-  box-shadow: 
+  box-shadow:
     0 4px 15px rgba(0, 0, 0, 0.03),
     0 10px 30px rgba(99, 102, 241, 0.04);
 }
@@ -2559,7 +3305,7 @@ onMounted(async () => {
 .info-card:hover {
   transform: translateY(-10px) scale(1.02);
   border-color: rgba(99, 102, 241, 0.2);
-  box-shadow: 
+  box-shadow:
     0 20px 40px rgba(0, 0, 0, 0.06),
     0 15px 25px rgba(99, 102, 241, 0.08);
 }
@@ -2612,7 +3358,7 @@ onMounted(async () => {
   overflow: hidden;
   background: #fff;
   border: 4px solid #fff;
-  box-shadow: 
+  box-shadow:
     0 8px 20px rgba(0, 0, 0, 0.05),
     inset 0 0 0 1px rgba(0, 0, 0, 0.02);
   display: flex;
@@ -2624,7 +3370,7 @@ onMounted(async () => {
 
 .info-card:hover .avatar-circle-modern {
   transform: scale(1.08) rotate(-3deg);
-  box-shadow: 
+  box-shadow:
     0 15px 30px rgba(99, 102, 241, 0.15),
     0 0 0 4px rgba(99, 102, 241, 0.05);
 }
@@ -2696,7 +3442,7 @@ onMounted(async () => {
 }
 
 .tip-line::before {
-  content: '•';
+  content: "•";
   color: #8b5cf6;
 }
 
@@ -2720,9 +3466,21 @@ onMounted(async () => {
   opacity: 0.7;
 }
 
-.teacher-badge { background: #f5f3ff; color: #7c3aed; border: 1px solid rgba(124, 58, 237, 0.1); }
-.leader-badge { background: #fffbeb; color: #b45309; border: 1px solid rgba(245, 158, 11, 0.1); }
-.member-badge { background: #f8fafc; color: #64748b; border: 1px solid rgba(148, 163, 184, 0.1); }
+.teacher-badge {
+  background: #f5f3ff;
+  color: #7c3aed;
+  border: 1px solid rgba(124, 58, 237, 0.1);
+}
+.leader-badge {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.1);
+}
+.member-badge {
+  background: #f8fafc;
+  color: #64748b;
+  border: 1px solid rgba(148, 163, 184, 0.1);
+}
 
 /* 悬浮操作按钮升级 */
 .card-actions-overlay {
@@ -2820,7 +3578,7 @@ onMounted(async () => {
   padding: 0 24px;
   border-radius: 12px;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 /* 响应式适配 */
