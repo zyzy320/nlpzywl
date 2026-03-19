@@ -210,7 +210,25 @@ export const constantRoutes = [
         component: () => import("@/views/sys-admin/user-management"),
         name: "SysAdminUserManagement",
         meta: {
-          title: "用户管理",
+          title: "用户中心",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
+        path: "teacher-management",
+        component: () => import("@/views/sys-admin/teacher-management"),
+        name: "SysAdminTeacherManagement",
+        meta: {
+          title: "教师管理",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
+        path: "student-management",
+        component: () => import("@/views/sys-admin/student-management"),
+        name: "SysAdminStudentManagement",
+        meta: {
+          title: "学生管理",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
       },
@@ -220,6 +238,33 @@ export const constantRoutes = [
         name: "SysAdminCompetitionScreening",
         meta: {
           title: "队伍筛选",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
+        path: "competition-management",
+        component: () => import("@/views/sys-admin/competition-management"),
+        name: "SysAdminCompetitionManagement",
+        meta: {
+          title: "赛事管理",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
+        path: "teacher-empowerment",
+        component: () => import("@/views/sys-admin/teacher-empowerment"),
+        name: "SysAdminTeacherEmpowerment",
+        meta: {
+          title: "教师赋权",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
+        path: "score-management",
+        component: () => import("@/views/sys-admin/score-management"),
+        name: "SysAdminScoreManagement",
+        meta: {
+          title: "评分管理",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
       },
