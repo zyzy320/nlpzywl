@@ -4,6 +4,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
 
 import org.iflytek.common.annotation.Anonymous;
 import org.iflytek.common.core.controller.BaseController;
@@ -260,9 +261,30 @@ public class CompetitionStudentController extends BaseController
                 : Long.valueOf(body.get("teamId").toString());
         String teamName = (String) body.get("teamName");
         String teamMembers = (String) body.get("teamMembersJson");
+        List<Map<String, Object>> teacherList = new ArrayList<>();
+        Object teacherListObj = body.get("teacherList");
+        if (teacherListObj instanceof List<?> rawList)
+        {
+            for (Object item : rawList)
+            {
+                if (item instanceof Map<?, ?> rawMap)
+                {
+                    Map<String, Object> teacher = new HashMap<>();
+                    for (Map.Entry<?, ?> entry : rawMap.entrySet())
+                    {
+                        if (entry.getKey() != null)
+                        {
+                            teacher.put(String.valueOf(entry.getKey()), entry.getValue());
+                        }
+                    }
+                    teacherList.add(teacher);
+                }
+            }
+        }
         Long userId = getUserId();
 
-        CompetitionRegister register = competitionStudentService.registerCompetition(competitionId, teamId, teamName, teamMembers, userId);
+        CompetitionRegister register = competitionStudentService.registerCompetition(
+                competitionId, teamId, teamName, teamMembers, teacherList, userId);
         return success(register);
     }
 

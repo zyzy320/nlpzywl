@@ -254,7 +254,22 @@
                   <span class="detail-item">{{ teacherInfo.position }}</span>
                   <span class="detail-item">{{ teacherInfo.department }}</span>
                   <span class="detail-item">{{ teacherInfo.email }}</span>
+                  <span class="detail-item">{{ teacherInfo.phone }}</span>
                 </div>
+              </div>
+            </div>
+            <div class="teacher-stats-grid">
+              <div class="teacher-stat-card">
+                <div class="teacher-stat-value">{{ myTeamStats.competitionCount }}</div>
+                <div class="teacher-stat-label">指导竞赛</div>
+              </div>
+              <div class="teacher-stat-card">
+                <div class="teacher-stat-value">{{ myTeamStats.teamCount }}</div>
+                <div class="teacher-stat-label">指导队伍</div>
+              </div>
+              <div class="teacher-stat-card">
+                <div class="teacher-stat-value">{{ myTeamStats.submittedCount }}</div>
+                <div class="teacher-stat-label">已提交作品</div>
               </div>
             </div>
           </div>
@@ -265,8 +280,113 @@
           </div>
 
           <div v-loading="loadingMyTeams" class="my-teams-list-container">
-            <!-- 队伍列表 -->
-            <div class="teams-table-container">
+            <div class="my-teams-toolbar">
+              <el-input
+                v-model="myTeamsKeyword"
+                placeholder="搜索竞赛名或队伍名"
+                class="search-input"
+                clearable
+              >
+                <template #prefix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
+              <el-select v-model="myTeamsStatusFilter" class="status-select" placeholder="提交状态">
+                <el-option label="全部状态" value="" />
+                <el-option label="未提交" value="未提交" />
+                <el-option label="已提交" value="已提交" />
+                <el-option label="已评分" value="已评分" />
+              </el-select>
+            </div>
+
+            <div v-if="filteredMyTeamCompetitions.length > 0" class="my-team-competition-list">
+              <div
+                v-for="comp in filteredMyTeamCompetitions"
+                :key="comp.competitionId"
+                class="my-team-competition-card"
+              >
+                <div class="competition-header">
+                  <div>
+                    <h3 class="competition-title">{{ comp.competitionName }}</h3>
+                    <div class="competition-meta">
+                      <span>{{ formatDate(comp.registerStartTime) }} - {{ formatDate(comp.registerEndTime) }}</span>
+                      <span>{{ comp.teams?.length || 0 }} 支队伍</span>
+                    </div>
+                  </div>
+                  <el-button type="info" plain @click="viewCompetitionDetail(comp)">竞赛详情</el-button>
+                </div>
+
+                <div class="my-team-card-grid">
+                  <div
+                    v-for="team in comp.teams"
+                    :key="`${comp.competitionId}-${team.teamId}`"
+                    class="team-card"
+                  >
+                    <div class="team-card-top">
+                      <div>
+                        <div class="team-name">{{ team.teamName || '未命名队伍' }}</div>
+                        <div class="team-subtitle">{{ team.workName || '待上传作品' }}</div>
+                      </div>
+                      <div class="team-status-group">
+                        <el-tag :type="team.submissionStatus === '已提交' ? 'success' : 'info'">
+                          {{ team.submissionStatus || '未提交' }}
+                        </el-tag>
+                        <el-tag :type="team.hasMaterials ? 'warning' : 'info'">
+                          {{ team.materialStatus || '未上传材料' }}
+                        </el-tag>
+                        <el-tag v-if="team.finalScore !== null && team.finalScore !== undefined" type="primary">
+                          成绩 {{ team.finalScore }}
+                        </el-tag>
+                      </div>
+                    </div>
+
+                    <div class="team-details">
+                      <div class="detail-row">
+                        <span class="detail-label">负责人</span>
+                        <span class="detail-value">{{ team.leaderName || '未识别' }}</span>
+                      </div>
+                      <div class="detail-row">
+                        <span class="detail-label">学号</span>
+                        <span class="detail-value">{{ team.leaderStudentNo || '-' }}</span>
+                      </div>
+                      <div class="detail-row">
+                        <span class="detail-label">专业</span>
+                        <span class="detail-value">{{ team.leaderMajor || '-' }}</span>
+                      </div>
+                      <div class="detail-row">
+                        <span class="detail-label">指导老师</span>
+                        <span class="detail-value">{{ team.advisor || '未指定' }}</span>
+                      </div>
+                      <div class="detail-row">
+                        <span class="detail-label">提交时间</span>
+                        <span class="detail-value">{{ formatDate(team.submitTime) || '未提交' }}</span>
+                      </div>
+                    </div>
+
+                    <div class="team-card-actions">
+                      <el-button type="primary" size="small" @click="viewTeamDetail(team)">
+                        查看材料
+                      </el-button>
+                      <el-button
+                        v-if="team.canReview"
+                        type="success"
+                        plain
+                        size="small"
+                        @click="goToReviewFromMyTeams(team)"
+                      >
+                        进入评审
+                      </el-button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+                        <div v-if="!loadingMyTeams && filteredMyTeamCompetitions.length === 0" class="empty-table">
+              <el-empty :description="myTeamsEmptyDescription" />
+              <p class="empty-tip">{{ myTeamsEmptyTip }}</p>
+            </div>
+            <!-- ???? -->
+            <div v-if="false" class="teams-table-container">
               <div class="table-header">
                 <h3 class="table-title">已报名队伍展示</h3>
                 <div class="table-actions">
@@ -438,6 +558,10 @@
                 <span class="item-label">队伍名称：</span>
                 <span class="item-value">{{ currentTeam.teamName || '未命名队伍' }}</span>
               </div>
+              <div class="info-item">
+                <span class="item-label">所属竞赛：</span>
+                <span class="item-value">{{ currentTeam.competitionName || '未识别' }}</span>
+              </div>
               <div class="info-item" v-if="currentTeam.advisor">
                 <span class="item-label">指导老师：</span>
                 <span class="item-value">{{ currentTeam.advisor }}</span>
@@ -445,6 +569,18 @@
               <div class="info-item">
                 <span class="item-label">成员数量：</span>
                 <span class="item-value">{{ currentTeam.memberCount || 0 }} 人</span>
+              </div>
+              <div class="info-item">
+                <span class="item-label">提交状态：</span>
+                <span class="item-value">{{ currentTeam.submissionStatus || (currentTeam.submitTime ? '已提交' : '未提交') }}</span>
+              </div>
+              <div class="info-item">
+                <span class="item-label">提交时间：</span>
+                <span class="item-value">{{ formatDate(currentTeam.submitTime) || '未提交' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="item-label">最终成绩：</span>
+                <span class="item-value">{{ currentTeam.finalScore ?? '暂无' }}</span>
               </div>
             </div>
           </div>
@@ -488,7 +624,19 @@
                   下载
                 </el-button>
               </div>
-              <div v-if="!currentTeam.pptPath && !currentTeam.pdfPath" class="empty-materials">
+              <div
+                v-for="file in currentTeam.files || []"
+                :key="`${file.type || 'file'}-${file.url}`"
+                class="material-item"
+              >
+                <el-icon><Document /></el-icon>
+                <span class="material-name">{{ file.name || getFileName(file.url) }}</span>
+                <el-tag size="small" type="info">{{ file.type || '作品文件' }}</el-tag>
+                <el-button type="success" size="small" @click="downloadMaterial(file.url)">
+                  下载
+                </el-button>
+              </div>
+              <div v-if="!currentTeam.pptPath && !currentTeam.pdfPath && !(currentTeam.files && currentTeam.files.length)" class="empty-materials">
                 <span>暂无参赛材料</span>
               </div>
             </div>
@@ -571,6 +719,7 @@ import {
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
+import { getInfo as getLoginInfo } from '@/api/login'
 import { 
   listTeacherCompetitions, 
   getReviewableCompetitions, 
@@ -628,15 +777,18 @@ const loadingReviewable = ref(false)
 
 // 老师基本信息（静态）
 const teacherInfo = ref({
-  name: '李老师',
-  position: '副教授',
-  department: '计算机科学与技术学院',
-  email: 'teacher@example.com'
+  name: '教师',
+  position: '未填写职称',
+  department: '未填写院系',
+  email: '未填写邮箱',
+  phone: '未填写手机号'
 })
 
 // 我的队伍赛事
 const myTeamCompetitions = ref([])
 const loadingMyTeams = ref(false)
+const myTeamsKeyword = ref('')
+const myTeamsStatusFilter = ref('')
 
 // 计算所有队伍
 const allTeams = computed(() => {
@@ -656,6 +808,50 @@ const allTeams = computed(() => {
 // 计算总队伍数
 const totalTeamsCount = computed(() => {
   return allTeams.value.length
+})
+
+const myTeamStats = computed(() => ({
+  competitionCount: myTeamCompetitions.value.length,
+  teamCount: allTeams.value.length,
+  submittedCount: allTeams.value.filter(team => team.submissionStatus === '已提交').length
+}))
+
+const filteredMyTeamCompetitions = computed(() => {
+  const keyword = (myTeamsKeyword.value || '').trim().toLowerCase()
+  return myTeamCompetitions.value
+    .map(comp => {
+      const teams = (comp.teams || []).filter(team => {
+        const matchesKeyword = !keyword
+          || (comp.competitionName || '').toLowerCase().includes(keyword)
+          || (team.teamName || '').toLowerCase().includes(keyword)
+        if (!matchesKeyword) {
+          return false
+        }
+        if (!myTeamsStatusFilter.value) {
+          return true
+        }
+        if (myTeamsStatusFilter.value === '已评分') {
+          return team.finalScore !== null && team.finalScore !== undefined
+        }
+        return team.submissionStatus === myTeamsStatusFilter.value
+      })
+      return { ...comp, teams }
+    })
+    .filter(comp => comp.teams.length > 0)
+})
+
+const myTeamsEmptyDescription = computed(() => {
+  if (teacherInfo.value.phone === '未填写手机号') {
+    return '当前老师账号未维护手机号'
+  }
+  return '暂无指导队伍'
+})
+
+const myTeamsEmptyTip = computed(() => {
+  if (teacherInfo.value.phone === '未填写手机号') {
+    return '请先在教师账号中补充手机号，系统会按手机号匹配指导队伍。'
+  }
+  return '当前手机号尚未关联任何指导队伍，或队伍还未完成报名。'
 })
 
 // 详情弹窗
@@ -802,13 +998,18 @@ function goToReview(team) {
 
 // 查看队伍详情
 function viewTeamDetail(team) {
-  if (!currentReviewCompetition.value) return
-  
   currentTeam.value = team
   teamDetailDialogVisible.value = true
   loadingTeamDetail.value = true
-  
-  getReviewTeamDetail(currentReviewCompetition.value.competitionId, team.teamId)
+
+  const competitionId = team.competitionId || currentReviewCompetition.value?.competitionId
+  if (!competitionId) {
+    ElMessage.warning('无法获取竞赛信息')
+    loadingTeamDetail.value = false
+    return
+  }
+
+  getReviewTeamDetail(competitionId, team.teamId)
     .then(res => {
       const detail = res.data || {}
       // 解析队伍成员JSON
@@ -872,6 +1073,34 @@ function getFileName(filePath) {
 function getLeaderInitial(name) {
   if (!name) return '未'
   return name.charAt(0)
+}
+
+function goToReviewFromMyTeams(team) {
+  if (!team?.competitionId || !team?.teamId) {
+    ElMessage.warning('无法获取评审跳转信息')
+    return
+  }
+  router.push(`/teacher/review/${team.competitionId}/${team.teamId}`)
+}
+
+function loadTeacherProfile() {
+  getLoginInfo()
+    .then(res => {
+      const user = res.user || {}
+      teacherInfo.value = {
+        name: user.nickName || user.userName || '教师',
+        position: user.remark || '未填写职称',
+        department: user.dept?.deptName || '未填写院系',
+        email: user.email || '未填写邮箱',
+        phone: user.phonenumber || '未填写手机号'
+      }
+    })
+    .catch(() => {
+      teacherInfo.value = {
+        ...teacherInfo.value,
+        name: userStore.nickName || userStore.name || '教师'
+      }
+    })
 }
 
 // 下载材料
@@ -1178,6 +1407,7 @@ function logout() {
 }
 
 onMounted(() => {
+  loadTeacherProfile()
   // 先加载统计数据
   updateStats()
   // 然后加载竞赛列表
@@ -2125,6 +2355,7 @@ onMounted(() => {
   overflow-x: hidden;
   padding-right: 8px;
   padding-bottom: 40px;
+  margin-top: 8px;
   min-height: 0;
   max-height: 100%;
   display: flex;
@@ -2156,11 +2387,17 @@ onMounted(() => {
   gap: 24px;
 }
 
+.my-teams-toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
 .my-team-competition-card {
   background: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  padding: 24px;
+  padding: 34px;
   transition: all 0.3s;
 }
 
@@ -2173,8 +2410,8 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
-  padding-bottom: 16px;
+  margin-bottom: 22px;
+  padding-bottom: 18px;
   border-bottom: 2px solid #f3f4f6;
 }
 
@@ -2185,12 +2422,21 @@ onMounted(() => {
   margin: 0;
 }
 
+.competition-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  color: #6b7280;
+  font-size: 13px;
+}
+
 .competition-info {
   margin-bottom: 20px;
 }
 
 .teams-section {
-  margin-top: 20px;
+  margin-top: 26px;
 }
 
 .teams-title {
@@ -2205,13 +2451,40 @@ onMounted(() => {
 .team-card {
   background: #fafafa;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 16px;
-  margin-bottom: 12px;
+  border-radius: 10px;
+  padding: 22px;
+  margin-bottom: 16px;
+}
+
+.my-team-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+  gap: 26px;
 }
 
 .team-card:last-child {
   margin-bottom: 0;
+}
+
+.team-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.team-subtitle {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.team-status-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 .team-header {
@@ -2250,6 +2523,12 @@ onMounted(() => {
   flex: 1;
 }
 
+.team-card-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 10px;
+}
+
 .material-buttons {
   display: flex;
   gap: 8px;
@@ -2274,20 +2553,46 @@ onMounted(() => {
 .teacher-info-card {
   background: #fff;
   border-radius: 12px;
-  padding: 24px;
+  padding: 12px 18px;
   box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
-  margin-bottom: 24px;
+  margin-bottom: 8px;
+}
+
+.teacher-stats-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.teacher-stat-card {
+  background: linear-gradient(135deg, #f8fbff 0%, #eef4ff 100%);
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.teacher-stat-value {
+  font-size: 19px;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+.teacher-stat-label {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #64748b;
 }
 
 .info-header {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
 }
 
 .avatar {
-  width: 80px;
-  height: 80px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
   display: flex;
@@ -2297,7 +2602,7 @@ onMounted(() => {
 }
 
 .avatar-icon {
-  font-size: 40px;
+  font-size: 28px;
 }
 
 .personal-info {
@@ -2305,23 +2610,24 @@ onMounted(() => {
 }
 
 .teacher-name {
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
   color: #303133;
-  margin-bottom: 8px;
+  margin-bottom: 2px;
 }
 
 .teacher-details {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 6px 12px;
 }
 
 .detail-item {
-  font-size: 14px;
+  font-size: 12px;
   color: #606266;
   display: flex;
   align-items: center;
+  line-height: 1.2;
 }
 
 /* 队伍表格 */

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.TeacherTeamMapper">
+
+    <resultMap id="TeacherTeamResult" type="org.iflytek.system.domain.TeacherTeam">
+        <id property="id" column="id"/>
+        <result property="phone" column="phone"/>
+        <result property="teamId" column="team_id"/>
+    </resultMap>
+
+    <select id="selectByTeamId" parameterType="long" resultMap="TeacherTeamResult">
+        select id, phone, team_id
+        from tb_teacher_team
+        where team_id = #{teamId}
+        order by id asc
+    </select>
+
+    <select id="selectByTeamIds" resultMap="TeacherTeamResult">
+        select id, phone, team_id
+        from tb_teacher_team
+        where team_id in
+        <foreach collection="teamIds" item="teamId" open="(" separator="," close=")">
+            #{teamId}
+        </foreach>
+        order by team_id asc, id asc
+    </select>
+
+    <delete id="deleteByTeamId" parameterType="long">
+        delete from tb_teacher_team where team_id = #{teamId}
+    </delete>
+
+    <insert id="batchInsert">
+        insert into tb_teacher_team (phone, team_id)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.phone}, #{item.teamId})
+        </foreach>
+    </insert>
+</mapper>

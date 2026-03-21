@@ -1412,6 +1412,16 @@ const advisorNames = computed(() => {
 });
 const teacherList = ref([]);
 
+function buildTeamMembersPayload(members) {
+  if (!Array.isArray(members)) {
+    return [];
+  }
+  return members.map((member) => {
+    const { teacherName, teacherDetails, ...rest } = member || {};
+    return { ...rest };
+  });
+}
+
 const leaderMember = computed(() => {
   const all = userStatus.value.allMembers || [];
   const found = all.find(
@@ -1590,7 +1600,10 @@ function submitRegister() {
     competitionId: competitionId,
     teamId: null,
     teamName: registerForm.value.teamName,
-    teamMembersJson: JSON.stringify(registerForm.value.members),
+    teamMembersJson: JSON.stringify(
+      buildTeamMembersPayload(registerForm.value.members),
+    ),
+    teacherList: teacherList.value.map((t) => ({ ...t })),
   };
   registerCompetition(payload)
     .then(() => {
@@ -1648,36 +1661,7 @@ function refreshStatus() {
       return s === "" || s === "approved";
     });
 
-    // 解析指导老师详情
-    // 我们约定将老师列表存在队长(Leader)的 teacherDetails 字段中，或者从每个成员的 teacherDetails 字段同步
-    const leader =
-      members.find((m) => String(m.role).toLowerCase() === "leader") ||
-      members[0];
-    if (leader && leader.teacherDetails) {
-      try {
-        teacherList.value =
-          typeof leader.teacherDetails === "string"
-            ? JSON.parse(leader.teacherDetails)
-            : leader.teacherDetails;
-      } catch {
-        teacherList.value = [];
-      }
-    } else {
-      // 兼容老数据：从 teacherName 字符串解析
-      const names = Array.from(
-        new Set(
-          members.map((m) => (m.teacherName || "").trim()).filter(Boolean),
-        ),
-      );
-      teacherList.value = names.map((n) => ({
-        name: n,
-        gender: "",
-        phone: "",
-        email: "",
-        birthDate: "",
-        enrollYear: "",
-      }));
-    }
+    teacherList.value = Array.isArray(data.teacherList) ? data.teacherList : [];
 
     // 批量同步头像逻辑... (保持不变，但需要确保不覆盖老师信息)
     try {
@@ -2087,20 +2071,14 @@ function saveAdvisor() {
     return;
   }
 
-  const namesStr = teacherList.value.map((t) => t.name).join("、");
-  const detailsJson = JSON.stringify(teacherList.value);
-
-  const members = (userStatus.value.allMembers || []).map((m) => ({
-    ...m,
-    teacherName: namesStr,
-    teacherDetails: detailsJson,
-  }));
-
   const payload = {
     competitionId: competitionId,
     teamId: userStatus.value.teamId,
     teamName: userStatus.value.teamName,
-    teamMembersJson: JSON.stringify(members),
+    teamMembersJson: JSON.stringify(
+      buildTeamMembersPayload(userStatus.value.allMembers || []),
+    ),
+    teacherList: teacherList.value.map((t) => ({ ...t })),
   };
   registerCompetition(payload)
     .then(() => {
@@ -2164,8 +2142,8 @@ function openAddTeacher() {
 }
 
 function confirmTeacherEdit() {
-  if (!tempTeacher.name) {
-    ElMessage.warning("请输入老师姓名");
+  if (!tempTeacher.phone) {
+    ElMessage.warning("请输入老师手机号");
     return;
   }
 

@@ -310,6 +310,17 @@ export const constantRoutes = [
       activeMenu: "/sys-admin/competition-list"
     },
   },
+  // 队伍详情页面
+  {
+    path: "/admin/competition/team-detail/:teamId",
+    component: () => import("@/views/admin/competition/teamDetail"),
+    hidden: true,
+    meta: {
+      title: "队伍详情",
+      roles: ["sys_admin", "admin", "comp_admin"],
+      activeMenu: "/sys-admin/competition-list"
+    },
+  },
 
   // 学生端竞赛详情路由
   {

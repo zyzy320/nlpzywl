@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,6 +15,7 @@ import org.iflytek.common.utils.StringUtils;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionRegister;
+import org.iflytek.system.domain.TeacherTeam;
 import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.common.utils.file.FileUtils;
 import org.iflytek.system.domain.CompetitionWork;
@@ -21,13 +24,14 @@ import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.SysUserMapper;
+import org.iflytek.system.mapper.TeacherTeamMapper;
 import org.iflytek.system.service.ICompetitionStudentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 学生端竞赛报名服务实现
+ * Student-side competition registration service implementation.
  */
 @Service
 public class CompetitionStudentServiceImpl implements ICompetitionStudentService
@@ -46,6 +50,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
     @Autowired
     private SysUserMapper sysUserMapper;
+
+    @Autowired
+    private TeacherTeamMapper teacherTeamMapper;
 
     @Autowired
     private org.iflytek.common.utils.file.QiniuUtils qiniuUtils;
@@ -97,21 +104,22 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public CompetitionRegister registerCompetition(Long competitionId, Long teamId, String teamName, String teamMembers, Long userId)
+    public CompetitionRegister registerCompetition(Long competitionId, Long teamId, String teamName, String teamMembers,
+            List<Map<String, Object>> teacherList, Long userId)
     {
         Competition competition = competitionMapper.selectCompetitionById(competitionId);
         if (competition == null)
         {
-            throw new ServiceException("竞赛不存在");
+            throw new ServiceException("Competition not found");
         }
         Date now = new Date();
         if (competition.getRegisterStartTime() != null && competition.getRegisterStartTime().after(now))
         {
-            throw new ServiceException("当前尚未到报名时间");
+            throw new ServiceException("Registration has not started yet");
         }
         if (competition.getRegisterEndTime() != null && competition.getRegisterEndTime().before(now))
         {
-            throw new ServiceException("报名时间已结束");
+            throw new ServiceException("Registration period has ended");
         }
 
         String finalTeamName;
@@ -119,20 +127,20 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
         if (teamId != null)
         {
-            // 加入已有队伍
+            // Join an existing team.
             List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
             if (teamRegs == null || teamRegs.isEmpty())
             {
-                throw new ServiceException("队伍不存在");
+                throw new ServiceException("Team not found");
             }
             CompetitionRegister teamInfo = teamRegs.get(0);
             if (!teamInfo.getCompetitionId().equals(competitionId))
             {
-                throw new ServiceException("该队伍不属于该竞赛");
+                throw new ServiceException("The team does not belong to this competition");
             }
             finalTeamName = teamInfo.getTeamName();
 
-            // 更新队伍成员信息
+            // Update team members for an existing team.
             if (!StringUtils.isEmpty(teamMembers))
             {
                 finalTeamMembers = teamMembers;
@@ -145,12 +153,12 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
         else
         {
-            // 创建新队伍
+            // Create a new team.
             if (StringUtils.isEmpty(teamName))
             {
-                throw new ServiceException("队伍名称不能为空");
+                throw new ServiceException("Team name cannot be empty");
             }
-            // 规范化成员
+            // Normalize member payload.
             String normalizedMembers = teamMembers;
             try
             {
@@ -223,16 +231,16 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 try {
                     competitionRegisterMapper.insertCompetitionRegister(register);
                 } catch (Exception e) {
-                    throw new ServiceException("您已报名该竞赛，请勿重复报名");
+                    throw new ServiceException("You have already registered for this competition");
                 }
             } else {
-                // 新建队伍，先插入获取ID
+                // Insert first so we can derive the new team ID.
                 try {
                     competitionRegisterMapper.insertCompetitionRegister(register);
                 } catch (Exception e) {
-                    throw new ServiceException("您已报名该竞赛，请勿重复报名");
+                    throw new ServiceException("You have already registered for this competition");
                 }
-                // 使用 registerId 作为 teamId
+                // Use registerId as teamId.
                 Long newTeamId = register.getRegisterId();
                 register.setTeamId(newTeamId);
                 competitionRegisterMapper.updateCompetitionRegister(register);
@@ -246,15 +254,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
         else
         {
-            // 更新现有报名
+            // Update an existing registration.
             if (teamId == null) {
-                 // 如果是创建队伍逻辑但用户已存在，理论上不应发生，除非用户先取消再创建
-                 // 这里假设用户想把现有报名转为新队伍
-                 // 但 teamId 为 null 时，我们无法生成新 teamId 除非插入新记录。
-                 // 实际上前端通常会先退队。
-                 // 这里简单处理：如果 teamId 为空，生成一个新的基于当前 registerId 的 teamId?
-                 // 不，registerId 已经存在。
-                 // 我们可以用 register.getRegisterId() 作为 teamId。
+                 // Fallback: reuse registerId as teamId if the record already exists.
                  teamId = register.getRegisterId();
             }
             register.setTeamId(teamId);
@@ -273,6 +275,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
 
         syncTeamMembersRegistration(competitionId, teamId, finalTeamName, finalTeamMembers, now);
+        replaceTeacherTeams(teamId, teacherList);
 
         return register;
     }
@@ -321,7 +324,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
             if (competitionRegisterMapper.selectByCompetitionAndUser(competitionId, user.getUserId()) != null)
             {
-                // 已存在，确保 teamMembers 更新
+                // Keep teamMembers synchronized for existing approved members.
                 CompetitionRegister existing = competitionRegisterMapper.selectByCompetitionAndUser(competitionId, user.getUserId());
                 if (existing.getTeamId() != null && existing.getTeamId().equals(teamId)) {
                     existing.setTeamMembers(teamMembers);
@@ -359,6 +362,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         if (register == null)
         {
             result.put("registered", false);
+            result.put("teacherList", new ArrayList<>());
             return result;
         }
 
@@ -367,6 +371,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         result.put("teamId", register.getTeamId());
         result.put("teamName", register.getTeamName());
         result.put("registerTime", register.getRegisterTime());
+        result.put("teacherList", buildTeacherResponse(register.getTeamId()));
         
         String membersJson = register.getTeamMembers();
         if (membersJson != null)
@@ -735,17 +740,17 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         CompetitionRegister register = competitionRegisterMapper.selectById(registerId);
         if (register == null)
         {
-            throw new ServiceException("报名记录不存在");
+            throw new ServiceException("Registration record not found");
         }
         if (!register.getUserId().equals(userId))
         {
-            throw new ServiceException("无权取消该报名");
+            throw new ServiceException("You do not have permission to cancel this registration");
         }
         Competition competition = competitionMapper.selectCompetitionById(register.getCompetitionId());
         Date now = new Date();
         if (competition != null && competition.getRegisterEndTime() != null && competition.getRegisterEndTime().before(now))
         {
-            throw new ServiceException("报名已截止，无法取消");
+            throw new ServiceException("Registration is closed and cannot be cancelled");
         }
 
         if (register.getTeamId() != null && !StringUtils.isEmpty(register.getTeamMembers()))
@@ -784,7 +789,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
 
         competitionParticipationMapper.deleteById(registerId);
-        return competitionRegisterMapper.deleteById(registerId) > 0;
+        boolean deleted = competitionRegisterMapper.deleteById(registerId) > 0;
+        cleanupTeacherTeamsIfEmpty(register.getTeamId());
+        return deleted;
     }
 
     @Override
@@ -793,12 +800,12 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     {
         if (teamId == null || StringUtils.isEmpty(studentNo))
         {
-            throw new ServiceException("参数不完整");
+            throw new ServiceException("Parameters are incomplete");
         }
         // Get team info from any register
         List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
         if (teamRegs == null || teamRegs.isEmpty()) {
-            throw new ServiceException("队伍不存在");
+            throw new ServiceException("Team not found");
         }
         CompetitionRegister teamInfo = teamRegs.get(0);
         
@@ -844,7 +851,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
             if (!operatorIsLeader)
             {
-                throw new ServiceException("仅队长可移除队员");
+                throw new ServiceException("Only the team leader can remove members");
             }
             List<Map<String, Object>> filtered = new ArrayList<>();
             boolean removedApprovedMember = false;
@@ -882,6 +889,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     }
                 }
             }
+            cleanupTeacherTeamsIfEmpty(teamId);
             return true;
         }
         catch (ServiceException se)
@@ -890,7 +898,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
         catch (Exception e)
         {
-            throw new ServiceException("移除队员失败");
+            throw new ServiceException("Failed to remove team member");
         }
     }
 
@@ -900,7 +908,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     {
         List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
         if (teamRegs == null || teamRegs.isEmpty()) {
-            throw new ServiceException("队伍不存在");
+            throw new ServiceException("Team not found");
         }
         CompetitionRegister teamInfo = teamRegs.get(0);
 
@@ -969,7 +977,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             competitionRegisterMapper.updateTeamMembersByTeamId(teamId, newJson);
             return true;
         } catch (Exception e) {
-            throw new ServiceException("添加邀请失败");
+            throw new ServiceException("Failed to add invitation");
         }
     }
 
@@ -979,13 +987,13 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     {
         List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
         if (teamRegs == null || teamRegs.isEmpty()) {
-            throw new ServiceException("队伍不存在");
+            throw new ServiceException("Team not found");
         }
         CompetitionRegister teamInfo = teamRegs.get(0);
 
         SysUser user = sysUserMapper.selectUserById(applicantUserId);
         if (user == null) {
-            throw new ServiceException("用户不存在");
+            throw new ServiceException("User not found");
         }
         String studentNo = user.getStudentNo() != null ? user.getStudentNo() : user.getUserName();
         ObjectMapper mapper = new ObjectMapper();
@@ -1029,7 +1037,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             competitionRegisterMapper.updateTeamMembersByTeamId(teamId, newJson);
             return true;
         } catch (Exception e) {
-            throw new ServiceException("提交申请失败");
+            throw new ServiceException("Failed to submit application");
         }
     }
 
@@ -1039,7 +1047,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     {
         List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
         if (teamRegs == null || teamRegs.isEmpty()) {
-            throw new ServiceException("队伍不存在");
+            throw new ServiceException("Team not found");
         }
         CompetitionRegister teamInfo = teamRegs.get(0);
 
@@ -1076,7 +1084,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 }
             }
             if (!updated) {
-                throw new ServiceException("待审批成员不存在");
+                throw new ServiceException("Pending member not found");
             }
             String newJson = mapper.writeValueAsString(members);
             competitionRegisterMapper.updateTeamMembersByTeamId(teamId, newJson);
@@ -1087,7 +1095,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         } catch (ServiceException se) {
             throw se;
         } catch (Exception e) {
-            throw new ServiceException("审批失败");
+            throw new ServiceException("Approval failed");
         }
     }
 
@@ -1097,7 +1105,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     {
         List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
         if (teamRegs == null || teamRegs.isEmpty()) {
-            throw new ServiceException("队伍不存在");
+            throw new ServiceException("Team not found");
         }
         CompetitionRegister teamInfo = teamRegs.get(0);
 
@@ -1119,7 +1127,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             competitionRegisterMapper.updateTeamMembersByTeamId(teamId, newJson);
             return true;
         } catch (Exception e) {
-            throw new ServiceException("拒绝失败");
+            throw new ServiceException("Rejection failed");
         }
     }
 
@@ -1211,8 +1219,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                             }
                         }
                         
-                        item.put("memberName", applicantName != null ? applicantName : "未知成员");
-                        item.put("applicantName", applicantName != null ? applicantName : "未知成员");
+                        item.put("memberName", applicantName != null ? applicantName : "Unknown member");
+                        item.put("applicantName", applicantName != null ? applicantName : "Unknown member");
                         item.put("memberStudentNo", mNo);
                         item.put("status", "pending");
                         Competition comp = competitionMapper.selectCompetitionById(team.getCompetitionId());
@@ -1227,11 +1235,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
         return result;
     }
-    // 实现recordLearning方法
     @Override
     public void recordLearning(Long competitionId) {
-        // 这里需要根据您的实际代码结构来实现
-        // 示例代码：
         Competition competition = competitionMapper.selectCompetitionById(competitionId);
         if (competition != null) {
             competition.setLearningCount((competition.getLearningCount() == null ? 0 : competition.getLearningCount()) + 1);
@@ -1239,4 +1244,118 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
     }
 
+    private void replaceTeacherTeams(Long teamId, List<Map<String, Object>> teacherList)
+    {
+        if (teamId == null)
+        {
+            return;
+        }
+        teacherTeamMapper.deleteByTeamId(teamId);
+        List<TeacherTeam> rows = new ArrayList<>();
+        Set<String> phones = new LinkedHashSet<>();
+        if (teacherList != null)
+        {
+            for (Map<String, Object> teacher : teacherList)
+            {
+                if (teacher == null)
+                {
+                    continue;
+                }
+                String phone = teacher.get("phone") == null ? null : String.valueOf(teacher.get("phone")).trim();
+                if (StringUtils.isEmpty(phone) || !phones.add(phone))
+                {
+                    continue;
+                }
+                TeacherTeam row = new TeacherTeam();
+                row.setTeamId(teamId);
+                row.setPhone(phone);
+                rows.add(row);
+            }
+        }
+        if (!rows.isEmpty())
+        {
+            teacherTeamMapper.batchInsert(rows);
+        }
+    }
+
+    private List<Map<String, Object>> buildTeacherResponse(Long teamId)
+    {
+        List<Map<String, Object>> result = new ArrayList<>();
+        if (teamId == null)
+        {
+            return result;
+        }
+        List<TeacherTeam> teachers = teacherTeamMapper.selectByTeamId(teamId);
+        if (teachers == null)
+        {
+            return result;
+        }
+        for (TeacherTeam teacherTeam : teachers)
+        {
+            Map<String, Object> item = new HashMap<>();
+            String phone = teacherTeam.getPhone();
+            item.put("phone", phone);
+            item.put("gender", "");
+            item.put("birthDate", "");
+            item.put("enrollYear", "");
+            item.put("email", "");
+            item.put("title", "");
+            item.put("name", phone);
+
+            if (!StringUtils.isEmpty(phone))
+            {
+                SysUser teacher = sysUserMapper.selectUserByPhone(phone);
+                if (teacher != null)
+                {
+                    item.put("name", resolveTeacherName(teacher, phone));
+                    item.put("gender", resolveTeacherGender(teacher.getSex()));
+                    item.put("email", teacher.getEmail() == null ? "" : teacher.getEmail());
+                }
+            }
+            result.add(item);
+        }
+        return result;
+    }
+
+    private String resolveTeacherName(SysUser teacher, String defaultValue)
+    {
+        if (teacher == null)
+        {
+            return defaultValue;
+        }
+        if (!StringUtils.isEmpty(teacher.getNickName()))
+        {
+            return teacher.getNickName();
+        }
+        if (!StringUtils.isEmpty(teacher.getUserName()))
+        {
+            return teacher.getUserName();
+        }
+        return defaultValue;
+    }
+
+    private String resolveTeacherGender(String sex)
+    {
+        if ("0".equals(sex))
+        {
+            return "male";
+        }
+        if ("1".equals(sex))
+        {
+            return "female";
+        }
+        return "";
+    }
+    private void cleanupTeacherTeamsIfEmpty(Long teamId)
+    {
+        if (teamId == null)
+        {
+            return;
+        }
+        List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
+        if (teamRegs == null || teamRegs.isEmpty())
+        {
+            teacherTeamMapper.deleteByTeamId(teamId);
+        }
+    }
 }
