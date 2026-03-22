@@ -253,7 +253,12 @@ const form = reactive({
   birthDate: ''
 })
 const formRef = ref(null)
-const rules = { userName: [{ required: true, message: '用户名必填' }], nickName: [{ required: true, message: '昵称必填' }], password: [{ required: true, message: '密码必填' }] }
+const rules = {
+  userName: [{ required: true, message: '用户名必填' }],
+  nickName: [{ required: true, message: '昵称必填' }],
+  phonenumber: [{ required: true, message: '联系电话必填' }],
+  password: [{ required: true, message: '密码必填' }]
+}
 
 const resetPwdForm = reactive({ userId: null, newPassword: '', confirmPassword: '' })
 const resetPwdFormRef = ref(null)

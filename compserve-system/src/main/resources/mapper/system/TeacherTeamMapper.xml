@@ -6,25 +6,40 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <resultMap id="TeacherTeamResult" type="org.iflytek.system.domain.TeacherTeam">
         <id property="id" column="id"/>
+        <result property="teacherName" column="teacher_name"/>
+        <result property="sex" column="sex"/>
         <result property="phone" column="phone"/>
+        <result property="email" column="email"/>
+        <result property="workUnit" column="work_unit"/>
+        <result property="title" column="title"/>
+        <result property="position" column="position"/>
+        <result property="politicalStatus" column="political_status"/>
+        <result property="birthDate" column="birth_date"/>
         <result property="teamId" column="team_id"/>
     </resultMap>
 
     <select id="selectByTeamId" parameterType="long" resultMap="TeacherTeamResult">
-        select id, phone, team_id
+        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
         where team_id = #{teamId}
         order by id asc
     </select>
 
     <select id="selectByTeamIds" resultMap="TeacherTeamResult">
-        select id, phone, team_id
+        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
         where team_id in
         <foreach collection="teamIds" item="teamId" open="(" separator="," close=")">
             #{teamId}
         </foreach>
         order by team_id asc, id asc
+    </select>
+
+    <select id="selectBaseTeacherByPhone" parameterType="string" resultMap="TeacherTeamResult">
+        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        from tb_teacher_team
+        where phone = #{phone} and team_id is null
+        limit 1
     </select>
 
     <delete id="deleteByTeamId" parameterType="long">
@@ -38,4 +53,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             (#{item.phone}, #{item.teamId})
         </foreach>
     </insert>
+
+    <insert id="insertBaseTeacher" parameterType="org.iflytek.system.domain.TeacherTeam">
+        insert into tb_teacher_team(teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id)
+        values(#{teacherName}, #{sex}, #{phone}, #{email}, #{workUnit}, #{title}, #{position}, #{politicalStatus}, #{birthDate}, null)
+    </insert>
+
+    <update id="updateBaseTeacherByPhone" parameterType="org.iflytek.system.domain.TeacherTeam">
+        update tb_teacher_team
+        set teacher_name = #{teacherName},
+            sex = #{sex},
+            email = #{email},
+            work_unit = #{workUnit},
+            title = #{title},
+            position = #{position},
+            political_status = #{politicalStatus},
+            birth_date = #{birthDate}
+        where phone = #{phone} and team_id is null
+    </update>
+
+    <delete id="deleteBaseTeacherByPhone" parameterType="string">
+        delete from tb_teacher_team where phone = #{phone} and team_id is null
+    </delete>
 </mapper>

@@ -10,7 +10,15 @@ public interface TeacherTeamMapper
 
     List<TeacherTeam> selectByTeamIds(@Param("teamIds") List<Long> teamIds);
 
+    TeacherTeam selectBaseTeacherByPhone(String phone);
+
     int deleteByTeamId(Long teamId);
 
     int batchInsert(@Param("list") List<TeacherTeam> list);
+
+    int insertBaseTeacher(TeacherTeam teacherTeam);
+
+    int updateBaseTeacherByPhone(TeacherTeam teacherTeam);
+
+    int deleteBaseTeacherByPhone(String phone);
 }

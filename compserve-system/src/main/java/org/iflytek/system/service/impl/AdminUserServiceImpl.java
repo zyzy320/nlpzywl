@@ -15,9 +15,11 @@ import org.iflytek.common.utils.PageUtils;
 import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.common.utils.sql.SqlUtil;
+import org.iflytek.system.domain.TeacherTeam;
 import org.iflytek.system.mapper.SysRoleMapper;
 import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.SysUserRoleMapper;
+import org.iflytek.system.mapper.TeacherTeamMapper;
 import org.iflytek.system.service.IAdminUserService;
 import org.iflytek.system.service.ISysUserService;
 import org.slf4j.Logger;
@@ -45,6 +47,9 @@ public class AdminUserServiceImpl implements IAdminUserService
 
     @Autowired
     private ISysUserService sysUserService;
+
+    @Autowired
+    private TeacherTeamMapper teacherTeamMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -165,6 +170,10 @@ public class AdminUserServiceImpl implements IAdminUserService
     @Transactional(rollbackFor = Exception.class)
     public int insertTeacher(SysUser user)
     {
+        if (StringUtils.isEmpty(user.getPhonenumber()))
+        {
+            throw new ServiceException("新增教师失败，联系电话不能为空");
+        }
         // 获取教师角色ID
         SysRole teacherRole = roleMapper.checkRoleKeyUnique("teacher");
         if (teacherRole == null)
@@ -172,13 +181,24 @@ public class AdminUserServiceImpl implements IAdminUserService
             throw new ServiceException("系统中不存在教师角色，请先创建角色");
         }
         user.setRoleIds(new Long[] { teacherRole.getRoleId() });
-        return sysUserService.insertUser(user);
+        int rows = sysUserService.insertUser(user);
+        if (rows > 0)
+        {
+            upsertTeacherProfile(user, null);
+        }
+        return rows;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int updateTeacher(SysUser user)
     {
+        String oldPhone = null;
+        if (user.getUserId() != null)
+        {
+            SysUser oldUser = sysUserService.selectUserById(user.getUserId());
+            oldPhone = oldUser == null ? null : oldUser.getPhonenumber();
+        }
         // 确保角色仍然是教师角色
         SysRole teacherRole = roleMapper.checkRoleKeyUnique("teacher");
         if (teacherRole != null)
@@ -189,7 +209,44 @@ public class AdminUserServiceImpl implements IAdminUserService
                 user.setRoleIds(new Long[] { teacherRole.getRoleId() });
             }
         }
-        return sysUserService.updateUser(user);
+        int rows = sysUserService.updateUser(user);
+        if (rows > 0)
+        {
+            upsertTeacherProfile(user, oldPhone);
+        }
+        return rows;
+    }
+
+    private void upsertTeacherProfile(SysUser user, String oldPhone)
+    {
+        if (StringUtils.isEmpty(user.getPhonenumber()))
+        {
+            return;
+        }
+        String phone = user.getPhonenumber();
+        if (StringUtils.isNotEmpty(oldPhone) && !oldPhone.equals(phone))
+        {
+            teacherTeamMapper.deleteBaseTeacherByPhone(oldPhone);
+        }
+        TeacherTeam teacherTeam = new TeacherTeam();
+        teacherTeam.setTeacherName(StringUtils.isNotEmpty(user.getNickName()) ? user.getNickName() : user.getUserName());
+        teacherTeam.setSex(user.getSex());
+        teacherTeam.setPhone(phone);
+        teacherTeam.setEmail(user.getEmail());
+        teacherTeam.setWorkUnit(user.getWorkUnit());
+        teacherTeam.setTitle(user.getTitle());
+        teacherTeam.setPosition(user.getPosition());
+        teacherTeam.setPoliticalStatus(user.getPoliticalStatus());
+        teacherTeam.setBirthDate(user.getBirthDate());
+        TeacherTeam exists = teacherTeamMapper.selectBaseTeacherByPhone(phone);
+        if (exists == null)
+        {
+            teacherTeamMapper.insertBaseTeacher(teacherTeam);
+        }
+        else
+        {
+            teacherTeamMapper.updateBaseTeacherByPhone(teacherTeam);
+        }
     }
 
     @Override
