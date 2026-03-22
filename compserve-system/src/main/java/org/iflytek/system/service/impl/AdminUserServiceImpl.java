@@ -145,42 +145,20 @@ public class AdminUserServiceImpl implements IAdminUserService
     @Override
     public List<SysUser> listTeachers(SysUser user)
     {
-        // 临时清除分页状态，避免影响checkRoleKeyUnique查询
         PageHelper.clearPage();
-        
-        // 查询角色为"teacher"的用户
         SysRole teacherRole = roleMapper.checkRoleKeyUnique("teacher");
-        
         if (teacherRole == null)
         {
             return new ArrayList<>();
         }
-
-        // 重新启动分页
         PageDomain pageDomain = TableSupport.buildPageRequest();
         Integer pageNum = pageDomain.getPageNum();
         Integer pageSize = pageDomain.getPageSize();
         String orderBy = SqlUtil.escapeOrderBySql(pageDomain.getOrderBy());
         Boolean reasonable = pageDomain.getReasonable();
         PageHelper.startPage(pageNum, pageSize, orderBy).setReasonable(reasonable);
-
-        // 使用selectUserList，然后在Service层过滤
-        List<SysUser> allUsers = userMapper.selectUserList(user);
-        
-        // 过滤出教师角色的用户
-        List<SysUser> teachers = new ArrayList<>();
-        for (SysUser u : allUsers)
-        {
-            // 查询用户的角色
-            List<SysRole> roles = roleMapper.selectRolePermissionByUserId(u.getUserId());
-            boolean isTeacher = roles.stream().anyMatch(r -> "teacher".equals(r.getRoleKey()));
-            if (isTeacher)
-            {
-                teachers.add(u);
-            }
-        }
-        
-        return teachers;
+        user.setRoleId(teacherRole.getRoleId());
+        return sysUserService.selectAllocatedList(user);
     }
 
     @Override
@@ -234,41 +212,20 @@ public class AdminUserServiceImpl implements IAdminUserService
     @Override
     public List<SysUser> listStudents(SysUser user)
     {
-        // 临时清除分页状态，避免影响checkRoleKeyUnique查询
         PageHelper.clearPage();
-        
-        // 查询角色为"student"的用户
         SysRole studentRole = roleMapper.checkRoleKeyUnique("student");
         if (studentRole == null)
         {
             return new ArrayList<>();
         }
-
-        // 重新启动分页
         PageDomain pageDomain = TableSupport.buildPageRequest();
         Integer pageNum = pageDomain.getPageNum();
         Integer pageSize = pageDomain.getPageSize();
         String orderBy = SqlUtil.escapeOrderBySql(pageDomain.getOrderBy());
         Boolean reasonable = pageDomain.getReasonable();
         PageHelper.startPage(pageNum, pageSize, orderBy).setReasonable(reasonable);
-
-        // 使用selectUserList，然后过滤出学生角色的用户
-        List<SysUser> allUsers = userMapper.selectUserList(user);
-        
-        // 过滤出学生角色的用户
-        List<SysUser> students = new ArrayList<>();
-        for (SysUser u : allUsers)
-        {
-            // 查询用户的角色
-            List<SysRole> roles = roleMapper.selectRolePermissionByUserId(u.getUserId());
-            boolean isStudent = roles.stream().anyMatch(r -> "student".equals(r.getRoleKey()));
-            if (isStudent)
-            {
-                students.add(u);
-            }
-        }
-        
-        return students;
+        user.setRoleId(studentRole.getRoleId());
+        return sysUserService.selectAllocatedList(user);
     }
 
     @Override
