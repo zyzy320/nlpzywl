@@ -1,10 +1,11 @@
 import request from '@/utils/request'
 
 
-export function getCompetitionDetail(competitionId) {
+export function getCompetitionDetail(competitionId, params = {}) {
   return request({
     url: '/admin/competition/detail/' + competitionId,
-    method: 'get'
+    method: 'get',
+    params
   })
 }
 

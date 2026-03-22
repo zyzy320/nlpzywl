@@ -145,15 +145,15 @@
         r.work_name, r.teacher_name, r.work_description, r.register_time
         HAVING 1=1
         <if test="minScore != null">
-            AND AVG(s.score) &gt;= #{minScore}
+            AND COALESCE(AVG(s.score), 0) &gt;= #{minScore}
         </if>
         <if test="maxScore != null">
-            AND AVG(s.score) &lt;= #{maxScore}
+            AND COALESCE(AVG(s.score), 0) &lt;= #{maxScore}
         </if>
         ORDER BY
         <choose>
-            <when test='sortType == "desc"'> AVG(s.score) DESC </when>
-            <when test='sortType == "asc"'> AVG(s.score) ASC </when>
+            <when test='sortType == "desc"'> COALESCE(AVG(s.score), 0) DESC </when>
+            <when test='sortType == "asc"'> COALESCE(AVG(s.score), 0) ASC </when>
             <otherwise> r.register_time DESC, r.register_id DESC </otherwise>
         </choose>
     </select>
