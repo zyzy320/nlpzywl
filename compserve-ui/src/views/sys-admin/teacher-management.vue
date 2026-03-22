@@ -136,7 +136,6 @@
             </el-form-item>
             <el-form-item label="联系电话" prop="phonenumber">
               <div class="relative">
-                <i class="fa fa-phone absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
                 <input v-model="form.phonenumber" class="admin-input w-full pl-9 bg-gray-50" placeholder="请输入联系电话">
               </div>
             </el-form-item>

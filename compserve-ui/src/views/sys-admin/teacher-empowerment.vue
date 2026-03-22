@@ -65,8 +65,8 @@
           </el-form-item>
 
           <div class="md:col-span-2 flex justify-end gap-3 pt-2">
-            <button class="btn-admin-outline px-6 py-2" @click="resetGrantForm">重置表单</button>
-            <button class="btn-admin-primary px-8 py-2 flex items-center gap-2" :loading="granting" @click="handleGrant">
+            <button type="button" class="btn-admin-outline px-6 py-2" @click="resetGrantForm">重置表单</button>
+            <button type="button" class="btn-admin-primary px-8 py-2 flex items-center gap-2" :disabled="granting" @click="handleGrant">
               <i class="fa fa-check-circle"></i>
               确认赋权
             </button>
@@ -137,7 +137,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in permissionList" :key="row.id" class="table-row-hover">
+              <tr v-for="row in permissionList" :key="`${row.competitionId}-${row.userId}`" class="table-row-hover">
                 <td>
                   <div class="text-sm font-bold text-gray-900">{{ row.competitionName }}</div>
                   <div class="text-xs text-gray-400">{{ row.competitionType }}</div>
