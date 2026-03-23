@@ -3,7 +3,7 @@ package org.iflytek.system.service.impl;
 import org.iflytek.system.domain.CompetitionFile;
 import org.iflytek.system.mapper.CompetitionFileMapper;
 import org.iflytek.system.service.ICompetitionFileService;
-import org.iflytek.common.utils.file.QiniuUtils;
+import org.iflytek.common.utils.file.MinioUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +16,7 @@ public class CompetitionFileServiceImpl implements ICompetitionFileService {
     private CompetitionFileMapper competitionFileMapper;
 
     @Autowired
-    private QiniuUtils qiniuUtils;
+    private MinioUtils minioUtils;
 
     @Override
     public int saveCompetitionFiles(Long competitionId, List<CompetitionFile> files, Long uploadUserId) {
@@ -39,9 +39,6 @@ public class CompetitionFileServiceImpl implements ICompetitionFileService {
 
     @Override
     public String generateSignedUrl(String fileUrl) {
-        if (fileUrl != null && fileUrl.contains("qiniup.com") || fileUrl.contains("clouddn.com") || fileUrl.contains("qbox.me") || fileUrl.contains("glb.clouddn.com")) {
-             return qiniuUtils.getPrivateUrl(fileUrl);
-        }
-        return fileUrl;
+        return minioUtils.getPrivateUrl(fileUrl);
     }
 }

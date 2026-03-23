@@ -114,10 +114,11 @@
         </dependency>
 
         <!-- 七牛云SDK -->
+        <!-- MinIO 客户端 -->
         <dependency>
-            <groupId>com.qiniu</groupId>
-            <artifactId>qiniu-java-sdk</artifactId>
-            <version>7.13.0</version>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>8.5.9</version>
         </dependency>
 
         <!-- Gson -->

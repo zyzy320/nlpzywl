@@ -207,11 +207,7 @@
           >
             <img
               v-if="form.posterImage || form.bannerImage"
-              :src="
-                isExternal(form.posterImage || form.bannerImage)
-                  ? form.posterImage || form.bannerImage
-                  : baseUrl + (form.posterImage || form.bannerImage)
-              "
+              :src="previewImageSrc(form.posterImage || form.bannerImage)"
               class="avatar"
             />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
@@ -243,11 +239,7 @@
           >
             <img
               v-if="form.learningImage"
-              :src="
-                isExternal(form.learningImage)
-                  ? form.learningImage
-                  : baseUrl + form.learningImage
-              "
+              :src="previewImageSrc(form.learningImage)"
               class="avatar"
             />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
@@ -295,6 +287,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus } from "@element-plus/icons-vue";
 import { getToken } from "@/utils/auth";
 import { isExternal } from "@/utils/validate";
+import { previewImageSrc } from "@/utils/media";
 import {
   listCompetition,
   getCompetition,

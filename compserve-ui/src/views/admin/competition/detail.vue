@@ -47,7 +47,7 @@
         <div class="col-span-12 space-y-8">
           <div class="relative rounded-[3rem] shadow-xl overflow-hidden h-[400px] mb-8">
             <div class="absolute inset-0">
-              <img :src="info.bannerImage || 'https://placehold.co/1200x600?text=Competition+Banner'" class="w-full h-full object-cover" />
+              <img :src="bannerSrc" class="w-full h-full object-cover" />
               <div class="absolute inset-0 bg-gradient-to-r from-black/70 via-black/50 to-black/30"></div>
             </div>
 
@@ -168,6 +168,7 @@ import { ref, onMounted, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCompetitionDetail } from '@/api/admin/competition'
 import request from '@/utils/request'
+import { previewImageSrc } from '@/utils/media'
 
 const route = useRoute()
 const router = useRouter()
@@ -243,6 +244,12 @@ const handleTeamJump = (team) => {
 }
 
 onMounted(() => loadData())
+
+const bannerSrc = computed(() => {
+  const p = info.value?.bannerImage || ''
+  const placeholder = 'https://placehold.co/1200x600?text=Competition+Banner'
+  return p ? previewImageSrc(p) : placeholder
+})
 </script>
 
 <style scoped>

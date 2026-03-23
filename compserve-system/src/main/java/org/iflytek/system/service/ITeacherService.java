@@ -105,4 +105,11 @@ public interface ITeacherService
      * @return 竞赛和队伍信息列表
      */
     List<Map<String, Object>> getMyTeamCompetitions(Long teacherId, String teacherNickName);
+
+    /**
+     * 根据手机号获取教师信息
+     * @param phone 手机号
+     * @return 教师信息
+     */
+    org.iflytek.common.core.domain.entity.SysUser getTeacherByPhone(String phone);
 }

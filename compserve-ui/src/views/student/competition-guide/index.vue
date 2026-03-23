@@ -198,7 +198,7 @@
                       <a 
                         v-for="(file, index) in currentCompData.officialFiles" 
                         :key="index" 
-                        :href="file.fileUrl" 
+                        :href="proxyFileUrl(file.fileUrl, { download: true })" 
                         target="_blank" 
                         style="text-decoration: none;"
                       >
@@ -430,6 +430,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
 import { listStudentCompetitions, getCompetitionDetail } from '@/api/competition'
+import { proxyFileUrl } from '@/utils/media'
 
 const userStore = useUserStore()
 const viewMode = ref('list')

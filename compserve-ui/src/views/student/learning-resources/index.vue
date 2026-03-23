@@ -184,13 +184,16 @@
           >
             <div class="card-image-container">
               <el-image
-                :src="resource.imageUrl"
+                :src="previewSrc(resource.imageUrl)"
                 :alt="resource.title"
                 class="card-image"
-                lazy
-                :loading="getLoadingImage(resource.theme)"
+                loading="lazy"
                 fit="cover"
-              />
+              >
+                <template #placeholder>
+                  <div class="card-image-placeholder"></div>
+                </template>
+              </el-image>
             </div>
             <div class="card-content">
               <h3 class="card-title">
@@ -239,6 +242,7 @@ import { ref, onMounted, onUnmounted, watch } from "vue";
 import axios from "axios";
 import { listStudentCompetitions } from "@/api/competition";
 import request from "@/utils/request";
+import { isExternal } from "@/utils/validate";
 
 const userStore = useUserStore();
 const loading = ref(false);
@@ -249,6 +253,17 @@ const pageSize = ref(12);
 const hasMore = ref(true);
 let totalCompetitions = ref([]);
 let processedCompetitions = ref([]);
+
+const baseUrl = import.meta.env.VITE_APP_BASE_API;
+
+// 统一生成图片预览地址（私有桶通过后端代理签名）
+const previewSrc = (url) => {
+  if (!url) return "";
+  // 直接放行 data:/blob: 等内联或本地对象 URL
+  if (url.startsWith("data:") || url.startsWith("blob:")) return url;
+  // 其余一律通过后端代理（包含外链私有资源）
+  return `${baseUrl}/common/preview/url?url=${encodeURIComponent(url)}`;
+};
 
 // 搜索和筛选
 const searchKeyword = ref("");

@@ -98,3 +98,12 @@ export function getMyTeamCompetitions() {
     method: 'get'
   })
 }
+
+// 教师端：根据手机号获取教师信息
+export function getTeacherByPhone(phone) {
+  return request({
+    url: `/teacher/info/by-phone`,
+    method: 'get',
+    params: { phone }
+  })
+}

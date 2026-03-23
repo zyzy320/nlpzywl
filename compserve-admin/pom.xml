@@ -68,6 +68,13 @@
             <version>0.9.1</version>
         </dependency>
 
+        <!-- MinIO 客户端（确保运行期类可用） -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>8.5.9</version>
+        </dependency>
+
     </dependencies>
 
     <build>

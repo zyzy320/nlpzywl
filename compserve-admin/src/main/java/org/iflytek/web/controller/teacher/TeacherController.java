@@ -189,4 +189,14 @@ public class TeacherController extends BaseController
         List<Map<String, Object>> list = teacherService.getMyTeamCompetitions(teacherId, teacherNickName);
         return success(list);
     }
+
+    /**
+     * 根据手机号获取教师信息
+     */
+    @GetMapping("/info/by-phone")
+    public AjaxResult getTeacherByPhone(@RequestParam String phone)
+    {
+        org.iflytek.common.core.domain.entity.SysUser teacher = teacherService.getTeacherByPhone(phone);
+        return success(teacher);
+    }
 }

@@ -384,7 +384,7 @@
                     </div>
                   </div>
                 </div>
-                <!-- 添加队员卡片 -->
+                <!-- 邀请队员卡片 -->
                 <div
                   class="info-card add-card-modern"
                   @click="openInviteDialog"
@@ -393,7 +393,20 @@
                     <div class="plus-circle">
                       <i class="fas fa-user-plus"></i>
                     </div>
-                    <div class="add-text">邀请其他队员</div>
+                    <div class="add-text">邀请队员</div>
+                  </div>
+                </div>
+                
+                <!-- 添加队员卡片 -->
+                <div
+                  class="info-card add-card-modern"
+                  @click="openAddMemberDialog"
+                >
+                  <div class="add-content">
+                    <div class="plus-circle">
+                      <i class="fas fa-user-plus"></i>
+                    </div>
+                    <div class="add-text">添加队员</div>
                   </div>
                 </div>
               </div>
@@ -964,6 +977,33 @@
                 </el-radio-group>
               </el-form-item>
             </div>
+            <div class="form-grid-2">
+              <el-form-item label="联系电话">
+                <el-input
+                    v-model="tempTeacher.phone"
+                    placeholder="请输入联系电话，自动填充老师信息"
+                    :disabled="!isEditMode"
+                    class="custom-input"
+                    @input="handlePhoneInput"
+                >
+                  <template #prefix>
+                    <i class="fas fa-phone-alt icon-fade"></i>
+                  </template>
+                </el-input>
+              </el-form-item>
+              <el-form-item label="电子邮箱">
+                <el-input
+                  v-model="tempTeacher.email"
+                  placeholder="请输入电子邮箱"
+                  :disabled="!isEditMode"
+                  class="custom-input"
+                >
+                  <template #prefix
+                    ><i class="fas fa-envelope icon-fade"></i
+                  ></template>
+                </el-input>
+              </el-form-item>
+            </div>
           </div>
 
           <div class="form-section-card">
@@ -1024,18 +1064,7 @@
                   class="custom-input"
                 />
               </el-form-item>
-              <el-form-item label="联系电话">
-                <el-input
-                  v-model="tempTeacher.phone"
-                  placeholder="请输入联系电话"
-                  :disabled="!isEditMode"
-                  class="custom-input"
-                >
-                  <template #prefix
-                    ><i class="fas fa-phone-alt icon-fade"></i
-                  ></template>
-                </el-input>
-              </el-form-item>
+
             </div>
             <el-form-item label="电子邮箱">
               <el-input
@@ -1063,6 +1092,65 @@
             @click="confirmTeacherEdit"
             class="btn-confirm"
             >保存修改</el-button
+          >
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="showAddMember"
+      title="添加队员"
+      width="500px"
+      class="premium-dialog"
+    >
+      <div class="invite-dialog-content">
+        <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
+        <p class="invite-tip">请填写队员信息</p>
+        <el-form :model="newMemberForm" label-width="100px">
+          <el-form-item label="姓名" required>
+            <el-input
+              v-model="newMemberForm.name"
+              placeholder="请输入姓名"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-user"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学号" required>
+            <el-input
+              v-model="newMemberForm.studentNo"
+              placeholder="请输入学号"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-id-card"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="专业" required>
+            <el-input
+              v-model="newMemberForm.major"
+              placeholder="请输入专业"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-book"></i></template>
+            </el-input>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="showAddMember = false" class="btn-cancel"
+            >取消</el-button
+          >
+          <el-button
+            type="primary"
+            @click="
+              () => {
+                showAddMember = false;
+                addMemberDirectly();
+              }
+            "
+            class="btn-confirm"
+            >添加队员</el-button
           >
         </div>
       </template>
@@ -1128,11 +1216,9 @@ import { getToken } from "@/utils/auth";
 import useUserStore from "@/store/modules/user";
 import defAva from "@/assets/images/profile.jpg";
 import { getUserProfile } from "@/api/system/user";
-import {
-  getStudentAvatars,
-  getUserAvatarsByIds,
-  getStudentAvatarsByNames,
-} from "@/api/admin/user";
+import { getStudentAvatars, getUserAvatarsByIds, getStudentAvatarsByNames } from "@/api/admin/user";
+import { getTeacherByPhone } from "@/api/teacher";
+import { proxyFileUrl } from "@/utils/media";
 
 const route = useRoute();
 const router = useRouter();
@@ -1254,8 +1340,19 @@ const tempTeacher = reactive({
   enrollYear: "",
   phone: "",
   email: "",
+  unit: "",
+  title: "",
+  position: "",
+  politicalStatus: ""
 });
+const lastQueriedPhone = ref("");
 const showInvite = ref(false);
+const showAddMember = ref(false);
+const newMemberForm = reactive({
+  name: '',
+  studentNo: '',
+  major: ''
+});
 const userStore = useUserStore();
 const myClass = ref("");
 const fileSizes = ref({ docPath: "", pptPath: "", otherPath: "" });
@@ -1858,12 +1955,9 @@ function submitMaterial() {
 
 function viewUrl(path) {
   if (!path) return "#";
-  // 如果是合并路径，取第一个
   const realPath = path.includes("|") ? path.split("|")[0] : path;
   if (!realPath) return "#";
-  if (realPath.indexOf("http://") === 0 || realPath.indexOf("https://") === 0)
-    return realPath;
-  return apiBase + realPath;
+  return proxyFileUrl(realPath);
 }
 
 function getFileName(path) {
@@ -1962,15 +2056,9 @@ function getFileIcon(val, files) {
 
 function downloadFile(path, originalFiles) {
   if (!path) return;
-  let url = viewUrl(path);
+  const realPath = path.includes("|") ? path.split("|")[0] : path;
+  let url = proxyFileUrl(realPath, { download: true });
   const filename = getSafeName(originalFiles, path);
-
-  // 针对云端存储（如七牛），追加 attname 参数以强制下载并还原原始文件名
-  // 这样不需要 fetch 预下载，浏览器会立即响应下载请求
-  if (url.includes("token=")) {
-    const separator = url.includes("?") ? "&" : "?";
-    url += `${separator}attname=${encodeURIComponent(filename)}`;
-  }
 
   const link = document.createElement("a");
   link.href = url;
@@ -2141,6 +2229,40 @@ function openAddTeacher() {
   showTeacherDialog.value = true;
 }
 
+// 处理手机号输入，自动填充老师信息
+function handlePhoneInput() {
+  const phone = tempTeacher.phone.trim();
+  if (phone.length === 11 && phone !== lastQueriedPhone.value) {
+    lastQueriedPhone.value = phone;
+    getTeacherByPhone(phone).then(response => {
+      if (response.code === 200 && response.data) {
+        const teacherData = response.data;
+        const teacherInfo = {
+          name: teacherData.nickName || teacherData.userName || "",
+          gender: teacherData.sex === "0" ? "男" : teacherData.sex === "1" ? "女" : "",
+          phone: teacherData.phonenumber || phone,
+          email: teacherData.email || "",
+          unit: teacherData.workUnit || teacherData.deptName || (teacherData.dept && teacherData.dept.deptName) || "",
+          title: teacherData.title || "",
+          position: teacherData.position || "",
+          politicalStatus: teacherData.politicalStatus || "",
+          birthDate: teacherData.birthDate || ""
+        };
+
+        Object.assign(tempTeacher, teacherInfo);
+        ElMessage.success("老师信息已自动填充");
+      } else {
+        ElMessage.warning("未找到该手机号对应的老师信息");
+      }
+    }).catch(error => {
+      console.error("获取老师信息失败:", error);
+      ElMessage.error("获取老师信息失败，请检查网络连接");
+    });
+  } else if (phone.length < 11) {
+    lastQueriedPhone.value = "";
+  }
+}
+
 function confirmTeacherEdit() {
   if (!tempTeacher.phone) {
     ElMessage.warning("请输入老师手机号");
@@ -2160,6 +2282,66 @@ function confirmTeacherEdit() {
 
 function openInviteDialog() {
   showInvite.value = true;
+}
+
+function openAddMemberDialog() {
+  // 重置表单
+  newMemberForm.name = '';
+  newMemberForm.studentNo = '';
+  newMemberForm.major = '';
+  showAddMember.value = true;
+}
+
+function addMemberDirectly() {
+  if (!userStatus.value.teamId) {
+    ElMessage.warning("未找到队伍信息");
+    return;
+  }
+  
+  // 表单校验
+  if (!newMemberForm.name || !newMemberForm.studentNo || !newMemberForm.major) {
+    ElMessage.warning("请完整填写队员信息");
+    return;
+  }
+  
+  // 构建队员数据
+  const newMember = {
+    name: newMemberForm.name,
+    studentNo: newMemberForm.studentNo,
+    major: newMemberForm.major,
+    role: "member",
+    status: "approved" // 直接添加为已批准状态
+  };
+  
+  // 获取当前队伍成员
+  const currentMembers = [...userStatus.value.allMembers];
+  
+  // 检查是否已存在该队员
+  const existingMember = currentMembers.find(m => m.studentNo === newMemberForm.studentNo);
+  if (existingMember) {
+    ElMessage.warning("该队员已在队伍中");
+    return;
+  }
+  
+  // 添加新队员
+  currentMembers.push(newMember);
+  
+  // 保存队伍信息
+  const payload = {
+    competitionId: competitionId,
+    teamId: userStatus.value.teamId,
+    teamName: userStatus.value.teamName,
+    teamMembersJson: JSON.stringify(currentMembers),
+  };
+  
+  registerCompetition(payload)
+    .then(() => {
+      ElMessage.success("队员添加成功");
+      refreshStatus();
+    })
+    .catch((err) => {
+      ElMessage.error(err?.message || "添加失败");
+    });
 }
 
 // 处理用户操作命令
@@ -3074,6 +3256,28 @@ onMounted(async () => {
   color: #64748b;
   margin-bottom: 24px;
   font-weight: 500;
+}
+
+.invite-input {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.invite-dialog-content {
+  padding: 20px 0;
+}
+
+.invite-icon {
+  text-align: center;
+  font-size: 48px;
+  color: #7c4dff;
+  margin-bottom: 16px;
+}
+
+.invite-tip {
+  text-align: center;
+  margin-bottom: 24px;
+  color: #666;
 }
 
 .invite-input :deep(.el-input__wrapper) {

@@ -55,7 +55,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     private TeacherTeamMapper teacherTeamMapper;
 
     @Autowired
-    private org.iflytek.common.utils.file.QiniuUtils qiniuUtils;
+    private org.iflytek.common.utils.file.MinioUtils minioUtils;
 
     @Override
     public List<Competition> selectAllCompetitions()
@@ -621,7 +621,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
 
             if (pptPath != null && !pptPath.isEmpty()) {
-                pptPath = qiniuUtils.getPrivateUrl(pptPath);
+                pptPath = minioUtils.getPrivateUrl(pptPath);
             }
             if (pdfPath != null && !pdfPath.isEmpty()) {
                 if (pdfPath.contains("|")) {
@@ -629,15 +629,15 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     StringBuilder sb = new StringBuilder();
                     for (int i = 0; i < parts.length; i++) {
                         if (i > 0) sb.append("|");
-                        sb.append(qiniuUtils.getPrivateUrl(parts[i]));
+                        sb.append(minioUtils.getPrivateUrl(parts[i]));
                     }
                     pdfPath = sb.toString();
                 } else {
                     if (pdfPath.startsWith("|")) {
                          String p = pdfPath.substring(1);
-                         pdfPath = "|" + qiniuUtils.getPrivateUrl(p);
+                         pdfPath = "|" + minioUtils.getPrivateUrl(p);
                     } else {
-                         pdfPath = qiniuUtils.getPrivateUrl(pdfPath);
+                         pdfPath = minioUtils.getPrivateUrl(pdfPath);
                     }
                 }
             }

@@ -495,6 +495,11 @@ public class TeacherServiceImpl implements ITeacherService {
         return advisors.stream().anyMatch(item -> teacher.getPhonenumber().equals(item.getPhone()));
     }
 
+    @Override
+    public org.iflytek.common.core.domain.entity.SysUser getTeacherByPhone(String phone) {
+        return sysUserMapper.selectUserByPhone(phone);
+    }
+
     private Map<String, Object> extractLeaderInfo(String teamMembers) {
         Map<String, Object> leader = new HashMap<>();
         leader.put("name", null);

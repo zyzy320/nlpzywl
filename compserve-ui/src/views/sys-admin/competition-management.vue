@@ -207,11 +207,7 @@
           >
             <img
               v-if="form.posterImage || form.bannerImage"
-              :src="
-                isExternal(form.posterImage || form.bannerImage)
-                  ? form.posterImage || form.bannerImage
-                  : baseUrl + (form.posterImage || form.bannerImage)
-              "
+              :src="previewImageSrc(form.posterImage || form.bannerImage)"
               class="avatar"
             />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
@@ -243,11 +239,7 @@
           >
             <img
               v-if="form.learningImage"
-              :src="
-                isExternal(form.learningImage)
-                  ? form.learningImage
-                  : baseUrl + form.learningImage
-              "
+              :src="previewImageSrc(form.learningImage)"
               class="avatar"
             />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
@@ -330,6 +322,7 @@ import { ref, reactive } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus } from "@element-plus/icons-vue";
 import { getToken } from "@/utils/auth";
+import { previewImageSrc, proxyFileUrl } from "@/utils/media";
 import { isExternal } from "@/utils/validate";
 import {
   listCompetition,
@@ -544,6 +537,8 @@ function beforeImageUpload(file) {
   return true;
 }
 
+// 已统一图片预览方法到 @/utils/media.previewImageSrc
+
 // 文件上传成功处理
 const handleFileSuccess = (response, file, fileList) => {
   console.log("文件上传成功响应:", response);
@@ -590,7 +585,9 @@ function beforeFileUpload(file) {
 
 // 文件下载
 function downloadFile(file) {
-  window.open(file.fileUrl, "_blank");
+  // 统一通过后端代理下载，避免私有桶/外链受限
+  const href = proxyFileUrl(file.fileUrl, { download: true })
+  window.open(href, "_blank");
 }
 
 // 删除文件
