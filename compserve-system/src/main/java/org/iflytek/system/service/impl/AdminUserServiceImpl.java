@@ -15,11 +15,9 @@ import org.iflytek.common.utils.PageUtils;
 import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.common.utils.sql.SqlUtil;
-import org.iflytek.system.domain.TeacherTeam;
 import org.iflytek.system.mapper.SysRoleMapper;
 import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.SysUserRoleMapper;
-import org.iflytek.system.mapper.TeacherTeamMapper;
 import org.iflytek.system.service.IAdminUserService;
 import org.iflytek.system.service.ISysUserService;
 import org.slf4j.Logger;
@@ -47,9 +45,6 @@ public class AdminUserServiceImpl implements IAdminUserService
 
     @Autowired
     private ISysUserService sysUserService;
-
-    @Autowired
-    private TeacherTeamMapper teacherTeamMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -150,30 +145,48 @@ public class AdminUserServiceImpl implements IAdminUserService
     @Override
     public List<SysUser> listTeachers(SysUser user)
     {
+        // 临时清除分页状态，避免影响checkRoleKeyUnique查询
         PageHelper.clearPage();
+        
+        // 查询角色为"teacher"的用户
         SysRole teacherRole = roleMapper.checkRoleKeyUnique("teacher");
+        
         if (teacherRole == null)
         {
             return new ArrayList<>();
         }
+
+        // 重新启动分页
         PageDomain pageDomain = TableSupport.buildPageRequest();
         Integer pageNum = pageDomain.getPageNum();
         Integer pageSize = pageDomain.getPageSize();
         String orderBy = SqlUtil.escapeOrderBySql(pageDomain.getOrderBy());
         Boolean reasonable = pageDomain.getReasonable();
         PageHelper.startPage(pageNum, pageSize, orderBy).setReasonable(reasonable);
-        user.setRoleId(teacherRole.getRoleId());
-        return sysUserService.selectAllocatedList(user);
+
+        // 使用selectUserList，然后在Service层过滤
+        List<SysUser> allUsers = userMapper.selectUserList(user);
+        
+        // 过滤出教师角色的用户
+        List<SysUser> teachers = new ArrayList<>();
+        for (SysUser u : allUsers)
+        {
+            // 查询用户的角色
+            List<SysRole> roles = roleMapper.selectRolePermissionByUserId(u.getUserId());
+            boolean isTeacher = roles.stream().anyMatch(r -> "teacher".equals(r.getRoleKey()));
+            if (isTeacher)
+            {
+                teachers.add(u);
+            }
+        }
+        
+        return teachers;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int insertTeacher(SysUser user)
     {
-        if (StringUtils.isEmpty(user.getPhonenumber()))
-        {
-            throw new ServiceException("新增教师失败，联系电话不能为空");
-        }
         // 获取教师角色ID
         SysRole teacherRole = roleMapper.checkRoleKeyUnique("teacher");
         if (teacherRole == null)
@@ -181,24 +194,13 @@ public class AdminUserServiceImpl implements IAdminUserService
             throw new ServiceException("系统中不存在教师角色，请先创建角色");
         }
         user.setRoleIds(new Long[] { teacherRole.getRoleId() });
-        int rows = sysUserService.insertUser(user);
-        if (rows > 0)
-        {
-            upsertTeacherProfile(user, null);
-        }
-        return rows;
+        return sysUserService.insertUser(user);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int updateTeacher(SysUser user)
     {
-        String oldPhone = null;
-        if (user.getUserId() != null)
-        {
-            SysUser oldUser = sysUserService.selectUserById(user.getUserId());
-            oldPhone = oldUser == null ? null : oldUser.getPhonenumber();
-        }
         // 确保角色仍然是教师角色
         SysRole teacherRole = roleMapper.checkRoleKeyUnique("teacher");
         if (teacherRole != null)
@@ -209,44 +211,7 @@ public class AdminUserServiceImpl implements IAdminUserService
                 user.setRoleIds(new Long[] { teacherRole.getRoleId() });
             }
         }
-        int rows = sysUserService.updateUser(user);
-        if (rows > 0)
-        {
-            upsertTeacherProfile(user, oldPhone);
-        }
-        return rows;
-    }
-
-    private void upsertTeacherProfile(SysUser user, String oldPhone)
-    {
-        if (StringUtils.isEmpty(user.getPhonenumber()))
-        {
-            return;
-        }
-        String phone = user.getPhonenumber();
-        if (StringUtils.isNotEmpty(oldPhone) && !oldPhone.equals(phone))
-        {
-            teacherTeamMapper.deleteBaseTeacherByPhone(oldPhone);
-        }
-        TeacherTeam teacherTeam = new TeacherTeam();
-        teacherTeam.setTeacherName(StringUtils.isNotEmpty(user.getNickName()) ? user.getNickName() : user.getUserName());
-        teacherTeam.setSex(user.getSex());
-        teacherTeam.setPhone(phone);
-        teacherTeam.setEmail(user.getEmail());
-        teacherTeam.setWorkUnit(user.getWorkUnit());
-        teacherTeam.setTitle(user.getTitle());
-        teacherTeam.setPosition(user.getPosition());
-        teacherTeam.setPoliticalStatus(user.getPoliticalStatus());
-        teacherTeam.setBirthDate(user.getBirthDate());
-        TeacherTeam exists = teacherTeamMapper.selectBaseTeacherByPhone(phone);
-        if (exists == null)
-        {
-            teacherTeamMapper.insertBaseTeacher(teacherTeam);
-        }
-        else
-        {
-            teacherTeamMapper.updateBaseTeacherByPhone(teacherTeam);
-        }
+        return sysUserService.updateUser(user);
     }
 
     @Override
@@ -269,20 +234,41 @@ public class AdminUserServiceImpl implements IAdminUserService
     @Override
     public List<SysUser> listStudents(SysUser user)
     {
+        // 临时清除分页状态，避免影响checkRoleKeyUnique查询
         PageHelper.clearPage();
+        
+        // 查询角色为"student"的用户
         SysRole studentRole = roleMapper.checkRoleKeyUnique("student");
         if (studentRole == null)
         {
             return new ArrayList<>();
         }
+
+        // 重新启动分页
         PageDomain pageDomain = TableSupport.buildPageRequest();
         Integer pageNum = pageDomain.getPageNum();
         Integer pageSize = pageDomain.getPageSize();
         String orderBy = SqlUtil.escapeOrderBySql(pageDomain.getOrderBy());
         Boolean reasonable = pageDomain.getReasonable();
         PageHelper.startPage(pageNum, pageSize, orderBy).setReasonable(reasonable);
-        user.setRoleId(studentRole.getRoleId());
-        return sysUserService.selectAllocatedList(user);
+
+        // 使用selectUserList，然后过滤出学生角色的用户
+        List<SysUser> allUsers = userMapper.selectUserList(user);
+        
+        // 过滤出学生角色的用户
+        List<SysUser> students = new ArrayList<>();
+        for (SysUser u : allUsers)
+        {
+            // 查询用户的角色
+            List<SysRole> roles = roleMapper.selectRolePermissionByUserId(u.getUserId());
+            boolean isStudent = roles.stream().anyMatch(r -> "student".equals(r.getRoleKey()));
+            if (isStudent)
+            {
+                students.add(u);
+            }
+        }
+        
+        return students;
     }
 
     @Override

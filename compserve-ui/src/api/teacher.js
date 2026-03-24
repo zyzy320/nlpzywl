@@ -99,11 +99,19 @@ export function getMyTeamCompetitions() {
   })
 }
 
-// 教师端：根据手机号获取教师信息
-export function getTeacherByPhone(phone) {
+// 教师端：获取个人中心信息（用户信息 + teacher_info）
+export function getTeacherProfile() {
   return request({
-    url: `/teacher/info/by-phone`,
-    method: 'get',
-    params: { phone }
+    url: '/teacher/profile',
+    method: 'get'
+  })
+}
+
+// 教师端：更新个人中心信息
+export function updateTeacherProfile(data) {
+  return request({
+    url: '/teacher/profile',
+    method: 'put',
+    data: data
   })
 }

@@ -16,8 +16,9 @@ import org.springframework.web.multipart.MultipartFile;
 import org.iflytek.common.config.RuoYiConfig;
 import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.common.utils.StringUtils;
+import org.iflytek.common.utils.file.FileUploadUtils;
 import org.iflytek.common.utils.file.FileUtils;
-import org.iflytek.common.utils.file.MinioUtils;
+import org.iflytek.common.utils.file.QiniuUtils;
 import org.iflytek.framework.config.ServerConfig;
 
 /**
@@ -35,7 +36,7 @@ public class CommonController
     private ServerConfig serverConfig;
 
     @Autowired
-    private MinioUtils minioUtils;
+    private QiniuUtils qiniuUtils;
 
     private static final String FILE_DELIMITER = ",";
 
@@ -85,16 +86,17 @@ public class CommonController
             // String fileName = FileUploadUtils.upload(filePath, file);
             // String url = serverConfig.getUrl() + fileName;
             
-            log.info("开始上传文件到对象存储: {}", file.getOriginalFilename());
-            String url = minioUtils.upload(file);
-            log.info("对象存储上传成功, url: {}", url);
+            // 使用七牛云上传
+            log.info("开始上传文件到七牛云: {}", file.getOriginalFilename());
+            String url = qiniuUtils.upload(file);
+            log.info("七牛云上传成功, url: {}", url);
             
-            String signedUrl = minioUtils.getPrivateUrl(url);
-            String fileName = url;
+            // 生成带签名的链接用于前端展示和立即下载
+            String signedUrl = qiniuUtils.getPrivateUrl(url);
+            String fileName = signedUrl;
             
             AjaxResult ajax = AjaxResult.success();
-            ajax.put("url", url);
-            ajax.put("previewUrl", signedUrl);
+            ajax.put("url", signedUrl);
             ajax.put("fileName", fileName);
             ajax.put("newFileName", FileUtils.getName(url));
             ajax.put("originalFilename", file.getOriginalFilename());
@@ -127,23 +129,21 @@ public class CommonController
                 // String fileName = FileUploadUtils.upload(filePath, file);
                 // String url = serverConfig.getUrl() + fileName;
                 
-                log.info("开始批量上传文件到对象存储: {}", file.getOriginalFilename());
-                String url = minioUtils.upload(file);
+                // 使用七牛云上传
+                log.info("开始批量上传文件到七牛云: {}", file.getOriginalFilename());
+                String url = qiniuUtils.upload(file);
                 log.info("批量上传成功, url: {}", url);
                 
-                String signedUrl = minioUtils.getPrivateUrl(url);
+                String signedUrl = qiniuUtils.getPrivateUrl(url);
                 
-                urls.add(url);
-                fileNames.add(url);
+                urls.add(signedUrl);
+                fileNames.add(signedUrl);
                 newFileNames.add(FileUtils.getName(url));
                 originalFilenames.add(file.getOriginalFilename());
             }
             AjaxResult ajax = AjaxResult.success();
             ajax.put("urls", StringUtils.join(urls, FILE_DELIMITER));
             ajax.put("fileNames", StringUtils.join(fileNames, FILE_DELIMITER));
-            ajax.put("previewUrls", StringUtils.join(new ArrayList<String>() {{
-                for (String u : urls) { add(minioUtils.getPrivateUrl(u)); }
-            }}, FILE_DELIMITER));
             ajax.put("newFileNames", StringUtils.join(newFileNames, FILE_DELIMITER));
             ajax.put("originalFilenames", StringUtils.join(originalFilenames, FILE_DELIMITER));
             return ajax;

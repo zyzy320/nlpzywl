@@ -59,8 +59,7 @@ public interface ICompetitionStudentService
      * @param userId         报名人用户ID
      * @return 报名记录
      */
-    CompetitionRegister registerCompetition(Long competitionId, Long teamId, String teamName, String teamMembers,
-            List<Map<String, Object>> teacherList, Long userId);
+    CompetitionRegister registerCompetition(Long competitionId, Long teamId, String teamName, String teamMembers, Long userId);
 
     /**
      * 提交材料

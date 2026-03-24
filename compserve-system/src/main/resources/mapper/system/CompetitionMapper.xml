@@ -145,15 +145,15 @@
         r.work_name, r.teacher_name, r.work_description, r.register_time
         HAVING 1=1
         <if test="minScore != null">
-            AND COALESCE(AVG(s.score), 0) &gt;= #{minScore}
+            AND AVG(s.score) &gt;= #{minScore}
         </if>
         <if test="maxScore != null">
-            AND COALESCE(AVG(s.score), 0) &lt;= #{maxScore}
+            AND AVG(s.score) &lt;= #{maxScore}
         </if>
         ORDER BY
         <choose>
-            <when test='sortType == "desc"'> COALESCE(AVG(s.score), 0) DESC </when>
-            <when test='sortType == "asc"'> COALESCE(AVG(s.score), 0) ASC </when>
+            <when test='sortType == "desc"'> AVG(s.score) DESC </when>
+            <when test='sortType == "asc"'> AVG(s.score) ASC </when>
             <otherwise> r.register_time DESC, r.register_id DESC </otherwise>
         </choose>
     </select>
@@ -202,16 +202,5 @@
     <delete id="deleteCompetitionById" parameterType="long">
         delete from competition where competition_id = #{competitionId}
     </delete>
-
-    <select id="selectTeamDetailById" parameterType="Long" resultType="org.iflytek.system.domain.CompetitionRegister">
-        SELECT
-            r.register_id as registerId,
-            r.team_name as teamName,
-            r.team_members as teamMembers,
-            r.work_name as workName,            r.work_description as workDescription, r.teacher_name as teacherName,      r.register_time as registerTime,
-            (SELECT AVG(score) FROM competition_score WHERE register_id = r.register_id) as avgScore
-        FROM competition_register r
-        WHERE r.register_id = #{registerId}
-    </select>
 
 </mapper>

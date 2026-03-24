@@ -5,7 +5,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.common.utils.StringUtils;
-import org.iflytek.common.utils.file.MinioUtils;
+import org.iflytek.common.utils.file.QiniuUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +18,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,7 +28,6 @@ import java.util.zip.ZipFile;
 
 import org.iflytek.common.utils.SecurityUtils;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.beans.factory.annotation.Value;
 
 @RestController
 @RequestMapping("/common/preview")
@@ -38,37 +36,24 @@ public class FilePreviewController {
     private static final Logger log = LoggerFactory.getLogger(FilePreviewController.class);
 
     @Autowired
-    private MinioUtils minioUtils;
-
-    @Value("${minio.endpoint:}")
-    private String minioEndpoint;
-    
-    @Value("${preview.allowed-hosts:}")
-    private String allowedHosts;
+    private QiniuUtils qiniuUtils;
 
     /**
      * Proxy file content to avoid CORS or for secure access
      */
+    @PreAuthorize("@ss.hasRole('teacher') or @ss.hasRole('student') or @ss.hasRole('admin')")
     @GetMapping("/url")
-    public void getFile(@RequestParam("url") String url,
-                        @RequestParam(value = "download", required = false) String download,
-                        HttpServletResponse response) {
+    public void getFile(@RequestParam("url") String url, HttpServletResponse response) {
         try {
+            // If it's a private Qiniu URL, we might need to sign it if not already signed
+            // But usually the frontend passes a signed URL or we sign it here.
+            // Assuming the URL passed is accessible (or we sign it)
             String signedUrl = url;
             if (url.contains("?")) {
                  // already signed or has params
             } else {
-                 signedUrl = minioUtils.getPrivateUrl(url);
+                 signedUrl = qiniuUtils.getPrivateUrl(url);
             }
-            // Restrict outbound to configured MinIO endpoint host only
-            try {
-                URL u = new URL(url);
-                String hostUrl = u.getHost() + (u.getPort() > 0 ? (":" + u.getPort()) : "");
-                if (!isHostAllowed(hostUrl)) {
-                    response.setStatus(403);
-                    return;
-                }
-            } catch (Exception ignore) {}
 
             URL remoteUrl = new URL(signedUrl);
             HttpURLConnection conn = (HttpURLConnection) remoteUrl.openConnection();
@@ -78,37 +63,12 @@ public class FilePreviewController {
 
             response.setContentType(conn.getContentType());
             response.setContentLength(conn.getContentLength());
-            if ("1".equals(download) || "true".equalsIgnoreCase(download)) {
-                String name = new File(new URI(url).getPath()).getName();
-                response.setHeader("Content-Disposition", "attachment; filename=\"" + name + "\"; filename*=UTF-8''" + java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8) + "");
-            }
             
             IOUtils.copy(conn.getInputStream(), response.getOutputStream());
         } catch (Exception e) {
             log.error("Proxy file failed", e);
             response.setStatus(500);
         }
-    }
-    
-    private boolean isHostAllowed(String hostPort) {
-        try {
-            URL e = new URL(minioEndpoint);
-            String endpointHost = e.getHost() + (e.getPort() > 0 ? (":" + e.getPort()) : "");
-            if (endpointHost.equalsIgnoreCase(hostPort)) return true;
-        } catch (Exception ignore) {}
-        if (allowedHosts == null || allowedHosts.trim().isEmpty()) return false;
-        String hp = hostPort.toLowerCase();
-        for (String raw : allowedHosts.split(",")) {
-            String p = raw.trim().toLowerCase();
-            if (p.isEmpty()) continue;
-            if (p.startsWith("*.")) {
-                String suffix = p.substring(1); // ".example.com" including dot
-                if (hp.endsWith(suffix)) return true;
-            } else if (hp.equals(p)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -119,7 +79,7 @@ public class FilePreviewController {
     public AjaxResult getZipTree(@RequestParam("url") String url) {
         Path tempFile = null;
         try {
-            String signedUrl = url.contains("?") ? url : minioUtils.getPrivateUrl(url);
+            String signedUrl = url.contains("?") ? url : qiniuUtils.getPrivateUrl(url);
             
             // Download to temp
             tempFile = Files.createTempFile("preview_zip_", ".zip");
@@ -176,7 +136,7 @@ public class FilePreviewController {
         log.info("Received request to get file from ZIP. URL: {}, Path: {}", url, path);
         Path tempFile = null;
         try {
-            String signedUrl = url.contains("?") ? url : minioUtils.getPrivateUrl(url);
+            String signedUrl = url.contains("?") ? url : qiniuUtils.getPrivateUrl(url);
             log.info("Downloading ZIP from: {}", signedUrl);
             
             // Download to temp
@@ -254,7 +214,7 @@ public class FilePreviewController {
         Path tempIn = null;
         Path tempOutDir = null;
         try {
-            String signedUrl = url.contains("?") ? url : minioUtils.getPrivateUrl(url);
+            String signedUrl = url.contains("?") ? url : qiniuUtils.getPrivateUrl(url);
             String extension = StringUtils.substringAfterLast(url.split("\\?")[0], ".");
             if (StringUtils.isEmpty(extension)) extension = "tmp";
 

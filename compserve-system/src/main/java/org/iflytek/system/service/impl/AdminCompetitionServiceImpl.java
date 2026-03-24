@@ -5,7 +5,6 @@ import java.util.Map;
 
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.Competition;
-import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.service.IAdminCompetitionService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,11 +20,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     @Autowired
     private CompetitionMapper competitionMapper;
 
-
-    @Override
-    public CompetitionRegister selectTeamDetailById(Long registerId) {
-        return competitionMapper.selectTeamDetailById(registerId);
-    }
 
     // 路径：org.iflytek.system.service.impl.AdminCompetitionServiceImpl
     @Override

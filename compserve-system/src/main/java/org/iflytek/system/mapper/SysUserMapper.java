@@ -61,14 +61,6 @@ public interface SysUserMapper
     public SysUser selectUserByStudentNo(String studentNo);
 
     /**
-     * 通过手机号查询用户
-     *
-     * @param phone 手机号
-     * @return 用户对象
-     */
-    public SysUser selectUserByPhone(String phone);
-
-    /**
      * 通过学号集合批量查询用户
      *
      * @param studentNos 学号集合

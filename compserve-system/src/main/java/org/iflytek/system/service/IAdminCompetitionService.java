@@ -3,7 +3,6 @@ package org.iflytek.system.service;
 import java.util.List;
 import java.util.Map;
 import org.iflytek.system.domain.Competition;
-import org.iflytek.system.domain.CompetitionRegister;
 
 /**
  * 管理员端竞赛管理服务接口
@@ -12,9 +11,6 @@ public interface IAdminCompetitionService
 {
 
     List<Map<String, Object>> selectTeamListByCompId(Long competitionId);
-
-    /** 查询队伍作品详情档案 */
-    public CompetitionRegister selectTeamDetailById(Long registerId);
 
     public Map<String, Object> selectCompetitionCountStats();
 

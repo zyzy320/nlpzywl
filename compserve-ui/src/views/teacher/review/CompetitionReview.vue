@@ -3,7 +3,7 @@
     <!-- 顶部栏 -->
     <header class="review-header">
       <div class="header-left">
-        <el-button link @click="$router.push(`/teacher/review/${competitionId}/detail`)">
+        <el-button link @click="$router.back()">
           <el-icon><ArrowLeft /></el-icon> 返回
         </el-button>
         <span class="team-name">{{ teamName }}</span>
@@ -83,6 +83,10 @@
         
         <div v-else-if="!previewUrl && previewType !== 'onlyoffice'" class="empty-state">
           <el-empty description="请选择左侧文件进行预览" />
+          <!-- Debug Info -->
+          <div style="font-size: 12px; color: #999; text-align: center; margin-top: 10px;">
+            Debug: Type={{ previewType }}, URL={{ previewUrl }}
+          </div>
         </div>
 
         <template v-else>
@@ -95,7 +99,7 @@
           ></iframe>
 
           <!-- OnlyOffice -->
-          <div v-else-if="previewType === 'onlyoffice'" class="onlyoffice-container">
+          <div v-else-if="previewType === 'onlyoffice'" class="onlyoffice-container" style="width: 100%; height: 100%; background: #fff;">
               <div id="onlyoffice-placeholder"></div>
           </div>
 
@@ -229,27 +233,7 @@ const previewType = ref('') // pdf, image, video, zip, text
 const loadingPreview = ref(false)
 const zipTreeData = ref([])
 const textContent = ref('')
-const currentZipUrl = ref('') // 记录当前正在浏览的压缩包根URL
 const participationId = ref(null) // 存储从后端获取的 registerId/participationId
-
-const resetPreviewState = () => {
-  attachments.value = []
-  currentFile.value = null
-  previewUrl.value = ''
-  previewType.value = ''
-  loadingPreview.value = false
-  zipTreeData.value = []
-  textContent.value = ''
-  currentZipUrl.value = ''
-}
-
-const collapseAllZip = () => {
-  attachments.value.forEach(f => {
-    if (f && f.type === 'zip' && f.isExpanded) {
-      f.isExpanded = false
-    }
-  })
-}
 
 const scoreForm = ref({
   score: null,
@@ -269,7 +253,6 @@ const progressPercentage = computed(() => {
 
 // Methods
 const init = async () => {
-  resetPreviewState()
   await loadTeamInfo()
   await loadScores()
   await loadProgress()
@@ -390,8 +373,10 @@ const loadOnlyOfficeScript = () => {
       return
     }
     const script = document.createElement('script')
-    // 使用环境变量配置的 OnlyOffice API 地址
-    script.src = import.meta.env.VITE_APP_ONLYOFFICE_API
+    // 使用后端返回的 onlyOfficeUrl，如果没获取到则回退到默认
+    // 但此时我们还没获取 config，所以这是一个先有鸡还是先有蛋的问题
+    // 我们暂时硬编码或从环境变量获取
+    script.src = 'http://localhost:8090/web-apps/apps/api/documents/api.js'
     script.onload = () => resolve()
     script.onerror = (e) => reject(e)
     document.head.appendChild(script)
@@ -446,7 +431,6 @@ const selectFile = async (file) => {
     // 如果点击的是 ZIP 文件本身（不是里面的子文件），我们不再直接预览 ZIP（也没法预览）
     // 而是自动展开它的目录树（如果没展开的话）
     if (type === 'zip' && !file.isInnerFile) {
-        currentZipUrl.value = file.url
         // 如果没展开，就展开；如果已展开，不做操作或者保持展开
         if (!file.isExpanded) {
             await toggleZip(file)
@@ -455,12 +439,6 @@ const selectFile = async (file) => {
         // 显示一个提示或者保持右侧为空/默认状态
         previewType.value = 'zip-info' // 可以做一个简单的 ZIP 信息展示页
         return
-    }
-    
-    // 非 ZIP 顶层文件时，清空当前 ZIP 根URL（避免后续错误复用）
-    if (type !== 'zip' && !file.isInnerFile) {
-        currentZipUrl.value = ''
-        collapseAllZip()
     }
 
     const apiUrl = import.meta.env.VITE_APP_BASE_API
@@ -567,7 +545,7 @@ const buildTree = (list) => {
 
 const handleZipNodeClick = (data) => {
     if (!data.isDirectory) {
-        const zipUrl = currentZipUrl.value || currentFile.value.url
+        const zipUrl = currentFile.value.url
         const innerPath = data.path
 
         // Use the backend proxy URL
@@ -684,7 +662,10 @@ watch(
   () => route.params.teamId,
   (newId) => {
     if (newId) {
-      resetPreviewState()
+      // 更新当前组件使用的 teamId 变量 (虽然它是 const，但在 init 中我们应该读取 route.params)
+      // 由于 init 内部使用了外层 const teamId，我们需要修改 init 使其动态获取
+      // 但为了最小化改动，我们可以简单地重新执行 init，但 init 内部使用了 teamId 变量
+      // 让我们修改 init 方法
       init()
     }
   }
@@ -868,7 +849,7 @@ onMounted(() => {
 .preview-area {
   flex: 1;
   background: #eef0f5;
-  padding: 0;
+  padding: 20px;
   overflow: hidden;
   display: flex;
   justify-content: center;

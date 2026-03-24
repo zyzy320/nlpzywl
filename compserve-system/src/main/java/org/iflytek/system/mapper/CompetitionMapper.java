@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.Param;
 import org.iflytek.system.domain.Competition;
-import org.iflytek.system.domain.CompetitionRegister;
 
 /**
  * 竞赛信息 Mapper
@@ -15,13 +14,6 @@ public interface CompetitionMapper
     // 添加到接口中
     public Map<String, Object> selectCompetitionCountStats();
 
-
-    /**
-     * 根据报名ID查询队伍作品详细档案
-     * * @param registerId 报名记录ID
-     * @return 包含作品描述、成员信息及平均分的报名实体对象
-     */
-    public CompetitionRegister selectTeamDetailById(Long registerId);
 
     /**
      * 根据比赛ID查询报名的队伍列表

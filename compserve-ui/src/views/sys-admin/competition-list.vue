@@ -77,7 +77,7 @@
             class="admin-card cursor-pointer group hover:-translate-y-1 transition-all duration-300"
         >
           <div class="relative">
-            <div class="h-40 bg-gray-200 bg-cover bg-center" :style="{ backgroundImage: `url(${previewImageSrc(item.bannerImage) || 'https://placehold.co/800x600?text=Event'})` }"></div>
+            <div class="h-40 bg-gray-200 bg-cover bg-center" :style="{ backgroundImage: `url(${item.bannerImage || 'https://placehold.co/800x600?text=Event'})` }"></div>
             <div class="absolute top-0 right-0">
               <div class="bg-admin-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
                 {{ item.competitionType }}
@@ -135,7 +135,6 @@ import { ref, onMounted, reactive, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import { listCompetition, getCompetitionStats } from '@/api/admin/competition'
-import { previewImageSrc } from '@/utils/media'
 
 const router = useRouter()
 const chartRef = ref(null)

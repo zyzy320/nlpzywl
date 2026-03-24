@@ -364,7 +364,7 @@ async function startPptOptimize() {
     console.log("PPT优化响应：", res.data);
     if (res.data.code === 0 && res.data.data) {
       const resultData = JSON.parse(res.data.data);
-      optimResult.pptUrl = res.data.data.ppt_file_url || "";
+      optimResult.pptUrl = resultData.ppt_file_url || "";
       if (optimResult.pptUrl) {
         ElMessage.success("PPT 优化完成！");
       } else {
@@ -488,16 +488,9 @@ function handleCommand(command) {
   max-width: 1400px;
   margin: 24px auto;
   padding: 24px;
-  background: white;
+  background: transparent;
   min-height: calc(100vh - 112px);
-  border-radius: 16px;
-  box-shadow:
-    0 4px 20px rgba(0, 0, 0, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.08);
-  position: relative;
-  overflow: hidden;
 }
-
 .page-header {
   text-align: center;
   margin-bottom: 60px;
@@ -527,21 +520,16 @@ function handleCommand(command) {
   text-align: center;
   cursor: pointer;
   transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.12),
-    0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.1);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e2e8f0;
+  border: 3px solid #f0f0f0;
   position: relative;
   overflow: hidden;
   background: linear-gradient(145deg, #ffffff, #f8f9fa);
-  transform-style: preserve-3d;
-  perspective: 1000px;
 }
-
 .optim-card::before {
   content: "";
   position: absolute;
@@ -682,24 +670,12 @@ function handleCommand(command) {
   font-weight: 500;
   border-radius: 12px;
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  box-shadow:
-    0 6px 16px rgba(0, 0, 0, 0.12),
-    0 3px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   border: none;
-  position: relative;
-  overflow: hidden;
-  transform-style: preserve-3d;
-  perspective: 1000px;
 }
 .upload-area .el-button:hover {
-  transform: translateY(-4px) scale(1.05);
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.18),
-    0 4px 12px rgba(0, 0, 0, 0.12);
-}
-.upload-area .el-button:active {
-  transform: translateY(-2px) scale(0.98);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
 }
 .upload-area .el-button--primary {
   background: linear-gradient(135deg, #2b579a 0%, #1e40af 100%);

@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="page-header">
       <div class="header-left">
-        <el-button link @click="$router.push('/teacher')">
+        <el-button link @click="$router.back()">
           <el-icon><ArrowLeft /></el-icon> 返回
         </el-button>
         <span class="page-title">{{ competition?.competitionName || '竞赛详情' }}</span>
@@ -85,7 +85,7 @@
                 </template>
             </el-table-column>
             
-            <el-table-column prop="score" label="成绩" width="120" align="center" sortable>
+            <el-table-column prop="score" label="成绩" width="100" align="center">
                 <template #default="{ row }">
                     <span v-if="row.score != null" class="score-text">{{ row.score }}</span>
                     <span v-else>-</span>

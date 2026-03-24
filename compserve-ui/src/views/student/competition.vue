@@ -9,64 +9,26 @@
         </div>
 
         <nav class="main-nav">
-          <router-link
-            to="/student"
-            class="nav-item"
-            :class="{ active: $route.path === '/student' }"
-            >首页</router-link
-          >
-          <router-link
-            to="/competition"
-            class="nav-item"
-            :class="{ active: $route.path === '/competition' }"
-            >赛事</router-link
-          >
-          <router-link
-            to="/learning-resources"
-            class="nav-item"
-            :class="{ active: $route.path === '/learning-resources' }"
-            >学习资源</router-link
-          >
-
-          <div
-            class="nav-item dropdown"
-            :class="{
-              active:
-                $route.path.includes('/mock-exam') ||
-                $route.path.includes('/practice'),
-            }"
-          >
-            <span class="dropdown-trigger"
-              >备考中心 <i class="fa fa-angle-down"></i
-            ></span>
+          <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
+          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
+          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
+          
+          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/mock-exam') || $route.path.includes('/practice') }">
+            <span class="dropdown-trigger">备考中心 <i class="fa fa-angle-down"></i></span>
             <div class="dropdown-menu">
               <router-link to="/mock-exam">模拟考试</router-link>
               <router-link to="/practice">刷题训练</router-link>
             </div>
           </div>
 
-          <div
-            class="nav-item dropdown"
-            :class="{ active: $route.path.includes('/ai-assistant') }"
-          >
-            <span class="dropdown-trigger"
-              >AI助手 <i class="fa fa-angle-down"></i
-            ></span>
+          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/ai-assistant') }">
+            <span class="dropdown-trigger">AI助手 <i class="fa fa-angle-down"></i></span>
             <div class="dropdown-menu">
-              <router-link to="/ai-assistant/mock-defense"
-                >模拟答辩</router-link
-              >
-              <router-link to="/ai-assistant/material-optimization"
-                >材料优化</router-link
-              >
+              <router-link to="/ai-assistant/mock-defense">模拟答辩</router-link>
+              <router-link to="/ai-assistant/material-optimization">材料优化</router-link>
             </div>
           </div>
-          <router-link
-            to="/competition-guide"
-            class="nav-item"
-            :class="{ active: $route.path === '/competition-guide' }"
-            >赛事指南</router-link
-          >
+          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
 
         <div class="nav-actions">
@@ -1510,7 +1472,7 @@ onMounted(() => {
 }
 
 .dropdown::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 100%;
   left: 0;

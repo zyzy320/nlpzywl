@@ -99,11 +99,6 @@ public class SysUser extends BaseEntity
     private String collegeName;
     private String majorName;
     private String className;
-    private String workUnit;
-    private String title;
-    private String position;
-    private String politicalStatus;
-    private String birthDate;
 
     public SysUser()
     {
@@ -369,56 +364,6 @@ public class SysUser extends BaseEntity
         this.className = className;
     }
 
-    public String getWorkUnit()
-    {
-        return workUnit;
-    }
-
-    public void setWorkUnit(String workUnit)
-    {
-        this.workUnit = workUnit;
-    }
-
-    public String getTitle()
-    {
-        return title;
-    }
-
-    public void setTitle(String title)
-    {
-        this.title = title;
-    }
-
-    public String getPosition()
-    {
-        return position;
-    }
-
-    public void setPosition(String position)
-    {
-        this.position = position;
-    }
-
-    public String getPoliticalStatus()
-    {
-        return politicalStatus;
-    }
-
-    public void setPoliticalStatus(String politicalStatus)
-    {
-        this.politicalStatus = politicalStatus;
-    }
-
-    public String getBirthDate()
-    {
-        return birthDate;
-    }
-
-    public void setBirthDate(String birthDate)
-    {
-        this.birthDate = birthDate;
-    }
-
 
     @Override
     public String toString() {
@@ -448,11 +393,6 @@ public class SysUser extends BaseEntity
             .append("collegeName", getCollegeName())
             .append("majorName", getMajorName())
             .append("className", getClassName())
-            .append("workUnit", getWorkUnit())
-            .append("title", getTitle())
-            .append("position", getPosition())
-            .append("politicalStatus", getPoliticalStatus())
-            .append("birthDate", getBirthDate())
             .toString();
     }
 }

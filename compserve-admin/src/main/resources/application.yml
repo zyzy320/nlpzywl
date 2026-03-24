@@ -13,11 +13,12 @@ ruoyi:
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
 
-minio:
-  endpoint: ${MINIO_ENDPOINT:http://117.72.113.94:9000}
-  accessKey: ${MINIO_ACCESS_KEY:admin}
-  secretKey: ${MINIO_SECRET_KEY:Kdxf@6358}
-  bucketName: ${MINIO_BUCKET_NAME:competition}
+# 七牛云存储配置
+qiniu:
+  accessKey: FRu7SKb01CWzWI4eq-Q98qks1Mh4MQHiqwPditoB
+  secretKey: ljpomECuJIcAlm3wKfGTOF6uhmLpqvg-IMFkDyVF
+  bucket: compserve
+  domain: http://tbdfy6a2v.hn-bkt.clouddn.com
 
 # 开发环境配置
 server:
@@ -137,10 +138,6 @@ springdoc:
       display-name: '测试模块'
       paths-to-match: '/**'
       packages-to-scan: org.iflytek.web.controller.tool
-
-preview:
-  # 允许图片代理的主机白名单，支持通配 *.clouddn.com 等
-  allowed-hosts: "117.72.113.94:9000,*.clouddn.com,*.qiniucdn.com"
 
 # 防盗链配置
 referer:

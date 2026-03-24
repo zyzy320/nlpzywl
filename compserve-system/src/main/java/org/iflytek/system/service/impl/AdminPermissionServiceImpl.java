@@ -5,20 +5,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.iflytek.common.core.domain.entity.SysRole;
-import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.common.exception.ServiceException;
-import org.iflytek.common.utils.StringUtils;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionPermission;
 import org.iflytek.system.domain.CompetitionRegister;
-import org.iflytek.system.domain.TeacherTeam;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionPermissionMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.SysUserMapper;
-import org.iflytek.system.mapper.TeacherTeamMapper;
 import org.iflytek.system.service.IAdminPermissionService;
+import org.iflytek.common.core.domain.entity.SysUser;
+import org.iflytek.common.core.domain.entity.SysRole;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Admin-side review permission service implementation.
+ * 管理员端权限管理服务实现
  */
 @Service
 public class AdminPermissionServiceImpl implements IAdminPermissionService
@@ -44,9 +41,6 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
 
     @Autowired
     private CompetitionRegisterMapper registerMapper;
-
-    @Autowired
-    private TeacherTeamMapper teacherTeamMapper;
 
     @Autowired
     private org.iflytek.system.mapper.SysRoleMapper roleMapper;
@@ -72,17 +66,19 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
     @Override
     public List<Map<String, Object>> listAllTeachers()
     {
+        // 查询所有用户
         SysUser queryUser = new SysUser();
         queryUser.setDelFlag("0");
         List<SysUser> users = sysUserMapper.selectUserList(queryUser);
-
+        
         List<Map<String, Object>> result = new ArrayList<>();
-
+        
         for (SysUser user : users)
         {
+            // 查询用户的角色（使用selectRolePermissionByUserId确保获取完整角色信息）
             List<SysRole> roles = roleMapper.selectRolePermissionByUserId(user.getUserId());
             boolean isTeacher = roles.stream().anyMatch(r -> "teacher".equals(r.getRoleKey()));
-
+            
             if (isTeacher)
             {
                 Map<String, Object> item = new HashMap<>();
@@ -103,11 +99,11 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
     {
         if (competitionId == null)
         {
-            throw new ServiceException("Competition ID cannot be null");
+            throw new ServiceException("竞赛ID不能为空");
         }
         if (teacherIds == null || teacherIds.isEmpty())
         {
-            throw new ServiceException("Teacher ID list cannot be empty");
+            throw new ServiceException("教师ID列表不能为空");
         }
 
         int successCount = 0;
@@ -115,35 +111,41 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
         {
             try
             {
+                // 检查是否已经是该竞赛的指导老师
                 if (isAdvisor(teacherId, competitionId))
                 {
-                    log.warn("Teacher ID {} is already an advisor for competition ID {}, cannot grant review permission", teacherId, competitionId);
+                    log.warn("教师ID {} 是竞赛ID {} 的指导老师，不能赋权", teacherId, competitionId);
                     continue;
                 }
 
+                // 检查是否已经赋权
                 CompetitionPermission existing = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
                 if (existing != null)
                 {
+                    // 如果已存在但权限不是1，则更新为1
                     if (existing.getPermissionId() != 1)
                     {
                         existing.setPermissionId(1);
                         permissionMapper.updatePermission(existing);
                         successCount++;
                     }
+                    // 如果已经是1，跳过
                     continue;
                 }
 
+                // 创建新权限记录
                 CompetitionPermission permission = new CompetitionPermission();
                 permission.setUserId(teacherId);
                 permission.setCompetitionId(competitionId);
-                permission.setPermissionId(1);
-
+                permission.setPermissionId(1); // 1表示有评审权限
+                
                 permissionMapper.insertPermission(permission);
                 successCount++;
             }
             catch (Exception e)
             {
-                log.error("Failed to grant review permission for teacher ID {} on competition ID {}", teacherId, competitionId, e);
+                log.error("为教师ID {} 赋权竞赛ID {} 失败", teacherId, competitionId, e);
+                // 继续处理下一个，不中断整个批量操作
             }
         }
 
@@ -156,7 +158,7 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
     {
         if (competitionId == null || teacherId == null)
         {
-            throw new ServiceException("Competition ID and teacher ID cannot be null");
+            throw new ServiceException("竞赛ID和教师ID不能为空");
         }
 
         return permissionMapper.deletePermission(teacherId, competitionId);
@@ -166,10 +168,13 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
     public List<Map<String, Object>> listPermissions(Long competitionId, Long teacherId)
     {
         List<Map<String, Object>> result = new ArrayList<>();
+        
+        // 查询所有权限记录
         List<CompetitionPermission> permissions = permissionMapper.selectAll();
-
+        
         for (CompetitionPermission permission : permissions)
         {
+            // 如果指定了筛选条件，进行过滤
             if (competitionId != null && !permission.getCompetitionId().equals(competitionId))
             {
                 continue;
@@ -178,17 +183,21 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
             {
                 continue;
             }
+
+            // 只返回有评审权限的记录（permissionId = 1）
             if (permission.getPermissionId() != 1)
             {
                 continue;
             }
 
+            // 查询竞赛信息
             Competition competition = competitionMapper.selectCompetitionById(permission.getCompetitionId());
             if (competition == null)
             {
                 continue;
             }
 
+            // 查询教师信息
             SysUser teacher = sysUserMapper.selectUserById(permission.getUserId());
             if (teacher == null)
             {
@@ -205,7 +214,7 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
             item.put("teacherUserName", teacher.getUserName());
             item.put("teacherPhone", teacher.getPhonenumber());
             item.put("teacherEmail", teacher.getEmail());
-
+            
             result.add(item);
         }
 
@@ -215,31 +224,54 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
     @Override
     public boolean isAdvisor(Long teacherId, Long competitionId)
     {
+        // 查询该竞赛的所有报名记录
         List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
+        
+        // 获取教师信息（用于匹配指导老师姓名）
         SysUser teacher = sysUserMapper.selectUserById(teacherId);
-        if (teacher == null || StringUtils.isEmpty(teacher.getPhonenumber()) || registers == null || registers.isEmpty())
+        if (teacher == null)
         {
             return false;
         }
-
-        List<Long> teamIds = new ArrayList<>();
+        
+        String teacherName = teacher.getNickName() != null ? teacher.getNickName() : teacher.getUserName();
+        
+        // 遍历所有报名记录，检查队伍信息
         for (CompetitionRegister register : registers)
         {
-            if (register.getTeamId() != null && !teamIds.contains(register.getTeamId()))
+            if (register.getTeamId() == null)
             {
-                teamIds.add(register.getTeamId());
+                continue;
+            }
+            
+            // 从teamMembers JSON中查找指导老师
+            if (register.getTeamMembers() != null && !register.getTeamMembers().isEmpty())
+            {
+                try
+                {
+                    com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(register.getTeamMembers());
+                    for (int i = 0; i < members.size(); i++)
+                    {
+                        com.alibaba.fastjson2.JSONObject member = members.getJSONObject(i);
+                        if (member != null)
+                        {
+                            String teacherNameInJson = member.getString("teacherName");
+                            
+                            // 如果JSON中的teacherName与教师的nickName一致，则返回true
+                            if (teacherName != null && teacherName.equals(teacherNameInJson))
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    log.warn("解析队伍成员JSON失败: {}", register.getTeamMembers(), e);
+                }
             }
         }
-        if (teamIds.isEmpty())
-        {
-            return false;
-        }
-
-        List<TeacherTeam> advisorRows = teacherTeamMapper.selectByTeamIds(teamIds);
-        if (advisorRows == null)
-        {
-            return false;
-        }
-        return advisorRows.stream().anyMatch(row -> teacher.getPhonenumber().equals(row.getPhone()));
+        
+        return false;
     }
 }

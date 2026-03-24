@@ -111,12 +111,25 @@
 
       <!-- 宣传图片展示区域 -->
       <div
-        v-if="currentCompetition.posterImage || currentCompetition.bannerImage"
+        v-if="
+          currentCompetition.competitionLink &&
+          (currentCompetition.posterImage || currentCompetition.bannerImage)
+        "
         class="external-content"
       >
         <div class="poster-container">
           <img
-            :src="previewImageSrc(currentCompetition.posterImage || currentCompetition.bannerImage)"
+            :src="
+              isExternal(
+                currentCompetition.posterImage ||
+                  currentCompetition.bannerImage,
+              )
+                ? currentCompetition.posterImage ||
+                  currentCompetition.bannerImage
+                : baseUrl +
+                  (currentCompetition.posterImage ||
+                    currentCompetition.bannerImage)
+            "
             class="poster-image"
             @click="openExternalLink"
             alt="竞赛宣传图"
@@ -304,7 +317,7 @@ import { useRouter, useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { getCompetitionStatus, getCompetitionDetail } from "@/api/competition";
 import { formatDate } from "@/utils";
-import { previewImageSrc } from "@/utils/media";
+import { isExternal } from "@/utils/validate";
 import useUserStore from "@/store/modules/user";
 
 const router = useRouter();
@@ -380,8 +393,6 @@ const extractDomain = (url) => {
 const openExternalLink = () => {
   window.open(currentCompetition.value.competitionLink, "_blank");
 };
-
-// 统一使用 @/utils/media.previewImageSrc
 
 // 复制链接方法
 const copyLink = () => {
