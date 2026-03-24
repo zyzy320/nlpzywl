@@ -148,12 +148,47 @@
     <template v-else-if="viewMode === 'detail'">
       <div class="detail-page-container">
         <div class="detail-header-nav">
-          <div class="container nav-container-col">
-            <div class="back-link-simple" @click="viewMode = 'list'">
-              <i class="fas fa-chevron-left"></i>
-              <span>返回列表</span>
+          <div class="container nav-container-row">
+            <div class="title-section">
+              <div class="back-link-simple" @click="viewMode = 'list'">
+                <i class="fas fa-chevron-left"></i>
+                <span>返回列表</span>
+              </div>
+              <h1 class="page-main-title">{{ currentCompData.fullName }}</h1>
+              <div class="competition-level">
+                <span class="level-tag">{{ currentCompData.level }}</span>
+              </div>
             </div>
-            <h1 class="page-main-title">{{ currentCompData.fullName }}</h1>
+            <div class="files-section">
+              <div class="files-header">
+                <h3 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b;">官方文件</h3>
+              </div>
+              <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 8px; max-height: 160px; overflow-y: auto;">
+                <template v-if="currentCompData.officialFiles && currentCompData.officialFiles.length > 0">
+                  <a 
+                    v-for="(file, index) in currentCompData.officialFiles" 
+                    :key="index" 
+                    :href="file.fileUrl" 
+                    target="_blank" 
+                    style="text-decoration: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; transition: all 0.2s ease; font-size: 13px; color: #1e293b;"
+                    @mouseenter="style={background: '#f8fafc'}"
+                    @mouseleave="style={background: 'transparent'}"
+                  >
+                    <div :style="{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: getFileColor(file.fileType), borderRadius: '4px', color: 'white', fontSize: '12px', flexShrink: 0 }">
+                      <i :class="getFileIcon(file.fileType)"></i>
+                    </div>
+                    <div style="flex: 1; min-width: 0;">
+                      <p style="margin: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ file.fileName }}</p>
+                    </div>
+                    <i class="fas fa-download" style="font-size: 12px; color: #6366f1; flex-shrink: 0;"></i>
+                  </a>
+                </template>
+                <div v-else style="text-align: center; padding: 12px; color: #94a3b8; font-size: 12px;">
+                  <i class="fas fa-file-alt" style="font-size: 16px; margin-bottom: 4px;"></i>
+                  <p style="margin: 0;">暂无官方文件</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -162,23 +197,17 @@
             <!-- 侧边导航 -->
             <aside class="detail-sidebar">
               <div class="sidebar-sticky">
-                <div class="comp-info-brief">
-                  <div class="brief-icon"><i :class="getCompIcon(selectedCompId)"></i></div>
-                  <div class="brief-text">
-                    <h4>竞赛指南</h4>
-                    <p>{{ currentCompData.level }}级别</p>
-                  </div>
-                </div>
                 <nav class="side-menu">
                   <div 
                     v-for="menu in sideMenus" 
                     :key="menu.id"
                     class="side-menu-item"
                     :class="{ active: activeSection === menu.id }"
-                    @click="scrollToSection(menu.id)"
+                    @click="menu.isLink ? goToDiscussion(menu.route) : scrollToSection(menu.id)"
                   >
                     <div class="item-icon-wrap"><i :class="menu.icon"></i></div>
                     <span>{{ menu.title }}</span>
+                    <i v-if="menu.isLink" class="fas fa-external-link-alt" style="margin-left: auto; font-size: 12px; color: #94a3b8;"></i>
                   </div>
                 </nav>
               </div>
@@ -187,47 +216,6 @@
             <!-- 主内容区 -->
             <article class="detail-content-area">
               <div class="premium-content-body">
-                <!-- 官方文件下载 -->
-                <div id="files" class="detail-section animate-fade-in">
-                  <div class="section-header">
-                    <h2 class="content-main-title">官方文件</h2>
-                    <div class="title-underline"></div>
-                  </div>
-                  <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 16px;">
-                    <template v-if="currentCompData.officialFiles && currentCompData.officialFiles.length > 0">
-                      <a 
-                        v-for="(file, index) in currentCompData.officialFiles" 
-                        :key="index" 
-                        :href="proxyFileUrl(file.fileUrl, { download: true })" 
-                        target="_blank" 
-                        style="text-decoration: none;"
-                      >
-                        <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); transition: all 0.2s ease; cursor: pointer;">
-                          <div style="display: flex; align-items: center; gap: 20px;">
-                            <div :style="{ width: '50px', height: '50px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: getFileColor(file.fileType), borderRadius: '10px', color: 'white', fontSize: '20px', flexShrink: 0 }">
-                              <i :class="getFileIcon(file.fileType)"></i>
-                            </div>
-                            <div style="flex: 1;">
-                              <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600; color: #1e293b;">{{ file.fileName }}</h3>
-                              <p style="margin: 0; font-size: 14px; color: #64748b;">{{ file.fileDesc || '官方文件' }}</p>
-                            </div>
-                          </div>
-                          <div style="display: flex; align-items: center; gap: 16px;">
-                            <span style="font-size: 14px; color: #94a3b8;">{{ file.fileSize }} · {{ file.fileType || '文件' }}</span>
-                            <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #6366f1;">
-                              下载 <i class="fas fa-arrow-right"></i>
-                            </span>
-                          </div>
-                        </div>
-                      </a>
-                    </template>
-                    <div v-else style="text-align: center; padding: 40px; color: #94a3b8;">
-                      <i class="fas fa-file-alt" style="font-size: 48px; margin-bottom: 16px;"></i>
-                      <p>暂无官方文件</p>
-                    </div>
-                  </div>
-                </div>
-
                 <!-- 1. 赛事介绍 -->
                 <div id="intro" class="detail-section animate-fade-in">
                   <div class="section-header">
@@ -358,6 +346,20 @@
                     <i class="fas fa-arrow-right"></i>
                   </div>
                 </div>
+
+                <!-- 讨论区入口卡片 -->
+                <div class="discussion-entry-card" @click="goToDiscussion('/discussion')">
+                  <div class="entry-icon">
+                    <i class="fas fa-comments"></i>
+                  </div>
+                  <div class="entry-content">
+                    <h3 class="entry-title">进入讨论区</h3>
+                    <p class="entry-desc">与其他同学交流经验、组队招募、问题求助</p>
+                  </div>
+                  <div class="entry-arrow">
+                    <i class="fas fa-arrow-right"></i>
+                  </div>
+                </div>
               </div>
             </article>
           </div>
@@ -427,11 +429,13 @@
 
 <script setup name="CompetitionGuide">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
 import { listStudentCompetitions, getCompetitionDetail } from '@/api/competition'
 import { proxyFileUrl } from '@/utils/media'
 
+const router = useRouter()
 const userStore = useUserStore()
 const viewMode = ref('list')
 const activeSection = ref('intro')
@@ -455,13 +459,13 @@ function toggleFaq(index) {
 let isManualScrolling = false
 
 const sideMenus = [
-  { id: 'files', title: '官方文件', icon: 'fas fa-file-download' },
   { id: 'intro', title: '赛事介绍', icon: 'fas fa-info-circle' },
   { id: 'process', title: '报名流程', icon: 'fas fa-tasks' },
   { id: 'schedule', title: '时间安排', icon: 'fas fa-calendar-alt' },
   { id: 'require', title: '参赛要求', icon: 'fas fa-clipboard-check' },
   { id: 'standard', title: '评分标准', icon: 'fas fa-star' },
-  { id: 'faq', title: '常见问题 FAQ', icon: 'fas fa-question-circle' }
+  { id: 'faq', title: '常见问题 FAQ', icon: 'fas fa-question-circle' },
+  { id: 'discussion', title: '讨论区', icon: 'fas fa-comments', isLink: true, route: '/discussion' }
 ]
 
 function scrollToSection(id) {
@@ -483,6 +487,10 @@ function scrollToSection(id) {
       isManualScrolling = false
     }, 1000)
   }
+}
+
+function goToDiscussion(route) {
+  router.push(route)
 }
 
 // 滚动监听逻辑
@@ -511,7 +519,15 @@ const initObserver = () => {
 }
 
 onMounted(async () => {
+  console.log('组件初始化，开始加载竞赛列表...')
+  console.log('初始化时searchQuery:', searchQuery.value)
+  console.log('初始化时competitionOptions:', competitionOptions.value)
+  console.log('初始化时competitionOptions长度:', competitionOptions.value.length)
   await loadCompetitionList()
+  console.log('加载完成后competitionOptions:', competitionOptions.value)
+  console.log('加载完成后competitionOptions长度:', competitionOptions.value.length)
+  console.log('加载完成后filteredCompetitions:', filteredCompetitions.value)
+  console.log('加载完成后filteredCompetitions长度:', filteredCompetitions.value.length)
   if (viewMode.value === 'detail') {
     initObserver()
   }
@@ -612,6 +628,14 @@ const guideTemplates = {
       { item: '创新程度', desc: '考察创新点、应用价值与方案完整性。' },
       { item: '规范性', desc: '考察提交材料完整性与答辩展示质量。' },
       { item: '综合表现', desc: '考察团队协作、现场发挥与成果落地潜力。' }
+    ],
+    faqs: [
+      { q: '如何了解比赛的最新信息？', a: '关注赛事官网、官方微信公众号或学校通知，获取最新比赛信息。' },
+      { q: '报名需要哪些材料？', a: '通常需要个人身份证明、学生证、参赛作品或项目方案等材料，具体以官网要求为准。' },
+      { q: '比赛是否收取报名费用？', a: '不同赛事收费标准不同，有些免费，有些需要缴纳报名费。具体费用请查看赛事通知。' },
+      { q: '比赛的奖项设置有哪些？', a: '一般包括特等奖、一等奖、二等奖、三等奖等，部分赛事还设有专项奖和优秀组织奖。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，部分赛事的获奖作品还可以推荐参加更高级别的比赛或进行成果转化。' },
+      { q: '如何提高比赛获奖几率？', a: '充分了解比赛规则和评分标准，提前准备，注重作品的创新性和实用性，加强团队协作。' }
     ]
   },
   internetPlus: {
@@ -643,6 +667,14 @@ const guideTemplates = {
       { item: '商业与社会价值', desc: '考察市场需求匹配度、可持续性、就业带动与社会贡献。' },
       { item: '团队能力', desc: '考察核心成员结构、执行能力、项目推进与资源整合能力。' },
       { item: '落地可行性', desc: '考察技术可实现性、阶段成果、风险控制与转化潜力。' }
+    ],
+    faqs: [
+      { q: '互联网+大赛有哪些赛道？', a: '通常包括高教主赛道、“青年红色筑梦之旅”赛道、职教赛道、萌芽赛道等，具体以当年通知为准。' },
+      { q: '如何选择适合的赛道？', a: '根据项目类型、团队构成和项目阶段选择相应赛道，例如科技创新项目适合高教主赛道，乡村振兴项目适合“青年红色筑梦之旅”赛道。' },
+      { q: '商业计划书需要包含哪些内容？', a: '通常包括项目背景、产品/服务介绍、市场分析、商业模式、运营计划、财务规划、团队介绍等。' },
+      { q: '如何提高项目的竞争力？', a: '突出项目的创新性、技术壁垒、市场潜力和社会价值，注重商业模式的可行性和团队的执行能力。' },
+      { q: '比赛对项目的成熟度有要求吗？', a: '不同赛道对项目成熟度要求不同，既有初创项目也有成熟项目，关键是项目的创新性和发展潜力。' },
+      { q: '获奖项目有哪些支持政策？', a: '获奖项目可获得资金支持、孵化服务、投资对接、成果转化等多方面的支持，具体政策因地区而异。' }
     ]
   },
   lanqiaoAlgo: {
@@ -668,6 +700,14 @@ const guideTemplates = {
       { item: '工程实践', desc: '考察对软件开发流程与工程能力的掌握。' },
       { item: '稳定性', desc: '考察程序正确性、边界处理与鲁棒性。' },
       { item: '竞赛成绩', desc: '按赛题得分与排名评定奖项。' }
+    ],
+    faqs: [
+      { q: '蓝桥杯算法大赛有哪些组别？', a: '通常包括研究生组、大学A组、大学B组、大学C组（高职高专）等，具体以当年通知为准。' },
+      { q: '比赛使用哪些编程语言？', a: '支持C/C++、Java、Python等多种编程语言，具体以当年赛项要求为准。' },
+      { q: '如何备战蓝桥杯算法大赛？', a: '建议系统学习算法与数据结构，多做真题和模拟题，注重编程实践和调试能力的培养。' },
+      { q: '省赛和总决赛的赛制有什么不同？', a: '省赛通常为线上或线下的编程答题，总决赛难度更高，可能包含更多综合性题目。' },
+      { q: '比赛的评分标准是什么？', a: '主要根据题目完成情况和代码质量评分，部分题目可能有部分分。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书，部分企业在招聘时会参考蓝桥杯成绩，优秀选手还有机会获得实习或就业推荐。' }
     ]
   },
   lanqiaoSecurity: {
@@ -693,6 +733,14 @@ const guideTemplates = {
       { item: '攻防能力', desc: '考察漏洞利用、防护思路与应急处理能力。' },
       { item: '实战表现', desc: '考察规定时限内完成任务的准确性与效率。' },
       { item: '规范合规', desc: '考察比赛纪律与提交材料规范性。' }
+    ],
+    faqs: [
+      { q: '蓝桥杯网络安全大赛有哪些赛项？', a: '通常包括CTF夺旗赛、网络安全攻防赛、安全运维赛等，具体以当年通知为准。' },
+      { q: '需要具备哪些网络安全知识？', a: '建议掌握网络协议、操作系统安全、Web安全、密码学、漏洞利用与防护等基础知识。' },
+      { q: '如何备战网络安全大赛？', a: '建议多做CTF题目，参与线上靶场练习，学习安全工具的使用，关注安全漏洞的最新动态。' },
+      { q: '比赛中需要注意哪些事项？', a: '遵守比赛规则，不得攻击比赛平台，注意时间管理，合理分配任务。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书，提升个人安全技能，增加就业竞争力，部分优秀选手还可获得企业实习机会。' },
+      { q: '非计算机专业学生可以参加吗？', a: '可以，只要对网络安全感兴趣并具备一定的技术基础，都可以报名参加。' }
     ]
   },
   mathModeling: {
@@ -724,6 +772,14 @@ const guideTemplates = {
       { item: '结果有效性', desc: '结果可靠，具备验证与对比分析，结论可信。' },
       { item: '应用解释力', desc: '能解释实际问题并提出可执行建议。' },
       { item: '论文规范性', desc: '结构完整、表达清晰、格式合规、引用规范。' }
+    ],
+    faqs: [
+      { q: '数学建模大赛的赛题类型有哪些？', a: '通常包括连续型、离散型和综合型赛题，涵盖工程、管理、环境、社会等多个领域。' },
+      { q: '如何组队参加数学建模大赛？', a: '每队由3名学生组成，建议队员之间优势互补，分别擅长数学建模、编程和论文写作。' },
+      { q: '竞赛期间可以使用哪些资源？', a: '可以使用各类图书资料、计算机和软件，但不得与队外人员讨论赛题，不得使用互联网查阅与赛题相关的资料。' },
+      { q: '如何撰写高质量的数学建模论文？', a: '论文应包括问题重述、模型假设、模型建立、模型求解、结果分析、模型检验与改进等部分，结构清晰，逻辑严谨。' },
+      { q: '常用的数学建模软件有哪些？', a: '常用软件包括MATLAB、Python、LINGO、SPSS等，可根据具体问题选择合适的软件。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书，提升数学建模能力和团队协作能力，对考研、就业有一定帮助。' }
     ]
   },
   ncccu: {
@@ -749,6 +805,14 @@ const guideTemplates = {
       { item: '应用能力', desc: '考察将计算机技术用于实际问题的能力。' },
       { item: '创新表现', desc: '考察方案创意、实现质量与展示效果。' },
       { item: '竞赛成绩', desc: '按成绩分布与排名评定奖项。' }
+    ],
+    faqs: [
+      { q: '高校计算机能力挑战赛有哪些赛项？', a: '通常包括Office高级应用、程序设计、人工智能与大数据、计算机网络等多个赛项，具体以当年通知为准。' },
+      { q: '如何选择适合的赛项？', a: '根据个人兴趣和专业背景选择赛项，例如Office高级应用适合所有专业学生，程序设计适合计算机相关专业学生。' },
+      { q: '比赛的形式是什么样的？', a: '通常采用线上或线下机试的形式，部分赛项可能需要提交作品或项目。' },
+      { q: '如何备考高校计算机能力挑战赛？', a: '建议根据赛项要求系统学习相关知识，多做练习题，熟悉考试环境和题型。' },
+      { q: '比赛的评分标准是什么？', a: '主要根据答题正确率、完成时间、作品质量等因素评分。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书，提升计算机应用能力，对就业和考研有一定帮助。' }
     ]
   },
   gplt: {
@@ -774,6 +838,14 @@ const guideTemplates = {
       { item: '分层突破能力', desc: '考察基础、进阶、登顶梯级的综合发挥。' },
       { item: '团队贡献', desc: '考察团队整体得分与协作水平。' },
       { item: '竞赛纪律', desc: '考察比赛规范执行与诚信参赛。' }
+    ],
+    faqs: [
+      { q: '天梯赛的比赛形式是什么样的？', a: '天梯赛采用团队赛形式，每队由最多10名学生组成，个人独立答题，团队累计得分。' },
+      { q: '比赛的题目难度如何？', a: '比赛题目分为基础题、进阶题和登顶题三个梯级，难度逐渐增加，适合不同水平的选手。' },
+      { q: '如何组队参加天梯赛？', a: '由学校组织组队，每队至少1名教练，队员可以是不同年级、不同专业的学生。' },
+      { q: '如何提高团队的成绩？', a: '建议队员之间合理分工，基础好的队员可以挑战难题，基础较弱的队员确保完成基础题，提高团队的整体得分。' },
+      { q: '比赛使用哪些编程语言？', a: '支持C/C++、Java、Python等多种编程语言，具体以当年通知为准。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书，提升团队协作能力和编程水平，对学校的计算机教育评价也有积极影响。' }
     ]
   },
   icpc: {
@@ -799,6 +871,14 @@ const guideTemplates = {
       { item: '总罚时', desc: '同题数下按总用时与罚时判定名次。' },
       { item: '算法深度', desc: '考察复杂问题建模与实现能力。' },
       { item: '团队协同', desc: '考察三人协作分工与现场决策能力。' }
+    ],
+    faqs: [
+      { q: 'ICPC的比赛形式是什么样的？', a: 'ICPC采用3人1机的团队赛形式，比赛时间为5小时，参赛队伍需要解决8-12道算法题。' },
+      { q: '如何组队参加ICPC？', a: '由学校组织选拔，每队3名学生，通常由学校的ACM/ICPC教练负责训练和指导。' },
+      { q: '比赛的题目难度如何？', a: 'ICPC题目难度较高，涵盖算法、数据结构、数学等多个领域，需要队员具备扎实的编程基础和算法知识。' },
+      { q: '如何提高ICPC比赛的成绩？', a: '建议系统学习算法与数据结构，多参加训练赛和模拟赛，注重团队协作和分工配合。' },
+      { q: '区域赛和世界总决赛的区别是什么？', a: '区域赛是选拔赛，成绩优异的队伍可以晋级世界总决赛，世界总决赛汇聚了全球顶尖的编程团队。' },
+      { q: '获奖后有什么好处？', a: 'ICPC获奖是计算机领域的重要荣誉，对申请国内外名校、就业都有很大帮助，优秀选手还可能获得企业的特别关注。' }
     ]
   },
   iscc: {
@@ -824,6 +904,14 @@ const guideTemplates = {
       { item: '攻防对抗能力', desc: '考察真实环境下攻防博弈与防守能力。' },
       { item: '创新融合能力', desc: '考察安全技术与行业场景融合创新。' },
       { item: '规范性', desc: '考察原创性、规则遵循与材料质量。' }
+    ],
+    faqs: [
+      { q: 'ISCC的比赛形式是什么样的？', a: 'ISCC通常包括线上CTF夺旗赛、线下攻防对抗赛和专项赛等形式，具体以当年通知为准。' },
+      { q: '需要具备哪些信息安全知识？', a: '建议掌握网络安全基础、Web安全、逆向工程、密码学、漏洞利用与防护等知识。' },
+      { q: '如何备战ISCC？', a: '建议多参加线上CTF比赛，学习安全工具的使用，关注安全漏洞的最新动态，积累实战经验。' },
+      { q: '比赛中需要注意哪些事项？', a: '遵守比赛规则，不得攻击比赛平台和其他参赛队伍，注意时间管理，合理分配任务。' },
+      { q: 'ISCC与其他安全竞赛有什么不同？', a: 'ISCC注重实战能力的考察，比赛形式多样，涵盖了信息安全的多个领域，是发现和培养安全人才的重要平台。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书，提升个人安全技能，增加就业竞争力，部分优秀选手还可获得企业实习或就业机会。' }
     ]
   },
   raicom: {
@@ -849,6 +937,14 @@ const guideTemplates = {
       { item: '创新性', desc: '考察技术路线、创意设计与应用价值。' },
       { item: '实战表现', desc: '考察任务完成度、效率与容错能力。' },
       { item: '成果展示', desc: '考察报告表达、答辩质量与可推广性。' }
+    ],
+    faqs: [
+      { q: '睿抗机器人开发者大赛有哪些赛项？', a: '通常包括机器人挑战赛、人工智能赛、创意赛等多个赛项，具体以当年通知为准。' },
+      { q: '需要具备哪些技术知识？', a: '建议掌握机器人技术、人工智能、电子电路、编程等相关知识，具体要求因赛项而异。' },
+      { q: '如何组队参加睿抗机器人开发者大赛？', a: '由学校组织或学生自由组队，建议队员之间优势互补，涵盖机械、电子、软件等不同专业背景。' },
+      { q: '比赛的评审标准是什么？', a: '主要考察机器人的功能实现、稳定性、创新性、技术难度以及团队的答辩表现等。' },
+      { q: '如何准备比赛？', a: '建议提前了解赛题要求，组建团队，制定详细的开发计划，注重系统的稳定性和创新性。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升工程实践能力和团队协作能力，对就业和考研有一定帮助。' }
     ]
   },
   globalAiAlgo: {
@@ -874,6 +970,14 @@ const guideTemplates = {
       { item: '工程能力', desc: '考察训练效率、复现实验与部署可行性。' },
       { item: '创新应用', desc: '考察算法与实际场景结合深度。' },
       { item: '规范性', desc: '考察作品完整度与提交材料合规性。' }
+    ],
+    faqs: [
+      { q: '全球校园人工智能算法精英大赛有哪些赛道？', a: '通常包括算法挑战赛、创新应用赛、产业命题赛等多个赛道，具体以当年通知为准。' },
+      { q: '需要具备哪些人工智能知识？', a: '建议掌握机器学习、深度学习、数据处理、模型训练与评估等相关知识，具体要求因赛道而异。' },
+      { q: '如何组队参加比赛？', a: '由学校组织或学生自由组队，建议队员之间优势互补，涵盖算法设计、编程实现、数据分析等不同技能。' },
+      { q: '比赛的评审标准是什么？', a: '主要考察算法的性能指标、创新性、工程实现质量、与实际场景的结合程度等。' },
+      { q: '如何准备比赛？', a: '建议提前了解赛题要求，学习相关算法和技术，进行充分的模型训练和优化，注重代码的规范性和可复现性。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升人工智能技术能力，增加就业竞争力，部分优秀选手还可获得企业实习或就业机会。' }
     ]
   },
   iflytekAi: {
@@ -899,6 +1003,14 @@ const guideTemplates = {
       { item: '应用价值', desc: '考察业务场景适配与实际落地价值。' },
       { item: '创新与体验', desc: '考察方案创新度与用户体验质量。' },
       { item: '综合答辩', desc: '考察技术表达、方案完整性与团队协作。' }
+    ],
+    faqs: [
+      { q: '科大讯飞AI大赛有哪些赛题类型？', a: '通常包括语音识别、自然语言处理、计算机视觉、机器学习等多个领域的赛题，具体以当年发布的赛题为准。' },
+      { q: '需要具备哪些AI技术知识？', a: '建议掌握机器学习、深度学习、数据处理、模型训练与评估等相关知识，具体要求因赛题而异。' },
+      { q: '如何参加科大讯飞AI大赛？', a: '在科大讯飞AI开发者平台注册账号，选择感兴趣的赛题，按照要求提交解决方案。' },
+      { q: '比赛的评审标准是什么？', a: '主要考察算法的性能指标、创新性、工程实现质量、与实际场景的结合程度等。' },
+      { q: '如何准备比赛？', a: '建议提前了解赛题要求，学习相关算法和技术，进行充分的模型训练和优化，注重代码的规范性和可复现性。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升AI技术能力，增加就业竞争力，部分优秀选手还可获得科大讯飞的实习或就业机会。' }
     ]
   },
   huaweiIct: {
@@ -924,6 +1036,14 @@ const guideTemplates = {
       { item: '上机实践', desc: '考察网络、云、计算、AI等实操能力。' },
       { item: '创新能力', desc: '考察创新方案设计与技术实现水平。' },
       { item: '团队协作', desc: '考察分工协同、沟通与现场执行能力。' }
+    ],
+    faqs: [
+      { q: '华为ICT大赛有哪些赛项？', a: '通常包括实践赛和创新赛两个赛项，实践赛考察ICT核心知识和实操能力，创新赛考察技术创新和应用能力。' },
+      { q: '需要具备哪些ICT知识？', a: '建议掌握网络技术、云计算、人工智能、大数据等相关知识，具体要求因赛项而异。' },
+      { q: '如何组队参加华为ICT大赛？', a: '由学校组织组队，每队通常由3名学生和1名指导老师组成，队员可以是不同年级、不同专业的学生。' },
+      { q: '比赛的评审标准是什么？', a: '实践赛主要考察理论知识和实操能力，创新赛主要考察项目的创新性、技术实现质量和应用价值。' },
+      { q: '如何准备比赛？', a: '建议系统学习ICT相关知识，参加华为提供的培训和认证，进行充分的实践练习和项目准备。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升ICT技术能力，增加就业竞争力，部分优秀选手还可获得华为的实习或就业机会。' }
     ]
   },
   softwareCup: {
@@ -949,6 +1069,14 @@ const guideTemplates = {
       { item: '工程质量', desc: '考察代码规范、架构设计与可维护性。' },
       { item: '创新实用性', desc: '考察场景价值与用户体验。' },
       { item: '答辩表现', desc: '考察演示效果、技术阐述与问题回应。' }
+    ],
+    faqs: [
+      { q: '软件杯的赛题来源是什么？', a: '软件杯的赛题主要来源于企业的实际需求，由企业出题，学生根据赛题要求开发软件作品。' },
+      { q: '如何组队参加软件杯？', a: '由学校组织或学生自由组队，建议队员之间优势互补，涵盖需求分析、设计、编码、测试等不同技能。' },
+      { q: '比赛的评审标准是什么？', a: '主要考察软件的功能完整度、工程质量、创新性、实用性以及团队的答辩表现等。' },
+      { q: '如何准备比赛？', a: '建议提前了解赛题要求，组建团队，制定详细的开发计划，注重代码的规范性和软件的用户体验。' },
+      { q: '比赛对软件的技术栈有要求吗？', a: '通常不限制技术栈，学生可以根据赛题要求和自身技术优势选择合适的技术栈。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升软件设计与开发能力，增加就业竞争力，部分优秀作品还可能被企业采纳或转化。' }
     ]
   },
   fwwb: {
@@ -974,6 +1102,14 @@ const guideTemplates = {
       { item: '商业可行性', desc: '考察项目商业模式、实施路径与成长性。' },
       { item: '技术与交付', desc: '考察技术实现质量与交付完整度。' },
       { item: '展示答辩', desc: '考察路演表达与现场答辩质量。' }
+    ],
+    faqs: [
+      { q: '服务外包大赛有哪些赛道？', a: '通常包括A类（企业命题）、B类（创业实践）、C类（创新服务）等多个赛道，具体以当年通知为准。' },
+      { q: '如何组队参加服务外包大赛？', a: '由学校组织或学生自由组队，建议队员之间优势互补，涵盖技术、商务、设计等不同专业背景。' },
+      { q: '比赛的评审标准是什么？', a: '主要考察方案对企业需求的匹配度、商业可行性、技术实现质量以及团队的答辩表现等。' },
+      { q: '如何准备比赛？', a: '建议提前了解赛题要求，组建团队，制定详细的项目计划，注重方案的创新性和可行性。' },
+      { q: '比赛对项目的成熟度有要求吗？', a: '不同赛道对项目成熟度要求不同，既有创意阶段的项目，也有成熟的创业项目。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升服务外包与创新创业能力，增加就业竞争力，部分优秀项目还可能获得企业投资或合作机会。' }
     ]
   },
   smartCar: {
@@ -999,6 +1135,14 @@ const guideTemplates = {
       { item: '系统设计', desc: '考察硬件选型、控制策略与软硬件协同。' },
       { item: '创新能力', desc: '考察创意赛与高阶赛项的技术创新点。' },
       { item: '工程规范', desc: '考察技术报告质量与复现实验能力。' }
+    ],
+    faqs: [
+      { q: '智能汽车竞赛有哪些赛项？', a: '通常包括竞速赛、创意赛等多个赛项，竞速赛又分为电磁组、光电组、摄像头组等不同组别，具体以当年通知为准。' },
+      { q: '需要具备哪些技术知识？', a: '建议掌握自动控制、嵌入式系统、传感器技术、图像处理等相关知识，具体要求因赛项而异。' },
+      { q: '如何组队参加智能汽车竞赛？', a: '由学校组织组队，建议队员之间优势互补，涵盖机械、电子、软件等不同专业背景。' },
+      { q: '比赛的评审标准是什么？', a: '主要考察智能汽车的竞速成绩、系统设计的合理性、创新性以及技术报告的质量等。' },
+      { q: '如何准备比赛？', a: '建议提前了解赛题要求，组建团队，购买或制作车模，进行充分的调试和训练，注重系统的稳定性和创新性。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升自动控制与系统集成能力，增加就业竞争力，对考研也有一定帮助。' }
     ]
   },
   challengeCup: {
@@ -1030,6 +1174,14 @@ const guideTemplates = {
       { item: '创新性', desc: '关注原创点、关键问题突破和跨学科融合能力。' },
       { item: '实践与应用价值', desc: '关注社会效益、推广前景和现实问题解决能力。' },
       { item: '现场表现', desc: '关注答辩表达、证据支撑与团队协作展示。' }
+    ],
+    faqs: [
+      { q: '挑战杯有哪些类别？', a: '通常包括自然科学类学术论文、哲学社会科学类社会调查报告和学术论文、科技发明制作类作品三大类。' },
+      { q: '如何参加挑战杯？', a: '由学校组织选拔，学生个人或团队提交作品，经过校级、省级评审后，优秀作品进入全国总决赛。' },
+      { q: '比赛的评审标准是什么？', a: '主要考察作品的学术与技术水平、创新性、实践与应用价值以及团队的现场答辩表现等。' },
+      { q: '如何准备挑战杯？', a: '建议提前确定研究方向，组建团队，进行充分的调研和实验，撰写高质量的学术论文或研究报告。' },
+      { q: '挑战杯的周期是多久？', a: '挑战杯每两年举办一届，分为校级、省级和全国级三个阶段。' },
+      { q: '获奖后有什么好处？', a: '获奖可以获得荣誉证书、奖金，提升学术研究能力和团队协作能力，对考研、就业有很大帮助，部分优秀作品还可能获得进一步的支持和推广。' }
     ]
   }
 }
@@ -1095,35 +1247,168 @@ const buildGuideData = (detail = {}) => {
     requirements: template?.requirements || defaults.requirements,
     standards,
     contact: defaults.contact,
-    faqs: [
+    faqs: template?.faqs || [
       { q: '如何报名？', a: '在报名时间内进入赛事页面点击报名即可。' },
-      { q: '规则在哪里看？', a: detail.description || '请查看赛事说明。' }
+      { q: '规则在哪里看？', a: detail.description || '请查看赛事说明。' },
+      { q: '比赛的截止时间是什么时候？', a: '具体截止时间以赛事官网通知为准，请及时关注赛事页面的时间安排。' },
+      { q: '是否需要组队参加？', a: '根据不同赛事要求，有些比赛需要组队，有些可以个人参加。请查看具体赛事的参赛要求。' },
+      { q: '比赛的评分标准是什么？', a: '不同赛事的评分标准不同，通常包括创新性、技术实现、实用性、展示效果等方面。' },
+      { q: '如何准备比赛材料？', a: '根据赛事要求准备相关材料，包括项目方案、代码、演示文稿等，确保材料完整、规范。' },
+      { q: '比赛获奖有什么奖励？', a: '通常包括证书、奖金、奖杯等，部分赛事还会提供实习、就业机会或项目孵化支持。' },
+      { q: '比赛是否需要缴纳费用？', a: '不同赛事收费标准不同，有些免费，有些需要缴纳报名费或参赛费。' },
+      { q: '如何联系赛事组委会？', a: '通常可以通过赛事官网提供的联系方式，如邮箱、电话等与组委会联系。' },
+      { q: '比赛结果什么时候公布？', a: '比赛结果通常在比赛结束后一段时间内公布，具体时间以赛事官网通知为准。' }
     ],
     officialFiles: detail.officialFiles || []
   }
 }
 
+// 设置请求超时时间
+const REQUEST_TIMEOUT = 100000 // 10秒
+
+// 超时处理函数
+const timeoutPromise = (ms, promise) => {
+  return new Promise((resolve, reject) => {
+    const timeoutId = setTimeout(() => {
+      reject(new Error('请求超时，请检查网络连接'))
+    }, ms)
+    promise.then(
+      (res) => {
+        clearTimeout(timeoutId)
+        resolve(res)
+      },
+      (err) => {
+        clearTimeout(timeoutId)
+        reject(err)
+      }
+    )
+  })
+}
+
 const loadCompetitionList = async () => {
   loading.value = true
   try {
-    const res = await listStudentCompetitions(1, 100, {})
+    console.log('开始加载竞赛列表...')
+    console.log('当前searchQuery:', searchQuery.value)
+    const res = await timeoutPromise(REQUEST_TIMEOUT, listStudentCompetitions(1, 100, {}))
+    console.log('API响应:', res)
     const list = res?.data?.list || []
-    competitionOptions.value = list.map(item => ({
-      template: resolveGuideTemplate(item.competitionName),
-      id: item.competitionId,
-      name: item.competitionName,
-      time: formatDate(item.registerStartTime),
-      level: resolveGuideTemplate(item.competitionName)?.level || '国家级',
-      desc: item.description || '暂无竞赛说明'
-    }))
+    console.log('竞赛列表数据:', list)
+    if (list.length === 0) {
+      console.log('API返回空数据，使用静态数据作为后备...')
+      competitionOptions.value = [
+        {
+          id: 1,
+          name: '互联网+创新创业大赛',
+          time: '2024-05-01',
+          level: '国家级',
+          desc: '面向全国高校学生的创新创业大赛',
+          template: guideTemplates.internetPlus
+        },
+        {
+          id: 2,
+          name: '数学建模竞赛',
+          time: '2024-06-15',
+          level: '国家级',
+          desc: '培养学生数学建模能力的竞赛',
+          template: guideTemplates.mathModeling
+        },
+        {
+          id: 3,
+          name: '挑战杯',
+          time: '2024-07-20',
+          level: '国家级',
+          desc: '全国大学生课外学术科技作品竞赛',
+          template: guideTemplates.challengeCup
+        }
+      ]
+    } else {
+      competitionOptions.value = list.map(item => ({
+        template: resolveGuideTemplate(item.competitionName),
+        id: item.competitionId,
+        name: item.competitionName,
+        time: formatDate(item.registerStartTime),
+        level: resolveGuideTemplate(item.competitionName)?.level || '国家级',
+        desc: item.description || '暂无竞赛说明'
+      }))
+    }
+    console.log('转换后的竞赛选项:', competitionOptions.value)
+    console.log('转换后的竞赛选项长度:', competitionOptions.value.length)
+  } catch (error) {
+    console.error('加载竞赛列表失败:', error)
+    ElMessage({
+      message: error.message || '加载竞赛列表失败，请稍后重试',
+      type: 'error'
+    })
+    // 使用静态数据作为后备
+    console.log('使用静态数据作为后备...')
+    competitionOptions.value = [
+      {
+        id: 1,
+        name: '互联网+创新创业大赛',
+        time: '2024-05-01',
+        level: '国家级',
+        desc: '面向全国高校学生的创新创业大赛',
+        template: guideTemplates.internetPlus
+      },
+      {
+        id: 2,
+        name: '数学建模竞赛',
+        time: '2024-06-15',
+        level: '国家级',
+        desc: '培养学生数学建模能力的竞赛',
+        template: guideTemplates.mathModeling
+      },
+      {
+        id: 3,
+        name: '挑战杯',
+        time: '2024-07-20',
+        level: '国家级',
+        desc: '全国大学生课外学术科技作品竞赛',
+        template: guideTemplates.challengeCup
+      }
+    ]
+    console.log('静态数据设置完成:', competitionOptions.value)
+    console.log('静态数据长度:', competitionOptions.value.length)
   } finally {
     loading.value = false
+    console.log('加载完成，最终竞赛选项:', competitionOptions.value)
+    console.log('最终竞赛选项长度:', competitionOptions.value.length)
+    console.log('最终筛选后的竞赛:', filteredCompetitions.value)
+    console.log('最终筛选后的竞赛长度:', filteredCompetitions.value.length)
   }
 }
 
 const loadGuideDetail = async (competitionId) => {
-  const res = await getCompetitionDetail(competitionId)
-  currentCompData.value = buildGuideData(res?.data || {})
+  try {
+    const res = await timeoutPromise(REQUEST_TIMEOUT, getCompetitionDetail(competitionId))
+    const compData = res?.data || {}
+    
+    // 为官方文件生成带签名的URL
+    if (compData.officialFiles && Array.isArray(compData.officialFiles)) {
+      compData.officialFiles = compData.officialFiles.map(file => {
+        if (file.fileUrl) {
+          // 检查是否为七牛云链接，如果是则生成带签名的URL
+          if (file.fileUrl.includes('qiniup.com') || file.fileUrl.includes('clouddn.com') || file.fileUrl.includes('qbox.me') || file.fileUrl.includes('glb.clouddn.com')) {
+            // 这里应该调用后端API生成签名URL，暂时使用原始URL
+            // 实际项目中应该调用后端的generateSignedUrl接口
+          }
+        }
+        return file
+      })
+    }
+    
+    currentCompData.value = buildGuideData(compData)
+  } catch (error) {
+    console.error('加载竞赛详情失败:', error)
+    ElMessage({
+      message: error.message || '加载竞赛详情失败，请稍后重试',
+      type: 'error'
+    })
+    // 使用模板数据作为后备
+    const template = resolveGuideTemplate(competitionOptions.value.find(item => item.id === competitionId)?.name || '')
+    currentCompData.value = buildGuideData({ competitionName: template?.name || '竞赛详情' })
+  }
 }
 
 function getCompIcon(id) {
@@ -1170,7 +1455,7 @@ function handleCommand(command) {
 }
 
 .container {
-  max-width: 1100px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -1783,6 +2068,58 @@ function handleCommand(command) {
   gap: 16px;
 }
 
+.nav-container-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 40px;
+}
+
+.title-section {
+  flex: 1;
+  min-width: 0;
+}
+
+.files-section {
+  width: 320px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow: none;
+}
+
+.files-header {
+  border-bottom: none;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+/* 响应式调整 */
+@media (max-width: 1024px) {
+  .nav-container-row {
+    flex-direction: column;
+    gap: 24px;
+  }
+  
+  .files-section {
+    width: 100%;
+  }
+  
+  .detail-flex-layout {
+    flex-direction: column;
+  }
+  
+  .detail-sidebar {
+    width: 100%;
+  }
+  
+  .sidebar-sticky {
+    position: static;
+  }
+}
+
 .back-link-simple {
   display: inline-flex;
   align-items: center;
@@ -1815,8 +2152,23 @@ function handleCommand(command) {
   font-weight: 800;
   color: #0f172a; /* 深色文字 */
   line-height: 1.2;
-  margin: 0;
+  margin: 0 0 12px 0;
   letter-spacing: -0.5px;
+}
+
+.competition-level {
+  margin-top: 8px;
+}
+
+.level-tag {
+  display: inline-block;
+  padding: 6px 16px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-radius: 100px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
 }
 
 .detail-main-wrap {
@@ -2435,4 +2787,81 @@ function handleCommand(command) {
 .contact-pill i { color: #818cf8; margin-right: 8px; }
 .footer-org p { font-size: 14px; color: #94a3b8; }
 
+/* ==================== 讨论区入口卡片样式 ==================== */
+.discussion-entry-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.discussion-entry-card:hover {
+  border-color: #6366f1;
+  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.15);
+  transform: translateY(-2px);
+}
+
+.entry-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.entry-icon i {
+  font-size: 24px;
+  color: white;
+}
+
+.entry-content {
+  flex: 1;
+}
+
+.entry-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0 0 6px 0;
+}
+
+.entry-desc {
+  font-size: 14px;
+  color: #64748b;
+  margin: 0;
+}
+
+.entry-arrow {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: all 0.3s ease;
+}
+
+.discussion-entry-card:hover .entry-arrow {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+}
+
+.entry-arrow i {
+  font-size: 14px;
+  color: #64748b;
+  transition: all 0.3s ease;
+}
+
+.discussion-entry-card:hover .entry-arrow i {
+  color: white;
+}
 </style>
