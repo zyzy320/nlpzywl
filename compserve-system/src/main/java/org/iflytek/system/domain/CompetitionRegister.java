@@ -7,6 +7,49 @@ import java.util.Date;
  */
 public class CompetitionRegister
 {
+    private String workName;
+
+    /** 作品描述 */
+    private String workDescription;
+
+    public String getTeacherName() {
+        return teacherName;
+    }
+
+    public void setTeacherName(String teacherName) {
+        this.teacherName = teacherName;
+    }
+
+    public String getWorkName() {
+        return workName;
+    }
+
+    public void setWorkName(String workName) {
+        this.workName = workName;
+    }
+
+    public String getWorkDescription() {
+        return workDescription;
+    }
+
+    public void setWorkDescription(String workDescription) {
+        this.workDescription = workDescription;
+    }
+
+    public Double getAvgScore() {
+        return avgScore;
+    }
+
+    public void setAvgScore(Double avgScore) {
+        this.avgScore = avgScore;
+    }
+
+    /** 指导老师 */
+    private String teacherName;
+
+    /** 平均分 (为了匹配 SQL 逻辑建议也加上) */
+    private Double avgScore;
+
     /** 报名ID */
     private Long registerId;
 

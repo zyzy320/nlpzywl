@@ -9,8 +9,12 @@ import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.common.core.page.TableDataInfo;
 import org.iflytek.common.enums.BusinessType;
 import org.iflytek.common.utils.PageUtils;
+import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.system.domain.Competition;
+import org.iflytek.system.domain.CompetitionFile;
+import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.service.IAdminCompetitionService;
+import org.iflytek.system.service.ICompetitionFileService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -27,6 +31,18 @@ public class AdminCompetitionController extends BaseController
     @Autowired
     private IAdminCompetitionService adminCompetitionService;
 
+    @Autowired
+    private ICompetitionFileService competitionFileService;
+
+    @GetMapping("/team-detail/{registerId}")
+    public AjaxResult getTeamDetail(@PathVariable("registerId") Long registerId) {
+        // 官僚核对：拿到 ID -> 查档 -> 返回
+        CompetitionRegister detail = adminCompetitionService.selectTeamDetailById(registerId);
+        if (detail == null) {
+            return AjaxResult.error("档案不存在");
+        }
+        return AjaxResult.success(detail);
+    }
 
     @GetMapping("/detail/{competitionId}")
     public AjaxResult getDetail(@PathVariable Long competitionId,
@@ -70,6 +86,9 @@ public class AdminCompetitionController extends BaseController
     public AjaxResult add(@Validated @RequestBody Competition competition)
     {
         int result = adminCompetitionService.insertCompetition(competition);
+        if (result > 0 && competition.getOfficialFiles() != null && !competition.getOfficialFiles().isEmpty()) {
+            competitionFileService.saveCompetitionFiles(competition.getCompetitionId(), competition.getOfficialFiles(), SecurityUtils.getUserId());
+        }
         return result > 0 ? success() : error("新增竞赛失败");
     }
 
@@ -82,6 +101,9 @@ public class AdminCompetitionController extends BaseController
     public AjaxResult edit(@Validated @RequestBody Competition competition)
     {
         int result = adminCompetitionService.updateCompetition(competition);
+        if (result > 0) {
+            competitionFileService.saveCompetitionFiles(competition.getCompetitionId(), competition.getOfficialFiles(), SecurityUtils.getUserId());
+        }
         return result > 0 ? success() : error("修改竞赛失败");
     }
 
@@ -110,6 +132,10 @@ public class AdminCompetitionController extends BaseController
 
         // 获取报名队伍列表（传入排序和筛选参数）
         List<Map<String, Object>> teams = adminCompetitionService.selectTeamListByCompId(competitionId, sortType, minScore, maxScore);
+
+        // 获取竞赛官方文件列表
+        List<CompetitionFile> files = competitionFileService.getCompetitionFilesByCompetitionId(competitionId);
+        competition.setOfficialFiles(files);
 
         AjaxResult ajax = AjaxResult.success();
         ajax.put("competition", competition);

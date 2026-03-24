@@ -166,7 +166,43 @@
                 <i
                   class="fa fa-users w-5 text-center transition-transform group-hover:scale-110"
                 ></i>
-                <span>用户中心管理</span>
+                <span>用户中心</span>
+                <div v-if="isActive" class="active-indicator"></div>
+              </a>
+            </router-link>
+
+            <router-link
+              to="/sys-admin/teacher-management"
+              custom
+              v-slot="{ navigate, isActive }"
+            >
+              <a
+                href="#"
+                @click="navigate"
+                :class="['sidebar-item', 'group', isActive ? 'active' : '']"
+              >
+                <i
+                  class="fa fa-university w-5 text-center transition-transform group-hover:scale-110"
+                ></i>
+                <span>教师管理</span>
+                <div v-if="isActive" class="active-indicator"></div>
+              </a>
+            </router-link>
+
+            <router-link
+              to="/sys-admin/student-management"
+              custom
+              v-slot="{ navigate, isActive }"
+            >
+              <a
+                href="#"
+                @click="navigate"
+                :class="['sidebar-item', 'group', isActive ? 'active' : '']"
+              >
+                <i
+                  class="fa fa-graduation-cap w-5 text-center transition-transform group-hover:scale-110"
+                ></i>
+                <span>学生管理</span>
                 <div v-if="isActive" class="active-indicator"></div>
               </a>
             </router-link>
@@ -202,6 +238,42 @@
                   class="fa fa-trophy w-5 text-center transition-transform group-hover:scale-110"
                 ></i>
                 <span>赛事管理</span>
+                <div v-if="isActive" class="active-indicator"></div>
+              </a>
+            </router-link>
+
+            <router-link
+              to="/sys-admin/teacher-empowerment"
+              custom
+              v-slot="{ navigate, isActive }"
+            >
+              <a
+                href="#"
+                @click="navigate"
+                :class="['sidebar-item', 'group', isActive ? 'active' : '']"
+              >
+                <i
+                  class="fa fa-shield w-5 text-center transition-transform group-hover:scale-110"
+                ></i>
+                <span>教师赋权</span>
+                <div v-if="isActive" class="active-indicator"></div>
+              </a>
+            </router-link>
+
+            <router-link
+              to="/sys-admin/score-management"
+              custom
+              v-slot="{ navigate, isActive }"
+            >
+              <a
+                href="#"
+                @click="navigate"
+                :class="['sidebar-item', 'group', isActive ? 'active' : '']"
+              >
+                <i
+                  class="fa fa-star w-5 text-center transition-transform group-hover:scale-110"
+                ></i>
+                <span>评分管理</span>
                 <div v-if="isActive" class="active-indicator"></div>
               </a>
             </router-link>

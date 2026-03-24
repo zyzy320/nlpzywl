@@ -6,15 +6,9 @@ import java.util.Map;
 
 import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.AjaxResult;
-import org.iflytek.common.core.domain.entity.SysUser;
-import org.iflytek.common.core.domain.model.LoginUser;
 import org.iflytek.common.core.page.TableDataInfo;
 import org.iflytek.common.utils.StringUtils;
-import org.iflytek.framework.web.service.TokenService;
 import org.iflytek.system.domain.Competition;
-import org.iflytek.system.domain.TeacherInfo;
-import org.iflytek.system.mapper.TeacherInfoMapper;
-import org.iflytek.system.service.ISysUserService;
 import org.iflytek.system.service.ITeacherService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,15 +30,6 @@ public class TeacherController extends BaseController
 {
     @Autowired
     private ITeacherService teacherService;
-
-    @Autowired
-    private ISysUserService sysUserService;
-
-    @Autowired
-    private TeacherInfoMapper teacherInfoMapper;
-
-    @Autowired
-    private TokenService tokenService;
 
     /**
      * 查询公开竞赛列表（支持分页）
@@ -191,98 +176,6 @@ public class TeacherController extends BaseController
     }
 
     /**
-     * 获取当前教师个人中心信息（用户基本信息 + teacher_info 扩展信息）
-     */
-    @GetMapping("/profile")
-    public AjaxResult getProfile()
-    {
-        Long userId = getUserId();
-        SysUser user = sysUserService.selectUserById(userId);
-        if (user == null) {
-            user = getLoginUser().getUser();
-        }
-        TeacherInfo teacherInfo = teacherInfoMapper.selectByTeacherId(userId);
-        AjaxResult ajax = AjaxResult.success(user);
-        ajax.put("roleGroup", sysUserService.selectUserRoleGroup(getLoginUser().getUsername()));
-        ajax.put("postGroup", sysUserService.selectUserPostGroup(getLoginUser().getUsername()));
-        ajax.put("teacherInfo", teacherInfo);
-        return ajax;
-    }
-
-    /**
-     * 更新当前教师个人信息（sys_user 的 phone/email/sex + teacher_info 扩展信息）
-     */
-    @PutMapping("/profile")
-    public AjaxResult updateProfile(@RequestBody Map<String, Object> body)
-    {
-        Long userId = getUserId();
-        SysUser user = sysUserService.selectUserById(userId);
-        if (user == null) {
-            return error("用户不存在");
-        }
-        if (body.get("phonenumber") != null) {
-            user.setPhonenumber((String) body.get("phonenumber"));
-        }
-        if (body.get("email") != null) {
-            user.setEmail((String) body.get("email"));
-        }
-        if (body.get("sex") != null) {
-            user.setSex((String) body.get("sex"));
-        }
-        if (body.get("nickName") != null) {
-            user.setNickName((String) body.get("nickName"));
-        }
-        if (sysUserService.updateUserProfile(user) <= 0) {
-            return error("更新用户信息失败");
-        }
-        LoginUser loginUser = getLoginUser();
-        if (loginUser != null && loginUser.getUser() != null) {
-            loginUser.getUser().setPhonenumber(user.getPhonenumber());
-            loginUser.getUser().setEmail(user.getEmail());
-            loginUser.getUser().setSex(user.getSex());
-            loginUser.getUser().setNickName(user.getNickName());
-            tokenService.setLoginUser(loginUser);
-        }
-        TeacherInfo teacherInfo = teacherInfoMapper.selectByTeacherId(userId);
-        if (teacherInfo == null) {
-            teacherInfo = new TeacherInfo();
-            teacherInfo.setTeacherId(userId);
-        }
-        if (body.get("realName") != null) {
-            teacherInfo.setRealName((String) body.get("realName"));
-        }
-        if (body.get("unit") != null) {
-            teacherInfo.setUnit((String) body.get("unit"));
-        }
-        if (body.get("title") != null) {
-            teacherInfo.setTitle((String) body.get("title"));
-        }
-        if (body.get("position") != null) {
-            teacherInfo.setPosition((String) body.get("position"));
-        }
-        if (body.get("politicalStatus") != null) {
-            teacherInfo.setPoliticalStatus((String) body.get("politicalStatus"));
-        }
-        if (body.get("birthDate") != null) {
-            String dateStr = body.get("birthDate").toString();
-            try {
-                teacherInfo.setBirthDate(java.sql.Date.valueOf(dateStr));
-            } catch (Exception e) {
-                // ignore
-            }
-        }
-        if (teacherInfo.getRealName() == null) {
-            teacherInfo.setRealName(user.getNickName() != null ? user.getNickName() : user.getUserName());
-        }
-        if (teacherInfoMapper.selectByTeacherId(userId) == null) {
-            teacherInfoMapper.insertTeacherInfo(teacherInfo);
-        } else {
-            teacherInfoMapper.updateTeacherInfo(teacherInfo);
-        }
-        return success();
-    }
-
-    /**
      * 查询当前教师作为指导老师的竞赛列表
      */
     @GetMapping("/my-teams/competitions")
@@ -295,5 +188,15 @@ public class TeacherController extends BaseController
         
         List<Map<String, Object>> list = teacherService.getMyTeamCompetitions(teacherId, teacherNickName);
         return success(list);
+    }
+
+    /**
+     * 根据手机号获取教师信息
+     */
+    @GetMapping("/info/by-phone")
+    public AjaxResult getTeacherByPhone(@RequestParam String phone)
+    {
+        org.iflytek.common.core.domain.entity.SysUser teacher = teacherService.getTeacherByPhone(phone);
+        return success(teacher);
     }
 }

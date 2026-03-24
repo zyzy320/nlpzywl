@@ -1,6 +1,7 @@
 package org.iflytek.system.domain;
 
 import java.util.Date;
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 /**
@@ -71,6 +72,9 @@ public class Competition
     private String learningImage;
     /** 学习简介 */
     private String learningDescription;
+
+    /** 官方文件列表 */
+    private List<CompetitionFile> officialFiles;
 
     /** 报名开始时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -230,6 +234,14 @@ public class Competition
 
     public void setLearningCount(Integer learningCount) {
         this.learningCount = learningCount;
+    }
+
+    public List<CompetitionFile> getOfficialFiles() {
+        return officialFiles;
+    }
+
+    public void setOfficialFiles(List<CompetitionFile> officialFiles) {
+        this.officialFiles = officialFiles;
     }
 }
 
