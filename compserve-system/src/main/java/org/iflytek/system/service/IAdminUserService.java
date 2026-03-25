@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.common.core.page.TableDataInfo;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 管理员端用户管理服务接口
@@ -99,4 +100,11 @@ public interface IAdminUserService
      * @return 姓名->头像地址 映射
      */
     Map<String, String> getStudentAvatarsByNames(List<String> names);
+
+    /**
+     * Excel导入教师账号
+     * @param file Excel文件
+     * @return 导入结果（成功数量、失败数量）
+     */
+    Map<String, Object> importTeachers(MultipartFile file);
 }

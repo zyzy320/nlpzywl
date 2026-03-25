@@ -70,6 +70,18 @@ export function changeTeacherStatus(userId, status) {
   })
 }
 
+// 管理员端：Excel导入教师账号
+export function importTeachers(formData) {
+  return request({
+    url: '/admin/user/teachers/import',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
 // 管理员端：查询学生列表
 export function listStudents(query) {
   return request({

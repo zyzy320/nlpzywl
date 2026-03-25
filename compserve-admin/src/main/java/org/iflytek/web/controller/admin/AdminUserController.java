@@ -2,6 +2,7 @@ package org.iflytek.web.controller.admin;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.multipart.MultipartFile;
 
 import org.iflytek.common.annotation.Log;
 import org.iflytek.common.core.controller.BaseController;
@@ -152,6 +153,18 @@ public class AdminUserController extends BaseController
         user.setStatus(status);
         int rows = sysUserService.updateUser(user);
         return rows > 0 ? success() : error();
+    }
+
+    /**
+     * Excel导入教师账号
+     */
+    @PreAuthorize("@ss.hasPermi('admin:user:add')")
+    @Log(title = "用户管理", businessType = BusinessType.INSERT)
+    @PostMapping("/teachers/import")
+    public AjaxResult importTeachers(MultipartFile file)
+    {
+        Map<String, Object> result = adminUserService.importTeachers(file);
+        return success(result);
     }
 
     /**

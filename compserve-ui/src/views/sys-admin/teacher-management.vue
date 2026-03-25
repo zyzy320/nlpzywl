@@ -10,8 +10,51 @@
           <i class="fa fa-plus"></i>
           <span>新增教师</span>
         </button>
+        <button class="btn-admin-outline flex items-center gap-2" @click="$refs.uploadInput.click()">
+          <i class="fa fa-upload"></i>
+          <span>Excel导入</span>
+        </button>
+        <button class="btn-admin-outline flex items-center gap-2" @click="downloadTemplate">
+          <i class="fa fa-download"></i>
+          <span>下载模板</span>
+        </button>
+        <input ref="uploadInput" type="file" accept=".xlsx,.xls" class="hidden" @change="handleExcelChange">
       </div>
     </div>
+
+    <!-- Excel导入预览 -->
+    <el-dialog v-model="importPreviewVisible" title="Excel导入预览" width="900px" custom-class="admin-dialog">
+      <div class="max-h-[400px] overflow-y-auto border rounded-lg">
+        <table class="admin-table">
+          <thead class="sticky top-0 z-10">
+            <tr>
+              <th class="bg-gray-50">账号</th>
+              <th class="bg-gray-50">昵称</th>
+              <th class="bg-gray-50">手机号码</th>
+              <th class="bg-gray-50">邮箱</th>
+              <th class="bg-gray-50">密码</th>
+              <th class="bg-gray-50">状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(item, i) in importPreview" :key="i">
+              <td class="py-2 px-4 border-t">{{ item.userName }}</td>
+              <td class="py-2 px-4 border-t">{{ item.nickName }}</td>
+              <td class="py-2 px-4 border-t">{{ item.phonenumber }}</td>
+              <td class="py-2 px-4 border-t">{{ item.email }}</td>
+              <td class="py-2 px-4 border-t text-gray-500">{{ item.password }}</td>
+              <td class="py-2 px-4 border-t">{{ item.status === '0' ? '正常' : '停用' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <button class="btn-admin-outline px-4 py-2" @click="importPreviewVisible = false">取消</button>
+          <button class="btn-admin-primary px-6 py-2" @click="importExcel" :loading="importing">确认导入</button>
+        </div>
+      </template>
+    </el-dialog>
 
     <!-- 教师列表 -->
     <section class="admin-card fade-in">
@@ -216,9 +259,10 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { listTeachers, insertTeacher, updateTeacher, deleteTeachers, resetTeacherPassword, batchCreateTeachers, getTeacherInfo, changeTeacherStatus } from '@/api/admin/user'
+import { listTeachers, insertTeacher, updateTeacher, deleteTeachers, resetTeacherPassword, batchCreateTeachers, getTeacherInfo, changeTeacherStatus, importTeachers } from '@/api/admin/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { parseTime } from '@/utils/ruoyi'
+import * as XLSX from 'xlsx'
 
 const loading = ref(false)
 const teacherList = ref([])
@@ -231,6 +275,10 @@ const previewVisible = ref(false)
 const previewAccounts = ref([])
 const previewLoading = ref(false)
 const creating = ref(false)
+const excelFile = ref(null)
+const importPreviewVisible = ref(false)
+const importPreview = ref([])
+const importing = ref(false)
 
 const queryParams = reactive({ pageNum: 1, pageSize: 10, userName: null, phonenumber: null, status: null })
 const batchForm = reactive({ accountPrefix: 'teacher_', count: 10, defaultPassword: '', nicknamePrefix: '教师' })
@@ -365,6 +413,178 @@ function resetForm() {
     politicalStatus: '',
     birthDate: ''
   }) 
+}
+
+// 处理Excel文件变化
+function handleExcelChange(e) {
+  try {
+    const file = e.target.files[0]
+    if (!file) return
+    
+    console.log('选择的文件:', file)
+    
+    excelFile.value = file
+    // 解析Excel文件
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result)
+        const workbook = XLSX.read(data, { type: 'array' })
+        const firstSheetName = workbook.SheetNames[0]
+        const worksheet = workbook.Sheets[firstSheetName]
+        const jsonData = XLSX.utils.sheet_to_json(worksheet)
+        
+        console.log('解析的数据:', jsonData)
+        
+        // 处理导入预览数据
+        importPreview.value = jsonData.map(item => {
+          // 处理性别字段，将文本转换为数字
+          let sex = '0'; // 默认男
+          if (item['性别（男/女）'] === '女') {
+            sex = '1';
+          } else if (item['性别（男/女）'] === '男') {
+            sex = '0';
+          }
+          
+          return {
+            userName: item['用户账号'] || '',
+            nickName: item['姓名'] || '',
+            sex: sex,
+            phonenumber: item['联系电话'] || '',
+            email: item['电子邮箱'] || '',
+            password: item['密码'] || (item['用户账号'] + '123456'),
+            status: '0', // 默认正常状态
+            workUnit: item['单位'] || '',
+            title: item['职称'] || '',
+            position: item['职务'] || '',
+            politicalStatus: item['政治面貌（中共党员/中共预备党员/群众/其他党派）'] || '',
+            birthDate: item['出生年月'] || ''
+          }
+        })
+        
+        console.log('预览数据:', importPreview.value)
+        
+        importPreviewVisible.value = true
+        console.log('显示预览对话框')
+      } catch (error) {
+        console.error('解析Excel文件失败:', error)
+        ElMessage.error('解析Excel文件失败，请检查文件格式')
+      }
+    }
+    reader.onerror = (error) => {
+      console.error('读取文件失败:', error)
+      ElMessage.error('读取文件失败，请检查文件')
+    }
+    reader.readAsArrayBuffer(file)
+    
+    // 重置input，允许重复选择同一文件
+    setTimeout(() => {
+      e.target.value = ''
+      console.log('重置input值')
+    }, 100)
+  } catch (error) {
+    console.error('处理Excel文件失败:', error)
+    ElMessage.error('处理Excel文件失败，请检查文件')
+  }
+}
+
+// 导入Excel
+function importExcel() {
+  if (!excelFile.value) {
+    ElMessage.warning('请选择Excel文件')
+    return
+  }
+  
+  importing.value = true
+  
+  // 构建FormData
+  const formData = new FormData()
+  formData.append('file', excelFile.value)
+  
+  importTeachers(formData).then(response => {
+    console.log('导入响应:', response)
+    // 检查response结构，确保正确获取successCount和failCount
+    let successCount = 0
+    let failCount = 0
+    
+    // 处理不同的响应结构
+    if (response && typeof response === 'object') {
+      if (response.successCount !== undefined) {
+        // 直接从response中获取
+        successCount = response.successCount
+        failCount = response.failCount || 0
+      } else if (response.data && typeof response.data === 'object' && response.data.successCount !== undefined) {
+        // 从response.data中获取
+        successCount = response.data.successCount
+        failCount = response.data.failCount || 0
+      }
+    }
+    
+    ElMessage.success(`成功导入${successCount}个教师账号，失败${failCount}个`)
+    importing.value = false
+    importPreviewVisible.value = false
+    getList()
+    // 重置
+    excelFile.value = null
+    importPreview.value = []
+  }).catch(error => {
+    console.error('导入失败:', error)
+    console.error('错误详情:', error.response)
+    ElMessage.error('导入失败，请检查网络连接或文件格式')
+    importing.value = false
+  })
+}
+
+// 下载模板
+function downloadTemplate() {
+  console.log('开始下载模板')
+  try {
+    // 创建模板数据
+    const templateData = [
+      {
+        '姓名': '教师001',
+        '性别（男/女）': '男',
+        '联系电话': '13800138001',
+        '电子邮箱': 'teacher001@example.com',
+        '用户账号': 'teacher_001',
+        '密码': 'teacher_001123456',
+        '单位': '示例大学',
+        '职称': '教授',
+        '职务': '系主任',
+        '政治面貌（中共党员/中共预备党员/群众/其他党派）': '中共党员',
+        '出生年月': '1980-01'
+      },
+      {
+        '姓名': '教师002',
+        '性别（男/女）': '女',
+        '联系电话': '13800138002',
+        '电子邮箱': 'teacher002@example.com',
+        '用户账号': 'teacher_002',
+        '密码': 'teacher_002123456',
+        '单位': '示例学院',
+        '职称': '副教授',
+        '职务': '教师',
+        '政治面貌（中共党员/中共预备党员/群众/其他党派）': '群众',
+        '出生年月': '1985-06'
+      }
+    ]
+    
+    console.log('模板数据创建成功', templateData)
+    
+    // 创建工作簿
+    const workbook = XLSX.utils.book_new()
+    const worksheet = XLSX.utils.json_to_sheet(templateData)
+    XLSX.utils.book_append_sheet(workbook, worksheet, '教师账号模板')
+    
+    console.log('工作簿创建成功')
+    
+    // 下载文件
+    XLSX.writeFile(workbook, '教师账号导入模板.xlsx')
+    console.log('文件下载成功')
+  } catch (error) {
+    console.error('下载模板失败:', error)
+    ElMessage.error('下载模板失败，请检查网络连接')
+  }
 }
 
 onMounted(getList)
