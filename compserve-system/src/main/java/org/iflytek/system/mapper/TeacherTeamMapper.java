@@ -6,15 +6,15 @@ import org.iflytek.system.domain.TeacherTeam;
 
 public interface TeacherTeamMapper
 {
-    List<TeacherTeam> selectByTeamId(Long teamId);
-
-    List<TeacherTeam> selectByTeamIds(@Param("teamIds") List<Long> teamIds);
-
     TeacherTeam selectBaseTeacherByPhone(String phone);
 
-    int deleteByTeamId(Long teamId);
+    List<TeacherTeam> selectBaseTeachersByPhone(String phone);
 
-    int batchInsert(@Param("list") List<TeacherTeam> list);
+    List<TeacherTeam> selectBaseTeachersByName(String teacherName);
+
+    List<TeacherTeam> selectBaseTeachersByIds(@Param("ids") List<Long> ids);
+
+    TeacherTeam selectBaseTeacherById(Long id);
 
     int insertBaseTeacher(TeacherTeam teacherTeam);
 

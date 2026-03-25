@@ -18,23 +18,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="teamId" column="team_id"/>
     </resultMap>
 
-    <select id="selectByTeamId" parameterType="long" resultMap="TeacherTeamResult">
-        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
-        from tb_teacher_team
-        where team_id = #{teamId}
-        order by id asc
-    </select>
-
-    <select id="selectByTeamIds" resultMap="TeacherTeamResult">
-        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
-        from tb_teacher_team
-        where team_id in
-        <foreach collection="teamIds" item="teamId" open="(" separator="," close=")">
-            #{teamId}
-        </foreach>
-        order by team_id asc, id asc
-    </select>
-
     <select id="selectBaseTeacherByPhone" parameterType="string" resultMap="TeacherTeamResult">
         select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
@@ -42,17 +25,40 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         limit 1
     </select>
 
-    <delete id="deleteByTeamId" parameterType="long">
-        delete from tb_teacher_team where team_id = #{teamId}
-    </delete>
+    <select id="selectBaseTeachersByPhone" parameterType="string" resultMap="TeacherTeamResult">
+        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        from tb_teacher_team
+        where team_id is null
+          and phone = #{phone}
+        order by id asc
+    </select>
 
-    <insert id="batchInsert">
-        insert into tb_teacher_team (phone, team_id)
-        values
-        <foreach collection="list" item="item" separator=",">
-            (#{item.phone}, #{item.teamId})
+    <select id="selectBaseTeachersByName" parameterType="string" resultMap="TeacherTeamResult">
+        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        from tb_teacher_team
+        where team_id is null
+          and teacher_name = #{teacherName}
+        order by id asc
+    </select>
+
+    <select id="selectBaseTeachersByIds" resultMap="TeacherTeamResult">
+        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        from tb_teacher_team
+        where team_id is null
+          and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
         </foreach>
-    </insert>
+        order by id asc
+    </select>
+
+    <select id="selectBaseTeacherById" parameterType="long" resultMap="TeacherTeamResult">
+        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        from tb_teacher_team
+        where id = #{id}
+          and team_id is null
+        limit 1
+    </select>
 
     <insert id="insertBaseTeacher" parameterType="org.iflytek.system.domain.TeacherTeam">
         insert into tb_teacher_team(teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id)

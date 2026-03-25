@@ -950,6 +950,58 @@
           </div>
         </div>
 
+        <div v-if="isEditMode" class="form-section-card">
+          <div class="form-grid-2">
+            <el-form-item label="老师手机号">
+              <el-input
+                v-model="teacherSearchForm.phone"
+                placeholder="请输入老师手机号"
+                class="custom-input"
+                clearable
+              />
+            </el-form-item>
+            <el-form-item label="老师姓名">
+              <el-input
+                v-model="teacherSearchForm.name"
+                placeholder="请输入老师姓名"
+                class="custom-input"
+                clearable
+              />
+            </el-form-item>
+          </div>
+          <div class="teacher-search-actions">
+            <el-button type="primary" @click="searchTeacherProfiles">查询老师</el-button>
+          </div>
+          <div
+            v-if="teacherSearchMessage"
+            class="teacher-search-feedback"
+            :class="`is-${teacherSearchState}`"
+          >
+            <i
+              class="fas"
+              :class="teacherSearchState === 'single' ? 'fa-check-circle' : teacherSearchState === 'multiple' ? 'fa-layer-group' : 'fa-info-circle'"
+            ></i>
+            <span>{{ teacherSearchMessage }}</span>
+          </div>
+          <div
+            v-if="(teacherSearchState === 'single' || teacherSearchState === 'multiple') && teacherSearchResults.length"
+            class="teacher-search-result-list"
+          >
+            <div
+              v-for="item in teacherSearchResults"
+              :key="`${item.teacherId}-${item.phone}`"
+              class="teacher-search-result-item"
+              :class="teacherSearchState === 'single' ? 'is-single' : 'is-disabled'"
+            >
+              <div class="teacher-result-main">
+                <span class="teacher-result-name">{{ item.teacherName }}</span>
+                <span class="teacher-result-phone">{{ item.phone }}</span>
+              </div>
+              <div class="teacher-result-badge">重复命中</div>
+            </div>
+          </div>
+        </div>
+
         <el-form
           :model="tempTeacher"
           label-width="90px"
@@ -962,14 +1014,14 @@
                 <el-input
                   v-model="tempTeacher.name"
                   placeholder="请输入老师姓名"
-                  :disabled="!isEditMode"
+                  disabled
                   class="custom-input"
                 />
               </el-form-item>
               <el-form-item label="性别">
                 <el-radio-group
                   v-model="tempTeacher.gender"
-                  :disabled="!isEditMode"
+                  disabled
                   class="premium-radio-group"
                 >
                   <el-radio-button label="男">男</el-radio-button>
@@ -1089,6 +1141,7 @@
           <el-button
             v-if="isEditMode"
             type="primary"
+            :disabled="teacherSearchState !== 'single' || !tempTeacher.teacherId"
             @click="confirmTeacherEdit"
             class="btn-confirm"
             >保存修改</el-button
@@ -1217,7 +1270,7 @@ import useUserStore from "@/store/modules/user";
 import defAva from "@/assets/images/profile.jpg";
 import { getUserProfile } from "@/api/system/user";
 import { getStudentAvatars, getUserAvatarsByIds, getStudentAvatarsByNames } from "@/api/admin/user";
-import { getTeacherByPhone } from "@/api/teacher";
+import { searchTeachers } from "@/api/teacher";
 import { proxyFileUrl } from "@/utils/media";
 
 const route = useRoute();
@@ -1333,7 +1386,12 @@ const submitBtnText = computed(() =>
 const showTeacherDialog = ref(false);
 const isEditMode = ref(false);
 const editTeacherIndex = ref(null);
+const teacherSearchForm = reactive({
+  phone: "",
+  name: "",
+});
 const tempTeacher = reactive({
+  teacherId: "",
   name: "",
   gender: "",
   birthDate: "",
@@ -1345,7 +1403,9 @@ const tempTeacher = reactive({
   position: "",
   politicalStatus: ""
 });
-const lastQueriedPhone = ref("");
+const teacherSearchState = ref("idle");
+const teacherSearchMessage = ref("");
+const teacherSearchResults = ref([]);
 const showInvite = ref(false);
 const showAddMember = ref(false);
 const newMemberForm = reactive({
@@ -2180,12 +2240,12 @@ function saveAdvisor() {
 
 function editTeacher(i) {
   const t = teacherList.value[i];
-  tempTeacher.name = t.name || "";
-  tempTeacher.gender = t.gender || "";
-  tempTeacher.birthDate = t.birthDate || "";
-  tempTeacher.enrollYear = t.enrollYear || "";
-  tempTeacher.phone = t.phone || "";
-  tempTeacher.email = t.email || "";
+  applyTeacherDetails(t);
+  teacherSearchForm.phone = t.phone || "";
+  teacherSearchForm.name = t.name || "";
+  teacherSearchResults.value = [];
+  teacherSearchState.value = "single";
+  teacherSearchMessage.value = "";
   editTeacherIndex.value = i;
   isEditMode.value = true;
   showTeacherDialog.value = true;
@@ -2193,12 +2253,12 @@ function editTeacher(i) {
 
 function viewTeacher(i) {
   const t = teacherList.value[i];
-  tempTeacher.name = t.name || "";
-  tempTeacher.gender = t.gender || "";
-  tempTeacher.birthDate = t.birthDate || "";
-  tempTeacher.enrollYear = t.enrollYear || "";
-  tempTeacher.phone = t.phone || "";
-  tempTeacher.email = t.email || "";
+  applyTeacherDetails(t);
+  teacherSearchForm.phone = t.phone || "";
+  teacherSearchForm.name = t.name || "";
+  teacherSearchResults.value = [];
+  teacherSearchState.value = "single";
+  teacherSearchMessage.value = "";
   editTeacherIndex.value = i;
   isEditMode.value = false;
   showTeacherDialog.value = true;
@@ -2218,19 +2278,14 @@ function deleteTeacher(i) {
 }
 
 function openAddTeacher() {
-  tempTeacher.name = "";
-  tempTeacher.gender = "";
-  tempTeacher.birthDate = "";
-  tempTeacher.enrollYear = "";
-  tempTeacher.phone = "";
-  tempTeacher.email = "";
+  resetTeacherDialog();
   editTeacherIndex.value = null;
   isEditMode.value = true;
   showTeacherDialog.value = true;
 }
 
 // 处理手机号输入，自动填充老师信息
-function handlePhoneInput() {
+function legacyHandlePhoneInput() {
   const phone = tempTeacher.phone.trim();
   if (phone.length === 11 && phone !== lastQueriedPhone.value) {
     lastQueriedPhone.value = phone;
@@ -2263,7 +2318,99 @@ function handlePhoneInput() {
   }
 }
 
+function handlePhoneInput() {
+  return;
+}
+
+function resetTeacherDialog() {
+  teacherSearchForm.phone = "";
+  teacherSearchForm.name = "";
+  teacherSearchResults.value = [];
+  teacherSearchState.value = "idle";
+  teacherSearchMessage.value = "";
+  applyTeacherDetails({});
+}
+
+function applyTeacherDetails(teacher) {
+  tempTeacher.teacherId = teacher.teacherId || "";
+  tempTeacher.name = teacher.name || teacher.teacherName || "";
+  tempTeacher.gender = teacher.gender || normalizeGenderValue(teacher.sex) || "";
+  tempTeacher.birthDate = teacher.birthDate || "";
+  tempTeacher.enrollYear = teacher.enrollYear || "";
+  tempTeacher.phone = teacher.phone || "";
+  tempTeacher.email = teacher.email || "";
+  tempTeacher.unit = teacher.unit || teacher.workUnit || "";
+  tempTeacher.title = teacher.title || "";
+  tempTeacher.position = teacher.position || "";
+  tempTeacher.politicalStatus = teacher.politicalStatus || "";
+}
+
+/* legacy normalize helper retained from old flow
+function normalizeGender(sex) {
+  if (sex === "0" || sex === 0 || sex === "男") return "男";
+  if (sex === "1" || sex === 1 || sex === "女") return "女";
+  return "";
+}
+
+*/
+function normalizeGenderValue(sex) {
+  if (sex === "0" || sex === 0) return "男";
+  if (sex === "1" || sex === 1) return "女";
+  return "";
+}
+
+function searchTeacherProfiles() {
+  const phone = (teacherSearchForm.phone || "").trim();
+  const name = (teacherSearchForm.name || "").trim();
+  teacherSearchResults.value = [];
+  teacherSearchState.value = "idle";
+  teacherSearchMessage.value = "";
+  applyTeacherDetails({});
+  if (!phone && !name) {
+    ElMessage.warning("请输入老师手机号或姓名");
+    return;
+  }
+
+  teacherSearchState.value = "searching";
+
+  const params = phone ? { phone } : { name };
+  searchTeachers(params)
+    .then((response) => {
+      const data = response?.data || {};
+      const items = Array.isArray(data.items) ? data.items : [];
+      teacherSearchResults.value = items;
+
+      if (data.matchType === "single" && items.length === 1) {
+        teacherSearchState.value = "single";
+        teacherSearchMessage.value = "已匹配到唯一老师，请确认添加";
+        applyTeacherDetails(items[0]);
+        return;
+      }
+
+      if (data.matchType === "multiple" && items.length > 1) {
+        teacherSearchState.value = "multiple";
+        teacherSearchMessage.value = "存在重复老师信息，请检查后重新输入";
+        ElMessage.warning("存在重复老师信息，仅展示，不可选择");
+        return;
+      }
+
+      teacherSearchState.value = "none";
+      teacherSearchMessage.value = "手机号或姓名不存在，请检查后重新输入";
+      ElMessage.warning("未找到对应老师，请检查后重新输入");
+    })
+    .catch((error) => {
+      console.error("查询老师失败:", error);
+      teacherSearchState.value = "idle";
+      teacherSearchMessage.value = "";
+      ElMessage.error(error?.message || "查询老师失败");
+    });
+}
+
 function confirmTeacherEdit() {
+  if (!tempTeacher.teacherId) {
+    ElMessage.warning("请先查询并确认唯一老师");
+    return;
+  }
   if (!tempTeacher.phone) {
     ElMessage.warning("请输入老师手机号");
     return;
@@ -3142,6 +3289,129 @@ onMounted(async () => {
   padding: 20px;
   margin-bottom: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.teacher-search-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.teacher-search-feedback {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.teacher-search-feedback.is-single {
+  background: #effaf3;
+  color: #1f7a45;
+  border: 1px solid #ccefd8;
+}
+
+.teacher-search-feedback.is-multiple,
+.teacher-search-feedback.is-none {
+  background: #fff7ed;
+  color: #b45309;
+  border: 1px solid #fed7aa;
+}
+
+.teacher-search-result-list {
+  margin-top: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.teacher-search-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ffffff, #f8fafc);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.teacher-search-result-item.is-single {
+  background: linear-gradient(135deg, #f0fdf4, #ecfeff);
+  border-color: #86efac;
+  box-shadow: 0 12px 28px rgba(34, 197, 94, 0.12);
+}
+
+.teacher-search-result-item.is-disabled {
+  opacity: 0.92;
+}
+
+.teacher-result-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.teacher-result-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.teacher-result-phone {
+  font-size: 13px;
+  color: #64748b;
+  letter-spacing: 0.3px;
+}
+
+.teacher-result-badge {
+  flex-shrink: 0;
+  min-width: 88px;
+  height: 32px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0;
+  line-height: 0;
+  font-weight: 700;
+  color: transparent !important;
+  position: relative;
+  overflow: hidden;
+  text-indent: -9999px;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.teacher-result-badge::after {
+  content: "不可选";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  text-indent: 0;
+  color: #be123c;
+  white-space: nowrap;
+}
+
+.teacher-result-badge {
+  background: #fff1f2;
+}
+
+.teacher-search-result-item.is-single .teacher-result-badge {
+  background: #dcfce7;
+}
+
+.teacher-search-result-item.is-single .teacher-result-badge::after {
+  content: "已匹配";
+  color: #15803d;
 }
 
 .custom-input :deep(.el-input__wrapper) {

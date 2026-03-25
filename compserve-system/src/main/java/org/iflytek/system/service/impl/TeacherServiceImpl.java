@@ -16,6 +16,7 @@ import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.domain.CompetitionScore;
 import org.iflytek.system.domain.CompetitionWork;
 import org.iflytek.system.domain.TeacherTeam;
+import org.iflytek.system.domain.TeacherTeamRel;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionPermissionMapper;
@@ -24,6 +25,7 @@ import org.iflytek.system.mapper.CompetitionScoreMapper;
 import org.iflytek.system.mapper.CompetitionWorkMapper;
 import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.TeacherTeamMapper;
+import org.iflytek.system.mapper.TeacherTeamRelMapper;
 import org.iflytek.system.service.ITeacherService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +60,9 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Autowired
     private TeacherTeamMapper teacherTeamMapper;
+
+    @Autowired
+    private TeacherTeamRelMapper teacherTeamRelMapper;
 
     @Autowired
     private SysUserMapper sysUserMapper;
@@ -147,6 +152,8 @@ public class TeacherServiceImpl implements ITeacherService {
             throw new ServiceException("You do not have review permission for this competition");
         }
 
+        List<Long> myTeacherIds = getTeacherProfileIdsByUserId(teacherId);
+
         List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
         Map<Long, CompetitionRegister> uniqueTeams = new HashMap<>();
         for (CompetitionRegister r : registers) {
@@ -157,6 +164,9 @@ public class TeacherServiceImpl implements ITeacherService {
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (CompetitionRegister register : uniqueTeams.values()) {
+            if (isTeamAdvisor(myTeacherIds, register.getTeamId())) {
+                continue;
+            }
             CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
             List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
 
@@ -271,6 +281,14 @@ public class TeacherServiceImpl implements ITeacherService {
             throw new ServiceException("Participation record not found");
         }
 
+        CompetitionRegister register = registerMapper.selectById(participationId);
+        if (register == null) {
+            throw new ServiceException("Registration record not found");
+        }
+        if (isTeamAdvisor(getTeacherProfileIdsByUserId(teacherId), register.getTeamId())) {
+            throw new ServiceException("You cannot review your own guided team");
+        }
+
         CompetitionScore scoreRecord = new CompetitionScore();
         scoreRecord.setParticipationId(participationId);
         scoreRecord.setReviewerId(teacherId);
@@ -320,6 +338,7 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public Map<String, Object> getReviewStats(Long competitionId, Long teacherId) {
+        List<Long> myTeacherIds = getTeacherProfileIdsByUserId(teacherId);
         List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
         Map<Long, CompetitionRegister> uniqueTeams = new HashMap<>();
         for (CompetitionRegister r : registers) {
@@ -328,10 +347,14 @@ public class TeacherServiceImpl implements ITeacherService {
             }
         }
 
-        int totalTeams = uniqueTeams.size();
+        int totalTeams = 0;
         int reviewedCount = 0;
 
         for (CompetitionRegister register : uniqueTeams.values()) {
+            if (isTeamAdvisor(myTeacherIds, register.getTeamId())) {
+                continue;
+            }
+            totalTeams++;
             List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
             boolean reviewed = scores.stream().anyMatch(s -> s.getReviewerId().equals(teacherId));
             if (reviewed) {
@@ -353,6 +376,10 @@ public class TeacherServiceImpl implements ITeacherService {
         if (teacher == null || StringUtils.isEmpty(teacher.getPhonenumber())) {
             return new ArrayList<>();
         }
+        List<Long> myTeacherIds = getTeacherProfileIdsByPhone(teacher.getPhonenumber());
+        if (myTeacherIds.isEmpty()) {
+            return new ArrayList<>();
+        }
 
         List<CompetitionRegister> allTeams = registerMapper.selectAllTeams();
         if (allTeams == null || allTeams.isEmpty()) {
@@ -368,18 +395,18 @@ public class TeacherServiceImpl implements ITeacherService {
             }
         }
 
-        Map<Long, List<TeacherTeam>> teacherByTeamId = new HashMap<>();
-        List<TeacherTeam> teacherTeams = teamIds.isEmpty() ? new ArrayList<>() : teacherTeamMapper.selectByTeamIds(teamIds);
+        Map<Long, List<TeacherTeamRel>> teacherByTeamId = new HashMap<>();
+        List<TeacherTeamRel> teacherTeams = teamIds.isEmpty() ? new ArrayList<>() : teacherTeamRelMapper.selectByTeamIds(teamIds);
         if (teacherTeams != null) {
-            for (TeacherTeam row : teacherTeams) {
+            for (TeacherTeamRel row : teacherTeams) {
                 teacherByTeamId.computeIfAbsent(row.getTeamId(), key -> new ArrayList<>()).add(row);
             }
         }
 
         for (CompetitionRegister team : allTeams) {
-            List<TeacherTeam> advisors = teacherByTeamId.get(team.getTeamId());
+            List<TeacherTeamRel> advisors = teacherByTeamId.get(team.getTeamId());
             boolean isAdvisor = advisors != null && advisors.stream()
-                    .anyMatch(item -> teacher.getPhonenumber().equals(item.getPhone()));
+                    .anyMatch(item -> myTeacherIds.contains(item.getTeacherId()));
             if (!isAdvisor) {
                 continue;
             }
@@ -426,7 +453,8 @@ public class TeacherServiceImpl implements ITeacherService {
 
             CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
             List<CompetitionWork> works = loadParticipationWorks(register.getRegisterId());
-            boolean canReview = permissionMapper.selectByUserAndCompetition(teacherId, competitionId) != null;
+            boolean canReview = permissionMapper.selectByUserAndCompetition(teacherId, competitionId) != null
+                    && !isTeamAdvisor(myTeacherIds, team.getTeamId());
             boolean reviewed = scoreMapper.selectByParticipationId(register.getRegisterId()).stream()
                     .anyMatch(s -> s.getReviewerId().equals(teacherId));
 
@@ -455,49 +483,119 @@ public class TeacherServiceImpl implements ITeacherService {
         if (teamId == null) {
             return null;
         }
-        List<TeacherTeam> advisors = teacherTeamMapper.selectByTeamId(teamId);
-        if (advisors == null || advisors.isEmpty()) {
+        List<TeacherTeamRel> relations = teacherTeamRelMapper.selectByTeamId(teamId);
+        if (relations == null || relations.isEmpty()) {
             return null;
         }
 
+        List<Long> teacherIds = new ArrayList<>();
+        for (TeacherTeamRel relation : relations) {
+            if (relation.getTeacherId() != null) {
+                teacherIds.add(relation.getTeacherId());
+            }
+        }
+        if (teacherIds.isEmpty()) {
+            return null;
+        }
+
+        List<TeacherTeam> advisors = teacherTeamMapper.selectBaseTeachersByIds(teacherIds);
         List<String> names = new ArrayList<>();
         for (TeacherTeam item : advisors) {
-            String phone = item.getPhone();
-            if (StringUtils.isEmpty(phone)) {
-                continue;
-            }
-            org.iflytek.common.core.domain.entity.SysUser teacher = sysUserMapper.selectUserByPhone(phone);
-            if (teacher != null) {
-                String displayName = teacher.getNickName();
-                if (StringUtils.isEmpty(displayName)) {
-                    displayName = teacher.getUserName();
-                }
-                names.add(StringUtils.isEmpty(displayName) ? phone : displayName);
-            } else {
-                names.add(phone);
+            if (!StringUtils.isEmpty(item.getTeacherName())) {
+                names.add(item.getTeacherName());
+            } else if (!StringUtils.isEmpty(item.getPhone())) {
+                names.add(item.getPhone());
             }
         }
         return names.isEmpty() ? null : String.join(" / ", names);
     }
 
     private boolean isTeamAdvisor(Long teacherId, Long teamId) {
-        if (teacherId == null || teamId == null) {
-            return false;
-        }
-        org.iflytek.common.core.domain.entity.SysUser teacher = sysUserMapper.selectUserById(teacherId);
-        if (teacher == null || StringUtils.isEmpty(teacher.getPhonenumber())) {
-            return false;
-        }
-        List<TeacherTeam> advisors = teacherTeamMapper.selectByTeamId(teamId);
-        if (advisors == null || advisors.isEmpty()) {
-            return false;
-        }
-        return advisors.stream().anyMatch(item -> teacher.getPhonenumber().equals(item.getPhone()));
+        return isTeamAdvisor(getTeacherProfileIdsByUserId(teacherId), teamId);
     }
 
     @Override
-    public org.iflytek.common.core.domain.entity.SysUser getTeacherByPhone(String phone) {
-        return sysUserMapper.selectUserByPhone(phone);
+    public Map<String, Object> searchTeachers(String phone, String name) {
+        String normalizedPhone = StringUtils.isEmpty(phone) ? null : phone.trim();
+        String normalizedName = StringUtils.isEmpty(name) ? null : name.trim();
+        if (StringUtils.isNotEmpty(normalizedPhone)) {
+            normalizedName = null;
+        }
+
+        List<TeacherTeam> matches;
+        if (StringUtils.isNotEmpty(normalizedPhone)) {
+            matches = teacherTeamMapper.selectBaseTeachersByPhone(normalizedPhone);
+        } else if (StringUtils.isNotEmpty(normalizedName)) {
+            matches = teacherTeamMapper.selectBaseTeachersByName(normalizedName);
+        } else {
+            throw new ServiceException("Phone or name is required");
+        }
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (TeacherTeam match : matches) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("teacherId", match.getId());
+            item.put("teacherName", match.getTeacherName());
+            item.put("phone", match.getPhone());
+            item.put("sex", match.getSex());
+            item.put("email", match.getEmail());
+            item.put("workUnit", match.getWorkUnit());
+            item.put("title", match.getTitle());
+            item.put("position", match.getPosition());
+            item.put("politicalStatus", match.getPoliticalStatus());
+            item.put("birthDate", match.getBirthDate());
+            items.add(item);
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("items", items);
+        if (items.isEmpty()) {
+            result.put("matchType", "none");
+        } else if (items.size() == 1) {
+            result.put("matchType", "single");
+        } else {
+            result.put("matchType", "multiple");
+        }
+        return result;
+    }
+
+    private List<Long> getTeacherProfileIdsByUserId(Long teacherId) {
+        if (teacherId == null) {
+            return new ArrayList<>();
+        }
+        org.iflytek.common.core.domain.entity.SysUser teacher = sysUserMapper.selectUserById(teacherId);
+        if (teacher == null || StringUtils.isEmpty(teacher.getPhonenumber())) {
+            return new ArrayList<>();
+        }
+        return getTeacherProfileIdsByPhone(teacher.getPhonenumber());
+    }
+
+    private List<Long> getTeacherProfileIdsByPhone(String phone) {
+        if (StringUtils.isEmpty(phone)) {
+            return new ArrayList<>();
+        }
+        List<TeacherTeam> teachers = teacherTeamMapper.selectBaseTeachersByPhone(phone);
+        List<Long> teacherIds = new ArrayList<>();
+        if (teachers == null) {
+            return teacherIds;
+        }
+        for (TeacherTeam teacher : teachers) {
+            if (teacher.getId() != null) {
+                teacherIds.add(teacher.getId());
+            }
+        }
+        return teacherIds;
+    }
+
+    private boolean isTeamAdvisor(List<Long> teacherIds, Long teamId) {
+        if (teacherIds == null || teacherIds.isEmpty() || teamId == null) {
+            return false;
+        }
+        List<TeacherTeamRel> advisors = teacherTeamRelMapper.selectByTeamId(teamId);
+        if (advisors == null || advisors.isEmpty()) {
+            return false;
+        }
+        return advisors.stream().anyMatch(item -> teacherIds.contains(item.getTeacherId()));
     }
 
     private Map<String, Object> extractLeaderInfo(String teamMembers) {

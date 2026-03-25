@@ -111,5 +111,5 @@ public interface ITeacherService
      * @param phone 手机号
      * @return 教师信息
      */
-    org.iflytek.common.core.domain.entity.SysUser getTeacherByPhone(String phone);
+    Map<String, Object> searchTeachers(String phone, String name);
 }

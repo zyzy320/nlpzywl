@@ -193,10 +193,10 @@ public class TeacherController extends BaseController
     /**
      * 根据手机号获取教师信息
      */
-    @GetMapping("/info/by-phone")
-    public AjaxResult getTeacherByPhone(@RequestParam String phone)
+    @GetMapping("/info/search")
+    public AjaxResult searchTeachers(@RequestParam(required = false) String phone,
+            @RequestParam(required = false) String name)
     {
-        org.iflytek.common.core.domain.entity.SysUser teacher = teacherService.getTeacherByPhone(phone);
-        return success(teacher);
+        return success(teacherService.searchTeachers(phone, name));
     }
 }

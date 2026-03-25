@@ -16,6 +16,7 @@ import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.domain.TeacherTeam;
+import org.iflytek.system.domain.TeacherTeamRel;
 import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.common.utils.file.FileUtils;
 import org.iflytek.system.domain.CompetitionWork;
@@ -25,6 +26,7 @@ import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.TeacherTeamMapper;
+import org.iflytek.system.mapper.TeacherTeamRelMapper;
 import org.iflytek.system.service.ICompetitionStudentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -53,6 +55,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
     @Autowired
     private TeacherTeamMapper teacherTeamMapper;
+
+    @Autowired
+    private TeacherTeamRelMapper teacherTeamRelMapper;
 
     @Autowired
     private org.iflytek.common.utils.file.MinioUtils minioUtils;
@@ -1250,9 +1255,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             return;
         }
-        teacherTeamMapper.deleteByTeamId(teamId);
-        List<TeacherTeam> rows = new ArrayList<>();
-        Set<String> phones = new LinkedHashSet<>();
+        teacherTeamRelMapper.deleteByTeamId(teamId);
+        List<TeacherTeamRel> rows = new ArrayList<>();
+        Set<Long> teacherIds = new LinkedHashSet<>();
         if (teacherList != null)
         {
             for (Map<String, Object> teacher : teacherList)
@@ -1261,20 +1266,20 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 {
                     continue;
                 }
-                String phone = teacher.get("phone") == null ? null : String.valueOf(teacher.get("phone")).trim();
-                if (StringUtils.isEmpty(phone) || !phones.add(phone))
+                Long teacherId = parseLongValue(teacher.get("teacherId"));
+                if (teacherId == null || !teacherIds.add(teacherId))
                 {
                     continue;
                 }
-                TeacherTeam row = new TeacherTeam();
+                TeacherTeamRel row = new TeacherTeamRel();
                 row.setTeamId(teamId);
-                row.setPhone(phone);
+                row.setTeacherId(teacherId);
                 rows.add(row);
             }
         }
         if (!rows.isEmpty())
         {
-            teacherTeamMapper.batchInsert(rows);
+            teacherTeamRelMapper.batchInsert(rows);
         }
     }
 
@@ -1285,53 +1290,55 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             return result;
         }
-        List<TeacherTeam> teachers = teacherTeamMapper.selectByTeamId(teamId);
-        if (teachers == null)
+        List<TeacherTeamRel> relations = teacherTeamRelMapper.selectByTeamId(teamId);
+        if (relations == null || relations.isEmpty())
         {
             return result;
         }
-        for (TeacherTeam teacherTeam : teachers)
+        List<Long> teacherIds = new ArrayList<>();
+        for (TeacherTeamRel relation : relations)
         {
-            Map<String, Object> item = new HashMap<>();
-            String phone = teacherTeam.getPhone();
-            item.put("phone", phone);
-            item.put("gender", "");
-            item.put("birthDate", "");
-            item.put("enrollYear", "");
-            item.put("email", "");
-            item.put("title", "");
-            item.put("name", phone);
-
-            if (!StringUtils.isEmpty(phone))
+            if (relation.getTeacherId() != null)
             {
-                SysUser teacher = sysUserMapper.selectUserByPhone(phone);
-                if (teacher != null)
-                {
-                    item.put("name", resolveTeacherName(teacher, phone));
-                    item.put("gender", resolveTeacherGender(teacher.getSex()));
-                    item.put("email", teacher.getEmail() == null ? "" : teacher.getEmail());
-                }
+                teacherIds.add(relation.getTeacherId());
             }
-            result.add(item);
+        }
+        if (teacherIds.isEmpty())
+        {
+            return result;
+        }
+        List<TeacherTeam> teachers = teacherTeamMapper.selectBaseTeachersByIds(teacherIds);
+        Map<Long, TeacherTeam> teacherMap = new HashMap<>();
+        for (TeacherTeam teacher : teachers)
+        {
+            teacherMap.put(teacher.getId(), teacher);
+        }
+        for (TeacherTeamRel relation : relations)
+        {
+            TeacherTeam teacher = teacherMap.get(relation.getTeacherId());
+            if (teacher != null)
+            {
+                result.add(buildTeacherItem(teacher));
+            }
         }
         return result;
     }
 
-    private String resolveTeacherName(SysUser teacher, String defaultValue)
+    private Map<String, Object> buildTeacherItem(TeacherTeam teacher)
     {
-        if (teacher == null)
-        {
-            return defaultValue;
-        }
-        if (!StringUtils.isEmpty(teacher.getNickName()))
-        {
-            return teacher.getNickName();
-        }
-        if (!StringUtils.isEmpty(teacher.getUserName()))
-        {
-            return teacher.getUserName();
-        }
-        return defaultValue;
+        Map<String, Object> item = new HashMap<>();
+        item.put("teacherId", teacher.getId());
+        item.put("name", teacher.getTeacherName() == null ? "" : teacher.getTeacherName());
+        item.put("gender", resolveTeacherGender(teacher.getSex()));
+        item.put("birthDate", teacher.getBirthDate() == null ? "" : teacher.getBirthDate());
+        item.put("enrollYear", "");
+        item.put("phone", teacher.getPhone() == null ? "" : teacher.getPhone());
+        item.put("email", teacher.getEmail() == null ? "" : teacher.getEmail());
+        item.put("unit", teacher.getWorkUnit() == null ? "" : teacher.getWorkUnit());
+        item.put("title", teacher.getTitle() == null ? "" : teacher.getTitle());
+        item.put("position", teacher.getPosition() == null ? "" : teacher.getPosition());
+        item.put("politicalStatus", teacher.getPoliticalStatus() == null ? "" : teacher.getPoliticalStatus());
+        return item;
     }
 
     private String resolveTeacherGender(String sex)
@@ -1355,7 +1362,23 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         List<CompetitionRegister> teamRegs = competitionRegisterMapper.selectByTeamId(teamId);
         if (teamRegs == null || teamRegs.isEmpty())
         {
-            teacherTeamMapper.deleteByTeamId(teamId);
+            teacherTeamRelMapper.deleteByTeamId(teamId);
+        }
+    }
+
+    private Long parseLongValue(Object value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        try
+        {
+            return Long.valueOf(String.valueOf(value));
+        }
+        catch (NumberFormatException e)
+        {
+            return null;
         }
     }
 }

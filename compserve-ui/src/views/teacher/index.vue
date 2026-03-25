@@ -666,9 +666,7 @@
             <div v-else class="empty-scores">
               <span>暂无评分记录</span>
             </div>
-            <div class="score-action-buttons">
               <el-button type="primary" @click="openScoreForm">添加评分</el-button>
-            </div>
           </div>
         </div>
       </div>
@@ -2265,6 +2263,10 @@ onMounted(() => {
 .score-actions {
   display: flex;
   gap: 8px;
+}
+
+.team-scores-section > .el-button {
+  display: none;
 }
 
 .score-action-buttons {

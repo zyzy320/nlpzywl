@@ -13,11 +13,13 @@ import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionPermission;
 import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.domain.TeacherTeam;
+import org.iflytek.system.domain.TeacherTeamRel;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionPermissionMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.TeacherTeamMapper;
+import org.iflytek.system.mapper.TeacherTeamRelMapper;
 import org.iflytek.system.service.IAdminPermissionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +49,9 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
 
     @Autowired
     private TeacherTeamMapper teacherTeamMapper;
+
+    @Autowired
+    private TeacherTeamRelMapper teacherTeamRelMapper;
 
     @Autowired
     private org.iflytek.system.mapper.SysRoleMapper roleMapper;
@@ -235,11 +240,22 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
             return false;
         }
 
-        List<TeacherTeam> advisorRows = teacherTeamMapper.selectByTeamIds(teamIds);
-        if (advisorRows == null)
+        List<TeacherTeam> baseTeachers = teacherTeamMapper.selectBaseTeachersByPhone(teacher.getPhonenumber());
+        if (baseTeachers == null || baseTeachers.isEmpty())
         {
             return false;
         }
-        return advisorRows.stream().anyMatch(row -> teacher.getPhonenumber().equals(row.getPhone()));
+        List<Long> teacherIds = new ArrayList<>();
+        for (TeacherTeam baseTeacher : baseTeachers)
+        {
+            teacherIds.add(baseTeacher.getId());
+        }
+
+        List<TeacherTeamRel> advisorRows = teacherTeamRelMapper.selectByTeamIds(teamIds);
+        if (advisorRows == null || advisorRows.isEmpty())
+        {
+            return false;
+        }
+        return advisorRows.stream().anyMatch(row -> teacherIds.contains(row.getTeacherId()));
     }
 }

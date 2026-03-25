@@ -100,10 +100,10 @@ export function getMyTeamCompetitions() {
 }
 
 // 教师端：根据手机号获取教师信息
-export function getTeacherByPhone(phone) {
+export function searchTeachers(params) {
   return request({
-    url: `/teacher/info/by-phone`,
+    url: `/teacher/info/search`,
     method: 'get',
-    params: { phone }
+    params
   })
 }
