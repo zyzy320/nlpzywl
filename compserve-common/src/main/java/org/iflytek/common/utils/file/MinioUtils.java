@@ -1,99 +1,227 @@
 package org.iflytek.common.utils.file;
 
+import io.minio.GetObjectArgs;
+import io.minio.GetObjectResponse;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
+import io.minio.RemoveObjectsArgs;
+import io.minio.Result;
 import io.minio.http.Method;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import org.springframework.web.multipart.MultipartFile;
+import io.minio.messages.DeleteError;
+import io.minio.messages.DeleteObject;
+import jakarta.annotation.PostConstruct;
+import org.iflytek.common.config.MinioProperties;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.common.utils.uuid.IdUtils;
+import org.springframework.stereotype.Component;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 @Component
-public class MinioUtils {
-    @Value("${minio.endpoint}")
-    private String endpoint;
+public class MinioUtils
+{
+    private final MinioProperties properties;
 
-    @Value("${minio.accessKey}")
-    private String accessKey;
+    private MinioClient minioClient;
 
-    @Value("${minio.secretKey}")
-    private String secretKey;
-
-    @Value("${minio.bucketName}")
-    private String bucketName;
-
-    private MinioClient createMinioClient() {
-        return MinioClient.builder().endpoint(endpoint).credentials(accessKey, secretKey).build();
+    public MinioUtils(MinioProperties properties)
+    {
+        this.properties = properties;
     }
 
-    public String upload(MultipartFile file) throws Exception {
+    @PostConstruct
+    public void init() throws Exception
+    {
+        minioClient = MinioClient.builder()
+                .endpoint(properties.getResolvedEndpoint())
+                .credentials(properties.getAccessKey(), properties.getSecretKey())
+                .region(properties.getRegion())
+                .build();
+    }
+
+    public String upload(MultipartFile file) throws Exception
+    {
         String ext = FileUploadUtils.getExtension(file);
         String objectName = org.iflytek.common.utils.DateUtils.datePath() + "/" + IdUtils.fastSimpleUUID() + "." + ext;
-        try (InputStream is = file.getInputStream()) {
-            createMinioClient().putObject(
-                    PutObjectArgs.builder()
-                            .bucket(bucketName)
-                            .object(objectName)
-                            .stream(is, file.getSize(), -1)
-                            .contentType(file.getContentType())
-                            .build()
-            );
+        try (InputStream is = file.getInputStream())
+        {
+            return upload(objectName, is, file.getSize(), file.getContentType());
         }
-        String base = endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
-        return base + "/" + bucketName + "/" + objectName;
     }
 
-    public String getPrivateUrl(String fileKeyOrUrl) {
-        if (StringUtils.isEmpty(fileKeyOrUrl)) {
+    public String upload(String objectName, InputStream inputStream, long size, String contentType) throws Exception
+    {
+        minioClient.putObject(
+                PutObjectArgs.builder()
+                        .bucket(properties.getBucketName())
+                        .object(objectName)
+                        .stream(inputStream, size, -1)
+                        .contentType(StringUtils.isEmpty(contentType) ? "application/octet-stream" : contentType)
+                        .build()
+        );
+        return buildObjectUrl(objectName);
+    }
+
+    public byte[] download(String fileKeyOrUrl) throws Exception
+    {
+        String objectName = resolveObjectName(fileKeyOrUrl);
+        try (GetObjectResponse response = minioClient.getObject(
+                GetObjectArgs.builder()
+                        .bucket(properties.getBucketName())
+                        .object(objectName)
+                        .build()
+        ))
+        {
+            return response.readAllBytes();
+        }
+    }
+
+    public void delete(String fileKeyOrUrl) throws Exception
+    {
+        String objectName = resolveObjectName(fileKeyOrUrl);
+        minioClient.removeObject(
+                RemoveObjectArgs.builder()
+                        .bucket(properties.getBucketName())
+                        .object(objectName)
+                        .build()
+        );
+    }
+
+    public void deleteBatch(List<String> fileKeysOrUrls) throws Exception
+    {
+        List<DeleteObject> objects = new ArrayList<>();
+        for (String fileKeyOrUrl : fileKeysOrUrls)
+        {
+            String objectName = resolveObjectName(fileKeyOrUrl);
+            if (StringUtils.isNotEmpty(objectName))
+            {
+                objects.add(new DeleteObject(objectName));
+            }
+        }
+        if (objects.isEmpty())
+        {
+            return;
+        }
+        Iterable<Result<DeleteError>> results = minioClient.removeObjects(
+                RemoveObjectsArgs.builder()
+                        .bucket(properties.getBucketName())
+                        .objects(objects)
+                        .build()
+        );
+        for (Result<DeleteError> result : results)
+        {
+            result.get();
+        }
+    }
+
+    public String getPrivateUrl(String fileKeyOrUrl)
+    {
+        if (StringUtils.isEmpty(fileKeyOrUrl))
+        {
             return "";
         }
-        try {
-            String hostA = normalizeHost(endpoint);
-            String objectName = null;
-            String bucket = bucketName;
-            if (fileKeyOrUrl.contains("://")) {
-                URI u = URI.create(fileKeyOrUrl);
-                String hostB = normalizeHost(u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""));
-                if (!hostA.equals(hostB)) {
-                    return fileKeyOrUrl;
-                }
-                String p = u.getPath();
-                if (p.startsWith("/")) p = p.substring(1);
-                if (p.startsWith(bucketName + "/")) {
-                    objectName = p.substring((bucketName + "/").length());
-                } else {
-                    objectName = p;
-                }
-            } else {
-                objectName = fileKeyOrUrl;
-            }
-            if (objectName == null || objectName.isEmpty()) {
+        try
+        {
+            String objectName = resolveObjectName(fileKeyOrUrl);
+            if (StringUtils.isEmpty(objectName))
+            {
                 return fileKeyOrUrl;
             }
-            String url = createMinioClient().getPresignedObjectUrl(
+            return minioClient.getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()
                             .method(Method.GET)
-                            .bucket(bucket)
+                            .bucket(properties.getBucketName())
                             .object(objectName)
                             .expiry((int) Duration.ofHours(1).getSeconds())
                             .build()
             );
-            return url;
-        } catch (Exception e) {
+        }
+        catch (Exception e)
+        {
             return fileKeyOrUrl;
         }
     }
 
-    private String normalizeHost(String url) {
-        URI u = URI.create(url);
-        String scheme = u.getScheme() == null ? "http" : u.getScheme();
-        int port = u.getPort();
-        String p = port > 0 ? ":" + port : "";
-        return scheme + "://" + u.getHost() + p;
+    public String getEndpoint()
+    {
+        return properties.getResolvedEndpoint();
+    }
+
+    public String getBucketName()
+    {
+        return properties.getBucketName();
+    }
+
+    public String getRegion()
+    {
+        return properties.getRegion();
+    }
+
+    public boolean isUseHttps()
+    {
+        return properties.isUseHttps();
+    }
+
+    private String buildObjectUrl(String objectName)
+    {
+        return properties.getBaseUrl() + "/" + objectName;
+    }
+
+    private String resolveObjectName(String fileKeyOrUrl)
+    {
+        if (StringUtils.isEmpty(fileKeyOrUrl))
+        {
+            return "";
+        }
+        if (!fileKeyOrUrl.contains("://"))
+        {
+            return trimLeadingSlash(fileKeyOrUrl);
+        }
+
+        URI uri = URI.create(fileKeyOrUrl);
+        String currentHost = normalizeHost(properties.getResolvedEndpoint());
+        String targetHost = normalizeHost(uri.getScheme() + "://" + uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : ""));
+        if (!currentHost.equals(targetHost))
+        {
+            return "";
+        }
+
+        String path = trimLeadingSlash(uri.getPath());
+        String bucketPrefix = properties.getBucketName() + "/";
+        if (path.startsWith(bucketPrefix))
+        {
+            return path.substring(bucketPrefix.length());
+        }
+        return path;
+    }
+
+    private String trimLeadingSlash(String value)
+    {
+        if (value == null)
+        {
+            return "";
+        }
+        String result = value;
+        while (result.startsWith("/"))
+        {
+            result = result.substring(1);
+        }
+        return result;
+    }
+
+    private String normalizeHost(String url)
+    {
+        URI uri = URI.create(url);
+        String scheme = uri.getScheme() == null ? "http" : uri.getScheme();
+        int port = uri.getPort();
+        String suffix = port > 0 ? ":" + port : "";
+        return scheme + "://" + uri.getHost() + suffix;
     }
 }

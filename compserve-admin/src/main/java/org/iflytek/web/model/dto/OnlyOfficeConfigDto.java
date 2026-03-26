@@ -7,8 +7,6 @@ public class OnlyOfficeConfigDto {
     private Map<String, Object> document;
     private Map<String, Object> editorConfig;
     private String token;
-    private String onlyOfficeUrl;
-    private String userParams;
     
     public String getDocumentType() { return documentType; }
     public void setDocumentType(String documentType) { this.documentType = documentType; }
@@ -21,10 +19,4 @@ public class OnlyOfficeConfigDto {
     
     public String getToken() { return token; }
     public void setToken(String token) { this.token = token; }
-
-    public String getOnlyOfficeUrl() { return onlyOfficeUrl; }
-    public void setOnlyOfficeUrl(String onlyOfficeUrl) { this.onlyOfficeUrl = onlyOfficeUrl; }
-    
-    public String getUserParams() { return userParams; }
-    public void setUserParams(String userParams) { this.userParams = userParams; }
 }

@@ -491,21 +491,22 @@ const selectFile = async (file) => {
           loadingPreview.value = false
           await nextTick()
           
-          const config = res.data
+         const config = res.data
           if (config) {
-              console.log('Initializing DocEditor with config:', config)
+              const editorOptions = {
+                  documentType: config.documentType,
+                  document: config.document,
+                  editorConfig: config.editorConfig,
+                  token: config.token
+              }
+              console.log('OnlyOffice debug info:', {
+                  documentUrl: editorOptions?.document?.url,
+                  documentKey: editorOptions?.document?.key,
+                  tokenLength: (editorOptions?.token || '').length,
+                  docsApiLoaded: !!window.DocsAPI
+              })
+              console.log('Initializing DocEditor with config:', editorOptions)
               if (window.DocsAPI) {
-                  const onAppReady = () => { console.log('OnlyOffice: App is ready') }
-                  const onError = (e) => { console.error('OnlyOffice: Error', e) }
-                  const onRequestClose = () => { console.log('OnlyOffice: Close requested') }
-                  
-                  // Add events to config
-                  config.events = {
-                      "onAppReady": onAppReady,
-                      "onError": onError,
-                      "onRequestClose": onRequestClose,
-                  }
-                  
                   // Double check element
                   const placeholder = document.getElementById("onlyoffice-placeholder")
                  if (placeholder) {
@@ -513,7 +514,7 @@ const selectFile = async (file) => {
                      // Clear previous content if any (though logic should handle it)
                      placeholder.innerHTML = ""
                      try {
-                        docEditor.value = new window.DocsAPI.DocEditor("onlyoffice-placeholder", config)
+                        docEditor.value = new window.DocsAPI.DocEditor("onlyoffice-placeholder", editorOptions)
                         console.log('DocEditor initialized successfully', docEditor.value)
                      } catch (err) {
                         console.error('DocEditor constructor threw error:', err)

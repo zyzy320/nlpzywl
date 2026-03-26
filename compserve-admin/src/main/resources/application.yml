@@ -14,10 +14,13 @@ ruoyi:
   captchaType: math
 
 minio:
-  endpoint: ${MINIO_ENDPOINT:http://117.72.113.94:9000}
-  accessKey: ${MINIO_ACCESS_KEY:admin}
-  secretKey: ${MINIO_SECRET_KEY:Kdxf@6358}
-  bucketName: ${MINIO_BUCKET_NAME:competition}
+  vendor: MinIO
+  endpoint: http://117.72.79.75:9000/
+  accessKey: minioadmin
+  secretKey: Minio@123456
+  bucketName: compserve
+  region: us-east-1
+  useHttps: false
 
 # 开发环境配置
 server:
@@ -139,8 +142,8 @@ springdoc:
       packages-to-scan: org.iflytek.web.controller.tool
 
 preview:
-  # 允许图片代理的主机白名单，支持通配 *.clouddn.com 等
-  allowed-hosts: "117.72.113.94:9000,*.clouddn.com,*.qiniucdn.com"
+  # 允许图片代理的主机白名单
+  allowed-hosts: "117.72.79.75:9000"
 
 # 防盗链配置
 referer:
@@ -159,5 +162,6 @@ xss:
   urlPatterns: /system/*,/monitor/*,/tool/*
 
 onlyoffice:
-  url: http://117.72.79.75:8080
-  secret: qgQATdithR5zkZ9jy2bEDXFEosDGxiHd
+  url: ${ONLYOFFICE_URL:http://117.72.79.75:8080}
+  secret: NfQiAp642m4jXupCgXOjZyRcl7fqUU3f
+  publicBaseUrl: ${ONLYOFFICE_PUBLIC_BASE_URL:}

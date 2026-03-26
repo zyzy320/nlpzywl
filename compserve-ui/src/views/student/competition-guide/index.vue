@@ -1384,20 +1384,6 @@ const loadGuideDetail = async (competitionId) => {
     const res = await timeoutPromise(REQUEST_TIMEOUT, getCompetitionDetail(competitionId))
     const compData = res?.data || {}
     
-    // 为官方文件生成带签名的URL
-    if (compData.officialFiles && Array.isArray(compData.officialFiles)) {
-      compData.officialFiles = compData.officialFiles.map(file => {
-        if (file.fileUrl) {
-          // 检查是否为七牛云链接，如果是则生成带签名的URL
-          if (file.fileUrl.includes('qiniup.com') || file.fileUrl.includes('clouddn.com') || file.fileUrl.includes('qbox.me') || file.fileUrl.includes('glb.clouddn.com')) {
-            // 这里应该调用后端API生成签名URL，暂时使用原始URL
-            // 实际项目中应该调用后端的generateSignedUrl接口
-          }
-        }
-        return file
-      })
-    }
-    
     currentCompData.value = buildGuideData(compData)
   } catch (error) {
     console.error('加载竞赛详情失败:', error)

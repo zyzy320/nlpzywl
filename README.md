@@ -23,6 +23,14 @@
 * 不分离版本，请移步[RuoYi](https://gitee.com/y_project/RuoYi)，微服务版本，请移步[RuoYi-Cloud](https://gitee.com/y_project/RuoYi-Cloud)
 * 阿里云折扣场：[点我进入](http://aly.ruoyi.vip)，腾讯云秒杀场：[点我进入](http://txy.ruoyi.vip)&nbsp;&nbsp;
 
+## 对象存储
+
+- 当前对象存储已统一迁移到 MinIO / S3 Compatible。
+- 运行配置见 `compserve-admin/src/main/resources/application.yml`。
+- 验证脚本见 `scripts/verify-minio-migration.ps1`。
+- 迁移报告见 `docs/minio-migration-report.md`。
+- 运维与 On-call 指引见 `docs/minio-oncall-runbook.md`。
+
 ## 内置功能
 
 1.  用户管理：用户是系统操作者，该功能主要完成系统用户配置。

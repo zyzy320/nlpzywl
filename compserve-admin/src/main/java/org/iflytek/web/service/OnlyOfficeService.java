@@ -1,18 +1,51 @@
 package org.iflytek.web.service;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import org.iflytek.common.utils.file.MinioUtils;
 import org.iflytek.web.model.dto.OnlyOfficeConfigDto;
-import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.net.URLEncoder;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Service
-public class OnlyOfficeService {
-    @Value("${onlyoffice.url}")
-    private String onlyOfficeUrl;
+public class OnlyOfficeService
+{
+    private static final Logger log = LoggerFactory.getLogger(OnlyOfficeService.class);
 
-    public OnlyOfficeConfigDto generateConfig(String url, String name, String userParams) {
+    @Value("${onlyoffice.secret:}")
+    private String onlyOfficeSecret;
+
+    private final MinioUtils minioUtils;
+
+    public OnlyOfficeService(MinioUtils minioUtils)
+    {
+        this.minioUtils = minioUtils;
+    }
+
+    public OnlyOfficeConfigDto generateConfig(String url, String name, String userParams, String proxyBaseUrl)
+    {
         OnlyOfficeConfigDto dto = new OnlyOfficeConfigDto();
+        String signedUrl = minioUtils.getPrivateUrl(url);
+        String officeUrl = signedUrl;
+        if (proxyBaseUrl != null && !proxyBaseUrl.trim().isEmpty())
+        {
+            officeUrl = proxyBaseUrl + "/common/preview/url?url=" + URLEncoder.encode(signedUrl, StandardCharsets.UTF_8);
+        }
+        logUrlProbe("OnlyOffice signedUrl probe", signedUrl);
+        if (!officeUrl.equals(signedUrl))
+        {
+            logUrlProbe("OnlyOffice proxyUrl probe", officeUrl);
+        }
         String ext = name != null && name.contains(".") ? name.substring(name.lastIndexOf(".") + 1).toLowerCase() : "";
         String type = "word";
         if ("ppt".equals(ext) || "pptx".equals(ext)) type = "slide";
@@ -23,7 +56,7 @@ public class OnlyOfficeService {
         document.put("fileType", ext.isEmpty() ? "docx" : ext);
         document.put("key", Integer.toHexString(url.hashCode()) + Long.toHexString(System.currentTimeMillis()));
         document.put("title", name);
-        document.put("url", url);
+        document.put("url", officeUrl);
         dto.setDocument(document);
 
         Map<String, Object> editorConfig = new HashMap<>();
@@ -31,12 +64,52 @@ public class OnlyOfficeService {
         customization.put("chat", false);
         customization.put("feedback", false);
         customization.put("help", false);
+        customization.put("compactToolbar", true);
         editorConfig.put("customization", customization);
+        editorConfig.put("mode", "view");
         dto.setEditorConfig(editorConfig);
 
-        dto.setOnlyOfficeUrl(onlyOfficeUrl);
-        dto.setUserParams(userParams);
-        dto.setToken("");
+        dto.setToken(buildToken(dto));
         return dto;
+    }
+
+    private String buildToken(OnlyOfficeConfigDto dto)
+    {
+        if (onlyOfficeSecret == null || onlyOfficeSecret.trim().isEmpty())
+        {
+            log.warn("OnlyOffice secret is empty, token will be blank");
+            return "";
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("document", dto.getDocument());
+        payload.put("editorConfig", dto.getEditorConfig());
+        String token = Jwts.builder()
+                .setHeaderParam("typ", "JWT")
+                .setClaims(payload)
+                .signWith(SignatureAlgorithm.HS256, onlyOfficeSecret.getBytes(StandardCharsets.UTF_8))
+                .compact();
+        log.info("OnlyOffice token generated: secretLen={}, tokenLen={}, fileKey={}",
+                onlyOfficeSecret.length(), token.length(), dto.getDocument().get("key"));
+        return token;
+    }
+
+    private void logUrlProbe(String label, String targetUrl)
+    {
+        try
+        {
+            HttpURLConnection conn = (HttpURLConnection) new URL(targetUrl).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            int code = conn.getResponseCode();
+            String contentType = conn.getContentType();
+            int len = conn.getContentLength();
+            log.info("{} status={}, contentType={}, contentLength={}", label, code, contentType, len);
+            conn.disconnect();
+        }
+        catch (Exception e)
+        {
+            log.error("{} failed: {}", label, e.getMessage());
+        }
     }
 }

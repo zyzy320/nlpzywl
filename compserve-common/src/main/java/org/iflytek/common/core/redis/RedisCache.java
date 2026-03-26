@@ -40,12 +40,19 @@ public class RedisCache
      */
     public <T> void setCacheObject(final String key, final T value)
     {
-        if (redisTemplate != null) {
-            redisTemplate.opsForValue().set(key, value);
-        } else {
-            memory.put(key, value);
-            memoryExpire.remove(key);
+        if (redisTemplate != null)
+        {
+            try
+            {
+                redisTemplate.opsForValue().set(key, value);
+                return;
+            }
+            catch (Exception ignored)
+            {
+            }
         }
+        memory.put(key, value);
+        memoryExpire.remove(key);
     }
 
     /**
@@ -58,13 +65,20 @@ public class RedisCache
      */
     public <T> void setCacheObject(final String key, final T value, final Integer timeout, final TimeUnit timeUnit)
     {
-        if (redisTemplate != null) {
-            redisTemplate.opsForValue().set(key, value, timeout, timeUnit);
-        } else {
-            memory.put(key, value);
-            long t = System.currentTimeMillis() + timeUnit.toMillis(timeout);
-            memoryExpire.put(key, t);
+        if (redisTemplate != null)
+        {
+            try
+            {
+                redisTemplate.opsForValue().set(key, value, timeout, timeUnit);
+                return;
+            }
+            catch (Exception ignored)
+            {
+            }
         }
+        memory.put(key, value);
+        long t = System.currentTimeMillis() + timeUnit.toMillis(timeout);
+        memoryExpire.put(key, t);
     }
 
     /**
@@ -89,16 +103,23 @@ public class RedisCache
      */
     public boolean expire(final String key, final long timeout, final TimeUnit unit)
     {
-        if (redisTemplate != null) {
-            return redisTemplate.expire(key, timeout, unit);
-        } else {
-            if (!memory.containsKey(key)) {
-                return false;
+        if (redisTemplate != null)
+        {
+            try
+            {
+                return redisTemplate.expire(key, timeout, unit);
             }
-            long t = System.currentTimeMillis() + unit.toMillis(timeout);
-            memoryExpire.put(key, t);
-            return true;
+            catch (Exception ignored)
+            {
+            }
         }
+        if (!memory.containsKey(key))
+        {
+            return false;
+        }
+        long t = System.currentTimeMillis() + unit.toMillis(timeout);
+        memoryExpire.put(key, t);
+        return true;
     }
 
     /**
@@ -109,21 +130,29 @@ public class RedisCache
      */
     public long getExpire(final String key)
     {
-        if (redisTemplate != null) {
-            return redisTemplate.getExpire(key);
-        } else {
-            Long t = memoryExpire.get(key);
-            if (t == null) {
-                return 0L;
+        if (redisTemplate != null)
+        {
+            try
+            {
+                return redisTemplate.getExpire(key);
             }
-            long left = t - System.currentTimeMillis();
-            if (left <= 0) {
-                memory.remove(key);
-                memoryExpire.remove(key);
-                return 0L;
+            catch (Exception ignored)
+            {
             }
-            return TimeUnit.MILLISECONDS.toSeconds(left);
         }
+        Long t = memoryExpire.get(key);
+        if (t == null)
+        {
+            return 0L;
+        }
+        long left = t - System.currentTimeMillis();
+        if (left <= 0)
+        {
+            memory.remove(key);
+            memoryExpire.remove(key);
+            return 0L;
+        }
+        return TimeUnit.MILLISECONDS.toSeconds(left);
     }
 
     /**
@@ -134,19 +163,27 @@ public class RedisCache
      */
     public Boolean hasKey(String key)
     {
-        if (redisTemplate != null) {
-            return redisTemplate.hasKey(key);
-        } else {
-            if (!memory.containsKey(key)) {
-                return false;
+        if (redisTemplate != null)
+        {
+            try
+            {
+                return redisTemplate.hasKey(key);
             }
-            if (isExpired(key)) {
-                memory.remove(key);
-                memoryExpire.remove(key);
-                return false;
+            catch (Exception ignored)
+            {
             }
-            return true;
         }
+        if (!memory.containsKey(key))
+        {
+            return false;
+        }
+        if (isExpired(key))
+        {
+            memory.remove(key);
+            memoryExpire.remove(key);
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -157,21 +194,31 @@ public class RedisCache
      */
     public <T> T getCacheObject(final String key)
     {
-        if (redisTemplate != null) {
-            ValueOperations<String, T> operation = redisTemplate.opsForValue();
-            return operation.get(key);
-        } else {
-            if (isExpired(key)) {
-                memory.remove(key);
-                memoryExpire.remove(key);
-                return null;
+        if (redisTemplate != null)
+        {
+            try
+            {
+                ValueOperations<String, T> operation = redisTemplate.opsForValue();
+                return operation.get(key);
             }
-            Object v = memory.get(key);
-            try {
-                return (T) v;
-            } catch (ClassCastException e) {
-                return null;
+            catch (Exception ignored)
+            {
             }
+        }
+        if (isExpired(key))
+        {
+            memory.remove(key);
+            memoryExpire.remove(key);
+            return null;
+        }
+        Object v = memory.get(key);
+        try
+        {
+            return (T) v;
+        }
+        catch (ClassCastException e)
+        {
+            return null;
         }
     }
 
@@ -182,13 +229,19 @@ public class RedisCache
      */
     public boolean deleteObject(final String key)
     {
-        if (redisTemplate != null) {
-            return redisTemplate.delete(key);
-        } else {
-            boolean existed = memory.remove(key) != null;
-            memoryExpire.remove(key);
-            return existed;
+        if (redisTemplate != null)
+        {
+            try
+            {
+                return redisTemplate.delete(key);
+            }
+            catch (Exception ignored)
+            {
+            }
         }
+        boolean existed = memory.remove(key) != null;
+        memoryExpire.remove(key);
+        return existed;
     }
 
     /**
@@ -199,17 +252,24 @@ public class RedisCache
      */
     public boolean deleteObject(final Collection collection)
     {
-        if (redisTemplate != null) {
-            return redisTemplate.delete(collection) > 0;
-        } else {
-            boolean any = false;
-            for (Object o : collection) {
-                if (o == null) continue;
-                String k = String.valueOf(o);
-                any = deleteObject(k) || any;
+        if (redisTemplate != null)
+        {
+            try
+            {
+                return redisTemplate.delete(collection) > 0;
             }
-            return any;
+            catch (Exception ignored)
+            {
+            }
         }
+        boolean any = false;
+        for (Object o : collection)
+        {
+            if (o == null) continue;
+            String k = String.valueOf(o);
+            any = deleteObject(k) || any;
+        }
+        return any;
     }
 
     /**
@@ -417,27 +477,37 @@ public class RedisCache
      */
     public Collection<String> keys(final String pattern)
     {
-        if (redisTemplate != null) {
-            return redisTemplate.keys(pattern);
-        } else {
-            if (pattern == null || pattern.equals("*")) {
-                return new java.util.ArrayList<>(memory.keySet());
+        if (redisTemplate != null)
+        {
+            try
+            {
+                return redisTemplate.keys(pattern);
             }
-            if (pattern.endsWith("*")) {
-                String prefix = pattern.substring(0, pattern.length() - 1);
-                java.util.List<String> list = new java.util.ArrayList<>();
-                for (String k : memory.keySet()) {
-                    if (k.startsWith(prefix)) {
-                        list.add(k);
-                    }
-                }
-                return list;
-            } else {
-                if (memory.containsKey(pattern)) {
-                    return java.util.Collections.singletonList(pattern);
-                }
-                return java.util.Collections.emptyList();
+            catch (Exception ignored)
+            {
             }
         }
+        if (pattern == null || pattern.equals("*"))
+        {
+            return new java.util.ArrayList<>(memory.keySet());
+        }
+        if (pattern.endsWith("*"))
+        {
+            String prefix = pattern.substring(0, pattern.length() - 1);
+            java.util.List<String> list = new java.util.ArrayList<>();
+            for (String k : memory.keySet())
+            {
+                if (k.startsWith(prefix))
+                {
+                    list.add(k);
+                }
+            }
+            return list;
+        }
+        if (memory.containsKey(pattern))
+        {
+            return java.util.Collections.singletonList(pattern);
+        }
+        return java.util.Collections.emptyList();
     }
 }

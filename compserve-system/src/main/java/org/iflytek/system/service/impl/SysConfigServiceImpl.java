@@ -3,6 +3,8 @@ package org.iflytek.system.service.impl;
 import java.util.Collection;
 import java.util.List;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.iflytek.common.annotation.DataSource;
@@ -25,6 +27,8 @@ import org.iflytek.system.service.ISysConfigService;
 @Service
 public class SysConfigServiceImpl implements ISysConfigService
 {
+    private static final Logger log = LoggerFactory.getLogger(SysConfigServiceImpl.class);
+
     @Autowired
     private SysConfigMapper configMapper;
 
@@ -37,7 +41,14 @@ public class SysConfigServiceImpl implements ISysConfigService
     @PostConstruct
     public void init()
     {
-        loadingConfigCache();
+        try
+        {
+            loadingConfigCache();
+        }
+        catch (Exception e)
+        {
+            log.error("Init config cache failed. Application will continue without preloaded cache.", e);
+        }
     }
 
     /**
