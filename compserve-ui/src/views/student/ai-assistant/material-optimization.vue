@@ -1,5 +1,7 @@
 <template>
   <div class="student-page">
+    <!-- 粒子效果背景 -->
+    <div id="particles-js" class="particles-bg"></div>
     <header class="header-nav">
       <div class="nav-container">
         <div class="logo-section">
@@ -343,10 +345,133 @@
 </template>
 
 <script setup name="MaterialOptimization">
-import { ref, reactive } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import useUserStore from "@/store/modules/user";
 import axios from "axios";
+
+// 初始化粒子效果
+onMounted(() => {
+  // 动态加载particles.js库
+  if (typeof particlesJS === "undefined") {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js";
+    script.onload = initParticles;
+    document.head.appendChild(script);
+  } else {
+    initParticles();
+  }
+});
+
+function initParticles() {
+  if (typeof particlesJS === "function") {
+    particlesJS("particles-js", {
+      particles: {
+        number: {
+          value: 100,
+          density: {
+            enable: true,
+            value_area: 800,
+          },
+        },
+        color: {
+          value: "#8b5cf6",
+        },
+        shape: {
+          type: "circle",
+          stroke: {
+            width: 0,
+            color: "#000000",
+          },
+          polygon: {
+            nb_sides: 5,
+          },
+        },
+        opacity: {
+          value: 0.6,
+          random: true,
+          anim: {
+            enable: true,
+            speed: 1,
+            opacity_min: 0.1,
+            sync: false,
+          },
+        },
+        size: {
+          value: 4,
+          random: true,
+          anim: {
+            enable: true,
+            speed: 20,
+            size_min: 0.5,
+            sync: false,
+          },
+        },
+        line_linked: {
+          enable: true,
+          distance: 120,
+          color: "#8b5cf6",
+          opacity: 0.3,
+          width: 1,
+        },
+        move: {
+          enable: true,
+          speed: 3,
+          direction: "none",
+          random: true,
+          straight: false,
+          out_mode: "out",
+          bounce: false,
+          attract: {
+            enable: false,
+            rotateX: 600,
+            rotateY: 1200,
+          },
+        },
+      },
+      interactivity: {
+        detect_on: "canvas",
+        events: {
+          onhover: {
+            enable: true,
+            mode: "grab",
+          },
+          onclick: {
+            enable: true,
+            mode: "push",
+          },
+          resize: true,
+        },
+        modes: {
+          grab: {
+            distance: 120,
+            line_linked: {
+              opacity: 0.8,
+            },
+          },
+          bubble: {
+            distance: 300,
+            size: 8,
+            duration: 2,
+            opacity: 0.8,
+            speed: 3,
+          },
+          repulse: {
+            distance: 200,
+            duration: 0.4,
+          },
+          push: {
+            particles_nb: 4,
+          },
+          remove: {
+            particles_nb: 2,
+          },
+        },
+      },
+      retina_detect: true,
+    });
+  }
+}
 
 const userStore = useUserStore();
 
@@ -684,6 +809,17 @@ function handleCommand(command) {
 .student-page {
   min-height: 100vh;
   background-color: white;
+  position: relative;
+}
+
+.particles-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
 }
 .header-nav {
   background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
