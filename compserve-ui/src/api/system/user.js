@@ -134,3 +134,18 @@ export function deptTreeSelect() {
     method: 'get'
   })
 }
+// 更新用户优化次数
+export function updateOptimizationCount() {
+  return request({
+    url: '/system/user/optimizationCount',
+    method: 'put'
+  })
+}
+
+// 获取用户优化次数
+export function getOptimizationCount() {
+  return request({
+    url: '/system/user/optimizationCount',
+    method: 'get'
+  })
+}

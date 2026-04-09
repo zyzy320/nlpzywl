@@ -349,9 +349,12 @@ import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import useUserStore from "@/store/modules/user";
 import axios from "axios";
+import { updateOptimizationCount, getOptimizationCount } from "@/api/system/user";
 
 // 初始化粒子效果
 onMounted(() => {
+  // 加载优化次数
+  loadOptimizationCount();
   // 动态加载particles.js库
   if (typeof particlesJS === "undefined") {
     const script = document.createElement("script");
@@ -362,6 +365,17 @@ onMounted(() => {
     initParticles();
   }
 });
+
+// 加载优化次数
+function loadOptimizationCount() {
+  getOptimizationCount()
+    .then(res => {
+      stats.optimizationCount = res.data;
+    })
+    .catch(() => {
+      ElMessage.error("获取优化次数失败");
+    });
+}
 
 function initParticles() {
   if (typeof particlesJS === "function") {
@@ -532,6 +546,15 @@ function handleWordFileChange(uploadFile) {
   ElMessage.success(`已选择：${uploadFile.name}`);
   console.log("Word文件上传成功:", uploadFile.name);
   console.log("selectedWordFile:", selectedWordFile.value);
+  // 增加优化次数
+  updateOptimizationCount()
+    .then(() => {
+      // 重新加载优化次数
+      loadOptimizationCount();
+    })
+    .catch(() => {
+      ElMessage.error("更新优化次数失败");
+    });
 }
 
 function handlePPTFileChange(uploadFile) {
@@ -540,6 +563,15 @@ function handlePPTFileChange(uploadFile) {
   ElMessage.success(`已选择：${uploadFile.name}`);
   console.log("PPT文件上传成功:", uploadFile.name);
   console.log("selectedPPTFile:", selectedPPTFile.value);
+  // 增加优化次数
+  updateOptimizationCount()
+    .then(() => {
+      // 重新加载优化次数
+      loadOptimizationCount();
+    })
+    .catch(() => {
+      ElMessage.error("更新优化次数失败");
+    });
 }
 
 // 新增功能：预览文件
@@ -570,8 +602,8 @@ function addToOptimizationHistory(fileName, fileType, status) {
   };
   optimizationHistory.value.unshift(historyItem);
 
-  // 更新统计数据
-  stats.optimizationCount = optimizationHistory.value.length;
+  // 优化次数从后端获取，这里只更新成功率和时间
+  // stats.optimizationCount = optimizationHistory.value.length;
 
   // 计算成功率
   const successCount = optimizationHistory.value.filter(

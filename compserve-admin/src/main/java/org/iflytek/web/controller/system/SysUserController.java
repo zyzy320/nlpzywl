@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.ArrayUtils;
+import org.iflytek.system.service.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -27,10 +28,6 @@ import org.iflytek.common.enums.BusinessType;
 import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.common.utils.poi.ExcelUtil;
-import org.iflytek.system.service.ISysDeptService;
-import org.iflytek.system.service.ISysPostService;
-import org.iflytek.system.service.ISysRoleService;
-import org.iflytek.system.service.ISysUserService;
 
 /**
  * 用户信息
@@ -252,5 +249,25 @@ public class SysUserController extends BaseController
     public AjaxResult deptTree(SysDept dept)
     {
         return success(deptService.selectDeptTreeList(dept));
+    }
+    @Autowired
+    private ISysUserOptimizationService userOptimizationService;
+
+    /**
+     * 更新用户优化次数
+     */
+    @PutMapping("/optimizationCount")
+    public AjaxResult updateOptimizationCount() {
+        Long userId = getUserId();
+        return toAjax(userOptimizationService.updateOptimizationCount(userId));
+    }
+
+    /**
+     * 获取用户优化次数
+     */
+    @GetMapping("/optimizationCount")
+    public AjaxResult getOptimizationCount() {
+        Long userId = getUserId();
+        return success(userOptimizationService.getOptimizationCount(userId));
     }
 }
