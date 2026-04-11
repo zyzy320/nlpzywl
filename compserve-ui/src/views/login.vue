@@ -58,7 +58,7 @@
 
                 <!-- 登录表单 -->
                 <div v-show="activeTab === 'login'" class="form-container">
-                  <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form">
+                  <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form" autocomplete="off">
 
                     <el-form-item prop="username">
                       <label class="input-label">账号</label>
@@ -66,7 +66,8 @@
                         v-model="loginForm.username"
                         type="text"
                         size="large"
-                        auto-complete="off"
+                        autocomplete="off"
+                        name="no-username"
                         placeholder="请输入您的账号"
                       >
                         <template #prefix><i class="fas fa-user input-icon"></i></template>
@@ -78,7 +79,8 @@
                         v-model="loginForm.password"
                         type="password"
                         size="large"
-                        auto-complete="off"
+                        autocomplete="new-password"
+                        name="no-password"
                         placeholder="请输入您的密码"
                         @keyup.enter="handleLogin"
                       >
@@ -91,7 +93,7 @@
                         <el-input
                           v-model="loginForm.code"
                           size="large"
-                          auto-complete="off"
+                          autocomplete="off"
                           placeholder="验证码"
                           style="width: 63%"
                           @keyup.enter="handleLogin"
@@ -216,8 +218,6 @@
 
 <script setup>
 import { getCodeImg, register } from "@/api/login"
-import Cookies from "js-cookie"
-import { encrypt, decrypt } from "@/utils/jsencrypt"
 import useUserStore from '@/store/modules/user'
 import { ElMessage, ElMessageBox } from "element-plus";
 
@@ -235,8 +235,8 @@ const redirect = ref(undefined)
 
 // 登录表单
 const loginForm = ref({
-  username: "admin",
-  password: "admin123",
+  username: "",
+  password: "",
   rememberMe: false,
   code: "",
   uuid: ""
@@ -301,15 +301,6 @@ function handleLogin() {
   proxy.$refs.loginRef.validate(valid => {
     if (valid) {
       loading.value = true
-      if (loginForm.value.rememberMe) {
-        Cookies.set("username", loginForm.value.username, { expires: 30 })
-        Cookies.set("password", encrypt(loginForm.value.password), { expires: 30 })
-        Cookies.set("rememberMe", loginForm.value.rememberMe, { expires: 30 })
-      } else {
-        Cookies.remove("username")
-        Cookies.remove("password")
-        Cookies.remove("rememberMe")
-      }
       userStore.login(loginForm.value).then(() => {
         // 获取用户信息以决定跳转
         userStore.getInfo().then((res) => {
@@ -384,20 +375,17 @@ function getCode() {
   })
 }
 
-function getCookie() {
-  const username = Cookies.get("username")
-  const password = Cookies.get("password")
-  const rememberMe = Cookies.get("rememberMe")
-  loginForm.value = {
-    username: username === undefined ? loginForm.value.username : username,
-    password: password === undefined ? loginForm.value.password : decrypt(password),
-    rememberMe: rememberMe === undefined ? false : Boolean(rememberMe)
-  }
-}
-
 onMounted(() => {
   getCode()
-  getCookie()
+  
+  // 手动将 loginForm 的值设置为空
+  loginForm.value = {
+    username: "",
+    password: "",
+    rememberMe: false,
+    code: "",
+    uuid: loginForm.value.uuid // 保留 uuid 值
+  }
 
   const initParticles = () => {
     if (window.particlesJS) {

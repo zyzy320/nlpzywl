@@ -12,6 +12,12 @@ public class SysUserOptimization {
     /** 优化次数 */
     private Integer optimizationCount;
     
+    /** 优化成功次数 */
+    private Integer successCount;
+    
+    /** 总优化时长（秒） */
+    private Double totalDuration;
+    
     /** 最后优化时间 */
     private Date lastOptimizationTime;
     
@@ -28,6 +34,10 @@ public class SysUserOptimization {
     public void setUserId(Long userId) { this.userId = userId; }
     public Integer getOptimizationCount() { return optimizationCount; }
     public void setOptimizationCount(Integer optimizationCount) { this.optimizationCount = optimizationCount; }
+    public Integer getSuccessCount() { return successCount; }
+    public void setSuccessCount(Integer successCount) { this.successCount = successCount; }
+    public Double getTotalDuration() { return totalDuration; }
+    public void setTotalDuration(Double totalDuration) { this.totalDuration = totalDuration; }
     public Date getLastOptimizationTime() { return lastOptimizationTime; }
     public void setLastOptimizationTime(Date lastOptimizationTime) { this.lastOptimizationTime = lastOptimizationTime; }
     public Date getCreateTime() { return createTime; }

@@ -1,6 +1,8 @@
 package org.iflytek.web.controller.system;
 
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.ArrayUtils;
@@ -23,6 +25,7 @@ import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.common.core.domain.entity.SysDept;
 import org.iflytek.common.core.domain.entity.SysRole;
 import org.iflytek.common.core.domain.entity.SysUser;
+import org.iflytek.common.core.domain.entity.SysUserOptimizationHistory;
 import org.iflytek.common.core.page.TableDataInfo;
 import org.iflytek.common.enums.BusinessType;
 import org.iflytek.common.utils.SecurityUtils;
@@ -253,6 +256,11 @@ public class SysUserController extends BaseController
     @Autowired
     private ISysUserOptimizationService userOptimizationService;
 
+    @Autowired
+    private ISysUserOptimizationHistoryService userOptimizationHistoryService;
+
+
+
     /**
      * 更新用户优化次数
      */
@@ -269,5 +277,51 @@ public class SysUserController extends BaseController
     public AjaxResult getOptimizationCount() {
         Long userId = getUserId();
         return success(userOptimizationService.getOptimizationCount(userId));
+    }
+
+    /**
+     * 获取用户优化统计数据
+     */
+    @GetMapping("/optimizationStats")
+    public AjaxResult getOptimizationStats() {
+        Long userId = getUserId();
+        return success(userOptimizationService.getOptimizationStats(userId));
+    }
+
+    /**
+     * 更新用户优化记录
+     */
+    @PutMapping("/optimizationRecord")
+    public AjaxResult updateOptimizationRecord(@RequestBody Map<String, Object> params) {
+        Long userId = getUserId();
+        boolean success = Boolean.TRUE.equals(params.get("success"));
+        double duration = params.get("duration") != null ? Double.parseDouble(params.get("duration").toString()) : 0.0;
+        return toAjax(userOptimizationService.updateOptimizationRecord(userId, success, duration));
+    }
+
+    /**
+     * 获取用户优化历史记录
+     */
+    @GetMapping("/optimizationHistory")
+    public AjaxResult getOptimizationHistory() {
+        Long userId = getUserId();
+        return success(userOptimizationHistoryService.getOptimizationHistory(userId));
+    }
+
+    /**
+     * 添加优化历史记录
+     */
+    @PostMapping("/optimizationHistory")
+    public AjaxResult addOptimizationHistory(@RequestBody Map<String, Object> params) {
+        Long userId = getUserId();
+        SysUserOptimizationHistory history = new SysUserOptimizationHistory();
+        history.setUserId(userId);
+        history.setFileName((String) params.get("fileName"));
+        history.setFileType((String) params.get("fileType"));
+        history.setStatus((String) params.get("status"));
+        history.setOptimizationLevel((String) params.get("optimizationLevel"));
+        history.setOptimizationSpeed((String) params.get("optimizationSpeed"));
+        history.setUploadTime(new Date());
+        return toAjax(userOptimizationHistoryService.addOptimizationHistory(history));
     }
 }
