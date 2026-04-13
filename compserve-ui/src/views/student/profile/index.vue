@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="student-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -6,7 +6,7 @@
           <i class="fas fa-trophy"></i>
           <span class="logo-text">智启赛途</span>
         </div>
-        <nav class="main-nav">
+        <nav v-if="!isTeacher" class="main-nav">
           <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
           <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
           <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
@@ -28,6 +28,11 @@
           </div>
           <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
+        <nav v-else class="main-nav">
+          <router-link :to="{ path: '/teacher', query: { menu: 'competition' } }" class="nav-item" :class="{ active: route.path === '/teacher' && (route.query.menu === 'competition' || !route.query.menu) }">赛事管理</router-link>
+          <router-link :to="{ path: '/teacher', query: { menu: 'review' } }" class="nav-item" :class="{ active: route.path === '/teacher' && route.query.menu === 'review' }">评审管理</router-link>
+          <router-link :to="{ path: '/teacher', query: { menu: 'my-teams' } }" class="nav-item" :class="{ active: route.path === '/teacher' && route.query.menu === 'my-teams' }">我的队伍赛事</router-link>
+        </nav>
         <div class="nav-actions">
           <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
             <div class="avatar-wrapper">
@@ -35,7 +40,7 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
-                <router-link to="/student-center/profile">
+                <router-link :to="profileCenterPath">
                   <el-dropdown-item>个人中心</el-dropdown-item>
                 </router-link>
                 <el-dropdown-item divided command="logout">
@@ -55,11 +60,17 @@
         </div>
         <div class="profile-info">
           <h1 class="name">{{ student.name }}</h1>
-          <div class="tags">
-            <span class="tag chip"><i class="fa fa-university"></i><span class="tag-text">学院： {{ student.college }}</span></span>
-            <span class="tag chip"><i class="fa fa-book-open"></i><span class="tag-text">专业： {{ student.major }}</span></span>
-             <span class="tag chip copyable" @click="copyText(student.clazz,'班级：')" title="点击复制班级"><i class="fa fa-users"></i><span class="tag-text">班级： {{ student.clazz }}</span></span>
-            <span class="tag chip copyable" @click="copyText(student.studentNo,'学号：')" title="点击复制学号"><i class="fa fa-id-badge"></i><span class="tag-text">学号： {{ student.studentNo }}</span></span>
+          <div v-if="!isTeacher" class="tags">
+            <span class="tag chip"><i class="fa fa-university"></i><span class="tag-text">学院：{{ student.college }}</span></span>
+            <span class="tag chip"><i class="fa fa-book-open"></i><span class="tag-text">专业：{{ student.major }}</span></span>
+             <span class="tag chip copyable" @click="copyText(student.clazz, '班级：')" title="点击复制班级"><i class="fa fa-users"></i><span class="tag-text">班级：{{ student.clazz }}</span></span>
+            <span class="tag chip copyable" @click="copyText(student.studentNo, '学号：')" title="点击复制学号"><i class="fa fa-id-badge"></i><span class="tag-text">学号：{{ student.studentNo }}</span></span>
+          </div>
+          <div v-else class="tags">
+            <span class="tag chip"><i class="fa fa-user"></i><span class="tag-text">账号：{{ state.user.userName || '未填写' }}</span></span>
+            <span class="tag chip"><i class="fa fa-sitemap"></i><span class="tag-text">部门：{{ state.user.dept?.deptName || '未填写' }}</span></span>
+            <span class="tag chip"><i class="fa fa-envelope"></i><span class="tag-text">邮箱：{{ state.user.email || '未填写' }}</span></span>
+            <span class="tag chip"><i class="fa fa-phone"></i><span class="tag-text">电话：{{ state.user.phonenumber || '未填写' }}</span></span>
           </div>
           <div class="meta">
             <span><i class="fa fa-users"></i> 角色：{{ state.roleGroup }}</span>
@@ -97,8 +108,8 @@
         <div class="summary-card">
           <div class="summary-icon list"><i class="fa fa-list-ul"></i></div>
           <div class="summary-info">
-            <div class="summary-label">已报名数量</div>
-            <div class="summary-value">{{ registeredCount }}</div>
+            <div class="summary-label">{{ thirdSummaryLabel }}</div>
+            <div class="summary-value">{{ thirdSummaryValue }}</div>
           </div>
         </div>
       </section>
@@ -175,7 +186,7 @@
               </li>
             </ul>
           </div>
-          <div v-else-if="activeSection === 'registered'" class="info-card theme-registered">
+          <div v-else-if="activeSection === 'registered' && !isTeacher" class="info-card theme-registered">
             <h3><i class="fa fa-list-ul"></i> 已报名的竞赛</h3>
             <div class="registered-list">
               <div v-for="item in registeredCompetitions" :key="item.id" class="registered-item">
@@ -191,7 +202,7 @@
               <div v-if="registeredCompetitions.length === 0" class="registered-empty">暂无报名记录</div>
             </div>
           </div>
-          <div v-else-if="activeSection === 'messages'" class="info-card theme-registered">
+          <div v-else-if="activeSection === 'messages' && !isTeacher" class="info-card theme-registered">
             <h3><i class="fa fa-bell"></i> 我的消息 <span v-if="unreadCount > 0" class="count-badge">{{ unreadCount }}</span></h3>
             <div class="invitation-list">
               <div v-for="invitation in invitations" :key="invitation.id" class="invitation-item">
@@ -219,10 +230,13 @@
       <el-dialog v-model="editDialogVisible" title="编辑个人资料" width="820px" :close-on-click-modal="false" align-center class="center-dialog">
         <div class="dialog-columns">
           <div class="section-card">
-            <div class="section-title"><i class="fa fa-user-circle"></i> 账户信息</div>
+            <div class="section-title"><i class="fa fa-user-circle"></i> {{ isTeacher ? '个人信息' : '账户信息' }}</div>
             <el-form ref="editRef" :model="editForm" :rules="editRules" label-width="90px">
-              <el-form-item label="用户名">
+              <el-form-item label="用户名" v-if="!isTeacher">
                 <el-input v-model="editForm.userName" disabled />
+              </el-form-item>
+              <el-form-item label="姓名" prop="realName">
+                <el-input v-model="editForm.realName" maxlength="30" />
               </el-form-item>
               <el-form-item label="性别" prop="sex">
                 <el-radio-group v-model="editForm.sex">
@@ -238,12 +252,9 @@
               </el-form-item>
             </el-form>
           </div>
-          <div class="section-card">
+          <div v-if="!isTeacher" class="section-card">
             <div class="section-title"><i class="fa fa-id-badge"></i> 学籍信息</div>
             <el-form ref="academicRef" :model="editForm" :rules="editRules" label-width="90px">
-              <el-form-item label="姓名" prop="realName" required>
-                <el-input v-model="editForm.realName" maxlength="30" />
-              </el-form-item>
               <el-form-item label="学号" prop="studentNo">
                 <el-input v-model="editForm.studentNo" disabled />
               </el-form-item>
@@ -305,19 +316,30 @@ const router = useRouter()
 const route = useRoute()
 
 const activeSection = ref(route.query.tab || 'role')
-const sideNav = [
-  { key: 'role', label: '角色信息', icon: 'fa fa-shield-alt' },
-  { key: 'account', label: '账户信息', icon: 'fa fa-id-card' },
-  { key: 'academic', label: '学籍信息', icon: 'fa fa-id-badge' },
-  { key: 'registered', label: '已报名的竞赛', icon: 'fa fa-list-ul' },
-  { key: 'messages', label: '我的消息', icon: 'fa fa-bell' }
-]
 const state = reactive({
   user: {},
   roleGroup: {},
   postGroup: {}
 })
 const userStore = useUserStore()
+const isTeacher = computed(() => {
+  const roles = userStore.roles || []
+  return roles.includes('teacher') || route.path.startsWith('/teacher')
+})
+const sideNav = computed(() => {
+  const base = [
+    { key: 'role', label: '角色信息', icon: 'fa fa-shield-alt' },
+    { key: 'account', label: '账户信息', icon: 'fa fa-id-card' },
+    { key: 'academic', label: '学籍信息', icon: 'fa fa-id-badge' }
+  ]
+  if (isTeacher.value) return base
+  return [
+    ...base,
+    { key: 'registered', label: '已报名的竞赛', icon: 'fa fa-list-ul' },
+    { key: 'messages', label: '我的消息', icon: 'fa fa-bell' }
+  ]
+})
+const profileCenterPath = computed(() => isTeacher.value ? '/teacher/profile' : '/student-center/profile')
 const homeLink = computed(() => {
   const roles = userStore.roles || []
   if (roles.includes('sys_admin') || roles.includes('admin') || roles.includes('sys admin')) {
@@ -355,6 +377,8 @@ const sexLabel = computed(() => {
 
 const registeredCount = ref(0)
 const invitations = ref([])
+const thirdSummaryLabel = computed(() => isTeacher.value ? '账号角色' : '已报名数量')
+const thirdSummaryValue = computed(() => isTeacher.value ? (state.roleGroup || '-') : registeredCount.value)
 const unreadCount = computed(() => {
   return invitations.value.filter(it => !it.read && (it.status === 'pending' || it.status === 'PENDING')).length
 })
@@ -384,30 +408,34 @@ function getUser() {
 
 onMounted(() => {
   getUser()
-  getRecentRegistrations(100).then(res => {
-    registeredCount.value = Array.isArray(res.data) ? res.data.length : 0
-  }).catch(() => {
-    registeredCount.value = 0
-  })
+  if (!isTeacher.value) {
+    getRecentRegistrations(100).then(res => {
+      registeredCount.value = Array.isArray(res.data) ? res.data.length : 0
+    }).catch(() => {
+      registeredCount.value = 0
+    })
+  }
   
-  // 初始化加载
-  if (activeSection.value === 'registered') {
+  if (!sideNav.value.some(item => item.key === activeSection.value)) {
+    activeSection.value = 'role'
+  }
+  if (!isTeacher.value && activeSection.value === 'registered') {
     loadRegistered()
-  } else if (activeSection.value === 'messages') {
+  } else if (!isTeacher.value && activeSection.value === 'messages') {
     loadInvitations()
   }
 })
 watch(() => route.query.tab, (newTab) => {
-  if (newTab) {
+  if (newTab && sideNav.value.some(item => item.key === newTab)) {
     activeSection.value = newTab
   }
 })
 
 watch(activeSection, (val) => {
-  if (val === 'registered') {
+  if (!isTeacher.value && val === 'registered') {
     loadRegistered()
   }
-  if (val === 'messages') {
+  if (!isTeacher.value && val === 'messages') {
     loadInvitations()
   }
 })
@@ -428,11 +456,11 @@ function handleCommand(command) {
 
 const student = computed(() => {
   const defaultText = '未填写'
-  const name = (state.user && state.user.studentName) || defaultText
+  const name = (state.user && (state.user.studentName || state.user.nickName)) || defaultText
   const studentNo = (state.user && (state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName)) || defaultText
   const college = (state.user && (state.user.collegeName || (state.user.dept && state.user.dept.deptName))) || defaultText
-  const major = (state.user && (state.user.majorName || state.user.major)) || defaultText
-  const clazz = (state.user && (state.user.className || state.user.classNo || state.user.clazz)) || defaultText
+  const major = (state.user && (state.user.majorName || state.user.major || state.roleGroup)) || defaultText
+  const clazz = (state.user && (state.user.className || state.user.classNo || state.user.clazz || state.user.phonenumber)) || defaultText
   return { name, studentNo, college, major, clazz }
 })
 
@@ -580,7 +608,7 @@ async function rejectInvitation(teamId, studentNo) {
 
 function openEdit() {
   editForm.userName = state.user.userName || ''
-  editForm.realName = state.user.studentName || ''
+  editForm.realName = isTeacher.value ? (state.user.nickName || '') : (state.user.studentName || '')
   editForm.studentNo = state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName || ''
   editForm.college = state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
   editForm.major = state.user.majorName || state.user.major || ''
@@ -592,36 +620,48 @@ function openEdit() {
 }
 
 async function submitEdit() {
-  if (!editRef?.value || !academicRef?.value) {
+  if (!editRef?.value || (!isTeacher.value && !academicRef?.value)) {
     ElMessage.error('表单未渲染完成，请稍后重试')
     return
   }
-  const [v1, v2] = await Promise.all([editRef.value.validate(), academicRef.value.validate()])
+  const v1 = await editRef.value.validate()
+  const v2 = isTeacher.value ? true : await academicRef.value.validate()
   if (!v1 || !v2) {
     ElMessage.error('请完善必填信息')
     return
   }
-  const payload = {
-    phonenumber: editForm.phonenumber,
-    email: editForm.email,
-    sex: editForm.sex,
-    studentName: editForm.realName,
-    studentNo: editForm.studentNo,
-    collegeName: editForm.college,
-    majorName: editForm.major,
-    className: editForm.className
-  }
+  const payload = isTeacher.value
+    ? {
+        nickName: editForm.realName,
+        phonenumber: editForm.phonenumber,
+        email: editForm.email,
+        sex: editForm.sex
+      }
+    : {
+        phonenumber: editForm.phonenumber,
+        email: editForm.email,
+        sex: editForm.sex,
+        studentName: editForm.realName,
+        studentNo: editForm.studentNo,
+        collegeName: editForm.college,
+        majorName: editForm.major,
+        className: editForm.className
+      }
   saving.value = true
   try {
     await updateUserProfile(payload)
     state.user.phonenumber = payload.phonenumber
     state.user.email = payload.email
     state.user.sex = payload.sex
-    state.user.studentName = editForm.realName
-    state.user.studentNo = editForm.studentNo
-    state.user.collegeName = editForm.college
-    state.user.majorName = editForm.major
-    state.user.className = editForm.className
+    if (isTeacher.value) {
+      state.user.nickName = editForm.realName
+    } else {
+      state.user.studentName = editForm.realName
+      state.user.studentNo = editForm.studentNo
+      state.user.collegeName = editForm.college
+      state.user.majorName = editForm.major
+      state.user.className = editForm.className
+    }
     ElMessage.success('修改成功')
     editDialogVisible.value = false
     getUser()
@@ -675,6 +715,16 @@ function submitPwd() {
       ElMessage.error(msg)
     })
   })
+}
+
+async function copyText(value, label = '') {
+  if (!value || value === '未填写') return
+  try {
+    await navigator.clipboard.writeText(String(value))
+    ElMessage.success(`${label}${value} 已复制`)
+  } catch (e) {
+    ElMessage.error('复制失败')
+  }
 }
 </script>
 
@@ -1252,3 +1302,5 @@ function submitPwd() {
   }
 }
 </style>
+
+

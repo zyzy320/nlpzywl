@@ -1,13 +1,28 @@
-<template>
+﻿<template>
   <div class="teacher-page">
-    <!-- 顶部标题栏 -->
-    <header class="header-bar">
-      <div class="header-content">
-        <h1 class="platform-title">"智启赛途"高校竞赛AI智驭平台</h1>
-        <div class="header-actions">
-          <el-icon class="action-icon"><User /></el-icon>
-          <el-icon class="action-icon"><Setting /></el-icon>
-          <button class="btn-logout" @click="logout">退出</button>
+    <header class="header-nav">
+      <div class="nav-container">
+        <div class="logo-section" @click="switchMenu('competition')">
+          <i class="fas fa-trophy"></i>
+          <span class="logo-text">智启赛途</span>
+        </div>
+        <nav class="main-nav">
+          <router-link :to="{ path: '/teacher', query: { menu: 'competition' } }" class="header-nav-item" :class="{ active: activeMenu === 'competition' }" @click="switchMenu('competition')">赛事管理</router-link>
+          <router-link :to="{ path: '/teacher', query: { menu: 'review' } }" class="header-nav-item" :class="{ active: activeMenu === 'review' }" @click="switchMenu('review')">评审管理</router-link>
+          <router-link :to="{ path: '/teacher', query: { menu: 'my-teams' } }" class="header-nav-item" :class="{ active: activeMenu === 'my-teams' }" @click="switchMenu('my-teams')">我的队伍赛事</router-link>
+        </nav>
+        <div class="nav-actions">
+          <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
+            <div class="avatar-wrapper">
+              <img :src="userStore.avatar" class="user-avatar-circle" />
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">个人中心</el-dropdown-item>
+                <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </div>
     </header>
@@ -734,7 +749,8 @@ import download from '@/plugins/download'
 
 const userStore = useUserStore()
 const router = useRouter()
-const activeMenu = ref('competition')
+const route = useRoute()
+const activeMenu = ref(route.query.menu || 'competition')
 
 const menuItems = [
   { key: 'competition', label: '赛事概览查看', icon: TrendCharts },
@@ -1404,6 +1420,28 @@ function logout() {
   }).catch(() => {})
 }
 
+function handleCommand(command) {
+  if (command === 'profile') {
+    router.push('/teacher/profile')
+    return
+  }
+  if (command === 'logout') {
+    logout()
+  }
+}
+
+function switchMenu(menu) {
+  activeMenu.value = menu
+}
+
+watch(() => route.query.menu, (menu) => {
+  if (menu === 'review' || menu === 'my-teams' || menu === 'competition') {
+    activeMenu.value = menu
+    return
+  }
+  activeMenu.value = 'competition'
+})
+
 onMounted(() => {
   loadTeacherProfile()
   // 先加载统计数据
@@ -1434,76 +1472,146 @@ onMounted(() => {
   flex-direction: column;
 }
 
-/* 顶部标题栏 */
-.header-bar {
-  background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
-  color: white;
-  padding: 0 32px;
-  height: 80px;
-  display: flex;
-  align-items: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  position: relative;
-  z-index: 10;
-  margin: 0 !important;
+/* 顶部导航 */
+.header-nav {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
   width: 100%;
-  left: 0;
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 
-.header-content {
+.nav-container {
   width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  height: 64px;
+  gap: 32px;
 }
 
-.platform-title {
-  font-size: 24px;
-  font-weight: 600;
-  margin: 0;
-  line-height: 1.2;
-}
-
-.header-actions {
+.logo-section {
   display: flex;
-  gap: 20px;
-}
-
-.action-icon {
-  font-size: 24px;
+  align-items: center;
+  gap: 8px;
+  color: white;
+  font-size: 20px;
+  font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.3s;
 }
 
-.action-icon:hover {
-  opacity: 0.8;
+.logo-text {
+  font-size: 18px;
 }
 
-.btn-logout {
-  background: white;
-  color: #6366f1;
-  border: 1px solid #e5e7eb;
-  padding: 8px 16px;
-  border-radius: 6px;
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex: 1;
+}
+
+.header-nav-item {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
   font-size: 14px;
   font-weight: 500;
+  padding: 8px 0;
+  position: relative;
   cursor: pointer;
   transition: all 0.3s;
-  margin-left: 12px;
 }
 
-.btn-logout:hover {
+.header-nav-item:hover,
+.header-nav-item.active {
+  color: white;
+}
+
+.header-dropdown {
+  position: relative;
+}
+
+.header-dropdown::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 8px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 12px;
+  min-width: 200px;
+  display: none;
+  z-index: 1000;
+}
+
+.header-dropdown:hover .dropdown-menu {
+  display: block;
+}
+
+.dropdown-menu a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: #4b5563;
+  text-decoration: none;
+  border-radius: 4px;
+  font-size: 13px;
+  transition: all 0.2s;
+}
+
+.dropdown-menu a:hover,
+.dropdown-menu a.active {
   background: #f3f4f6;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  color: #6366f1;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-container {
+  display: flex;
+  align-items: center;
+}
+
+.avatar-wrapper {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.user-avatar-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
 }
 
 /* 主容器 */
 .main-container {
   display: flex;
-  height: calc(100vh - 80px);
-  max-height: calc(100vh - 80px);
+  height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px);
   width: 100%;
   margin: 0 !important;
   padding: 0 !important;
@@ -2812,7 +2920,7 @@ body .teacher-page .sidebar {
   transform: translateX(0) !important;
 }
 
-body .teacher-page .header-bar {
+body .teacher-page .header-nav {
   margin: 0 !important;
   margin-left: 0 !important;
   left: 0 !important;

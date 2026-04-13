@@ -199,7 +199,7 @@
             </div>
           </template>
 
-          <!-- 已报名：展示我的报名信息 -->
+          <!-- 宸叉姤鍚嶏細灞曠ず鎴戠殑鎶ュ悕淇℃伅 -->
           <div v-if="registered" class="my-register">
             <el-alert
               type="success"
@@ -304,7 +304,10 @@
                 v-if="leaderMember"
                 style="margin-bottom: 24px"
               >
-                <div class="info-card leader-card-modern">
+                <div
+                  class="info-card leader-card-modern clickable-card"
+                  @click="viewMemberDetail(leaderMember)"
+                >
                   <div class="card-shine"></div>
                   <div class="card-badge leader-badge">
                     <i class="fas fa-crown"></i> 队长
@@ -336,6 +339,13 @@
                           leaderMember.studentNo || "未填写"
                         }}</span>
                       </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-phone-alt icon-accent"></i>
+                        <span class="label">电话：</span>
+                        <span class="value">{{
+                          leaderMember.phone || leaderMember.phonenumber || "未填写"
+                        }}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -345,9 +355,10 @@
               <div class="card-grid members-grid">
                 <!-- 队员卡片 -->
                 <div
-                  class="info-card member-card-modern"
+                  class="info-card member-card-modern clickable-card"
                   v-for="(m, mi) in otherMembers"
                   :key="mi"
+                  @click="viewMemberDetail(m)"
                 >
                   <div class="card-shine"></div>
                   <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
@@ -356,7 +367,7 @@
                       type="danger"
                       circle
                       size="small"
-                      @click="removeMemberFromTeam(m.studentNo)"
+                      @click.stop="removeMemberFromTeam(m.studentNo)"
                       class="action-btn-mini"
                       ><i class="fas fa-user-minus"></i
                     ></el-button>
@@ -379,6 +390,13 @@
                         <span class="label">学号：</span
                         ><span class="value">{{
                           m.studentNo || "未填写"
+                        }}</span>
+                      </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-phone-alt icon-accent"></i>
+                        <span class="label">电话：</span>
+                        <span class="value">{{
+                          m.phone || m.phonenumber || "未填写"
                         }}</span>
                       </div>
                     </div>
@@ -455,7 +473,7 @@
               </el-form-item>
 
               <el-alert type="info" :closable="false" show-icon>
-                <template #title>加入队伍将提交申请，待队长审批</template>
+                <template #title>加入队伍将提交申请，待队长审核</template>
               </el-alert>
             </template>
 
@@ -634,7 +652,7 @@
                             <span class="meta-tag success-state"
                               ><i class="fas fa-check-circle"></i> 已就绪</span
                             >
-                            <span class="meta-dot">•</span>
+                            <span class="meta-dot">·</span>
                             <span class="meta-size">{{
                               fileSizes.docPath || "获取中..."
                             }}</span>
@@ -750,7 +768,7 @@
                             <span class="meta-tag success-state"
                               ><i class="fas fa-check-circle"></i> 已就绪</span
                             >
-                            <span class="meta-dot">•</span>
+                            <span class="meta-dot">·</span>
                             <span class="meta-size">{{
                               fileSizes.pptPath || "获取中..."
                             }}</span>
@@ -868,7 +886,7 @@
                             <span class="meta-tag success-state"
                               ><i class="fas fa-check-circle"></i> 已就绪</span
                             >
-                            <span class="meta-dot">•</span>
+                            <span class="meta-dot">·</span>
                             <span class="meta-size">{{
                               fileSizes.otherPath || "获取中..."
                             }}</span>
@@ -921,7 +939,7 @@
                 </div>
               </div>
 
-              <!-- 移除了原有的提交按钮，已迁移至顶部 Hero 区域 -->
+              <!-- 移除了原来的提交按钮，已迁移至顶部 Hero 区域 -->
             </el-form>
           </div>
         </el-card>
@@ -1145,6 +1163,53 @@
             @click="confirmTeacherEdit"
             class="btn-confirm"
             >保存修改</el-button
+          >
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="showMemberDialog"
+      title="查看学生成员"
+      width="640px"
+      class="premium-dialog"
+    >
+      <div class="dialog-body-scroller">
+        <div class="dialog-header-accent">
+          <div class="accent-icon">
+            <i class="fas fa-user-graduate"></i>
+          </div>
+          <div class="accent-text">
+            <h3>详细资料</h3>
+            <p>以下是该学生成员当前可查看的完整信息</p>
+          </div>
+        </div>
+
+        <el-form label-position="top" class="premium-form">
+          <div class="form-section-card">
+            <div class="form-grid-2">
+              <el-form-item
+                v-for="item in memberDetailItems"
+                :key="item.key"
+                :label="item.label"
+              >
+                <el-input
+                  :model-value="item.value"
+                  disabled
+                  class="custom-input"
+                />
+              </el-form-item>
+            </div>
+            <div v-if="!memberDetailItems.length" class="member-detail-empty">
+              暂无可展示的成员信息
+            </div>
+          </div>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="showMemberDialog = false" class="btn-cancel"
+            >关闭</el-button
           >
         </div>
       </template>
@@ -1384,6 +1449,7 @@ const submitBtnText = computed(() =>
   hasAnyFiles.value ? "更新并提交资料" : "提交资料",
 );
 const showTeacherDialog = ref(false);
+const showMemberDialog = ref(false);
 const isEditMode = ref(false);
 const editTeacherIndex = ref(null);
 const teacherSearchForm = reactive({
@@ -1406,6 +1472,7 @@ const tempTeacher = reactive({
 const teacherSearchState = ref("idle");
 const teacherSearchMessage = ref("");
 const teacherSearchResults = ref([]);
+const currentMember = ref({});
 const showInvite = ref(false);
 const showAddMember = ref(false);
 const newMemberForm = reactive({
@@ -1590,6 +1657,169 @@ const otherMembers = computed(() => {
   const all = userStatus.value.teamMembers || [];
   return all.filter((m) => String(m.role || "").toLowerCase() !== "leader");
 });
+
+const memberLabelMap = {
+  name: "姓名",
+  studentName: "姓名",
+  nickName: "昵称",
+  userName: "用户名",
+  studentNo: "学号",
+  major: "专业",
+  majorName: "专业",
+  phone: "联系电话",
+  phonenumber: "联系电话",
+  email: "电子邮箱",
+  sex: "性别",
+  gender: "性别",
+  class: "班级",
+  className: "班级",
+  clazz: "班级",
+  college: "学院",
+  collegeName: "学院",
+  deptName: "院系",
+  teamName: "队伍名称",
+  role: "队内角色",
+  status: "状态",
+  teacherName: "指导老师",
+  userId: "用户ID"
+};
+
+const memberDetailItems = computed(() => {
+  const raw = currentMember.value || {};
+  const orderedKeys = [
+    "name",
+    "studentName",
+    "studentNo",
+    "major",
+    "majorName",
+    "phone",
+    "phonenumber",
+    "email",
+    "sex",
+    "gender",
+    "collegeName",
+    "college",
+    "className",
+    "class",
+    "clazz",
+    "teamName",
+    "role",
+    "status",
+    "teacherName",
+    "userId"
+  ];
+  const hiddenKeys = new Set([
+    "avatarUrl",
+    "teacherDetails",
+    "docFiles",
+    "pptFiles",
+    "otherFiles"
+  ]);
+  const items = [];
+  const used = new Set();
+
+  orderedKeys.forEach((key) => {
+    const value = formatMemberFieldValue(key, raw[key]);
+    if (value === "") return;
+    items.push({
+      key,
+      label: memberLabelMap[key] || key,
+      value
+    });
+    used.add(key);
+  });
+
+  Object.entries(raw).forEach(([key, value]) => {
+    if (used.has(key) || hiddenKeys.has(key)) return;
+    const formatted = formatMemberFieldValue(key, value);
+    if (formatted === "") return;
+    items.push({
+      key,
+      label: memberLabelMap[key] || key,
+      value: formatted
+    });
+  });
+
+  return items;
+});
+
+function isCurrentMember(member) {
+  if (!member) return false;
+  return (
+    (String(member.userId || "") !== "" &&
+      String(member.userId) === String(userStore.id || "")) ||
+    (!!myStudentNo.value &&
+      String(member.studentNo || "") === String(myStudentNo.value || ""))
+  );
+}
+
+function formatMemberFieldValue(key, value) {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string" && value.trim() === "") return "";
+
+  if (key === "sex" || key === "gender") {
+    return normalizeGenderValue(value) || String(value);
+  }
+
+  if (key === "role") {
+    const role = String(value).toLowerCase();
+    if (role === "leader") return "队长";
+    if (role === "member") return "队员";
+  }
+
+  if (key === "status") {
+    const status = String(value).toLowerCase();
+    if (status === "approved") return "已通过";
+    if (status === "pending") return "待审核";
+    if (status === "rejected") return "已拒绝";
+  }
+
+  if (Array.isArray(value)) {
+    return value.length ? value.join("，") : "";
+  }
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "";
+    }
+  }
+
+  return String(value);
+}
+
+async function viewMemberDetail(member) {
+  if (!member) return;
+
+  const detail = {
+    ...member,
+    name: member.name || member.studentName || member.nickName || "未填写",
+    major: member.major || member.majorName || "未填写",
+    studentNo: member.studentNo || "未填写",
+    phone: member.phone || member.phonenumber || "",
+    className: member.className || member.class || member.clazz || classFor(member)
+  };
+
+  if (isCurrentMember(member)) {
+    try {
+      const res = await getUserProfile();
+      const profile = res?.data || {};
+      detail.name = detail.name || profile.studentName || profile.nickName || profile.userName || "未填写";
+      detail.studentNo = detail.studentNo || profile.studentNo || "未填写";
+      detail.major = detail.major || profile.majorName || profile.major || "未填写";
+      detail.phone = detail.phone || profile.phonenumber || "";
+      detail.email = detail.email || profile.email || "";
+      detail.sex = detail.sex ?? profile.sex;
+      detail.className = detail.className || profile.className || profile.clazz || "";
+      detail.collegeName = detail.collegeName || profile.collegeName || (profile.dept && profile.dept.deptName) || "";
+      detail.userId = detail.userId || profile.userId || "";
+    } catch {}
+  }
+
+  currentMember.value = detail;
+  showMemberDialog.value = true;
+}
 
 function avatarFor(member) {
   try {
@@ -1820,7 +2050,7 @@ function refreshStatus() {
 
     teacherList.value = Array.isArray(data.teacherList) ? data.teacherList : [];
 
-    // 批量同步头像逻辑... (保持不变，但需要确保不覆盖老师信息)
+    // 批量同步头像逻辑... (保持不变，但需要确保不要覆盖老师信息)
     try {
       const nos = Array.from(
         new Set(members.map((m) => m.studentNo).filter(Boolean)),
@@ -1915,7 +2145,7 @@ function refreshStatus() {
           lastSubmittedPaths.value.otherPath = "";
         }
 
-        // 处理 PPT
+        // 澶勭悊 PPT
         materialForm.value.pptPath = d.pptPath || "";
         if (d.pptPath) {
           const name = d.pptName || d.pptPath.split("/").pop();
@@ -2028,7 +2258,7 @@ function getFileName(path) {
   let filename = realPath.split("/").pop();
 
   // 深度清洗：移除后端自动添加的各种特征后缀 (时间戳、UUID、随机串)
-  // 支持格式：文件名_20260306.docx, 文件名-a1b2c3d4.pdf 等
+  // 支持格式：文件名_20260306.docx, 文件名_a1b2c3d4.pdf 等
   const dotIndex = filename.lastIndexOf(".");
   if (dotIndex !== -1) {
     let namePart = filename.substring(0, dotIndex);
@@ -2218,23 +2448,22 @@ function saveAdvisor() {
     ElMessage.warning("未找到队伍信息");
     return;
   }
-
+  if (!teacherList.value || !teacherList.value.length) {
+    ElMessage.warning("请至少添加一位指导老师");
+    return;
+  }
   const payload = {
     competitionId: competitionId,
     teamId: userStatus.value.teamId,
-    teamName: userStatus.value.teamName,
-    teamMembersJson: JSON.stringify(
-      buildTeamMembersPayload(userStatus.value.allMembers || []),
-    ),
     teacherList: teacherList.value.map((t) => ({ ...t })),
   };
   registerCompetition(payload)
     .then(() => {
-      ElMessage.success("已保存指导老师信息");
+      ElMessage.success("指导老师保存成功");
       refreshStatus();
     })
-    .catch((err) => {
-      ElMessage.error(err?.message || "保存失败");
+    .catch(() => {
+      ElMessage.error("保存失败");
     });
 }
 
@@ -2351,7 +2580,6 @@ function normalizeGender(sex) {
   if (sex === "1" || sex === 1 || sex === "女") return "女";
   return "";
 }
-
 */
 function normalizeGenderValue(sex) {
   if (sex === "0" || sex === 0) return "男";
@@ -2433,9 +2661,9 @@ function openInviteDialog() {
 
 function openAddMemberDialog() {
   // 重置表单
-  newMemberForm.name = '';
-  newMemberForm.studentNo = '';
-  newMemberForm.major = '';
+  newMemberForm.name = "";
+  newMemberForm.studentNo = "";
+  newMemberForm.major = "";
   showAddMember.value = true;
 }
 
@@ -2444,35 +2672,37 @@ function addMemberDirectly() {
     ElMessage.warning("未找到队伍信息");
     return;
   }
-  
+
   // 表单校验
   if (!newMemberForm.name || !newMemberForm.studentNo || !newMemberForm.major) {
     ElMessage.warning("请完整填写队员信息");
     return;
   }
-  
+
   // 构建队员数据
   const newMember = {
     name: newMemberForm.name,
     studentNo: newMemberForm.studentNo,
     major: newMemberForm.major,
     role: "member",
-    status: "approved" // 直接添加为已批准状态
+    status: "approved", // 直接添加为已批准状态
   };
-  
+
   // 获取当前队伍成员
   const currentMembers = [...userStatus.value.allMembers];
-  
+
   // 检查是否已存在该队员
-  const existingMember = currentMembers.find(m => m.studentNo === newMemberForm.studentNo);
+  const existingMember = currentMembers.find(
+    (m) => m.studentNo === newMemberForm.studentNo,
+  );
   if (existingMember) {
     ElMessage.warning("该队员已在队伍中");
     return;
   }
-  
+
   // 添加新队员
   currentMembers.push(newMember);
-  
+
   // 保存队伍信息
   const payload = {
     competitionId: competitionId,
@@ -2480,7 +2710,7 @@ function addMemberDirectly() {
     teamName: userStatus.value.teamName,
     teamMembersJson: JSON.stringify(currentMembers),
   };
-  
+
   registerCompetition(payload)
     .then(() => {
       ElMessage.success("队员添加成功");
@@ -2523,7 +2753,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* 顶部导航栏样式 */
+/* 椤堕儴瀵艰埅鏍忔牱寮?*/
 .header-nav {
   background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -2820,7 +3050,7 @@ onMounted(async () => {
   color: #059669;
 }
 
-/* 资料上传区域重塑 */
+/* 璧勬枡涓婁紶鍖哄煙閲嶅 */
 .triple-upload-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -2891,7 +3121,7 @@ onMounted(async () => {
 
 .upload-item-card :deep(.el-upload-dragger) {
   width: 100%;
-  max-width: 320px; /* 限制宽度，防止过宽导致内容分散 */
+  max-width: 320px; /* 闄愬埗瀹藉害锛岄槻姝㈣繃瀹藉鑷村唴瀹瑰垎鏁?*/
   border-radius: 16px;
   padding: 24px 12px;
   display: flex;
@@ -2990,37 +3220,37 @@ onMounted(async () => {
   color: #fff;
   flex-shrink: 0;
   position: relative;
-  /* 底部深色投影效果，营造 3D 块状感 */
+  /* 搴曢儴娣辫壊鎶曞奖鏁堟灉锛岃惀閫?3D 鍧楃姸鎰?*/
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
 }
 
 .file-icon-solid i {
-  /* 微调图标阴影增强对比度 */
+  /* 寰皟鍥炬爣闃村奖澧炲己瀵规瘮搴?*/
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
 }
 
-/* 匹配图片中的高饱和度实色 */
+/* 鍖归厤鍥剧墖涓殑楂橀ケ鍜屽害瀹炶壊 */
 .file-icon-solid.word {
   background-color: #2196f3;
-} /* Word 亮蓝色 */
+} /* Word 浜摑鑹?*/
 .file-icon-solid.pdf {
   background-color: #ff4d4f;
-} /* PDF 亮红色 */
+} /* PDF 浜孩鑹?*/
 .file-icon-solid.ppt {
   background-color: #ff9800;
-} /* PPT 亮橙色 */
+} /* PPT 浜鑹?*/
 .file-icon-solid.excel {
   background-color: #4caf50;
-} /* Excel 绿色 */
+} /* Excel 缁胯壊 */
 .file-icon-solid.archive {
   background-color: #795548;
-} /* 归档 褐色 */
+} /* 褰掓。 瑜愯壊 */
 .file-icon-solid.image {
   background-color: #9c27b0;
-} /* 图片 紫色 */
+} /* 鍥剧墖 绱壊 */
 .file-icon-solid.default {
   background-color: #607d8b;
-} /* 默认 蓝灰色 */
+} /* 榛樿 钃濈伆鑹?*/
 
 .file-details-box {
   flex: 1;
@@ -3110,7 +3340,7 @@ onMounted(async () => {
   animation: progressPulse 2s infinite ease-in-out;
 }
 
-/* 进度条颜色同步 - 使用实色以匹配图标 */
+/* 杩涘害鏉￠鑹插悓姝?- 浣跨敤瀹炶壊浠ュ尮閰嶅浘鏍?*/
 .mini-progress-fill.word {
   background-color: #2196f3;
 }
@@ -3214,7 +3444,7 @@ onMounted(async () => {
   font-size: 16px;
 }
 
-/* 弹窗高级美化 */
+/* 寮圭獥楂樼骇缇庡寲 */
 :deep(.premium-dialog) {
   border-radius: 28px !important;
   overflow: hidden;
@@ -3267,7 +3497,7 @@ onMounted(async () => {
   box-shadow: 0 8px 16px rgba(139, 92, 246, 0.1);
 }
 
-/* 提交按钮区域居中与醒目美化已迁移至顶部 Hero 区域 */
+/* 鎻愪氦鎸夐挳鍖哄煙灞呬腑涓庨啋鐩編鍖栧凡杩佺Щ鑷抽《閮?Hero 鍖哄煙 */
 
 .accent-text h3 {
   margin: 0;
@@ -3502,7 +3732,7 @@ onMounted(async () => {
   box-shadow: 0 8px 15px rgba(139, 92, 246, 0.25);
 }
 
-/* 邀请弹窗特有 */
+/* 閭€璇峰脊绐楃壒鏈?*/
 .invite-dialog-content {
   text-align: center;
   padding: 20px 0;
@@ -3593,7 +3823,7 @@ onMounted(async () => {
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
 }
 
-/* 按钮美化 */
+/* 鎸夐挳缇庡寲 */
 .actions-line-modern :deep(.el-button--success) {
   padding: 12px 32px;
   font-size: 16px;
@@ -3617,15 +3847,15 @@ onMounted(async () => {
 }
 
 .hero-title i {
-  font-size: 24px; /* 减小图标大小 */
+  font-size: 24px; /* 鍑忓皬鍥炬爣澶у皬 */
   background: rgba(255, 255, 255, 0.2);
-  padding: 8px; /* 减小内边距 */
+  padding: 8px; /* 鍑忓皬鍐呰竟璺?*/
   border-radius: 12px;
   backdrop-filter: blur(4px);
 }
 
 .hero-title h1 {
-  font-size: 24px; /* 减小标题字号 */
+  font-size: 24px; /* 鍑忓皬鏍囬瀛楀彿 */
   font-weight: 800;
   margin: 0;
   letter-spacing: -0.5px;
@@ -3633,8 +3863,8 @@ onMounted(async () => {
 }
 
 .hero-desc {
-  margin-top: 6px; /* 减小与标题的间距 */
-  font-size: 14px; /* 减小描述文字字号 */
+  margin-top: 6px; /* 鍑忓皬涓庢爣棰樼殑闂磋窛 */
+  font-size: 14px; /* 鍑忓皬鎻忚堪鏂囧瓧瀛楀彿 */
   opacity: 0.85;
   max-width: 800px;
   line-height: 1.4;
@@ -3643,7 +3873,7 @@ onMounted(async () => {
 .hero-meta {
   display: flex;
   gap: 12px;
-  margin-top: 10px; /* 减小标签栏与上方的间距 */
+  margin-top: 10px; /* 鍑忓皬鏍囩鏍忎笌涓婃柟鐨勯棿璺?*/
 }
 
 .hero-chip {
@@ -3653,12 +3883,12 @@ onMounted(async () => {
   font-weight: 600 !important;
   border-radius: 8px !important;
   padding: 0 12px !important;
-  height: 28px !important; /* 减小标签高度 */
+  height: 28px !important; /* 鍑忓皬鏍囩楂樺害 */
   line-height: 26px !important;
   font-size: 12px !important;
 }
 
-/* 提示栏美化 */
+/* 鎻愮ず鏍忕編鍖?*/
 .guidance {
   margin-bottom: 24px;
 }
@@ -3670,7 +3900,7 @@ onMounted(async () => {
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
 }
 
-/* 卡片容器面板 */
+/* 鍗＄墖瀹瑰櫒闈㈡澘 */
 .panel {
   margin-bottom: 32px;
 }
@@ -3706,7 +3936,7 @@ onMounted(async () => {
   border-radius: 12px;
 }
 
-/* 指导老师与学生卡片 */
+/* 鎸囧鑰佸笀涓庡鐢熷崱鐗?*/
 .section-title-wrapper {
   display: flex;
   align-items: center;
@@ -3762,7 +3992,7 @@ onMounted(async () => {
     0 15px 25px rgba(99, 102, 241, 0.08);
 }
 
-/* 扫光特效 */
+/* 鎵厜鐗规晥 */
 .card-shine {
   position: absolute;
   top: 0;
@@ -3798,7 +4028,7 @@ onMounted(async () => {
   z-index: 2;
 }
 
-/* 头像设计升级 */
+/* 澶村儚璁捐鍗囩骇 */
 .avatar-container-outer {
   margin-right: 28px;
 }
@@ -3806,7 +4036,7 @@ onMounted(async () => {
 .avatar-circle-modern {
   width: 110px;
   height: 110px;
-  border-radius: 34px; /* 更加平滑的方圆 */
+  border-radius: 34px; /* 鏇村姞骞虫粦鐨勬柟鍦?*/
   overflow: hidden;
   background: #fff;
   border: 4px solid #fff;
@@ -3839,7 +4069,7 @@ onMounted(async () => {
   object-fit: cover;
 }
 
-/* 文本信息设计升级 */
+/* 鏂囨湰淇℃伅璁捐鍗囩骇 */
 .info-lines-modern {
   flex: 1;
   display: flex;
@@ -3898,7 +4128,7 @@ onMounted(async () => {
   color: #8b5cf6;
 }
 
-/* 徽章设计升级 */
+/* 寰界珷璁捐鍗囩骇 */
 .card-badge {
   position: absolute;
   top: 16px;
@@ -3934,7 +4164,7 @@ onMounted(async () => {
   border: 1px solid rgba(148, 163, 184, 0.1);
 }
 
-/* 悬浮操作按钮升级 */
+/* 鎮诞鎿嶄綔鎸夐挳鍗囩骇 */
 .card-actions-overlay {
   position: absolute;
   top: 12px;
@@ -3973,12 +4203,12 @@ onMounted(async () => {
   font-size: 12px;
 }
 
-/* 队长卡片特殊侧边 */
+/* 闃熼暱鍗＄墖鐗规畩渚ц竟 */
 .leader-card-modern {
   border-left: 6px solid #f59e0b !important;
 }
 
-/* 添加卡片极致美化升级 */
+/* 娣诲姞鍗＄墖鏋佽嚧缇庡寲鍗囩骇 */
 .add-card-modern {
   cursor: pointer;
   border: 2px dashed #e2e8f0 !important;
@@ -4033,7 +4263,7 @@ onMounted(async () => {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-/* 响应式适配 */
+/* 鍝嶅簲寮忛€傞厤 */
 @media (max-width: 768px) {
   .page-hero {
     padding: 24px;
@@ -4111,4 +4341,25 @@ onMounted(async () => {
   background-color: #eef2ff;
   font-weight: 600;
 }
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.member-detail-empty {
+  padding: 40px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
 </style>
+
+
