@@ -1374,8 +1374,8 @@
       <div class="invite-dialog-content">
         <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
         <p class="invite-tip">请填写队员信息</p>
-        <el-form :model="newMemberForm" label-width="100px">
-          <el-form-item label="姓名" required>
+        <el-form ref="newMemberFormRef" :model="newMemberForm" :rules="memberRules" label-width="100px">
+          <el-form-item label="姓名" prop="name">
             <el-input
               v-model="newMemberForm.name"
               placeholder="请输入姓名"
@@ -1384,7 +1384,7 @@
               <template #prefix><i class="fas fa-user"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="学号" required>
+          <el-form-item label="学号" prop="studentNo">
             <el-input
               v-model="newMemberForm.studentNo"
               placeholder="请输入学号"
@@ -1393,7 +1393,7 @@
               <template #prefix><i class="fas fa-id-card"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="学院" required>
+          <el-form-item label="学院" prop="college">
             <el-input
               v-model="newMemberForm.college"
               placeholder="请输入学院"
@@ -1402,7 +1402,7 @@
               <template #prefix><i class="fas fa-university"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="专业" required>
+          <el-form-item label="专业" prop="major">
             <el-input
               v-model="newMemberForm.major"
               placeholder="请输入专业"
@@ -1411,7 +1411,7 @@
               <template #prefix><i class="fas fa-book"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="电话" required>
+          <el-form-item label="电话" prop="phone">
             <el-input
               v-model="newMemberForm.phone"
               placeholder="请输入电话"
@@ -1420,7 +1420,7 @@
               <template #prefix><i class="fas fa-phone"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="邮箱" required>
+          <el-form-item label="邮箱" prop="email">
             <el-input
               v-model="newMemberForm.email"
               placeholder="请输入邮箱"
@@ -1438,12 +1438,7 @@
           >
           <el-button
             type="primary"
-            @click="
-              () => {
-                showAddMember = false;
-                addMemberDirectly();
-              }
-            "
+            @click="addMemberDirectly"
             class="btn-confirm"
             >添加队员</el-button
           >
@@ -1920,33 +1915,33 @@
       <div class="invite-dialog-content">
         <div class="invite-icon"><i class="fas fa-user-edit"></i></div>
         <p class="invite-tip">{{ isMemberEditMode ? "请编辑队员信息" : "队员信息详情" }}</p>
-        <el-form :model="editMemberForm" label-width="100px">
-          <el-form-item label="姓名" required>
+        <el-form ref="editMemberFormRef" :model="editMemberForm" :rules="memberRules" label-width="100px">
+          <el-form-item label="姓名" prop="name">
             <el-input v-model="editMemberForm.name" :disabled="!isMemberEditMode" placeholder="请输入队员姓名" class="invite-input">
               <template #prefix><i class="fas fa-user"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="学号" required>
+          <el-form-item label="学号" prop="studentNo">
             <el-input v-model="editMemberForm.studentNo" :disabled="!isMemberEditMode" placeholder="请输入队员学号" class="invite-input">
               <template #prefix><i class="fas fa-id-card"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="学院">
+          <el-form-item label="学院" prop="college">
             <el-input v-model="editMemberForm.college" :disabled="!isMemberEditMode" placeholder="请输入队员学院" class="invite-input">
               <template #prefix><i class="fas fa-university"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="专业" required>
+          <el-form-item label="专业" prop="major">
             <el-input v-model="editMemberForm.major" :disabled="!isMemberEditMode" placeholder="请输入队员专业" class="invite-input">
               <template #prefix><i class="fas fa-book"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="电话">
+          <el-form-item label="电话" prop="phone">
             <el-input v-model="editMemberForm.phone" :disabled="!isMemberEditMode" placeholder="请输入队员电话" class="invite-input">
               <template #prefix><i class="fas fa-phone"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="邮箱">
+          <el-form-item label="邮箱" prop="email">
             <el-input v-model="editMemberForm.email" :disabled="!isMemberEditMode" placeholder="请输入队员邮箱" class="invite-input">
               <template #prefix><i class="fas fa-envelope"></i></template>
             </el-input>
@@ -1992,8 +1987,8 @@
       <div class="invite-dialog-content">
         <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
         <p class="invite-tip">请填写队员信息</p>
-        <el-form :model="newMemberRegister" label-width="100px">
-          <el-form-item label="姓名" required>
+        <el-form ref="newMemberRegisterRef" :model="newMemberRegister" :rules="memberRules" label-width="100px">
+          <el-form-item label="姓名" prop="name">
             <el-input
               v-model="newMemberRegister.name"
               placeholder="请输入姓名"
@@ -2002,7 +1997,7 @@
               <template #prefix><i class="fas fa-user"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="学号" required>
+          <el-form-item label="学号" prop="studentNo">
             <el-input
               v-model="newMemberRegister.studentNo"
               placeholder="请输入学号"
@@ -2011,7 +2006,7 @@
               <template #prefix><i class="fas fa-id-card"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="学院" required>
+          <el-form-item label="学院" prop="college">
             <el-input
               v-model="newMemberRegister.college"
               placeholder="请输入学院"
@@ -2020,7 +2015,7 @@
               <template #prefix><i class="fas fa-university"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="专业" required>
+          <el-form-item label="专业" prop="major">
             <el-input
               v-model="newMemberRegister.major"
               placeholder="请输入专业"
@@ -2029,7 +2024,7 @@
               <template #prefix><i class="fas fa-book"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="电话" required>
+          <el-form-item label="电话" prop="phone">
             <el-input
               v-model="newMemberRegister.phone"
               placeholder="请输入电话"
@@ -2038,7 +2033,7 @@
               <template #prefix><i class="fas fa-phone"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="邮箱" required>
+          <el-form-item label="邮箱" prop="email">
             <el-input
               v-model="newMemberRegister.email"
               placeholder="请输入邮箱"
@@ -2250,6 +2245,32 @@ const newMemberForm = reactive({
   phone: '',
   email: ''
 });
+
+// 队员表单验证规则
+const memberRules = {
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
+  studentNo: [
+    { required: true, message: '请输入学号', trigger: 'blur' },
+    { len: 12, message: '学号必须为12位数字', trigger: ['blur', 'change'] },
+    { pattern: /^\d{12}$/, message: '学号格式不正确，必须为12位数字', trigger: ['blur', 'change'] }
+  ],
+  college: [{ required: true, message: '请输入学院', trigger: 'blur' }],
+  major: [{ required: true, message: '请输入专业', trigger: 'blur' }],
+  phone: [
+    { required: true, message: '请输入电话', trigger: 'blur' },
+    { len: 11, message: '手机号必须为11位数字', trigger: ['blur', 'change'] },
+    { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确，必须为11位数字且1开头', trigger: ['blur', 'change'] }
+  ],
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱地址', trigger: ['blur', 'change'] }
+  ]
+};
+
+const newMemberFormRef = ref(null);
+const newMemberRegisterRef = ref(null);
+const editMemberFormRef = ref(null);
+
 const userStore = useUserStore();
 const myClass = ref("");
 const currentProfile = ref({});
@@ -2610,6 +2631,11 @@ function searchTeacherProfilesRegister() {
     return;
   }
 
+  if (phone && phone.length !== 11) {
+    ElMessage.warning("手机号必须为11位数字");
+    return;
+  }
+
   teacherSearchStateRegister.value = "searching";
 
   const params = phone ? { phone } : { name };
@@ -2775,49 +2801,50 @@ function confirmEditMember() {
     editMemberDialogVisible.value = false;
     return;
   }
-  if (!editMemberForm.value.name || !editMemberForm.value.studentNo || !editMemberForm.value.major) {
-    ElMessage.warning("请完整填写队员信息");
-    return;
-  }
-  if (editMemberIndex.value < 0) {
-    ElMessage.warning("未找到要编辑的队员");
-    return;
-  }
-  if (!userStatus.value.teamId) {
-    ElMessage.warning("未找到队伍信息");
-    return;
-  }
-  const allMembers = [...(userStatus.value.allMembers || [])];
-  const memberIndexes = [];
-  allMembers.forEach((m, i) => {
-    if (String(m.role || "").toLowerCase() !== "leader") {
-      memberIndexes.push(i);
+  
+  editMemberFormRef.value.validate(valid => {
+    if (!valid) return;
+
+    if (editMemberIndex.value < 0) {
+      ElMessage.warning("未找到要编辑的队员");
+      return;
     }
-  });
-  const targetIndex = memberIndexes[editMemberIndex.value];
-  if (targetIndex === undefined) {
-    ElMessage.warning("未找到要编辑的队员");
-    return;
-  }
-  allMembers[targetIndex] = {
-    ...allMembers[targetIndex],
-    ...editMemberForm.value,
-  };
-  const payload = {
-    competitionId: competitionId,
-    teamId: userStatus.value.teamId,
-    teamName: userStatus.value.teamName,
-    teamMembersJson: JSON.stringify(allMembers),
-  };
-  registerCompetition(payload)
-    .then(() => {
-      ElMessage.success("队员信息更新成功");
-      editMemberDialogVisible.value = false;
-      refreshStatus();
-    })
-    .catch((err) => {
-      ElMessage.error(err?.message || "队员信息更新失败");
+    if (!userStatus.value.teamId) {
+      ElMessage.warning("未找到队伍信息");
+      return;
+    }
+    const allMembers = [...(userStatus.value.allMembers || [])];
+    const memberIndexes = [];
+    allMembers.forEach((m, i) => {
+      if (String(m.role || "").toLowerCase() !== "leader") {
+        memberIndexes.push(i);
+      }
     });
+    const targetIndex = memberIndexes[editMemberIndex.value];
+    if (targetIndex === undefined) {
+      ElMessage.warning("未找到要编辑的队员");
+      return;
+    }
+    allMembers[targetIndex] = {
+      ...allMembers[targetIndex],
+      ...editMemberForm.value,
+    };
+    const payload = {
+      competitionId: competitionId,
+      teamId: userStatus.value.teamId,
+      teamName: userStatus.value.teamName,
+      teamMembersJson: JSON.stringify(allMembers),
+    };
+    registerCompetition(payload)
+      .then(() => {
+        ElMessage.success("队员信息更新成功");
+        editMemberDialogVisible.value = false;
+        refreshStatus();
+      })
+      .catch((err) => {
+        ElMessage.error(err?.message || "队员信息更新失败");
+      });
+  });
 }
 
 // 打开添加队员对话框（报名阶段）
@@ -2838,13 +2865,13 @@ function openAddMemberDialogRegister() {
 }
 
 function confirmAddMemberRegister() {
-  if (!newMemberRegister.value.name || !newMemberRegister.value.studentNo || !newMemberRegister.value.college || !newMemberRegister.value.major || !newMemberRegister.value.phone || !newMemberRegister.value.email) {
-    ElMessage.warning("请完整填写队员信息");
-    return;
-  }
-  registerForm.value.members.push({ ...newMemberRegister.value });
-  addMemberDialogVisibleRegister.value = false;
-  ElMessage.success("添加队员成功");
+  newMemberRegisterRef.value.validate(valid => {
+    if (!valid) return;
+    
+    registerForm.value.members.push({ ...newMemberRegister.value });
+    addMemberDialogVisibleRegister.value = false;
+    ElMessage.success("添加队员成功");
+  });
 }
 
 function submitRegister() {
@@ -2861,6 +2888,21 @@ function submitRegister() {
       if (!leader.name || !leader.studentNo || !leader.major) {
         ElMessage.warning("请完整填写队长信息");
         reject(new Error("请完整填写队长信息"));
+        return;
+      }
+      if (!/^\d{12}$/.test(leader.studentNo)) {
+        ElMessage.warning("队长学号必须为12位数字");
+        reject(new Error("队长学号必须为12位数字"));
+        return;
+      }
+      if (leader.phone && !/^1[3-9]\d{9}$/.test(leader.phone)) {
+        ElMessage.warning("队长手机号格式不正确");
+        reject(new Error("队长手机号格式不正确"));
+        return;
+      }
+      if (leader.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(leader.email)) {
+        ElMessage.warning("队长邮箱格式不正确");
+        reject(new Error("队长邮箱格式不正确"));
         return;
       }
       const hasEmpty = registerForm.value.members.some(
@@ -3630,6 +3672,11 @@ function searchTeacherProfiles() {
     return;
   }
 
+  if (phone && phone.length !== 11) {
+    ElMessage.warning("手机号必须为11位数字");
+    return;
+  }
+
   teacherSearchState.value = "searching";
 
   const params = phone ? { phone } : { name };
@@ -3704,53 +3751,52 @@ function addMemberDirectly() {
     return;
   }
   
-  // 表单校验
-  if (!newMemberForm.name || !newMemberForm.studentNo || !newMemberForm.college || !newMemberForm.major || !newMemberForm.phone || !newMemberForm.email) {
-    ElMessage.warning("请完整填写队员信息");
-    return;
-  }
-  
-  // 构建队员数据
-  const newMember = {
-    name: newMemberForm.name,
-    studentNo: newMemberForm.studentNo,
-    college: newMemberForm.college,
-    major: newMemberForm.major,
-    phone: newMemberForm.phone,
-    email: newMemberForm.email,
-    role: "member",
-    status: "approved" // 直接添加为已批准状态
-  };
-  
-  // 获取当前队伍成员
-  const currentMembers = [...userStatus.value.allMembers];
-  
-  // 检查是否已存在该队员
-  const existingMember = currentMembers.find(m => m.studentNo === newMemberForm.studentNo);
-  if (existingMember) {
-    ElMessage.warning("该队员已在队伍中");
-    return;
-  }
-  
-  // 添加新队员
-  currentMembers.push(newMember);
-  
-  // 保存队伍信息
-  const payload = {
-    competitionId: competitionId,
-    teamId: userStatus.value.teamId,
-    teamName: userStatus.value.teamName,
-    teamMembersJson: JSON.stringify(currentMembers),
-  };
-  
-  registerCompetition(payload)
-    .then(() => {
-      ElMessage.success("队员添加成功");
-      refreshStatus();
-    })
-    .catch((err) => {
-      ElMessage.error(err?.message || "添加失败");
-    });
+  newMemberFormRef.value.validate(valid => {
+    if (!valid) return;
+
+    // 构建队员数据
+    const newMember = {
+      name: newMemberForm.name,
+      studentNo: newMemberForm.studentNo,
+      college: newMemberForm.college,
+      major: newMemberForm.major,
+      phone: newMemberForm.phone,
+      email: newMemberForm.email,
+      role: "member",
+      status: "approved" // 直接添加为已批准状态
+    };
+    
+    // 获取当前队伍成员
+    const currentMembers = [...userStatus.value.allMembers];
+    
+    // 检查是否已存在该队员
+    const existingMember = currentMembers.find(m => m.studentNo === newMemberForm.studentNo);
+    if (existingMember) {
+      ElMessage.warning("该队员已在队伍中");
+      return;
+    }
+    
+    // 添加新队员
+    currentMembers.push(newMember);
+    
+    // 保存队伍信息
+    const payload = {
+      competitionId: competitionId,
+      teamId: userStatus.value.teamId,
+      teamName: userStatus.value.teamName,
+      teamMembersJson: JSON.stringify(currentMembers),
+    };
+    
+    registerCompetition(payload)
+      .then(() => {
+        ElMessage.success("队员添加成功");
+        showAddMember.value = false;
+        refreshStatus();
+      })
+      .catch((err) => {
+        ElMessage.error(err?.message || "添加失败");
+      });
+  });
 }
 
 // 处理用户操作命令

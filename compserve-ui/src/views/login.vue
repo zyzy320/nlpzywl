@@ -59,6 +59,9 @@
                 <!-- 登录表单 -->
                 <div v-show="activeTab === 'login'" class="form-container">
                   <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form" autocomplete="off">
+                    <!-- 隐藏的伪输入框，用于误导浏览器自动填充 -->
+                    <input type="text" name="fake_login_user" style="position:fixed;bottom:-9999px;">
+                    <input type="password" name="fake_login_pwd" style="position:fixed;bottom:-9999px;">
 
                     <el-form-item prop="username">
                       <label class="input-label">账号</label>
@@ -67,7 +70,7 @@
                         type="text"
                         size="large"
                         autocomplete="off"
-                        name="no-username"
+                        name="login_user_field"
                         placeholder="请输入您的账号"
                       >
                         <template #prefix><i class="fas fa-user input-icon"></i></template>
@@ -80,7 +83,7 @@
                         type="password"
                         size="large"
                         autocomplete="new-password"
-                        name="no-password"
+                        name="login_pwd_field"
                         placeholder="请输入您的密码"
                         @keyup.enter="handleLogin"
                       >
@@ -124,15 +127,23 @@
 
                 <!-- 注册表单 -->
                 <div v-show="activeTab === 'register'" class="form-container">
-                  <el-form ref="registerRef" :model="registerForm" :rules="registerRules" class="register-form">
+                  <el-form ref="registerRef" :model="registerForm" :rules="registerRules" class="register-form" autocomplete="off">
+                    <!-- 隐藏的伪输入框，用于误导浏览器自动填充 -->
+                    <input type="text" name="fake_username" style="position:fixed;bottom:-9999px;">
+                    <input type="password" name="fake_password" style="position:fixed;bottom:-9999px;">
+                    
                     <el-form-item prop="username">
                       <label class="input-label">用户名</label>
                       <el-input 
                         v-model="registerForm.username" 
                         type="text" 
                         size="large" 
-                        auto-complete="off" 
-                        placeholder="设置您的用户名"
+                        autocomplete="off" 
+                        name="reg_user_name_12"
+                        inputmode="numeric"
+                        pattern="\\d*"
+                        placeholder="请输入12位数字账号"
+                        @update:modelValue="onRegisterUsernameInput"
                       >
                         <template #prefix><i class="fas fa-user input-icon"></i></template>
                       </el-input>
@@ -143,7 +154,8 @@
                         v-model="registerForm.password"
                         type="password"
                         size="large" 
-                        auto-complete="off"
+                        autocomplete="new-password"
+                        name="reg_pwd_field"
                         placeholder="设置您的密码"
                       >
                         <template #prefix><i class="fas fa-lock input-icon"></i></template>
@@ -155,7 +167,8 @@
                         v-model="registerForm.confirmPassword"
                         type="password"
                         size="large" 
-                        auto-complete="off"
+                        autocomplete="new-password"
+                        name="reg_confirm_pwd_field"
                         placeholder="再次输入密码"
                         @keyup.enter="handleRegister"
                       >
@@ -268,8 +281,13 @@ const equalToPassword = (rule, value, callback) => {
 
 const registerRules = {
   username: [
-    { required: true, trigger: "blur", message: "请输入您的账号" },
-    { min: 2, max: 20, message: "用户账号长度必须介于 2 和 20 之间", trigger: "blur" }
+    { required: true, trigger: "blur", message: "请输入12位数字账号" },
+    { len: 12, message: "账号必须为12位数字", trigger: ["blur", "change"] },
+    { validator: (rule, value, callback) => {
+      const v = String(value || '').trim()
+      if (!/^\d{12}$/.test(v)) callback(new Error("账号必须为12位数字"))
+      else callback()
+    }, trigger: ["blur", "change"] }
   ],
   password: [
     { required: true, trigger: "blur", message: "请输入您的密码" },
@@ -295,6 +313,13 @@ const registerRules = {
 watch(route, (newRoute) => {
     redirect.value = newRoute.query && newRoute.query.redirect
 }, { immediate: true })
+
+function onRegisterUsernameInput(val) {
+  const digits = String(val ?? "").replace(/\D/g, "")
+  if (digits !== registerForm.value.username) {
+    registerForm.value.username = digits
+  }
+}
 
 // 登录逻辑
 function handleLogin() {
