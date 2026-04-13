@@ -175,9 +175,6 @@
             <button class="btn-filter" @click="resetFilters">
               <i class="fas fa-redo"></i> 重置筛选
             </button>
-            <button class="btn-create" @click="openRegisterDialog(null)">
-              <i class="fas fa-plus"></i> 报名
-            </button>
           </div>
         </div>
       </div>
@@ -273,7 +270,19 @@
                   <button
                     v-else
                     class="btn-register"
-                    @click.stop="openUploadDialog(comp)"
+                    @click.stop="
+                      router.push({
+                        path: `/competition/register/${comp.competitionId}`,
+                        query: {
+                          name: comp.competitionName,
+                          desc: comp.description || '',
+                          type: comp.competitionType || '',
+                          start: comp.registerStartTime || '',
+                          end: comp.registerEndTime || '',
+                          target: 'upload',
+                        },
+                      })
+                    "
                   >
                     <i class="fas fa-upload"></i> 上传文件
                   </button>
@@ -463,16 +472,6 @@
           </div>
         </div>
 
-        <div
-          v-if="
-            currentCompetition.inRegisterPeriod && !registerStatus.registered
-          "
-          class="detail-actions"
-        >
-          <el-button type="primary" size="large" @click="goToRegister">
-            <i class="fas fa-edit"></i> 立即报名
-          </el-button>
-        </div>
       </div>
     </el-dialog>
 

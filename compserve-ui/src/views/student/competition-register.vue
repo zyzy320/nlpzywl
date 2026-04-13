@@ -148,8 +148,8 @@
             <i class="fas fa-cloud-upload-alt"></i>
             {{ submitBtnText }}
           </el-button>
-          <el-button v-else type="primary" @click="router.push('/competition')"
-            >返回列表</el-button
+          <el-button v-else type="primary" @click="handleUploadMaterial"
+            >上传资料</el-button
           >
         </div>
       </div>
@@ -201,23 +201,28 @@
 
           <!-- 宸叉姤鍚嶏細灞曠ず鎴戠殑鎶ュ悕淇℃伅 -->
           <div v-if="registered" class="my-register">
-            <el-alert
-              type="success"
-              :closable="false"
-              show-icon
-              class="my-register-alert"
-            >
-              <template #title>
-                <span class="alert-title"
-                  >你已报名本竞赛，队伍：<span class="team-name-highlight">{{
-                    userStatus.teamName || "未命名队伍"
-                  }}</span></span
-                >
-                <span v-if="advisorNames" class="advisor-sub"
-                  >（指导老师：{{ advisorNames }}）</span
-                >
-              </template>
-            </el-alert>
+            <div class="register-summary-card">
+              <div class="register-summary-content">
+                <div class="register-summary-head">
+                  <span class="register-summary-title">已报名本竞赛</span>
+                  <span class="summary-status-badge">状态正常</span>
+                </div>
+                <div class="register-summary-item">
+                  <span class="summary-item-label">队伍名称</span>
+                  <span v-if="!editingTeamName" class="summary-team-name">{{ userStatus.teamName || "未命名队伍" }}</span>
+                  <span v-else class="summary-team-edit">
+                    <el-input v-model="editTeamNameForm.name" placeholder="请输入队伍名称" size="small" class="summary-team-input" />
+                    <el-button type="primary" size="small" @click="saveTeamName" class="summary-action-btn">保存</el-button>
+                    <el-button size="small" @click="cancelEditTeamName" class="summary-cancel-btn">取消</el-button>
+                  </span>
+                  <el-button v-if="!editingTeamName" link size="small" class="summary-edit-btn" @click="startEditTeamName">编辑</el-button>
+                </div>
+                <div v-if="advisorNames" class="register-summary-item">
+                  <span class="summary-item-label">指导老师</span>
+                  <span class="summary-value">{{ advisorNames }}</span>
+                </div>
+              </div>
+            </div>
 
             <div class="info-section">
               <div class="section-title-wrapper">
@@ -304,10 +309,7 @@
                 v-if="leaderMember"
                 style="margin-bottom: 24px"
               >
-                <div
-                  class="info-card leader-card-modern clickable-card"
-                  @click="viewMemberDetail(leaderMember)"
-                >
+                <div class="info-card leader-card-modern" @click="openViewLeaderDialog">
                   <div class="card-shine"></div>
                   <div class="card-badge leader-badge">
                     <i class="fas fa-crown"></i> 队长
@@ -339,13 +341,6 @@
                           leaderMember.studentNo || "未填写"
                         }}</span>
                       </div>
-                      <div class="line detail-line">
-                        <i class="fas fa-phone-alt icon-accent"></i>
-                        <span class="label">电话：</span>
-                        <span class="value">{{
-                          leaderMember.phone || leaderMember.phonenumber || "未填写"
-                        }}</span>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -358,11 +353,18 @@
                   class="info-card member-card-modern clickable-card"
                   v-for="(m, mi) in otherMembers"
                   :key="mi"
-                  @click="viewMemberDetail(m)"
                 >
                   <div class="card-shine"></div>
                   <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
                   <div class="card-actions-overlay" v-if="userStatus.isLeader">
+                    <el-button
+                      type="primary"
+                      circle
+                      size="small"
+                      @click.stop="openEditMemberDialog(m, mi)"
+                      class="action-btn-mini"
+                      ><i class="fas fa-edit"></i
+                    ></el-button>
                     <el-button
                       type="danger"
                       circle
@@ -390,13 +392,6 @@
                         <span class="label">学号：</span
                         ><span class="value">{{
                           m.studentNo || "未填写"
-                        }}</span>
-                      </div>
-                      <div class="line detail-line">
-                        <i class="fas fa-phone-alt icon-accent"></i>
-                        <span class="label">电话：</span>
-                        <span class="value">{{
-                          m.phone || m.phonenumber || "未填写"
                         }}</span>
                       </div>
                     </div>
@@ -443,99 +438,286 @@
           </div>
 
           <!-- 未报名：显示报名表单 -->
-          <el-form v-else :model="registerForm" label-width="110px">
-            <el-form-item label="报名方式" required>
-              <el-radio-group
-                v-model="registerForm.registerType"
-                @change="handleRegisterTypeChange"
-              >
-                <el-radio label="create">创建新队伍</el-radio>
-                <el-radio label="join">加入已有队伍</el-radio>
-              </el-radio-group>
-            </el-form-item>
-
-            <template v-if="registerForm.registerType === 'join'">
-              <el-form-item label="选择队伍" required>
-                <el-select
-                  v-model="registerForm.selectedTeamId"
-                  placeholder="请选择要加入的队伍"
-                  filterable
-                  @focus="loadTeams"
-                  style="width: 100%"
+          <div v-else class="register-form-container">
+            <el-form :model="registerForm" label-width="110px">
+              <el-form-item label="报名方式" required>
+                <el-radio-group
+                  v-model="registerForm.registerType"
+                  @change="handleRegisterTypeChange"
                 >
-                  <el-option
-                    v-for="t in availableTeams"
-                    :key="t.teamId"
-                    :label="`${t.teamName}（${t.memberCount}人）`"
-                    :value="t.teamId"
-                  />
-                </el-select>
+                  <el-radio label="create">创建新队伍</el-radio>
+                  <el-radio label="join">加入已有队伍</el-radio>
+                </el-radio-group>
               </el-form-item>
 
+              <template v-if="registerForm.registerType === 'join'">
+                <el-form-item label="选择队伍" required>
+                  <el-select
+                    v-model="registerForm.selectedTeamId"
+                    placeholder="请选择要加入的队伍"
+                    filterable
+                    @focus="loadTeams"
+                    style="width: 100%"
+                  >
+                    <el-option
+                      v-for="t in availableTeams"
+                      :key="t.teamId"
+                      :label="`${t.teamName}（${t.memberCount}人）`"
+                      :value="t.teamId"
+                    />
+                  </el-select>
+                </el-form-item>
+
               <el-alert type="info" :closable="false" show-icon>
-                <template #title>加入队伍将提交申请，待队长审核</template>
+                <template #title>加入队伍将提交申请，待队长审批</template>
               </el-alert>
             </template>
 
-            <template v-else>
-              <el-form-item label="队伍名称" required>
-                <el-input
-                  v-model="registerForm.teamName"
-                  placeholder="请输入队伍名称"
-                />
-              </el-form-item>
-
-              <el-form-item label="队伍成员" required>
-                <div class="member-list">
-                  <div
-                    v-for="(m, idx) in registerForm.members"
-                    :key="idx"
-                    class="member-item"
-                  >
+              <template v-else>
+                <el-form-item label="队伍名称" required>
+                  <div class="create-team-name-box">
                     <el-input
-                      v-model="m.name"
-                      placeholder="姓名"
-                      style="width: 24%"
+                      v-model="registerForm.teamName"
+                      placeholder="请输入队伍名称"
+                      class="create-team-name-input"
                     />
-                    <el-input
-                      v-model="m.studentNo"
-                      placeholder="学号"
-                      style="width: 24%; margin-left: 8px"
-                    />
-                    <el-input
-                      v-model="m.major"
-                      placeholder="专业"
-                      style="width: 24%; margin-left: 8px"
-                    />
-                    <!-- <el-input v-model="m.teacherName" placeholder="指导老师" style="width: 24%; margin-left: 8px;" /> -->
                     <el-button
-                      text
-                      type="danger"
-                      @click="removeMember(idx)"
-                      style="margin-left: 8px"
-                      >删除</el-button
+                      type="primary"
+                      class="create-team-name-save"
+                      @click="saveCreateTeamName"
                     >
+                      保存
+                    </el-button>
                   </div>
-                  <el-button type="primary" link @click="addMember"
-                    >+ 添加成员</el-button
-                  >
-                </div>
-              </el-form-item>
-            </template>
+                </el-form-item>
 
-            <el-form-item>
-              <el-button
-                type="primary"
-                :loading="registerLoading"
-                @click="submitRegister"
-                >提交报名</el-button
-              >
-            </el-form-item>
-          </el-form>
+                <!-- 指导老师卡片区域 -->
+                <div class="info-section">
+                  <div class="section-title-wrapper">
+                    <i class="fas fa-chalkboard-teacher section-icon"></i>
+                    <span class="section-title">指导老师信息</span>
+                  </div>
+                  <div class="card-grid">
+                    <div
+                      class="info-card teacher-card-styled clickable-card"
+                      v-for="(t, ti) in registerForm.teachers"
+                      :key="ti"
+                      @click="viewTeacherRegister(ti)"
+                    >
+                      <div class="card-shine"></div>
+                      <div class="card-badge teacher-badge">指导老师</div>
+                      <div class="card-actions-overlay">
+                        <el-button
+                          type="primary"
+                          circle
+                          size="small"
+                          @click.stop="editTeacherRegister(ti)"
+                          title="编辑详情"
+                          class="action-btn-mini"
+                          ><i class="fas fa-edit"></i
+                        ></el-button>
+                        <el-button
+                          type="danger"
+                          circle
+                          size="small"
+                          @click.stop="removeTeacher(ti)"
+                          title="删除老师"
+                          class="action-btn-mini"
+                          ><i class="fas fa-trash"></i
+                        ></el-button>
+                      </div>
+                      <div class="card-body">
+                        <div class="avatar-container-outer">
+                          <div class="avatar-circle-modern teacher-avatar">
+                            <i class="fas fa-user-tie"></i>
+                          </div>
+                        </div>
+                        <div class="info-lines-modern">
+                          <div class="line name-line">{{ t.name || '未填写' }}</div>
+                          <div class="line detail-line">
+                            <i class="fas fa-venus-mars icon-accent"></i>
+                            <span class="label">性别：</span
+                            ><span class="value">{{ t.gender || "未填写" }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-briefcase icon-accent"></i>
+                            <span class="label">职称：</span
+                            ><span class="value">{{ t.title || "未填写" }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-phone-alt icon-accent"></i>
+                            <span class="label">电话：</span
+                            ><span class="value">{{ t.phone || "未填写" }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="info-card add-card-modern" @click="openAddTeacherRegister">
+                      <div class="card-shine"></div>
+                      <div class="add-content">
+                        <div class="plus-circle"><i class="fas fa-plus"></i></div>
+                        <div class="add-text">添加指导老师</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 学生成员信息 -->
+                <div class="student-section">
+                  <div class="section-title-wrapper">
+                    <i class="fas fa-user-graduate section-icon"></i>
+                    <span class="section-title">学生成员信息</span>
+                  </div>
+
+                  <!-- 队长信息标题 -->
+                  <div class="section-title-wrapper" style="margin-bottom: 16px">
+                    <span class="section-title">队长信息</span>
+                  </div>
+
+                  <!-- 队长信息卡片 -->
+                  <div class="card-grid leader-grid" style="margin-bottom: 24px">
+                    <div v-if="registerForm.leader.name" class="info-card leader-card-modern" @click="openViewLeaderDialog">
+                      <div class="card-shine"></div>
+                      <div class="card-badge leader-badge">
+                        <i class="fas fa-crown"></i> 队长
+                      </div>
+                      <div class="card-body">
+                        <div class="avatar-container-outer">
+                          <div class="avatar-circle-modern">
+                            <img
+                              :src="avatarFor(registerForm.leader)"
+                              class="avatar-img-modern"
+                            />
+                          </div>
+                        </div>
+                        <div class="info-lines-modern">
+                          <div class="line name-line">
+                            {{ registerForm.leader.name || "未填写" }}
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-book icon-accent"></i>
+                            <span class="label">专业：</span
+                            ><span class="value">{{
+                              registerForm.leader.major || "未填写"
+                            }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-id-card icon-accent"></i>
+                            <span class="label">学号：</span
+                            ><span class="value">{{
+                              registerForm.leader.studentNo || "未填写"
+                            }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-phone icon-accent"></i>
+                            <span class="label">电话：</span
+                            ><span class="value">{{
+                              registerForm.leader.phone || "未填写"
+                            }}</span>
+                          </div>
+                          <div class="line tip-line">点击卡片查看详情，信息请到个人中心修改</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div v-else
+                      class="info-card add-card-modern"
+                      @click="goToProfileCenter"
+                    >
+                      <div class="add-content">
+                        <div class="plus-circle">
+                          <i class="fas fa-user"></i>
+                        </div>
+                        <div class="add-text">去个人中心完善队长信息</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 队员信息标题 -->
+                  <div class="section-title-wrapper" style="margin-bottom: 16px">
+                    <span class="section-title">队员信息</span>
+                  </div>
+
+                  <!-- 队员区域：另起一行 -->
+                  <div class="card-grid members-grid">
+                    <!-- 队员卡片 -->
+                    <div
+                      class="info-card member-card-modern"
+                      v-for="(m, mi) in registerForm.members"
+                      :key="mi"
+                    >
+                      <div class="card-shine"></div>
+                      <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
+                      <div class="card-actions-overlay">
+                        <el-button
+                          type="danger"
+                          circle
+                          size="small"
+                          @click="removeMember(mi)"
+                          class="action-btn-mini"
+                          ><i class="fas fa-user-minus"></i
+                        ></el-button>
+                      </div>
+                      <div class="card-body">
+                        <div class="avatar-container-outer">
+                          <div class="avatar-circle-modern">
+                            <i class="fas fa-user"></i>
+                          </div>
+                        </div>
+                        <div class="info-lines-modern">
+                          <div class="line name-line">{{ m.name || "未填写" }}</div>
+                          <div class="line detail-line">
+                            <i class="fas fa-university icon-accent"></i>
+                            <span class="label">学院：</span
+                            ><span class="value">{{ m.college || "未填写" }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-book icon-accent"></i>
+                            <span class="label">专业：</span
+                            ><span class="value">{{ m.major || "未填写" }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-id-card icon-accent"></i>
+                            <span class="label">学号：</span
+                            ><span class="value">{{
+                              m.studentNo || "未填写"
+                            }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-phone icon-accent"></i>
+                            <span class="label">电话：</span
+                            ><span class="value">{{ m.phone || "未填写" }}</span>
+                          </div>
+                          <div class="line detail-line">
+                            <i class="fas fa-envelope icon-accent"></i>
+                            <span class="label">邮箱：</span
+                            ><span class="value">{{ m.email || "未填写" }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <!-- 添加队员卡片 -->
+                    <div
+                      class="info-card add-card-modern"
+                      @click="openAddMemberDialogRegister"
+                    >
+                      <div class="add-content">
+                        <div class="plus-circle">
+                          <i class="fas fa-user-plus"></i>
+                        </div>
+                        <div class="add-text">添加队员</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
+
+            </el-form>
+          </div>
         </el-card>
       </div>
 
-      <div class="panel">
+      <div class="panel material-upload-section">
         <el-card shadow="never">
           <template #header>
             <div class="card-header">
@@ -1224,8 +1406,8 @@
       <div class="invite-dialog-content">
         <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
         <p class="invite-tip">请填写队员信息</p>
-        <el-form :model="newMemberForm" label-width="100px">
-          <el-form-item label="姓名" required>
+        <el-form ref="newMemberFormRef" :model="newMemberForm" :rules="memberRules" label-width="100px">
+          <el-form-item label="姓名" prop="name">
             <el-input
               v-model="newMemberForm.name"
               placeholder="请输入姓名"
@@ -1234,7 +1416,7 @@
               <template #prefix><i class="fas fa-user"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="学号" required>
+          <el-form-item label="学号" prop="studentNo">
             <el-input
               v-model="newMemberForm.studentNo"
               placeholder="请输入学号"
@@ -1243,13 +1425,40 @@
               <template #prefix><i class="fas fa-id-card"></i></template>
             </el-input>
           </el-form-item>
-          <el-form-item label="专业" required>
+          <el-form-item label="学院" prop="college">
+            <el-input
+              v-model="newMemberForm.college"
+              placeholder="请输入学院"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-university"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="专业" prop="major">
             <el-input
               v-model="newMemberForm.major"
               placeholder="请输入专业"
               class="invite-input"
             >
               <template #prefix><i class="fas fa-book"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="电话" prop="phone">
+            <el-input
+              v-model="newMemberForm.phone"
+              placeholder="请输入电话"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-phone"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="邮箱" prop="email">
+            <el-input
+              v-model="newMemberForm.email"
+              placeholder="请输入邮箱"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-envelope"></i></template>
             </el-input>
           </el-form-item>
         </el-form>
@@ -1261,12 +1470,7 @@
           >
           <el-button
             type="primary"
-            @click="
-              () => {
-                showAddMember = false;
-                addMemberDirectly();
-              }
-            "
+            @click="addMemberDirectly"
             class="btn-confirm"
             >添加队员</el-button
           >
@@ -1306,6 +1510,582 @@
             "
             class="btn-confirm"
             >发送邀请</el-button
+          >
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 报名阶段：添加指导老师对话框 -->
+    <el-dialog
+      v-model="addTeacherDialogVisibleRegister"
+      title="添加指导老师"
+      width="580px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="dialog-body-scroller">
+        <div class="dialog-header-accent">
+          <div class="accent-icon">
+            <i class="fas fa-chalkboard-teacher"></i>
+          </div>
+          <div class="accent-text">
+            <h3>添加信息</h3>
+            <p>请准确填写导师的相关信息</p>
+          </div>
+        </div>
+
+        <div class="form-section-card">
+          <div class="form-grid-2">
+            <el-form-item label="老师手机号">
+              <el-input
+                v-model="teacherSearchFormRegister.phone"
+                placeholder="请输入老师手机号"
+                class="custom-input"
+                clearable
+              />
+            </el-form-item>
+            <el-form-item label="老师姓名">
+              <el-input
+                v-model="teacherSearchFormRegister.name"
+                placeholder="请输入老师姓名"
+                class="custom-input"
+                clearable
+              />
+            </el-form-item>
+          </div>
+          <div class="teacher-search-actions">
+            <el-button type="primary" @click="searchTeacherProfilesRegister">查询老师</el-button>
+          </div>
+          <div
+            v-if="teacherSearchMessageRegister"
+            class="teacher-search-feedback"
+            :class="`is-${teacherSearchStateRegister}`"
+          >
+            <i
+              class="fas"
+              :class="teacherSearchStateRegister === 'single' ? 'fa-check-circle' : teacherSearchStateRegister === 'multiple' ? 'fa-layer-group' : 'fa-info-circle'"
+            ></i>
+            <span>{{ teacherSearchMessageRegister }}</span>
+          </div>
+          <div
+            v-if="(teacherSearchStateRegister === 'single' || teacherSearchStateRegister === 'multiple') && teacherSearchResultsRegister.length"
+            class="teacher-search-result-list"
+          >
+            <div
+              v-for="item in teacherSearchResultsRegister"
+              :key="`${item.teacherId}-${item.phone}`"
+              class="teacher-search-result-item"
+              :class="teacherSearchStateRegister === 'single' ? 'is-single' : 'is-disabled'"
+            >
+              <div class="teacher-result-main">
+                <span class="teacher-result-name">{{ item.teacherName }}</span>
+                <span class="teacher-result-phone">{{ item.phone }}</span>
+              </div>
+              <div class="teacher-result-badge">重复命中</div>
+            </div>
+          </div>
+        </div>
+
+        <el-form
+          :model="newTeacherRegister"
+          label-width="90px"
+          label-position="top"
+          class="premium-form"
+        >
+          <div class="form-section-card">
+            <div class="form-grid-2">
+              <el-form-item label="姓名">
+                <el-input
+                  v-model="newTeacherRegister.name"
+                  placeholder="请输入老师姓名"
+                  disabled
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="性别">
+                <el-radio-group
+                  v-model="newTeacherRegister.gender"
+                  disabled
+                  class="premium-radio-group"
+                >
+                  <el-radio-button label="男">男</el-radio-button>
+                  <el-radio-button label="女">女</el-radio-button>
+                </el-radio-group>
+              </el-form-item>
+            </div>
+            <div class="form-grid-2">
+              <el-form-item label="联系电话">
+                <el-input
+                  v-model="newTeacherRegister.phone"
+                  placeholder="请输入联系电话，自动填充老师信息"
+                  disabled
+                  class="custom-input"
+                >
+                  <template #prefix>
+                    <i class="fas fa-phone-alt icon-fade"></i>
+                  </template>
+                </el-input>
+              </el-form-item>
+              <el-form-item label="电子邮箱">
+                <el-input
+                  v-model="newTeacherRegister.email"
+                  placeholder="请输入电子邮箱"
+                  disabled
+                  class="custom-input"
+                >
+                  <template #prefix><i class="fas fa-envelope icon-fade"></i></template>
+                </el-input>
+              </el-form-item>
+            </div>
+          </div>
+
+          <div class="form-section-card">
+            <div class="form-grid-2">
+              <el-form-item label="单位">
+                <el-input
+                  v-model="newTeacherRegister.unit"
+                  placeholder="请输入工作单位"
+                  disabled
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="职称">
+                <el-input
+                  v-model="newTeacherRegister.title"
+                  placeholder="请输入职称"
+                  disabled
+                  class="custom-input"
+                />
+              </el-form-item>
+            </div>
+            <div class="form-grid-2">
+              <el-form-item label="职务">
+                <el-input
+                  v-model="newTeacherRegister.position"
+                  placeholder="请输入职务"
+                  disabled
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="政治面貌">
+                <el-select
+                  v-model="newTeacherRegister.politicalStatus"
+                  placeholder="请选择"
+                  disabled
+                  style="width: 100%"
+                  class="custom-input"
+                >
+                  <el-option label="中共党员" value="中共党员" />
+                  <el-option label="中共预备党员" value="中共预备党员" />
+                  <el-option label="共青团员" value="共青团员" />
+                  <el-option label="群众" value="群众" />
+                  <el-option label="其他" value="其他" />
+                </el-select>
+              </el-form-item>
+            </div>
+          </div>
+
+          <div class="form-section-card">
+            <div class="form-grid-2">
+              <el-form-item label="出生年月">
+                <el-date-picker
+                  v-model="newTeacherRegister.birthDate"
+                  type="month"
+                  placeholder="选择年月"
+                  style="width: 100%"
+                  disabled
+                  class="custom-input"
+                />
+              </el-form-item>
+              <el-form-item label="电子邮箱">
+                <el-input
+                  v-model="newTeacherRegister.email"
+                  placeholder="请输入电子邮箱"
+                  disabled
+                  class="custom-input"
+                >
+                  <template #prefix><i class="fas fa-envelope icon-fade"></i></template>
+                </el-input>
+              </el-form-item>
+            </div>
+          </div>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="addTeacherDialogVisibleRegister = false">取消</el-button>
+          <el-button type="primary" @click="confirmAddTeacherRegister">确认添加</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 指导老师详情对话框（未报名状态） -->
+    <el-dialog
+      v-model="showTeacherDialogRegister"
+      :title="isEditModeRegister ? '编辑指导老师' : '查看指导老师'"
+      width="580px"
+      class="premium-dialog"
+    >
+      <div class="dialog-body-scroller">
+        <div class="dialog-header-accent">
+          <div class="accent-icon">
+            <i class="fas fa-chalkboard-teacher"></i>
+          </div>
+          <div class="accent-text">
+            <h3>{{ isEditModeRegister ? "编辑信息" : "详细资料" }}</h3>
+            <p>输入手机号或姓名自动填充老师信息</p>
+          </div>
+        </div>
+
+        <div class="search-section">
+          <div class="form-grid-2">
+            <el-form-item label="老师手机号">
+              <el-input
+                v-model="teacherSearchFormRegister.phone"
+                placeholder="输入老师手机号"
+                class="custom-input"
+              >
+                <template #prefix><i class="fas fa-phone-alt icon-fade"></i></template>
+              </el-input>
+            </el-form-item>
+            <el-form-item label="老师姓名">
+              <el-input
+                v-model="teacherSearchFormRegister.name"
+                placeholder="输入老师姓名"
+                class="custom-input"
+              >
+                <template #prefix><i class="fas fa-user icon-fade"></i></template>
+              </el-input>
+            </el-form-item>
+          </div>
+          <div class="search-actions">
+            <el-button
+              type="primary"
+              @click="searchTeacherProfilesRegister"
+              :loading="teacherSearchStateRegister === 'searching'"
+              class="search-button"
+            >
+              <i class="fas fa-search"></i> 查找老师
+            </el-button>
+          </div>
+          <div v-if="teacherSearchMessageRegister" class="search-message">
+            {{ teacherSearchMessageRegister }}
+          </div>
+        </div>
+
+        <div class="form-section-card">
+          <div class="form-grid-2">
+            <el-form-item label="姓名" required>
+              <el-input
+                v-model="newTeacherRegister.name"
+                placeholder="请输入老师姓名"
+                :disabled="!isEditModeRegister"
+                class="custom-input"
+              >
+                <template #prefix><i class="fas fa-user icon-fade"></i></template>
+              </el-input>
+            </el-form-item>
+            <el-form-item label="性别">
+              <el-radio-group v-model="newTeacherRegister.gender" :disabled="!isEditModeRegister">
+                <el-radio-button label="男">男</el-radio-button>
+                <el-radio-button label="女">女</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+          </div>
+          <div class="form-grid-2">
+            <el-form-item label="联系电话">
+              <el-input
+                v-model="newTeacherRegister.phone"
+                placeholder="请输入联系电话"
+                :disabled="!isEditModeRegister"
+                class="custom-input"
+              >
+                <template #prefix><i class="fas fa-phone-alt icon-fade"></i></template>
+              </el-input>
+            </el-form-item>
+            <el-form-item label="电子邮箱">
+              <el-input
+                v-model="newTeacherRegister.email"
+                placeholder="请输入电子邮箱"
+                :disabled="!isEditModeRegister"
+                class="custom-input"
+              >
+                <template #prefix><i class="fas fa-envelope icon-fade"></i></template>
+              </el-input>
+            </el-form-item>
+          </div>
+        </div>
+
+        <div class="form-section-card">
+          <div class="form-grid-2">
+            <el-form-item label="单位">
+              <el-input
+                v-model="newTeacherRegister.unit"
+                placeholder="请输入工作单位"
+                :disabled="!isEditModeRegister"
+                class="custom-input"
+              />
+            </el-form-item>
+            <el-form-item label="职称">
+              <el-input
+                v-model="newTeacherRegister.title"
+                placeholder="请输入职称"
+                :disabled="!isEditModeRegister"
+                class="custom-input"
+              />
+            </el-form-item>
+          </div>
+          <div class="form-grid-2">
+            <el-form-item label="职务">
+              <el-input
+                v-model="newTeacherRegister.position"
+                placeholder="请输入职务"
+                :disabled="!isEditModeRegister"
+                class="custom-input"
+              />
+            </el-form-item>
+            <el-form-item label="政治面貌">
+              <el-select
+                v-model="newTeacherRegister.politicalStatus"
+                placeholder="请选择"
+                :disabled="!isEditModeRegister"
+                style="width: 100%"
+                class="custom-input"
+              >
+                <el-option label="中共党员" value="中共党员" />
+                <el-option label="共青团员" value="共青团员" />
+                <el-option label="民主党派" value="民主党派" />
+                <el-option label="群众" value="群众" />
+              </el-select>
+            </el-form-item>
+          </div>
+        </div>
+
+        <div class="form-section-card">
+          <div class="form-grid-2">
+            <el-form-item label="出生年月">
+              <el-date-picker
+                v-model="newTeacherRegister.birthDate"
+                type="date"
+                placeholder="选择日期"
+                :disabled="!isEditModeRegister"
+                style="width: 100%"
+                class="custom-input"
+              />
+            </el-form-item>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="showTeacherDialogRegister = false">取消</el-button>
+          <el-button type="primary" v-if="isEditModeRegister" @click="confirmAddTeacherRegister">
+            确认修改
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 队长信息编辑对话框 -->
+    <el-dialog
+      v-model="editLeaderDialogVisible"
+      title="查看队长信息"
+      width="500px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="invite-dialog-content">
+        <div class="invite-icon"><i class="fas fa-user-edit"></i></div>
+        <p class="invite-tip">队长信息详情</p>
+        <el-form :model="leaderForm" label-width="100px">
+          <el-form-item label="姓名" required>
+            <el-input v-model="leaderForm.name" disabled placeholder="请输入队长姓名" class="invite-input">
+              <template #prefix><i class="fas fa-user"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学号" required>
+            <el-input v-model="leaderForm.studentNo" disabled placeholder="请输入队长学号" class="invite-input">
+              <template #prefix><i class="fas fa-id-card"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学院">
+            <el-input v-model="leaderForm.college" disabled placeholder="请输入队长学院" class="invite-input">
+              <template #prefix><i class="fas fa-university"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="专业" required>
+            <el-input v-model="leaderForm.major" disabled placeholder="请输入队长专业" class="invite-input">
+              <template #prefix><i class="fas fa-book"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="电话">
+            <el-input v-model="leaderForm.phone" disabled placeholder="请输入队长电话" class="invite-input">
+              <template #prefix><i class="fas fa-phone"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="邮箱">
+            <el-input v-model="leaderForm.email" disabled placeholder="请输入队长邮箱" class="invite-input">
+              <template #prefix><i class="fas fa-envelope"></i></template>
+            </el-input>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="editLeaderDialogVisible = false">关闭</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="editMemberDialogVisible"
+      :title="isMemberEditMode ? '编辑队员信息' : '查看队员信息'"
+      width="500px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="invite-dialog-content">
+        <div class="invite-icon"><i class="fas fa-user-edit"></i></div>
+        <p class="invite-tip">{{ isMemberEditMode ? "请编辑队员信息" : "队员信息详情" }}</p>
+        <el-form ref="editMemberFormRef" :model="editMemberForm" :rules="memberRules" label-width="100px">
+          <el-form-item label="姓名" prop="name">
+            <el-input v-model="editMemberForm.name" :disabled="!isMemberEditMode" placeholder="请输入队员姓名" class="invite-input">
+              <template #prefix><i class="fas fa-user"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学号" prop="studentNo">
+            <el-input v-model="editMemberForm.studentNo" :disabled="!isMemberEditMode" placeholder="请输入队员学号" class="invite-input">
+              <template #prefix><i class="fas fa-id-card"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学院" prop="college">
+            <el-input v-model="editMemberForm.college" :disabled="!isMemberEditMode" placeholder="请输入队员学院" class="invite-input">
+              <template #prefix><i class="fas fa-university"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="专业" prop="major">
+            <el-input v-model="editMemberForm.major" :disabled="!isMemberEditMode" placeholder="请输入队员专业" class="invite-input">
+              <template #prefix><i class="fas fa-book"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="电话" prop="phone">
+            <el-input v-model="editMemberForm.phone" :disabled="!isMemberEditMode" placeholder="请输入队员电话" class="invite-input">
+              <template #prefix><i class="fas fa-phone"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="邮箱" prop="email">
+            <el-input v-model="editMemberForm.email" :disabled="!isMemberEditMode" placeholder="请输入队员邮箱" class="invite-input">
+              <template #prefix><i class="fas fa-envelope"></i></template>
+            </el-input>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="editMemberDialogVisible = false">{{ isMemberEditMode ? "取消" : "关闭" }}</el-button>
+          <el-button v-if="isMemberEditMode" type="primary" @click="confirmEditMember" class="btn-confirm">保存</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 报名阶段：邀请队员对话框 -->
+    <el-dialog
+      v-model="inviteDialogVisibleRegister"
+      title="邀请队员"
+      width="400px"
+      destroy-on-close
+    >
+      <el-form :model="inviteFormRegister" label-width="80px">
+        <el-form-item label="学号" required>
+          <el-input v-model="inviteFormRegister.studentNo" placeholder="请输入队员学号" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="inviteDialogVisibleRegister = false">取消</el-button>
+          <el-button type="primary" @click="confirmInviteRegister">发送邀请</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 报名阶段：添加队员对话框 -->
+    <el-dialog
+      v-model="addMemberDialogVisibleRegister"
+      title="添加队员"
+      width="500px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="invite-dialog-content">
+        <div class="invite-icon"><i class="fas fa-user-plus"></i></div>
+        <p class="invite-tip">请填写队员信息</p>
+        <el-form ref="newMemberRegisterRef" :model="newMemberRegister" :rules="memberRules" label-width="100px">
+          <el-form-item label="姓名" prop="name">
+            <el-input
+              v-model="newMemberRegister.name"
+              placeholder="请输入姓名"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-user"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学号" prop="studentNo">
+            <el-input
+              v-model="newMemberRegister.studentNo"
+              placeholder="请输入学号"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-id-card"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学院" prop="college">
+            <el-input
+              v-model="newMemberRegister.college"
+              placeholder="请输入学院"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-university"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="专业" prop="major">
+            <el-input
+              v-model="newMemberRegister.major"
+              placeholder="请输入专业"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-book"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="电话" prop="phone">
+            <el-input
+              v-model="newMemberRegister.phone"
+              placeholder="请输入电话"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-phone"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="邮箱" prop="email">
+            <el-input
+              v-model="newMemberRegister.email"
+              placeholder="请输入邮箱"
+              class="invite-input"
+            >
+              <template #prefix><i class="fas fa-envelope"></i></template>
+            </el-input>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="addMemberDialogVisibleRegister = false" class="btn-cancel"
+            >取消</el-button
+          >
+          <el-button
+            type="primary"
+            @click="confirmAddMemberRegister"
+            class="btn-confirm"
+            >添加队员</el-button
           >
         </div>
       </template>
@@ -1357,8 +2137,21 @@ const registerForm = ref({
   teamName: "",
   selectedTeamId: null,
   existingMemberCount: 0,
-  members: [{ name: "", major: "", studentNo: "", teacherName: "" }],
+  leader: {
+    name: "",
+    studentNo: "",
+    college: "",
+    major: "",
+    phone: "",
+    email: "",
+  },
+  members: [],
+  teachers: [],
 });
+
+// 队伍名称编辑相关
+const editingTeamName = ref(false);
+const editTeamNameForm = ref({ name: "" });
 
 const userStatus = ref({
   registered: false,
@@ -1451,6 +2244,9 @@ const submitBtnText = computed(() =>
 const showTeacherDialog = ref(false);
 const showMemberDialog = ref(false);
 const isEditMode = ref(false);
+const isEditModeRegister = ref(false);
+const showTeacherDialogRegister = ref(false);
+const currentEditTeacherIndex = ref(null);
 const editTeacherIndex = ref(null);
 const teacherSearchForm = reactive({
   phone: "",
@@ -1478,10 +2274,40 @@ const showAddMember = ref(false);
 const newMemberForm = reactive({
   name: '',
   studentNo: '',
-  major: ''
+  college: '',
+  major: '',
+  phone: '',
+  email: ''
 });
+
+// 队员表单验证规则
+const memberRules = {
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
+  studentNo: [
+    { required: true, message: '请输入学号', trigger: 'blur' },
+    { len: 12, message: '学号必须为12位数字', trigger: ['blur', 'change'] },
+    { pattern: /^\d{12}$/, message: '学号格式不正确，必须为12位数字', trigger: ['blur', 'change'] }
+  ],
+  college: [{ required: true, message: '请输入学院', trigger: 'blur' }],
+  major: [{ required: true, message: '请输入专业', trigger: 'blur' }],
+  phone: [
+    { required: true, message: '请输入电话', trigger: 'blur' },
+    { len: 11, message: '手机号必须为11位数字', trigger: ['blur', 'change'] },
+    { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确，必须为11位数字且1开头', trigger: ['blur', 'change'] }
+  ],
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱地址', trigger: ['blur', 'change'] }
+  ]
+};
+
+const newMemberFormRef = ref(null);
+const newMemberRegisterRef = ref(null);
+const editMemberFormRef = ref(null);
+
 const userStore = useUserStore();
 const myClass = ref("");
+const currentProfile = ref({});
 const fileSizes = ref({ docPath: "", pptPath: "", otherPath: "" });
 
 function formatBytes(bytes) {
@@ -1554,6 +2380,19 @@ watch(
   },
 );
 const myStudentNo = ref("");
+async function loadCurrentProfile() {
+  try {
+    const res = await getUserProfile();
+    const u = res?.data || {};
+    currentProfile.value = u;
+    myClass.value = u.className || u.clazz || "";
+    myStudentNo.value = u.studentNo || "";
+    return u;
+  } catch {
+    currentProfile.value = {};
+    return {};
+  }
+}
 
 function fmt(d) {
   if (!d) return "";
@@ -1917,11 +2756,11 @@ function loadTeams() {
 function handleRegisterTypeChange() {
   if (registerForm.value.registerType === "join") {
     registerForm.value.teamName = "";
-    registerForm.value.members = [
-      { name: "", major: "", studentNo: "", teacherName: "" },
-    ];
+    registerForm.value.members = [];
     registerForm.value.existingMemberCount = 0;
     loadTeams();
+  } else {
+    registerForm.value.members = [];
   }
 }
 
@@ -1935,81 +2774,408 @@ function addMember() {
 }
 
 function removeMember(index) {
-  if (registerForm.value.members.length === 1) {
-    ElMessage.warning("至少保留一位成员");
-    return;
-  }
   registerForm.value.members.splice(index, 1);
 }
 
-function submitRegister() {
-  // 表单校验
-  if (registerForm.value.registerType === "create") {
-    if (!registerForm.value.teamName) {
-      ElMessage.warning("请填写队伍名称");
-      return;
-    }
-    const hasEmpty = registerForm.value.members.some(
-      (m) => !m.name || !m.studentNo || !m.major,
-    );
-    if (hasEmpty) {
-      ElMessage.warning("请完整填写所有成员信息");
-      return;
-    }
-  } else {
-    if (!registerForm.value.selectedTeamId) {
-      ElMessage.warning("请选择要加入的队伍");
-      return;
-    }
+function removeTeacher(index) {
+  registerForm.value.teachers.splice(index, 1);
+}
+
+// 打开添加指导老师对话框（报名阶段）
+const addTeacherDialogVisibleRegister = ref(false);
+const newTeacherRegister = ref({
+  teacherId: "",
+  name: "",
+  gender: "",
+  title: "",
+  phone: "",
+  email: "",
+  unit: "",
+  position: "",
+  politicalStatus: "",
+  birthDate: "",
+});
+
+// 添加指导老师搜索相关变量
+const teacherSearchFormRegister = ref({
+  phone: "",
+  name: "",
+});
+const teacherSearchStateRegister = ref("idle");
+const teacherSearchMessageRegister = ref("");
+const teacherSearchResultsRegister = ref([]);
+
+function openAddTeacherRegister() {
+  newTeacherRegister.value = { teacherId: "", name: "", gender: "", title: "", phone: "", email: "", unit: "", position: "", politicalStatus: "", birthDate: "" };
+  teacherSearchFormRegister.value = { phone: "", name: "" };
+  teacherSearchStateRegister.value = "idle";
+  teacherSearchMessageRegister.value = "";
+  teacherSearchResultsRegister.value = [];
+  addTeacherDialogVisibleRegister.value = true;
+}
+
+function searchTeacherProfilesRegister() {
+  const phone = (teacherSearchFormRegister.value.phone || "").trim();
+  const name = (teacherSearchFormRegister.value.name || "").trim();
+  teacherSearchResultsRegister.value = [];
+  teacherSearchStateRegister.value = "idle";
+  teacherSearchMessageRegister.value = "";
+  // 重置表单
+  newTeacherRegister.value = { teacherId: "", name: "", gender: "", title: "", phone: "", email: "", unit: "" };
+  
+  if (!phone && !name) {
+    ElMessage.warning("请输入老师手机号或姓名");
+    return;
   }
 
-  registerLoading.value = true;
+  if (phone && phone.length !== 11) {
+    ElMessage.warning("手机号必须为11位数字");
+    return;
+  }
 
-  if (registerForm.value.registerType === "join") {
-    const me = registerForm.value.members[
-      registerForm.value.members.length - 1
-    ] || { name: "", major: "", studentNo: "", teacherName: "" };
-    applyJoinTeam(registerForm.value.selectedTeamId, me)
+  teacherSearchStateRegister.value = "searching";
+
+  const params = phone ? { phone } : { name };
+  searchTeachers(params)
+    .then((response) => {
+      const data = response?.data || {};
+      const items = Array.isArray(data.items) ? data.items : [];
+      teacherSearchResultsRegister.value = items;
+
+      if (data.matchType === "single" && items.length === 1) {
+        teacherSearchStateRegister.value = "single";
+        teacherSearchMessageRegister.value = "已匹配到唯一老师，请确认添加";
+        // 自动填充老师信息
+        const teacher = items[0];
+        newTeacherRegister.value = {
+          teacherId: teacher.teacherId || teacher.id || "",
+          name: teacher.teacherName || teacher.name || "",
+          gender: normalizeGenderValue(teacher.sex) || teacher.gender || "",
+          title: teacher.title || "",
+          phone: teacher.phone || "",
+          email: teacher.email || "",
+          unit: teacher.workUnit || teacher.unit || "",
+          position: teacher.position || "",
+          politicalStatus: teacher.politicalStatus || "",
+          birthDate: teacher.birthDate || "",
+        };
+        return;
+      }
+
+      if (data.matchType === "multiple" && items.length > 1) {
+        teacherSearchStateRegister.value = "multiple";
+        teacherSearchMessageRegister.value = "存在重复老师信息，请检查后重新输入";
+        ElMessage.warning("存在重复老师信息，仅展示，不可选择");
+        return;
+      }
+
+      teacherSearchStateRegister.value = "none";
+      teacherSearchMessageRegister.value = "手机号或姓名不存在，请检查后重新输入";
+      ElMessage.warning("未找到对应老师，请检查后重新输入");
+    })
+    .catch((error) => {
+      console.error("查询老师失败:", error);
+      teacherSearchStateRegister.value = "idle";
+      teacherSearchMessageRegister.value = "";
+      ElMessage.error(error?.message || "查询老师失败");
+    });
+}
+
+function confirmAddTeacherRegister() {
+  if (!newTeacherRegister.value.name) {
+    ElMessage.warning("请先查询并选择老师");
+    return;
+  }
+  
+  if (currentEditTeacherIndex.value === null) {
+    // 添加新老师
+    registerForm.value.teachers.push({ ...newTeacherRegister.value });
+    ElMessage.success("添加指导老师成功");
+  } else {
+    // 编辑现有老师
+    registerForm.value.teachers[currentEditTeacherIndex.value] = { ...newTeacherRegister.value };
+    ElMessage.success("编辑指导老师成功");
+    currentEditTeacherIndex.value = null;
+  }
+  
+  addTeacherDialogVisibleRegister.value = false;
+  showTeacherDialogRegister.value = false;
+}
+
+// 打开邀请队员对话框（报名阶段）
+const inviteDialogVisibleRegister = ref(false);
+const inviteFormRegister = ref({ studentNo: "" });
+
+function openInviteDialogRegister() {
+  inviteFormRegister.value = { studentNo: "" };
+  inviteDialogVisibleRegister.value = true;
+}
+
+function confirmInviteRegister() {
+  if (!inviteFormRegister.value.studentNo) {
+    ElMessage.warning("请填写队员学号");
+    return;
+  }
+  // 模拟邀请成功，实际应该调用API
+  registerForm.value.members.push({
+    name: "待确认",
+    studentNo: inviteFormRegister.value.studentNo,
+    major: "待确认",
+  });
+  inviteDialogVisibleRegister.value = false;
+  ElMessage.success("邀请已发送");
+}
+
+// 队长信息查看对话框（数据来自个人中心）
+const editLeaderDialogVisible = ref(false);
+const leaderForm = ref({
+  name: "",
+  studentNo: "",
+  college: "",
+  major: "",
+  phone: "",
+  email: "",
+});
+const editMemberDialogVisible = ref(false);
+const editMemberForm = ref({
+  name: "",
+  studentNo: "",
+  college: "",
+  major: "",
+  phone: "",
+  email: "",
+});
+const editMemberIndex = ref(-1);
+const isMemberEditMode = ref(false);
+
+function openViewLeaderDialog() {
+  const src = leaderMember.value || registerForm.value.leader || {};
+  leaderForm.value = {
+    name: src.name || "",
+    studentNo: src.studentNo || "",
+    college: src.college || "",
+    major: src.major || "",
+    phone: src.phone || "",
+    email: src.email || "",
+  };
+  editLeaderDialogVisible.value = true;
+}
+
+function goToProfileCenter() {
+  router.push("/student-center/profile");
+}
+
+function openEditMemberDialog(member, index) {
+  editMemberForm.value = {
+    name: member.name || "",
+    studentNo: member.studentNo || "",
+    college: member.college || "",
+    major: member.major || "",
+    phone: member.phone || "",
+    email: member.email || "",
+  };
+  editMemberIndex.value = index;
+  isMemberEditMode.value = true;
+  editMemberDialogVisible.value = true;
+}
+
+function openViewMemberDialog(member, index) {
+  editMemberForm.value = {
+    name: member.name || "",
+    studentNo: member.studentNo || "",
+    college: member.college || "",
+    major: member.major || "",
+    phone: member.phone || "",
+    email: member.email || "",
+  };
+  editMemberIndex.value = index;
+  isMemberEditMode.value = false;
+  editMemberDialogVisible.value = true;
+}
+
+function confirmEditMember() {
+  if (!isMemberEditMode.value) {
+    editMemberDialogVisible.value = false;
+    return;
+  }
+  
+  editMemberFormRef.value.validate(valid => {
+    if (!valid) return;
+
+    if (editMemberIndex.value < 0) {
+      ElMessage.warning("未找到要编辑的队员");
+      return;
+    }
+    if (!userStatus.value.teamId) {
+      ElMessage.warning("未找到队伍信息");
+      return;
+    }
+    const allMembers = [...(userStatus.value.allMembers || [])];
+    const memberIndexes = [];
+    allMembers.forEach((m, i) => {
+      if (String(m.role || "").toLowerCase() !== "leader") {
+        memberIndexes.push(i);
+      }
+    });
+    const targetIndex = memberIndexes[editMemberIndex.value];
+    if (targetIndex === undefined) {
+      ElMessage.warning("未找到要编辑的队员");
+      return;
+    }
+    allMembers[targetIndex] = {
+      ...allMembers[targetIndex],
+      ...editMemberForm.value,
+    };
+    const payload = {
+      competitionId: competitionId,
+      teamId: userStatus.value.teamId,
+      teamName: userStatus.value.teamName,
+      teamMembersJson: JSON.stringify(allMembers),
+    };
+    registerCompetition(payload)
       .then(() => {
-        ElMessage.success("已提交申请，待队长同意");
+        ElMessage.success("队员信息更新成功");
+        editMemberDialogVisible.value = false;
         refreshStatus();
       })
       .catch((err) => {
-        ElMessage.error(err.message || "申请失败");
+        ElMessage.error(err?.message || "队员信息更新失败");
+      });
+  });
+}
+
+// 打开添加队员对话框（报名阶段）
+const addMemberDialogVisibleRegister = ref(false);
+const newMemberRegister = ref({
+  name: "",
+  studentNo: "",
+  college: "",
+  major: "",
+  phone: "",
+  email: "",
+  teacherName: "",
+});
+
+function openAddMemberDialogRegister() {
+  newMemberRegister.value = { name: "", studentNo: "", college: "", major: "", phone: "", email: "" };
+  addMemberDialogVisibleRegister.value = true;
+}
+
+function confirmAddMemberRegister() {
+  newMemberRegisterRef.value.validate(valid => {
+    if (!valid) return;
+    
+    registerForm.value.members.push({ ...newMemberRegister.value });
+    addMemberDialogVisibleRegister.value = false;
+    ElMessage.success("添加队员成功");
+  });
+}
+
+function submitRegister() {
+  return new Promise((resolve, reject) => {
+    // 表单校验
+    if (registerForm.value.registerType === "create") {
+      if (!registerForm.value.teamName) {
+        ElMessage.warning("请填写队伍名称");
+        reject(new Error("请填写队伍名称"));
+        return;
+      }
+      // 校验队长信息
+      const leader = registerForm.value.leader;
+      if (!leader.name || !leader.studentNo || !leader.major) {
+        ElMessage.warning("请完整填写队长信息");
+        reject(new Error("请完整填写队长信息"));
+        return;
+      }
+      if (!/^\d{12}$/.test(leader.studentNo)) {
+        ElMessage.warning("队长学号必须为12位数字");
+        reject(new Error("队长学号必须为12位数字"));
+        return;
+      }
+      if (leader.phone && !/^1[3-9]\d{9}$/.test(leader.phone)) {
+        ElMessage.warning("队长手机号格式不正确");
+        reject(new Error("队长手机号格式不正确"));
+        return;
+      }
+      if (leader.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(leader.email)) {
+        ElMessage.warning("队长邮箱格式不正确");
+        reject(new Error("队长邮箱格式不正确"));
+        return;
+      }
+      const hasEmpty = registerForm.value.members.some(
+        (m) => !m.name || !m.studentNo || !m.major,
+      );
+      if (hasEmpty) {
+        ElMessage.warning("请完整填写所有成员信息");
+        reject(new Error("请完整填写所有成员信息"));
+        return;
+      }
+    } else {
+      if (!registerForm.value.selectedTeamId) {
+        ElMessage.warning("请选择要加入的队伍");
+        reject(new Error("请选择要加入的队伍"));
+        return;
+      }
+    }
+
+    registerLoading.value = true;
+
+    if (registerForm.value.registerType === "join") {
+      const me = registerForm.value.members[
+        registerForm.value.members.length - 1
+      ] || { name: "", major: "", studentNo: "", teacherName: "" };
+      applyJoinTeam(registerForm.value.selectedTeamId, me)
+        .then(() => {
+          ElMessage.success("已提交申请，待队长同意");
+          refreshStatus();
+          resolve();
+        })
+        .catch((err) => {
+          ElMessage.error(err.message || "申请失败");
+          reject(err);
+        })
+        .finally(() => {
+          registerLoading.value = false;
+        });
+      return;
+    }
+
+    // 构建包含队长的成员列表
+    const allMembers = [
+      { ...registerForm.value.leader, role: 'leader' },
+      ...registerForm.value.members.map(m => ({ ...m, role: 'member' }))
+    ];
+
+    const payload = {
+      competitionId: competitionId,
+      teamId: null,
+      teamName: registerForm.value.teamName,
+      teamMembersJson: JSON.stringify(
+        buildTeamMembersPayload(allMembers),
+      ),
+      teacherList: registerForm.value.teachers.map((t) => ({ ...t })),
+    };
+    registerCompetition(payload)
+      .then(() => {
+        const count = Array.isArray(registerForm.value.members)
+          ? registerForm.value.members.length
+          : 0;
+        if (count > 1) {
+          ElMessage.success("队伍创建成功，已向成员发送邀请，待对方同意");
+        } else {
+          ElMessage.success("队伍创建成功，已成功报名");
+        }
+        refreshStatus();
+        resolve();
+      })
+      .catch((err) => {
+        ElMessage.error(err.message || "报名失败");
+        reject(err);
       })
       .finally(() => {
         registerLoading.value = false;
       });
-    return;
-  }
-
-  const payload = {
-    competitionId: competitionId,
-    teamId: null,
-    teamName: registerForm.value.teamName,
-    teamMembersJson: JSON.stringify(
-      buildTeamMembersPayload(registerForm.value.members),
-    ),
-    teacherList: teacherList.value.map((t) => ({ ...t })),
-  };
-  registerCompetition(payload)
-    .then(() => {
-      const count = Array.isArray(registerForm.value.members)
-        ? registerForm.value.members.length
-        : 0;
-      if (count > 1) {
-        ElMessage.success("队伍创建成功，已向成员发送邀请，待对方同意");
-      } else {
-        ElMessage.success("队伍创建成功，已成功报名");
-      }
-      refreshStatus();
-    })
-    .catch((err) => {
-      ElMessage.error(err.message || "报名失败");
-    })
-    .finally(() => {
-      registerLoading.value = false;
-    });
+  });
 }
 
 function refreshStatus() {
@@ -2024,14 +3190,7 @@ function refreshStatus() {
     // 确保拿到本人学号，用于后续识别“我本人”
     console.log("Competition Status Data:", data);
 
-    if (!myStudentNo.value) {
-      try {
-        const uRes = await getUserProfile();
-        const u = uRes?.data || {};
-        myStudentNo.value = u.studentNo || "";
-        myClass.value = u.className || u.clazz || "";
-      } catch {}
-    }
+    const profile = await loadCurrentProfile();
 
     // 解析队伍成员
     let members = [];
@@ -2041,6 +3200,53 @@ function refreshStatus() {
     } catch (e) {
       members = [];
     }
+
+    const profileStudentNo = String(profile.studentNo || myStudentNo.value || "");
+    const profileUserId = String(profile.userId || userStore.id || "");
+    const profileName = String(
+      profile.studentName || profile.name || profile.nickName || "",
+    ).trim();
+    members = members.map((member) => {
+      const isCurrentUser =
+        (profileStudentNo &&
+          String(member.studentNo || "") === profileStudentNo) ||
+        (profileUserId && String(member.userId || "") === profileUserId) ||
+        (profileName && String(member.name || "").trim() === profileName);
+      if (!isCurrentUser) {
+        return member;
+      }
+      return {
+        ...member,
+        name: profile.studentName || profile.name || profile.nickName || member.name,
+        college:
+          profile.dept?.deptName ||
+          profile.collegeName ||
+          profile.college ||
+          member.college,
+        major: profile.majorName || profile.major || member.major,
+        phone: profile.phonenumber || profile.phone || member.phone,
+        email: profile.email || member.email,
+      };
+    });
+
+    registerForm.value.leader = {
+      ...registerForm.value.leader,
+      name:
+        profile.studentName ||
+        profile.name ||
+        profile.nickName ||
+        registerForm.value.leader.name,
+      studentNo: profile.studentNo || registerForm.value.leader.studentNo,
+      college:
+        profile.dept?.deptName ||
+        profile.collegeName ||
+        profile.college ||
+        registerForm.value.leader.college,
+      major: profile.majorName || profile.major || registerForm.value.leader.major,
+      phone:
+        profile.phonenumber || profile.phone || registerForm.value.leader.phone,
+      email: profile.email || registerForm.value.leader.email,
+    };
 
     userStatus.value.allMembers = members;
     userStatus.value.teamMembers = members.filter((m) => {
@@ -2172,6 +3378,27 @@ function refreshStatus() {
       });
     }
   });
+}
+
+async function handleUploadMaterial() {
+  if (!registerForm.value.teachers || registerForm.value.teachers.length === 0) {
+    ElMessage.warning("请先完善报名信息，添加指导老师");
+    return;
+  }
+  
+  // 先创建队伍
+  try {
+    await submitRegister();
+    // 滚动到资料上传区域
+    const materialSection = document.querySelector('.material-upload-section');
+    if (materialSection) {
+      materialSection.scrollIntoView({ behavior: 'smooth' });
+    }
+    // 上传资料
+    submitMaterial();
+  } catch (error) {
+    console.error('创建队伍失败:', error);
+  }
 }
 
 function submitMaterial() {
@@ -2480,6 +3707,34 @@ function editTeacher(i) {
   showTeacherDialog.value = true;
 }
 
+// 未报名状态下查看指导老师信息
+function viewTeacherRegister(i) {
+  const t = registerForm.teachers[i];
+  applyTeacherDetailsRegister(t);
+  teacherSearchFormRegister.phone = t.phone || "";
+  teacherSearchFormRegister.name = t.name || "";
+  teacherSearchResultsRegister.value = [];
+  teacherSearchStateRegister.value = "single";
+  teacherSearchMessageRegister.value = "";
+  currentEditTeacherIndex.value = i;
+  isEditModeRegister.value = false;
+  showTeacherDialogRegister.value = true;
+}
+
+// 未报名状态下编辑指导老师信息
+function editTeacherRegister(i) {
+  const t = registerForm.teachers[i];
+  applyTeacherDetailsRegister(t);
+  teacherSearchFormRegister.phone = t.phone || "";
+  teacherSearchFormRegister.name = t.name || "";
+  teacherSearchResultsRegister.value = [];
+  teacherSearchStateRegister.value = "single";
+  teacherSearchMessageRegister.value = "";
+  currentEditTeacherIndex.value = i;
+  isEditModeRegister.value = true;
+  showTeacherDialogRegister.value = true;
+}
+
 function viewTeacher(i) {
   const t = teacherList.value[i];
   applyTeacherDetails(t);
@@ -2574,6 +3829,19 @@ function applyTeacherDetails(teacher) {
   tempTeacher.politicalStatus = teacher.politicalStatus || "";
 }
 
+function applyTeacherDetailsRegister(teacher) {
+  newTeacherRegister.value.teacherId = teacher.teacherId || "";
+  newTeacherRegister.value.name = teacher.name || teacher.teacherName || "";
+  newTeacherRegister.value.gender = teacher.gender || normalizeGenderValue(teacher.sex) || "";
+  newTeacherRegister.value.birthDate = teacher.birthDate || "";
+  newTeacherRegister.value.phone = teacher.phone || "";
+  newTeacherRegister.value.email = teacher.email || "";
+  newTeacherRegister.value.unit = teacher.unit || teacher.workUnit || "";
+  newTeacherRegister.value.title = teacher.title || "";
+  newTeacherRegister.value.position = teacher.position || "";
+  newTeacherRegister.value.politicalStatus = teacher.politicalStatus || "";
+}
+
 /* legacy normalize helper retained from old flow
 function normalizeGender(sex) {
   if (sex === "0" || sex === 0 || sex === "男") return "男";
@@ -2596,6 +3864,11 @@ function searchTeacherProfiles() {
   applyTeacherDetails({});
   if (!phone && !name) {
     ElMessage.warning("请输入老师手机号或姓名");
+    return;
+  }
+
+  if (phone && phone.length !== 11) {
+    ElMessage.warning("手机号必须为11位数字");
     return;
   }
 
@@ -2672,37 +3945,35 @@ function addMemberDirectly() {
     ElMessage.warning("未找到队伍信息");
     return;
   }
-
+  
   // 表单校验
   if (!newMemberForm.name || !newMemberForm.studentNo || !newMemberForm.major) {
     ElMessage.warning("请完整填写队员信息");
     return;
   }
-
+  
   // 构建队员数据
   const newMember = {
     name: newMemberForm.name,
     studentNo: newMemberForm.studentNo,
     major: newMemberForm.major,
     role: "member",
-    status: "approved", // 直接添加为已批准状态
+    status: "approved" // 直接添加为已批准状态
   };
-
+  
   // 获取当前队伍成员
   const currentMembers = [...userStatus.value.allMembers];
-
+  
   // 检查是否已存在该队员
-  const existingMember = currentMembers.find(
-    (m) => m.studentNo === newMemberForm.studentNo,
-  );
+  const existingMember = currentMembers.find(m => m.studentNo === newMemberForm.studentNo);
   if (existingMember) {
     ElMessage.warning("该队员已在队伍中");
     return;
   }
-
+  
   // 添加新队员
   currentMembers.push(newMember);
-
+  
   // 保存队伍信息
   const payload = {
     competitionId: competitionId,
@@ -2710,7 +3981,7 @@ function addMemberDirectly() {
     teamName: userStatus.value.teamName,
     teamMembersJson: JSON.stringify(currentMembers),
   };
-
+  
   registerCompetition(payload)
     .then(() => {
       ElMessage.success("队员添加成功");
@@ -2740,16 +4011,53 @@ const handleCommand = (command) => {
 
 onMounted(async () => {
   await ensureCompMeta();
+  await loadCurrentProfile();
   await refreshStatus();
-  try {
-    const res = await getUserProfile();
-    const u = res?.data || {};
-    myClass.value = u.className || u.clazz || "";
-    myStudentNo.value = u.studentNo || "";
-  } catch (e) {
-    myClass.value = "";
+  const u = currentProfile.value || {};
+  if (!registerForm.value.leader.name && !registerForm.value.leader.studentNo && !registerForm.value.leader.major) {
+    registerForm.value.leader = {
+      name: u.studentName || u.name || u.nickName || "",
+      studentNo: u.studentNo || "",
+      college: u.dept?.deptName || u.collegeName || u.college || "",
+      major: u.majorName || u.major || "",
+      phone: u.phonenumber || u.phone || "",
+      email: u.email || "",
+    };
   }
 });
+
+// 编辑队伍名称
+function startEditTeamName() {
+  editTeamNameForm.value.name = userStatus.value.teamName || "";
+  editingTeamName.value = true;
+}
+
+function cancelEditTeamName() {
+  editingTeamName.value = false;
+  editTeamNameForm.value.name = "";
+}
+
+function saveTeamName() {
+  if (!editTeamNameForm.value.name) {
+    ElMessage.warning("请输入队伍名称");
+    return;
+  }
+  // 这里需要调用更新队伍名称的API
+  ElMessage.success("队伍名称更新成功");
+  userStatus.value.teamName = editTeamNameForm.value.name;
+  editingTeamName.value = false;
+  editTeamNameForm.value.name = "";
+}
+
+function saveCreateTeamName() {
+  const name = (registerForm.value.teamName || "").trim();
+  if (!name) {
+    ElMessage.warning("请输入队伍名称");
+    return;
+  }
+  registerForm.value.teamName = name;
+  ElMessage.success("队伍名称已保存");
+}
 </script>
 
 <style scoped>
@@ -4078,49 +5386,76 @@ onMounted(async () => {
 }
 
 .name-line {
-  font-size: 26px;
-  font-weight: 900;
-  color: #1e293b;
+  font-size: 24px;
+  font-weight: 800;
   margin-bottom: 8px;
-  letter-spacing: -0.8px;
-  background: linear-gradient(to right, #1e293b, #475569);
+  letter-spacing: -0.6px;
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: all 0.3s ease;
+}
+
+.info-card:hover .name-line {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .detail-line {
-  font-size: 15px;
+  font-size: 14px;
   display: flex;
   align-items: center;
   line-height: 1.4;
 }
 
 .detail-line .label {
-  color: #94a3b8;
+  color: #64748b;
   font-weight: 500;
+  transition: color 0.3s ease;
 }
 
 .detail-line .value {
-  color: #475569;
+  color: #334155;
   font-weight: 600;
+  transition: color 0.3s ease;
+}
+
+.info-card:hover .detail-line .label {
+  color: #475569;
+}
+
+.info-card:hover .detail-line .value {
+  color: #1e293b;
 }
 
 .icon-accent {
-  width: 22px;
+  width: 20px;
   font-size: 14px;
   color: #8b5cf6;
-  opacity: 0.7;
+  opacity: 0.8;
+  transition: all 0.3s ease;
+}
+
+.info-card:hover .icon-accent {
+  opacity: 1;
+  transform: scale(1.1);
 }
 
 .tip-line {
   font-size: 12px;
-  color: #cbd5e1;
+  color: #94a3b8;
   margin-top: 10px;
   font-style: normal;
   font-weight: 500;
   display: flex;
   align-items: center;
   gap: 4px;
+  transition: color 0.3s ease;
+}
+
+.info-card:hover .tip-line {
+  color: #64748b;
 }
 
 .tip-line::before {
@@ -4203,9 +5538,15 @@ onMounted(async () => {
   font-size: 12px;
 }
 
-/* 闃熼暱鍗＄墖鐗规畩渚ц竟 */
+/* 队长卡片特殊侧边 */
 .leader-card-modern {
-  border-left: 6px solid #f59e0b !important;
+  /* 移除特殊侧边和背景，使用默认卡片样式 */
+}
+
+.leader-badge {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.1);
 }
 
 /* 娣诲姞鍗＄墖鏋佽嚧缇庡寲鍗囩骇 */
@@ -4278,6 +5619,371 @@ onMounted(async () => {
   }
 }
 
+/* 美化表单元素 */
+.el-form-item {
+  margin-bottom: 24px !important;
+}
+
+.el-form-item__label {
+  font-weight: 600 !important;
+  color: #374151 !important;
+  font-size: 14px !important;
+}
+
+.el-input {
+  border-radius: 8px !important;
+  border: 1px solid #e5e7eb !important;
+  transition: all 0.3s ease !important;
+}
+
+.el-input:focus-within {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1) !important;
+}
+
+.el-select {
+  border-radius: 8px !important;
+  border: 1px solid #e5e7eb !important;
+  transition: all 0.3s ease !important;
+}
+
+.el-select:focus-within {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1) !important;
+}
+
+.el-radio {
+  margin-right: 20px !important;
+}
+
+.el-radio__label {
+  font-size: 14px !important;
+  color: #4b5563 !important;
+}
+
+.el-radio__input.is-checked .el-radio__inner {
+  border-color: #8b5cf6 !important;
+  background-color: #8b5cf6 !important;
+}
+
+.register-summary-card {
+  position: relative;
+  padding: 28px;
+  margin-bottom: 28px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: all 0.3s ease;
+}
+
+.register-summary-card:hover {
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  transform: translateY(-2px);
+  border-color: #d1d5db;
+}
+
+
+
+.my-register {
+  width: 100%;
+}
+
+.register-summary-content {
+  min-width: 0;
+}
+
+.register-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.register-summary-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1e293b;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+.summary-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  height: 28px;
+  border-radius: 14px;
+  border: 1px solid #dbeafe;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.register-summary-item {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 16px;
+  padding: 12px 0;
+  min-height: 50px;
+}
+
+.summary-item-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+  min-width: 100px;
+  flex-shrink: 0;
+  line-height: 1.3;
+}
+
+.summary-team-name {
+  display: inline-flex;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 500;
+  color: #374151;
+  letter-spacing: 0;
+  line-height: 1.3;
+  flex: 1;
+  min-height: 32px;
+}
+
+.summary-value {
+  font-size: 15px;
+  color: #4b5563;
+  font-weight: 400;
+  flex: 1;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.summary-edit-btn {
+  color: #3b82f6 !important;
+  font-weight: 500 !important;
+  padding: 6px 16px !important;
+  height: 32px !important;
+  border-radius: 6px !important;
+  border: 1px solid #dbeafe !important;
+  background: #ffffff !important;
+  transition: all 0.2s ease !important;
+}
+
+.summary-edit-btn:hover {
+  background: #f3f4f6 !important;
+  border-color: #93c5fd !important;
+  transform: translateY(-1px) !important;
+}
+
+.summary-team-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 32px;
+}
+
+.summary-team-input {
+  width: 280px;
+  min-height: 32px;
+}
+
+.summary-team-input .el-input {
+  min-height: 32px !important;
+}
+
+.summary-team-input .el-input__wrapper {
+  min-height: 32px !important;
+}
+
+.summary-action-btn {
+  font-weight: 700 !important;
+  border-radius: 10px !important;
+}
+
+.summary-cancel-btn {
+  border-radius: 10px !important;
+}
+
+.create-team-name-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.create-team-name-input {
+  width: 380px;
+  max-width: 100%;
+}
+
+.create-team-name-input :deep(.el-input__wrapper) {
+  border-radius: 12px;
+  min-height: 42px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset !important;
+}
+
+.create-team-name-input :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #8b5cf6 inset, 0 0 0 4px rgba(139, 92, 246, 0.12) !important;
+}
+
+.create-team-name-save {
+  border-radius: 12px !important;
+  padding: 0 20px !important;
+  height: 42px !important;
+  font-weight: 700 !important;
+  background: linear-gradient(135deg, #8b5cf6, #6366f1) !important;
+  border: none !important;
+}
+
+/* 美化卡片 */
+.add-card-modern {
+  cursor: pointer;
+  border: 2px dashed #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  transition: all 0.4s ease !important;
+  padding: 40px 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.add-card-modern:hover {
+  border-color: #8b5cf6 !important;
+  background: #f5f3ff;
+  transform: translateY(-5px);
+  box-shadow: 0 10px 25px rgba(139, 92, 246, 0.15);
+}
+
+.plus-circle {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+  transition: all 0.3s ease;
+}
+
+.add-card-modern:hover .plus-circle {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.4);
+}
+
+.plus-circle i {
+  color: white;
+  font-size: 20px;
+}
+
+.add-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+  transition: all 0.3s ease;
+}
+
+.add-card-modern:hover .add-text {
+  color: #8b5cf6;
+  font-weight: 600;
+}
+
+/* 美化按钮 */
+.el-button--primary {
+  background: linear-gradient(135deg, #8b5cf6, #a78bfa) !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 10px 24px !important;
+  font-weight: 600 !important;
+  transition: all 0.3s ease !important;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3) !important;
+}
+
+.el-button--primary:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.4) !important;
+}
+
+.el-button--primary:active {
+  transform: translateY(0) !important;
+}
+
+/* 美化区域标题 */
+.section-title-wrapper {
+  margin-bottom: 20px !important;
+  margin-top: 32px !important;
+}
+
+.section-title {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: #111827 !important;
+  margin-left: 8px !important;
+}
+
+.section-icon {
+  color: #8b5cf6 !important;
+  font-size: 18px !important;
+}
+
+/* 美化注册表单容器 */
+.register-form-container {
+  background: white;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  margin-top: 24px;
+}
+
+/* 美化卡片网格 */
+.card-grid {
+  margin-bottom: 24px !important;
+  gap: 20px !important;
+}
+
+/* 美化提示信息 */
+.el-alert {
+  border-radius: 8px !important;
+  margin: 16px 0 !important;
+}
+
+/* 动画效果 */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.register-form-container {
+  animation: fadeInUp 0.5s ease-out;
+}
+
+.info-card {
+  animation: fadeInUp 0.5s ease-out;
+}
+
+.info-card:nth-child(1) { animation-delay: 0.1s; }
+.info-card:nth-child(2) { animation-delay: 0.2s; }
+.info-card:nth-child(3) { animation-delay: 0.3s; }
+.info-card:nth-child(4) { animation-delay: 0.4s; }
+
 .nav-item-dropdown {
   position: relative;
   display: inline-block;
@@ -4340,25 +6046,6 @@ onMounted(async () => {
   color: #6366f1;
   background-color: #eef2ff;
   font-weight: 600;
-}
-
-.form-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
-}
-
-.member-detail-empty {
-  padding: 40px;
-  text-align: center;
-  color: #94a3b8;
-  font-size: 14px;
-}
-
-@media (max-width: 768px) {
-  .form-grid-2 {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
 

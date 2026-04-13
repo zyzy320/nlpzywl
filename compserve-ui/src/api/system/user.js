@@ -134,3 +134,54 @@ export function deptTreeSelect() {
     method: 'get'
   })
 }
+// 更新用户优化次数
+export function updateOptimizationCount() {
+  return request({
+    url: '/system/user/optimizationCount',
+    method: 'put'
+  })
+}
+
+// 获取用户优化次数
+export function getOptimizationCount() {
+  return request({
+    url: '/system/user/optimizationCount',
+    method: 'get'
+  })
+}
+
+// 获取用户优化统计数据
+export function getOptimizationStats() {
+  return request({
+    url: '/system/user/optimizationStats',
+    method: 'get'
+  })
+}
+
+// 更新用户优化记录
+export function updateOptimizationRecord(success, duration) {
+  return request({
+    url: '/system/user/optimizationRecord',
+    method: 'put',
+    data: { success, duration }
+  })
+}
+
+
+
+// 添加优化历史记录
+export function addOptimizationHistory(data) {
+  return request({
+    url: '/system/user/optimizationHistory',
+    method: 'post',
+    data: data
+  })
+}
+
+// 获取用户优化历史记录
+export function getOptimizationHistory() {
+  return request({
+    url: '/system/user/optimizationHistory',
+    method: 'get'
+  })
+}

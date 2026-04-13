@@ -58,7 +58,10 @@
 
                 <!-- 登录表单 -->
                 <div v-show="activeTab === 'login'" class="form-container">
-                  <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form">
+                  <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form" autocomplete="off">
+                    <!-- 隐藏的伪输入框，用于误导浏览器自动填充 -->
+                    <input type="text" name="fake_login_user" style="position:fixed;bottom:-9999px;">
+                    <input type="password" name="fake_login_pwd" style="position:fixed;bottom:-9999px;">
 
                     <el-form-item prop="username">
                       <label class="input-label">账号</label>
@@ -66,7 +69,8 @@
                         v-model="loginForm.username"
                         type="text"
                         size="large"
-                        auto-complete="off"
+                        autocomplete="off"
+                        name="login_user_field"
                         placeholder="请输入您的账号"
                       >
                         <template #prefix><i class="fas fa-user input-icon"></i></template>
@@ -78,7 +82,8 @@
                         v-model="loginForm.password"
                         type="password"
                         size="large"
-                        auto-complete="off"
+                        autocomplete="new-password"
+                        name="login_pwd_field"
                         placeholder="请输入您的密码"
                         @keyup.enter="handleLogin"
                       >
@@ -91,7 +96,7 @@
                         <el-input
                           v-model="loginForm.code"
                           size="large"
-                          auto-complete="off"
+                          autocomplete="off"
                           placeholder="验证码"
                           style="width: 63%"
                           @keyup.enter="handleLogin"
@@ -122,15 +127,23 @@
 
                 <!-- 注册表单 -->
                 <div v-show="activeTab === 'register'" class="form-container">
-                  <el-form ref="registerRef" :model="registerForm" :rules="registerRules" class="register-form">
+                  <el-form ref="registerRef" :model="registerForm" :rules="registerRules" class="register-form" autocomplete="off">
+                    <!-- 隐藏的伪输入框，用于误导浏览器自动填充 -->
+                    <input type="text" name="fake_username" style="position:fixed;bottom:-9999px;">
+                    <input type="password" name="fake_password" style="position:fixed;bottom:-9999px;">
+                    
                     <el-form-item prop="username">
                       <label class="input-label">用户名</label>
                       <el-input 
                         v-model="registerForm.username" 
                         type="text" 
                         size="large" 
-                        auto-complete="off" 
-                        placeholder="设置您的用户名"
+                        autocomplete="off" 
+                        name="reg_user_name_12"
+                        inputmode="numeric"
+                        pattern="\\d*"
+                        placeholder="请输入12位数字账号"
+                        @update:modelValue="onRegisterUsernameInput"
                       >
                         <template #prefix><i class="fas fa-user input-icon"></i></template>
                       </el-input>
@@ -141,7 +154,8 @@
                         v-model="registerForm.password"
                         type="password"
                         size="large" 
-                        auto-complete="off"
+                        autocomplete="new-password"
+                        name="reg_pwd_field"
                         placeholder="设置您的密码"
                       >
                         <template #prefix><i class="fas fa-lock input-icon"></i></template>
@@ -153,7 +167,8 @@
                         v-model="registerForm.confirmPassword"
                         type="password"
                         size="large" 
-                        auto-complete="off"
+                        autocomplete="new-password"
+                        name="reg_confirm_pwd_field"
                         placeholder="再次输入密码"
                         @keyup.enter="handleRegister"
                       >
@@ -216,8 +231,6 @@
 
 <script setup>
 import { getCodeImg, register } from "@/api/login"
-import Cookies from "js-cookie"
-import { encrypt, decrypt } from "@/utils/jsencrypt"
 import useUserStore from '@/store/modules/user'
 import { ElMessage, ElMessageBox } from "element-plus";
 
@@ -235,8 +248,8 @@ const redirect = ref(undefined)
 
 // 登录表单
 const loginForm = ref({
-  username: "admin",
-  password: "admin123",
+  username: "",
+  password: "",
   rememberMe: false,
   code: "",
   uuid: ""
@@ -268,8 +281,13 @@ const equalToPassword = (rule, value, callback) => {
 
 const registerRules = {
   username: [
-    { required: true, trigger: "blur", message: "请输入您的账号" },
-    { min: 2, max: 20, message: "用户账号长度必须介于 2 和 20 之间", trigger: "blur" }
+    { required: true, trigger: "blur", message: "请输入12位数字账号" },
+    { len: 12, message: "账号必须为12位数字", trigger: ["blur", "change"] },
+    { validator: (rule, value, callback) => {
+      const v = String(value || '').trim()
+      if (!/^\d{12}$/.test(v)) callback(new Error("账号必须为12位数字"))
+      else callback()
+    }, trigger: ["blur", "change"] }
   ],
   password: [
     { required: true, trigger: "blur", message: "请输入您的密码" },
@@ -296,20 +314,18 @@ watch(route, (newRoute) => {
     redirect.value = newRoute.query && newRoute.query.redirect
 }, { immediate: true })
 
+function onRegisterUsernameInput(val) {
+  const digits = String(val ?? "").replace(/\D/g, "")
+  if (digits !== registerForm.value.username) {
+    registerForm.value.username = digits
+  }
+}
+
 // 登录逻辑
 function handleLogin() {
   proxy.$refs.loginRef.validate(valid => {
     if (valid) {
       loading.value = true
-      if (loginForm.value.rememberMe) {
-        Cookies.set("username", loginForm.value.username, { expires: 30 })
-        Cookies.set("password", encrypt(loginForm.value.password), { expires: 30 })
-        Cookies.set("rememberMe", loginForm.value.rememberMe, { expires: 30 })
-      } else {
-        Cookies.remove("username")
-        Cookies.remove("password")
-        Cookies.remove("rememberMe")
-      }
       userStore.login(loginForm.value).then(() => {
         // 获取用户信息以决定跳转
         userStore.getInfo().then((res) => {
@@ -384,20 +400,17 @@ function getCode() {
   })
 }
 
-function getCookie() {
-  const username = Cookies.get("username")
-  const password = Cookies.get("password")
-  const rememberMe = Cookies.get("rememberMe")
-  loginForm.value = {
-    username: username === undefined ? loginForm.value.username : username,
-    password: password === undefined ? loginForm.value.password : decrypt(password),
-    rememberMe: rememberMe === undefined ? false : Boolean(rememberMe)
-  }
-}
-
 onMounted(() => {
   getCode()
-  getCookie()
+  
+  // 手动将 loginForm 的值设置为空
+  loginForm.value = {
+    username: "",
+    password: "",
+    rememberMe: false,
+    code: "",
+    uuid: loginForm.value.uuid // 保留 uuid 值
+  }
 
   const initParticles = () => {
     if (window.particlesJS) {

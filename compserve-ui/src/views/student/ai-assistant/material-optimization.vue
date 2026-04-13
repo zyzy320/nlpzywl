@@ -1,5 +1,7 @@
 <template>
   <div class="student-page">
+    <!-- 粒子效果背景 -->
+    <div id="particles-js" class="particles-bg"></div>
     <header class="header-nav">
       <div class="nav-container">
         <div class="logo-section">
@@ -114,7 +116,7 @@
           <div class="stat-icon orange">
             <i class="fa fa-clock-o"></i>
           </div>
-          <div class="stat-value">{{ stats.averageTime }}s</div>
+          <div class="stat-value">{{ Number(stats.averageTime).toFixed(3) }}s</div>
           <div class="stat-label">平均优化时间</div>
         </div>
       </div>
@@ -343,10 +345,176 @@
 </template>
 
 <script setup name="MaterialOptimization">
-import { ref, reactive } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import useUserStore from "@/store/modules/user";
 import axios from "axios";
+import { updateOptimizationCount, getOptimizationCount, getOptimizationStats, updateOptimizationRecord, getOptimizationHistory, addOptimizationHistory } from "@/api/system/user";
+
+// 重命名函数
+const addHistoryRecord = addOptimizationHistory;
+
+// 初始化粒子效果
+onMounted(() => {
+  // 加载优化统计数据
+  loadOptimizationStats();
+  // 加载优化历史记录
+  loadOptimizationHistory();
+  // 动态加载particles.js库
+  if (typeof particlesJS === "undefined") {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js";
+    script.onload = initParticles;
+    document.head.appendChild(script);
+  } else {
+    initParticles();
+  }
+});
+
+// 加载优化历史记录
+function loadOptimizationHistory() {
+  getOptimizationHistory()
+    .then(res => {
+      if (res.data && res.data.length > 0) {
+        // 转换日期格式并设置到optimizationHistory
+        optimizationHistory.value = res.data.map(item => ({
+          id: item.id,
+          fileName: item.fileName,
+          type: item.fileType,
+          uploadTime: new Date(item.uploadTime).toLocaleString(),
+          status: item.status,
+          optimizationLevel: item.optimizationLevel,
+          optimizationSpeed: item.optimizationSpeed
+        }));
+      }
+    })
+    .catch(() => {
+      ElMessage.error("获取优化历史记录失败");
+    });
+}
+
+// 加载优化统计数据
+function loadOptimizationStats() {
+  getOptimizationStats()
+    .then(res => {
+      stats.optimizationCount = res.data.optimizationCount || 0;
+      stats.successRate = res.data.successRate || 0;
+      stats.averageTime = res.data.averageTime || 0;
+    })
+    .catch(() => {
+      ElMessage.error("获取优化统计数据失败");
+    });
+}
+
+function initParticles() {
+  if (typeof particlesJS === "function") {
+    particlesJS("particles-js", {
+      particles: {
+        number: {
+          value: 100,
+          density: {
+            enable: true,
+            value_area: 800,
+          },
+        },
+        color: {
+          value: "#8b5cf6",
+        },
+        shape: {
+          type: "circle",
+          stroke: {
+            width: 0,
+            color: "#000000",
+          },
+          polygon: {
+            nb_sides: 5,
+          },
+        },
+        opacity: {
+          value: 0.6,
+          random: true,
+          anim: {
+            enable: true,
+            speed: 1,
+            opacity_min: 0.1,
+            sync: false,
+          },
+        },
+        size: {
+          value: 4,
+          random: true,
+          anim: {
+            enable: true,
+            speed: 20,
+            size_min: 0.5,
+            sync: false,
+          },
+        },
+        line_linked: {
+          enable: true,
+          distance: 120,
+          color: "#8b5cf6",
+          opacity: 0.3,
+          width: 1,
+        },
+        move: {
+          enable: true,
+          speed: 3,
+          direction: "none",
+          random: true,
+          straight: false,
+          out_mode: "out",
+          bounce: false,
+          attract: {
+            enable: false,
+            rotateX: 600,
+            rotateY: 1200,
+          },
+        },
+      },
+      interactivity: {
+        detect_on: "canvas",
+        events: {
+          onhover: {
+            enable: true,
+            mode: "grab",
+          },
+          onclick: {
+            enable: true,
+            mode: "push",
+          },
+          resize: true,
+        },
+        modes: {
+          grab: {
+            distance: 120,
+            line_linked: {
+              opacity: 0.8,
+            },
+          },
+          bubble: {
+            distance: 300,
+            size: 8,
+            duration: 2,
+            opacity: 0.8,
+            speed: 3,
+          },
+          repulse: {
+            distance: 200,
+            duration: 0.4,
+          },
+          push: {
+            particles_nb: 4,
+          },
+          remove: {
+            particles_nb: 2,
+          },
+        },
+      },
+      retina_detect: true,
+    });
+  }
+}
 
 const userStore = useUserStore();
 
@@ -433,7 +601,7 @@ function previewPPTFile() {
 }
 
 // 新增功能：添加到优化历史
-function addToOptimizationHistory(fileName, fileType, status) {
+function addToOptimizationHistory(fileName, fileType, status, duration = 0) {
   const historyItem = {
     id: Date.now() + Math.random(),
     fileName,
@@ -445,20 +613,27 @@ function addToOptimizationHistory(fileName, fileType, status) {
   };
   optimizationHistory.value.unshift(historyItem);
 
-  // 更新统计数据
-  stats.optimizationCount = optimizationHistory.value.length;
+  // 保存历史记录到后端
+  addHistoryRecord({
+    fileName,
+    fileType,
+    status,
+    optimizationLevel: optimizationLevel.value,
+    optimizationSpeed: optimizationSpeed.value
+  }).catch(() => {
+    ElMessage.error("保存优化历史记录失败");
+  });
 
-  // 计算成功率
-  const successCount = optimizationHistory.value.filter(
-    (item) => item.status === "成功",
-  ).length;
-  stats.successRate =
-    stats.optimizationCount > 0
-      ? Math.round((successCount / stats.optimizationCount) * 100)
-      : 0;
-
-  // 模拟平均时间（实际项目中可以根据真实时间计算）
-  stats.averageTime = (Math.random() * 10 + 5).toFixed(1);
+  // 更新优化记录到后端
+  const success = status === "成功" || status === "部分成功";
+  updateOptimizationRecord(success, duration)
+    .then(() => {
+      // 重新加载优化统计数据
+      loadOptimizationStats();
+    })
+    .catch(() => {
+      ElMessage.error("更新优化记录失败");
+    });
 
   // 保持历史记录不超过20条
   if (optimizationHistory.value.length > 20) {
@@ -519,6 +694,7 @@ async function startWordOptimize() {
   }
 
   optimLoading.value = true;
+  const startTime = Date.now();
   try {
     // 1. 上传文件到Coze，获取file_id
     ElMessage.info("正在上传文件到Coze...");
@@ -544,6 +720,7 @@ async function startWordOptimize() {
 
     // 3. 处理响应结果
     console.log("Word优化响应：", res.data);
+    const duration = (Date.now() - startTime) / 1000;
     if (res.data.code === 0 && res.data.data) {
       const resultData =
         typeof res.data.data === "string"
@@ -558,6 +735,7 @@ async function startWordOptimize() {
           selectedWordFile.value.name,
           "Word文档",
           "成功",
+          duration
         );
       } else {
         ElMessage.warning("Word优化成功，但未返回下载链接");
@@ -565,11 +743,12 @@ async function startWordOptimize() {
           selectedWordFile.value.name,
           "Word文档",
           "部分成功",
+          duration
         );
       }
     } else {
       ElMessage.error(`Word优化失败：${res.data.msg || "未知错误"}`);
-      addToOptimizationHistory(selectedWordFile.value.name, "Word文档", "失败");
+      addToOptimizationHistory(selectedWordFile.value.name, "Word文档", "失败", duration);
     }
   } catch (e) {
     // 详细错误提示
@@ -581,7 +760,8 @@ async function startWordOptimize() {
       errorMsg += `：${e.message}`;
     }
     ElMessage.error(errorMsg);
-    addToOptimizationHistory(selectedWordFile.value.name, "Word文档", "失败");
+    const duration = (Date.now() - startTime) / 1000;
+    addToOptimizationHistory(selectedWordFile.value.name, "Word文档", "失败", duration);
   } finally {
     optimLoading.value = false;
   }
@@ -600,6 +780,7 @@ async function startPptOptimize() {
   }
 
   optimLoading.value = true;
+  const startTime = Date.now();
   try {
     // 1. 上传文件到Coze，获取file_id
     ElMessage.info("正在上传文件到Coze...");
@@ -625,6 +806,7 @@ async function startPptOptimize() {
 
     // 3. 处理响应结果
     console.log("PPT优化响应：", res.data);
+    const duration = (Date.now() - startTime) / 1000;
     if (res.data.code === 0 && res.data.data) {
       const resultData =
         typeof res.data.data === "string"
@@ -634,18 +816,19 @@ async function startPptOptimize() {
       if (optimResult.pptUrl) {
         ElMessage.success("PPT 优化完成！");
         // 记录到优化历史
-        addToOptimizationHistory(selectedPPTFile.value.name, "PPT文档", "成功");
+        addToOptimizationHistory(selectedPPTFile.value.name, "PPT文档", "成功", duration);
       } else {
         ElMessage.warning("PPT优化成功，但未返回下载链接");
         addToOptimizationHistory(
           selectedPPTFile.value.name,
           "PPT文档",
           "部分成功",
+          duration
         );
       }
     } else {
       ElMessage.error(`PPT优化失败：${res.data.msg || "未知错误"}`);
-      addToOptimizationHistory(selectedPPTFile.value.name, "PPT文档", "失败");
+      addToOptimizationHistory(selectedPPTFile.value.name, "PPT文档", "失败", duration);
     }
   } catch (e) {
     // 详细错误提示
@@ -657,7 +840,8 @@ async function startPptOptimize() {
       errorMsg += `：${e.message}`;
     }
     ElMessage.error(errorMsg);
-    addToOptimizationHistory(selectedPPTFile.value.name, "PPT文档", "失败");
+    const duration = (Date.now() - startTime) / 1000;
+    addToOptimizationHistory(selectedPPTFile.value.name, "PPT文档", "失败", duration);
   } finally {
     optimLoading.value = false;
   }
@@ -684,6 +868,17 @@ function handleCommand(command) {
 .student-page {
   min-height: 100vh;
   background-color: white;
+  position: relative;
+}
+
+.particles-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
 }
 .header-nav {
   background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
