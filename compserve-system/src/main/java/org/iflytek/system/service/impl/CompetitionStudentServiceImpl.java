@@ -403,8 +403,12 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                             String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
                             Object nameObj = m.get("name");
                             Object majorObj = m.get("major");
+                            Object phoneObj = m.get("phone");
+                            Object emailObj = m.get("email");
                             if ((nameObj == null || String.valueOf(nameObj).isEmpty())
-                                    || (majorObj == null || String.valueOf(majorObj).isEmpty()))
+                                    || (majorObj == null || String.valueOf(majorObj).isEmpty())
+                                    || (phoneObj == null || String.valueOf(phoneObj).isEmpty())
+                                    || (emailObj == null || String.valueOf(emailObj).isEmpty()))
                             {
                                 SysUser u2 = null;
                                 if (mNo != null && !mNo.isEmpty())
@@ -435,6 +439,14 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                                     if (majorObj == null || String.valueOf(majorObj).isEmpty())
                                     {
                                         if (u2.getMajorName() != null) m.put("major", u2.getMajorName());
+                                    }
+                                    if (phoneObj == null || String.valueOf(phoneObj).isEmpty())
+                                    {
+                                        if (u2.getPhonenumber() != null) m.put("phone", u2.getPhonenumber());
+                                    }
+                                    if (emailObj == null || String.valueOf(emailObj).isEmpty())
+                                    {
+                                        if (u2.getEmail() != null) m.put("email", u2.getEmail());
                                     }
                                 }
                             }
@@ -941,6 +953,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
             String invitedName = null;
             String invitedMajor = null;
+            String invitedPhone = null;
+            String invitedEmail = null;
             if (invited != null) {
                 String candidate = invited.getStudentName();
                 if (candidate == null || candidate.isEmpty()) {
@@ -953,6 +967,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 }
                 invitedName = (candidate != null && !candidate.isEmpty()) ? candidate : null;
                 invitedMajor = invited.getMajorName();
+                invitedPhone = invited.getPhonenumber();
+                invitedEmail = invited.getEmail();
             }
             boolean exists = false;
             for (Map<String, Object> m : members) {
@@ -965,6 +981,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     if (inviterName != null) m.put("inviterName", inviterName);
                     if (invitedName != null) m.put("name", invitedName);
                     if (invitedMajor != null) m.put("major", invitedMajor);
+                    if (invitedPhone != null && !invitedPhone.isEmpty()) m.put("phone", invitedPhone);
+                    if (invitedEmail != null && !invitedEmail.isEmpty()) m.put("email", invitedEmail);
                 }
             }
             if (!exists) {
@@ -976,6 +994,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 if (inviterName != null) entry.put("inviterName", inviterName);
                 if (invitedName != null) entry.put("name", invitedName);
                 if (invitedMajor != null) entry.put("major", invitedMajor);
+                if (invitedPhone != null && !invitedPhone.isEmpty()) entry.put("phone", invitedPhone);
+                if (invitedEmail != null && !invitedEmail.isEmpty()) entry.put("email", invitedEmail);
                 members.add(entry);
             }
             String newJson = mapper.writeValueAsString(members);
@@ -1034,6 +1054,12 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     finalMajor = user.getMajorName();
                 }
                 if (finalMajor != null) entry.put("major", finalMajor);
+                if (user.getPhonenumber() != null && !user.getPhonenumber().isEmpty()) {
+                    entry.put("phone", user.getPhonenumber());
+                }
+                if (user.getEmail() != null && !user.getEmail().isEmpty()) {
+                    entry.put("email", user.getEmail());
+                }
                 
                 if (teacherName != null) entry.put("teacherName", teacherName);
                 members.add(entry);
@@ -1067,21 +1093,28 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
                 if (studentNo.equals(mNo)) {
                     m.put("status", "approved");
-                    // ... (keep name filling logic if needed, simplified here)
-                    Object nameObj = m.get("name");
-                    String nm = nameObj == null ? null : String.valueOf(nameObj);
-                    if (nm == null || nm.isEmpty()) {
-                        SysUser u = sysUserMapper.selectUserByStudentNo(studentNo);
-                        if (u == null) u = sysUserMapper.selectUserByUserName(studentNo);
-                        if (u != null) {
+                    SysUser u = sysUserMapper.selectUserByStudentNo(studentNo);
+                    if (u == null) u = sysUserMapper.selectUserByUserName(studentNo);
+                    if (u != null) {
+                        Object nameObj = m.get("name");
+                        String nm = nameObj == null ? null : String.valueOf(nameObj);
+                        if (nm == null || nm.isEmpty()) {
                             String nn = u.getStudentName();
                             if (nn == null) nn = u.getNickName();
                             if (nn == null) nn = u.getUserName();
                             if (nn != null) m.put("name", nn);
-                            
-                            if (m.get("major") == null && u.getMajorName() != null) {
-                                m.put("major", u.getMajorName());
-                            }
+                        }
+                        Object majorObj = m.get("major");
+                        if ((majorObj == null || String.valueOf(majorObj).isEmpty()) && u.getMajorName() != null) {
+                            m.put("major", u.getMajorName());
+                        }
+                        Object phoneObj = m.get("phone");
+                        if ((phoneObj == null || String.valueOf(phoneObj).isEmpty()) && u.getPhonenumber() != null) {
+                            m.put("phone", u.getPhonenumber());
+                        }
+                        Object emailObj = m.get("email");
+                        if ((emailObj == null || String.valueOf(emailObj).isEmpty()) && u.getEmail() != null) {
+                            m.put("email", u.getEmail());
                         }
                     }
                     updated = true;

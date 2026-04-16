@@ -284,7 +284,7 @@
                       })
                     "
                   >
-                    <i class="fas fa-upload"></i> 上传文件
+                    <i class="fas fa-edit"></i> 修改报名信息
                   </button>
                 </div>
               </div>

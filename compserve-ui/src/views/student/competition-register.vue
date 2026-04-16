@@ -341,6 +341,14 @@
                           leaderMember.studentNo || "未填写"
                         }}</span>
                       </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-phone icon-accent"></i>
+                        <span class="label">电话：</span
+                        ><span class="value">{{
+                          leaderMember.phone || "未填写"
+                        }}</span>
+                      </div>
+                      <div class="line tip-line">点击卡片查看所有信息</div>
                     </div>
                   </div>
                 </div>
@@ -353,6 +361,7 @@
                   class="info-card member-card-modern clickable-card"
                   v-for="(m, mi) in otherMembers"
                   :key="mi"
+                  @click="viewMemberDetails(m, mi)"
                 >
                   <div class="card-shine"></div>
                   <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
@@ -390,10 +399,14 @@
                       <div class="line detail-line">
                         <i class="fas fa-id-card icon-accent"></i>
                         <span class="label">学号：</span
-                        ><span class="value">{{
-                          m.studentNo || "未填写"
-                        }}</span>
+                        ><span class="value">{{ m.studentNo || "未填写" }}</span>
                       </div>
+                      <div class="line detail-line">
+                        <i class="fas fa-phone icon-accent"></i>
+                        <span class="label">电话：</span
+                        ><span class="value">{{ m.phone || "未填写" }}</span>
+                      </div>
+                      <div class="line tip-line">点击卡片查看所有信息</div>
                     </div>
                   </div>
                 </div>
@@ -480,13 +493,15 @@
                       v-model="registerForm.teamName"
                       placeholder="请输入队伍名称"
                       class="create-team-name-input"
+                      :class="{ 'is-saved': createTeamNameSaved && !createTeamNameEditing }"
+                      :readonly="createTeamNameSaved && !createTeamNameEditing"
                     />
                     <el-button
-                      type="primary"
                       class="create-team-name-save"
-                      @click="saveCreateTeamName"
+                      :class="{ 'is-save-state': !createTeamNameSaved || createTeamNameEditing, 'is-modify-state': createTeamNameSaved && !createTeamNameEditing }"
+                      @click="toggleCreateTeamNameAction"
                     >
-                      保存
+                      {{ createTeamNameSaved && !createTeamNameEditing ? "修改" : "保存" }}
                     </el-button>
                   </div>
                 </el-form-item>
@@ -615,7 +630,7 @@
                               registerForm.leader.phone || "未填写"
                             }}</span>
                           </div>
-                          <div class="line tip-line">点击卡片查看详情，信息请到个人中心修改</div>
+                          <div class="line tip-line">点击卡片查看所有信息</div>
                         </div>
                       </div>
                     </div>
@@ -641,9 +656,10 @@
                   <div class="card-grid members-grid">
                     <!-- 队员卡片 -->
                     <div
-                      class="info-card member-card-modern"
+                      class="info-card member-card-modern clickable-card"
                       v-for="(m, mi) in registerForm.members"
                       :key="mi"
+                      @click="viewMemberDetails(m, mi)"
                     >
                       <div class="card-shine"></div>
                       <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
@@ -652,10 +668,10 @@
                           type="danger"
                           circle
                           size="small"
-                          @click="removeMember(mi)"
+                          @click.stop="removeMember(mi)"
                           class="action-btn-mini"
-                          ><i class="fas fa-user-minus"></i
-                        ></el-button>
+                          ><i class="fas fa-user-minus"></i>
+                        </el-button>
                       </div>
                       <div class="card-body">
                         <div class="avatar-container-outer">
@@ -666,11 +682,6 @@
                         <div class="info-lines-modern">
                           <div class="line name-line">{{ m.name || "未填写" }}</div>
                           <div class="line detail-line">
-                            <i class="fas fa-university icon-accent"></i>
-                            <span class="label">学院：</span
-                            ><span class="value">{{ m.college || "未填写" }}</span>
-                          </div>
-                          <div class="line detail-line">
                             <i class="fas fa-book icon-accent"></i>
                             <span class="label">专业：</span
                             ><span class="value">{{ m.major || "未填写" }}</span>
@@ -678,23 +689,18 @@
                           <div class="line detail-line">
                             <i class="fas fa-id-card icon-accent"></i>
                             <span class="label">学号：</span
-                            ><span class="value">{{
-                              m.studentNo || "未填写"
-                            }}</span>
+                            ><span class="value">{{ m.studentNo || "未填写" }}</span>
                           </div>
                           <div class="line detail-line">
                             <i class="fas fa-phone icon-accent"></i>
                             <span class="label">电话：</span
                             ><span class="value">{{ m.phone || "未填写" }}</span>
                           </div>
-                          <div class="line detail-line">
-                            <i class="fas fa-envelope icon-accent"></i>
-                            <span class="label">邮箱：</span
-                            ><span class="value">{{ m.email || "未填写" }}</span>
-                          </div>
+                          <div class="line tip-line">点击卡片查看所有信息</div>
                         </div>
                       </div>
                     </div>
+
                     <!-- 添加队员卡片 -->
                     <div
                       class="info-card add-card-modern"
@@ -2083,10 +2089,69 @@
           >
           <el-button
             type="primary"
-            @click="confirmAddMemberRegister"
+            @click="() => {
+              newMemberRegisterRef.value.validate(valid => {
+                if (valid) {
+                  registerForm.value.members.push({ ...newMemberRegister.value });
+                  addMemberDialogVisibleRegister.value = false;
+                  ElMessage.success('添加队员成功');
+                }
+              });
+            }"
             class="btn-confirm"
             >添加队员</el-button
           >
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 队员详情对话框 -->
+    <el-dialog
+      v-model="memberDetailDialogVisible"
+      :title="`队员 ${currentMemberIndex + 1} 详情`"
+      width="500px"
+      class="premium-dialog"
+      destroy-on-close
+    >
+      <div class="invite-dialog-content">
+        <div class="invite-icon"><i class="fas fa-user"></i></div>
+        <p class="invite-tip">队员信息详情</p>
+        <el-form :model="currentMember" label-width="100px">
+          <el-form-item label="姓名" required>
+            <el-input v-model="currentMember.name" disabled placeholder="请输入姓名" class="invite-input">
+              <template #prefix><i class="fas fa-user"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学号" required>
+            <el-input v-model="currentMember.studentNo" disabled placeholder="请输入学号" class="invite-input">
+              <template #prefix><i class="fas fa-id-card"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="学院">
+            <el-input v-model="currentMember.college" disabled placeholder="请输入学院" class="invite-input">
+              <template #prefix><i class="fas fa-university"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="专业" required>
+            <el-input v-model="currentMember.major" disabled placeholder="请输入专业" class="invite-input">
+              <template #prefix><i class="fas fa-book"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="电话">
+            <el-input v-model="currentMember.phone" disabled placeholder="请输入电话" class="invite-input">
+              <template #prefix><i class="fas fa-phone"></i></template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="邮箱">
+            <el-input v-model="currentMember.email" disabled placeholder="请输入邮箱" class="invite-input">
+              <template #prefix><i class="fas fa-envelope"></i></template>
+            </el-input>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <div class="dialog-footer-premium">
+          <el-button @click="memberDetailDialogVisible = false">关闭</el-button>
         </div>
       </template>
     </el-dialog>
@@ -2161,6 +2226,10 @@ const userStatus = ref({
   allMembers: [],
   teamId: null,
 });
+
+// 队伍名称编辑相关
+const createTeamNameSaved = ref(false);
+const createTeamNameEditing = ref(false);
 
 const lastSubmittedPaths = ref({
   docPath: "",
@@ -2269,6 +2338,8 @@ const teacherSearchState = ref("idle");
 const teacherSearchMessage = ref("");
 const teacherSearchResults = ref([]);
 const currentMember = ref({});
+const currentMemberIndex = ref(0);
+const memberDetailDialogVisible = ref(false);
 const showInvite = ref(false);
 const showAddMember = ref(false);
 const newMemberForm = reactive({
@@ -2279,6 +2350,13 @@ const newMemberForm = reactive({
   phone: '',
   email: ''
 });
+
+// 查看队员详情
+function viewMemberDetails(member, index) {
+  currentMember.value = member;
+  currentMemberIndex.value = index;
+  memberDetailDialogVisible.value = true;
+}
 
 // 队员表单验证规则
 const memberRules = {
@@ -3062,12 +3140,29 @@ function openAddMemberDialogRegister() {
 }
 
 function confirmAddMemberRegister() {
+  console.log("开始添加队员");
+  console.log("newMemberRegisterRef:", newMemberRegisterRef.value);
+  console.log("newMemberRegister:", newMemberRegister.value);
+  
   newMemberRegisterRef.value.validate(valid => {
-    if (!valid) return;
+    console.log("表单验证结果:", valid);
+    if (!valid) {
+      console.log("表单验证失败");
+      return;
+    }
     
-    registerForm.value.members.push({ ...newMemberRegister.value });
-    addMemberDialogVisibleRegister.value = false;
-    ElMessage.success("添加队员成功");
+    try {
+      console.log("添加队员到registerForm:", newMemberRegister.value);
+      registerForm.value.members.push({ ...newMemberRegister.value });
+      console.log("添加队员成功，关闭弹框");
+      addMemberDialogVisibleRegister.value = false;
+      ElMessage.success("添加队员成功");
+    } catch (error) {
+      console.error("添加队员失败:", error);
+      ElMessage.error("添加队员失败，请重试");
+      // 即使失败也要关闭弹框
+      addMemberDialogVisibleRegister.value = false;
+    }
   });
 }
 
@@ -4056,7 +4151,21 @@ function saveCreateTeamName() {
     return;
   }
   registerForm.value.teamName = name;
+  createTeamNameSaved.value = true;
+  createTeamNameEditing.value = false;
   ElMessage.success("队伍名称已保存");
+}
+
+function editCreateTeamName() {
+  createTeamNameEditing.value = true;
+}
+
+function toggleCreateTeamNameAction() {
+  if (createTeamNameSaved.value && !createTeamNameEditing.value) {
+    editCreateTeamName();
+    return;
+  }
+  saveCreateTeamName();
 }
 </script>
 
@@ -5835,13 +5944,52 @@ function saveCreateTeamName() {
   box-shadow: 0 0 0 1px #8b5cf6 inset, 0 0 0 4px rgba(139, 92, 246, 0.12) !important;
 }
 
+.create-team-name-input.is-saved :deep(.el-input__wrapper) {
+  background: #faf5ff !important;
+  box-shadow: 0 0 0 1px #d8b4fe inset !important;
+}
+
+.create-team-name-input.is-saved :deep(.el-input__inner) {
+  color: #7c3aed !important;
+  font-weight: 700 !important;
+}
+
 .create-team-name-save {
   border-radius: 12px !important;
   padding: 0 20px !important;
   height: 42px !important;
   font-weight: 700 !important;
+  color: #ffffff !important;
   background: linear-gradient(135deg, #8b5cf6, #6366f1) !important;
   border: none !important;
+  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.28) !important;
+}
+
+.create-team-name-save.is-save-state {
+  background: linear-gradient(135deg, #8b5cf6, #6366f1) !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.28) !important;
+}
+
+.create-team-name-save.is-modify-state {
+  background: linear-gradient(135deg, #8b5cf6, #6366f1) !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.28) !important;
+}
+
+.create-team-name-save:hover,
+.create-team-name-save:focus,
+.create-team-name-save:active,
+.create-team-name-save.is-modify-state:hover,
+.create-team-name-save.is-modify-state:focus,
+.create-team-name-save.is-modify-state:active {
+  background: linear-gradient(135deg, #8b5cf6, #6366f1) !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.28) !important;
+  opacity: 1 !important;
 }
 
 /* 美化卡片 */
