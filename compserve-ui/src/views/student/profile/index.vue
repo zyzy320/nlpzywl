@@ -68,7 +68,9 @@
           </div>
           <div v-else class="tags">
             <span class="tag chip"><i class="fa fa-user"></i><span class="tag-text">账号：{{ state.user.userName || '未填写' }}</span></span>
-            <span class="tag chip"><i class="fa fa-sitemap"></i><span class="tag-text">部门：{{ state.user.dept?.deptName || '未填写' }}</span></span>
+            <span class="tag chip"><i class="fa fa-briefcase"></i><span class="tag-text">职位：{{ teacherProfile.position }}</span></span>
+            <span class="tag chip"><i class="fa fa-graduation-cap"></i><span class="tag-text">职称：{{ teacherProfile.title }}</span></span>
+            <span class="tag chip"><i class="fa fa-sitemap"></i><span class="tag-text">部门：{{ teacherProfile.department }}</span></span>
             <span class="tag chip"><i class="fa fa-envelope"></i><span class="tag-text">邮箱：{{ state.user.email || '未填写' }}</span></span>
             <span class="tag chip"><i class="fa fa-phone"></i><span class="tag-text">电话：{{ state.user.phonenumber || '未填写' }}</span></span>
           </div>
@@ -161,7 +163,7 @@
               </li>
             </ul>
           </div>
-          <div v-else-if="activeSection === 'academic'" class="info-card theme-academic">
+          <div v-else-if="activeSection === 'academic' && !isTeacher" class="info-card theme-academic">
             <h3><i class="fa fa-id-badge"></i> 学籍信息</h3>
             <ul class="info-list">
               <li>
@@ -183,6 +185,31 @@
               <li>
                 <span class="label">班级</span>
                 <span class="value">{{ student.clazz }}</span>
+              </li>
+            </ul>
+          </div>
+          <div v-else-if="activeSection === 'teacher' && isTeacher" class="info-card theme-academic">
+            <h3><i class="fa fa-briefcase"></i> 教师信息</h3>
+            <ul class="info-list">
+              <li>
+                <span class="label">姓名</span>
+                <span class="value">{{ teacherProfile.name }}</span>
+              </li>
+              <li>
+                <span class="label">职位</span>
+                <span class="value">{{ teacherProfile.position }}</span>
+              </li>
+              <li>
+                <span class="label">职称</span>
+                <span class="value">{{ teacherProfile.title }}</span>
+              </li>
+              <li>
+                <span class="label">所属部门</span>
+                <span class="value">{{ teacherProfile.department }}</span>
+              </li>
+              <li>
+                <span class="label">工作单位</span>
+                <span class="value">{{ teacherProfile.workUnit }}</span>
               </li>
             </ul>
           </div>
@@ -327,12 +354,18 @@ const isTeacher = computed(() => {
   return roles.includes('teacher') || route.path.startsWith('/teacher')
 })
 const sideNav = computed(() => {
+  if (isTeacher.value) {
+    return [
+      { key: 'role', label: '角色信息', icon: 'fa fa-shield-alt' },
+      { key: 'account', label: '账户信息', icon: 'fa fa-id-card' },
+      { key: 'teacher', label: '教师信息', icon: 'fa fa-briefcase' }
+    ]
+  }
   const base = [
     { key: 'role', label: '角色信息', icon: 'fa fa-shield-alt' },
     { key: 'account', label: '账户信息', icon: 'fa fa-id-card' },
     { key: 'academic', label: '学籍信息', icon: 'fa fa-id-badge' }
   ]
-  if (isTeacher.value) return base
   return [
     ...base,
     { key: 'registered', label: '已报名的竞赛', icon: 'fa fa-list-ul' },
@@ -382,8 +415,31 @@ const thirdSummaryValue = computed(() => isTeacher.value ? (state.roleGroup || '
 const unreadCount = computed(() => {
   return invitations.value.filter(it => !it.read && (it.status === 'pending' || it.status === 'PENDING')).length
 })
+const teacherProfile = computed(() => {
+  const u = state.user || {}
+  return {
+    name: u.nickName || u.studentName || '未填写',
+    position: u.position || state.postGroup || '未填写',
+    title: u.title || u.remark || '未填写',
+    department: (u.dept && u.dept.deptName) || u.collegeName || '未填写',
+    workUnit: u.workUnit || ((u.dept && u.dept.deptName) || u.collegeName || '未填写')
+  }
+})
 const completeness = computed(() => {
   const u = state.user || {}
+  if (isTeacher.value) {
+    const items = [
+      u.nickName,
+      u.position || state.postGroup,
+      u.title || u.remark,
+      u.workUnit || (u.dept && u.dept.deptName),
+      u.email,
+      u.phonenumber
+    ]
+    const total = items.length
+    const filled = items.filter(v => v !== undefined && v !== null && String(v).trim() !== '').length
+    return Math.max(0, Math.min(100, Math.round((filled / total) * 100)))
+  }
   const items = [
     u.studentName,
     u.studentNo,
