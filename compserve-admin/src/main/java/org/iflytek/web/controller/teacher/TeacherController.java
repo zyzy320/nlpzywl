@@ -113,7 +113,7 @@ public class TeacherController extends BaseController
         Map<String, Object> detail = teacherService.getReviewTeamDetail(competitionId, teamId, teacherId);
         Long participationId = (Long) detail.get("registerId");
         
-        List<Map<String, Object>> scores = teacherService.getTeamScores(participationId);
+        List<Map<String, Object>> scores = teacherService.getTeamScores(participationId, teacherId);
         return success(scores);
     }
 

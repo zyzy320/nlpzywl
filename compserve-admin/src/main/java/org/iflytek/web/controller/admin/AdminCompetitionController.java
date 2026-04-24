@@ -151,4 +151,88 @@ public class AdminCompetitionController extends BaseController
     {
         return AjaxResult.success(adminCompetitionService.selectScoresByParticipationId(participationId));
     }
+
+    /**
+     * 查询赛事评审老师池
+     */
+    @GetMapping("/{competitionId}/reviewers")
+    public AjaxResult getCompetitionReviewers(@PathVariable Long competitionId)
+    {
+        return AjaxResult.success(adminCompetitionService.selectReviewersByCompetitionId(competitionId));
+    }
+
+    /**
+     * 查询可加入赛事评审老师池的老师
+     */
+    @GetMapping("/{competitionId}/reviewers/candidates")
+    public AjaxResult getCompetitionReviewerCandidates(@PathVariable Long competitionId)
+    {
+        return AjaxResult.success(adminCompetitionService.selectReviewerCandidatesByCompetitionId(competitionId));
+    }
+
+    /**
+     * 添加老师进入赛事评审老师池
+     */
+    @PostMapping("/{competitionId}/reviewers")
+    public AjaxResult addCompetitionReviewers(@PathVariable Long competitionId, @RequestBody Map<String, Object> body)
+    {
+        @SuppressWarnings("unchecked")
+        List<Object> reviewerIdsObj = (List<Object>) body.get("reviewerIds");
+        List<Long> reviewerIds = new java.util.ArrayList<>();
+        if (reviewerIdsObj != null)
+        {
+            for (Object reviewerId : reviewerIdsObj)
+            {
+                reviewerIds.add(Long.valueOf(String.valueOf(reviewerId)));
+            }
+        }
+        return AjaxResult.success(
+                adminCompetitionService.addReviewersToCompetition(competitionId, reviewerIds, SecurityUtils.getUserId()));
+    }
+
+    /**
+     * 自动分配评审老师
+     */
+    @PostMapping("/{competitionId}/review-assignments/auto")
+    public AjaxResult autoAssignReviewers(@PathVariable Long competitionId, @RequestBody Map<String, Object> body)
+    {
+        Integer reviewerCountPerTeam = body.get("reviewerCountPerTeam") == null ? null
+                : Integer.valueOf(body.get("reviewerCountPerTeam").toString());
+        return AjaxResult.success(adminCompetitionService.autoAssignReviewers(competitionId, reviewerCountPerTeam,
+                SecurityUtils.getUserId()));
+    }
+
+    /**
+     * 删除赛事老师池中的老师
+     */
+    @DeleteMapping("/{competitionId}/reviewers/{teacherId}")
+    public AjaxResult deleteCompetitionReviewer(@PathVariable Long competitionId, @PathVariable Long teacherId)
+    {
+        return AjaxResult.success(
+                adminCompetitionService.revokeReviewerAndReassign(competitionId, teacherId, SecurityUtils.getUserId()));
+    }
+
+    /**
+     * 手动调整单支队伍评审老师
+     */
+    @PutMapping("/{competitionId}/teams/{teamId}/reviewers")
+    public AjaxResult updateTeamReviewers(@PathVariable Long competitionId,
+            @PathVariable Long teamId,
+            @RequestBody Map<String, Object> body)
+    {
+        Long registerId = body.get("registerId") == null ? null
+                : Long.valueOf(String.valueOf(body.get("registerId")));
+        @SuppressWarnings("unchecked")
+        List<Object> reviewerIdsObj = (List<Object>) body.get("reviewerIds");
+        List<Long> reviewerIds = new java.util.ArrayList<>();
+        if (reviewerIdsObj != null)
+        {
+            for (Object reviewerId : reviewerIdsObj)
+            {
+                reviewerIds.add(Long.valueOf(String.valueOf(reviewerId)));
+            }
+        }
+        return AjaxResult.success(
+                adminCompetitionService.updateTeamReviewers(competitionId, registerId, teamId, reviewerIds, SecurityUtils.getUserId()));
+    }
 }

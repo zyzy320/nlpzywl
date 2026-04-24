@@ -6,6 +6,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.common.utils.StringUtils;
@@ -13,6 +15,7 @@ import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionPermission;
 import org.iflytek.system.domain.CompetitionRegister;
+import org.iflytek.system.domain.CompetitionReviewAssignment;
 import org.iflytek.system.domain.CompetitionScore;
 import org.iflytek.system.domain.CompetitionWork;
 import org.iflytek.system.domain.TeacherTeam;
@@ -21,6 +24,7 @@ import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionPermissionMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
+import org.iflytek.system.mapper.CompetitionReviewAssignmentMapper;
 import org.iflytek.system.mapper.CompetitionScoreMapper;
 import org.iflytek.system.mapper.CompetitionWorkMapper;
 import org.iflytek.system.mapper.SysUserMapper;
@@ -54,6 +58,9 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Autowired
     private CompetitionScoreMapper scoreMapper;
+
+    @Autowired
+    private CompetitionReviewAssignmentMapper assignmentMapper;
 
     @Autowired
     private CompetitionWorkMapper competitionWorkMapper;
@@ -122,6 +129,9 @@ public class TeacherServiceImpl implements ITeacherService {
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (Long competitionId : competitionIds) {
+            if (isCompetitionAdvisor(teacherId, competitionId)) {
+                continue;
+            }
             Competition competition = competitionMapper.selectCompetitionById(competitionId);
             if (competition == null) {
                 continue;
@@ -147,31 +157,20 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public List<Map<String, Object>> getReviewTeams(Long competitionId, Long teacherId) {
-        CompetitionPermission permission = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
-        if (permission == null || permission.getPermissionId() != 1) {
-            throw new ServiceException("You do not have review permission for this competition");
-        }
-
-        List<Long> myTeacherIds = getTeacherProfileIdsByUserId(teacherId);
-
-        List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
-        Map<Long, CompetitionRegister> uniqueTeams = new HashMap<>();
-        for (CompetitionRegister r : registers) {
-            if (r.getTeamId() != null && !uniqueTeams.containsKey(r.getTeamId())) {
-                uniqueTeams.put(r.getTeamId(), r);
-            }
-        }
+        ensureCompetitionReviewAccess(competitionId, teacherId, "You do not have review permission for this competition");
 
         List<Map<String, Object>> result = new ArrayList<>();
-        for (CompetitionRegister register : uniqueTeams.values()) {
-            if (isTeamAdvisor(myTeacherIds, register.getTeamId())) {
+        List<CompetitionReviewAssignment> assignments = assignmentMapper.selectByReviewerAndCompetition(teacherId, competitionId);
+        for (CompetitionReviewAssignment assignment : assignments) {
+            CompetitionRegister register = registerMapper.selectById(assignment.getParticipationId());
+            if (register == null || register.getTeamId() == null) {
                 continue;
             }
             CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
             List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
 
             BigDecimal myScore = null;
-            boolean reviewed = false;
+            boolean reviewed = REVIEWED.equals(assignment.getAssignmentStatus());
             for (CompetitionScore s : scores) {
                 if (s.getReviewerId().equals(teacherId)) {
                     reviewed = true;
@@ -196,6 +195,7 @@ public class TeacherServiceImpl implements ITeacherService {
             item.put("teamName", register.getTeamName());
             item.put("registerId", register.getRegisterId());
             item.put("participationId", register.getRegisterId());
+            item.put("assignmentId", assignment.getId());
             item.put("registerTime", register.getRegisterTime());
             item.put("teamMembers", register.getTeamMembers());
             item.put("memberCount", memberCount);
@@ -222,14 +222,15 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public Map<String, Object> getReviewTeamDetail(Long competitionId, Long teamId, Long teacherId) {
-        CompetitionPermission permission = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
-        if ((permission == null || permission.getPermissionId() != 1) && !isTeamAdvisor(teacherId, teamId)) {
-            throw new ServiceException("You do not have permission to view this team");
-        }
+        ensureCompetitionReviewAccess(competitionId, teacherId, "You do not have permission to view this team");
 
         CompetitionRegister register = registerMapper.selectByCompetitionAndTeam(competitionId, teamId);
         if (register == null) {
             throw new ServiceException("This team is not registered for the competition");
+        }
+        CompetitionReviewAssignment assignment = assignmentMapper.selectByParticipationAndReviewer(register.getRegisterId(), teacherId);
+        if (assignment == null) {
+            throw new ServiceException("This team is not assigned to you");
         }
 
         CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
@@ -238,6 +239,7 @@ public class TeacherServiceImpl implements ITeacherService {
         result.put("teamId", register.getTeamId());
         result.put("teamName", register.getTeamName());
         result.put("registerId", register.getRegisterId());
+        result.put("assignmentId", assignment.getId());
         result.put("registerTime", register.getRegisterTime());
         result.put("teamMembers", register.getTeamMembers());
         result.put("advisor", buildAdvisorLabel(register.getTeamId()));
@@ -255,11 +257,14 @@ public class TeacherServiceImpl implements ITeacherService {
     }
 
     @Override
-    public List<Map<String, Object>> getTeamScores(Long participationId) {
+    public List<Map<String, Object>> getTeamScores(Long participationId, Long teacherId) {
         List<CompetitionScore> scores = scoreMapper.selectByParticipationId(participationId);
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (CompetitionScore score : scores) {
+            if (!teacherId.equals(score.getReviewerId())) {
+                continue;
+            }
             Map<String, Object> item = new HashMap<>();
             item.put("scoreId", score.getScoreId());
             item.put("reviewerId", score.getReviewerId());
@@ -285,8 +290,16 @@ public class TeacherServiceImpl implements ITeacherService {
         if (register == null) {
             throw new ServiceException("Registration record not found");
         }
+        ensureCompetitionReviewAccess(register.getCompetitionId(), teacherId, "You do not have review permission for this competition");
+        if (isCompetitionAdvisor(teacherId, register.getCompetitionId())) {
+            throw new ServiceException("As an advisor in this competition, you cannot participate in review");
+        }
         if (isTeamAdvisor(getTeacherProfileIdsByUserId(teacherId), register.getTeamId())) {
             throw new ServiceException("You cannot review your own guided team");
+        }
+        CompetitionReviewAssignment assignment = assignmentMapper.selectByParticipationAndReviewer(participationId, teacherId);
+        if (assignment == null) {
+            throw new ServiceException("This team is not assigned to you");
         }
 
         CompetitionScore scoreRecord = new CompetitionScore();
@@ -298,6 +311,9 @@ public class TeacherServiceImpl implements ITeacherService {
         scoreRecord.setScoreTime(new Date());
 
         scoreMapper.insertScore(scoreRecord);
+        assignment.setAssignmentStatus(REVIEWED);
+        assignment.setUpdateTime(new Date());
+        assignmentMapper.updateAssignment(assignment);
 
         return scoreRecord.getScoreId();
     }
@@ -313,12 +329,23 @@ public class TeacherServiceImpl implements ITeacherService {
         if (!scoreRecord.getReviewerId().equals(teacherId)) {
             throw new ServiceException("You can only update your own score");
         }
+        CompetitionRegister register = registerMapper.selectById(scoreRecord.getParticipationId());
+        if (register != null) {
+            ensureCompetitionReviewAccess(register.getCompetitionId(), teacherId, "You do not have review permission for this competition");
+        }
+        CompetitionReviewAssignment assignment = assignmentMapper.selectByParticipationAndReviewer(scoreRecord.getParticipationId(), teacherId);
+        if (assignment == null) {
+            throw new ServiceException("This team is not assigned to you");
+        }
 
         scoreRecord.setScore(score);
         scoreRecord.setComment(comment);
         scoreRecord.setScoreTime(new Date());
 
         scoreMapper.updateScore(scoreRecord);
+        assignment.setAssignmentStatus(REVIEWED);
+        assignment.setUpdateTime(new Date());
+        assignmentMapper.updateAssignment(assignment);
     }
 
     @Override
@@ -332,35 +359,32 @@ public class TeacherServiceImpl implements ITeacherService {
         if (!scoreRecord.getReviewerId().equals(teacherId)) {
             throw new ServiceException("You can only delete your own score");
         }
+        CompetitionRegister register = registerMapper.selectById(scoreRecord.getParticipationId());
+        if (register != null) {
+            ensureCompetitionReviewAccess(register.getCompetitionId(), teacherId, "You do not have review permission for this competition");
+        }
+        CompetitionReviewAssignment assignment = assignmentMapper.selectByParticipationAndReviewer(scoreRecord.getParticipationId(), teacherId);
 
         scoreMapper.deleteById(scoreId);
+        if (assignment != null) {
+            assignment.setAssignmentStatus(ASSIGNED);
+            assignment.setUpdateTime(new Date());
+            assignmentMapper.updateAssignment(assignment);
+        }
     }
 
     @Override
     public Map<String, Object> getReviewStats(Long competitionId, Long teacherId) {
-        List<Long> myTeacherIds = getTeacherProfileIdsByUserId(teacherId);
-        List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
-        Map<Long, CompetitionRegister> uniqueTeams = new HashMap<>();
-        for (CompetitionRegister r : registers) {
-            if (r.getTeamId() != null && !uniqueTeams.containsKey(r.getTeamId())) {
-                uniqueTeams.put(r.getTeamId(), r);
-            }
+        if (isCompetitionAdvisor(teacherId, competitionId)) {
+            Map<String, Object> result = new HashMap<>();
+            result.put("totalTeams", 0);
+            result.put("reviewedCount", 0);
+            result.put("unreviewedCount", 0);
+            return result;
         }
-
-        int totalTeams = 0;
-        int reviewedCount = 0;
-
-        for (CompetitionRegister register : uniqueTeams.values()) {
-            if (isTeamAdvisor(myTeacherIds, register.getTeamId())) {
-                continue;
-            }
-            totalTeams++;
-            List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
-            boolean reviewed = scores.stream().anyMatch(s -> s.getReviewerId().equals(teacherId));
-            if (reviewed) {
-                reviewedCount++;
-            }
-        }
+        List<CompetitionReviewAssignment> assignments = assignmentMapper.selectByReviewerAndCompetition(teacherId, competitionId);
+        int totalTeams = assignments.size();
+        int reviewedCount = (int) assignments.stream().filter(item -> REVIEWED.equals(item.getAssignmentStatus())).count();
 
         Map<String, Object> result = new HashMap<>();
         result.put("totalTeams", totalTeams);
@@ -454,7 +478,7 @@ public class TeacherServiceImpl implements ITeacherService {
             CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
             List<CompetitionWork> works = loadParticipationWorks(register.getRegisterId());
             boolean canReview = permissionMapper.selectByUserAndCompetition(teacherId, competitionId) != null
-                    && !isTeamAdvisor(myTeacherIds, team.getTeamId());
+                    && !isCompetitionAdvisor(teacherId, competitionId);
             boolean reviewed = scoreMapper.selectByParticipationId(register.getRegisterId()).stream()
                     .anyMatch(s -> s.getReviewerId().equals(teacherId));
 
@@ -512,6 +536,16 @@ public class TeacherServiceImpl implements ITeacherService {
 
     private boolean isTeamAdvisor(Long teacherId, Long teamId) {
         return isTeamAdvisor(getTeacherProfileIdsByUserId(teacherId), teamId);
+    }
+
+    private void ensureCompetitionReviewAccess(Long competitionId, Long teacherId, String noPermissionMessage) {
+        CompetitionPermission permission = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
+        if (permission == null || permission.getPermissionId() != 1) {
+            throw new ServiceException(noPermissionMessage);
+        }
+        if (isCompetitionAdvisor(teacherId, competitionId)) {
+            throw new ServiceException("As an advisor in this competition, you cannot participate in review");
+        }
     }
 
     @Override
@@ -598,6 +632,34 @@ public class TeacherServiceImpl implements ITeacherService {
         return advisors.stream().anyMatch(item -> teacherIds.contains(item.getTeacherId()));
     }
 
+    private boolean isCompetitionAdvisor(Long teacherId, Long competitionId) {
+        if (teacherId == null || competitionId == null) {
+            return false;
+        }
+        List<Long> teacherProfileIds = getTeacherProfileIdsByUserId(teacherId);
+        if (teacherProfileIds.isEmpty()) {
+            return false;
+        }
+        List<CompetitionRegister> registers = registerMapper.selectByCompetitionId(competitionId);
+        if (registers == null || registers.isEmpty()) {
+            return false;
+        }
+        Set<Long> teamIds = new HashSet<>();
+        for (CompetitionRegister register : registers) {
+            if (register.getTeamId() != null) {
+                teamIds.add(register.getTeamId());
+            }
+        }
+        if (teamIds.isEmpty()) {
+            return false;
+        }
+        List<TeacherTeamRel> advisorRows = teacherTeamRelMapper.selectByTeamIds(new ArrayList<>(teamIds));
+        if (advisorRows == null || advisorRows.isEmpty()) {
+            return false;
+        }
+        return advisorRows.stream().anyMatch(row -> teacherProfileIds.contains(row.getTeacherId()));
+    }
+
     private Map<String, Object> extractLeaderInfo(String teamMembers) {
         Map<String, Object> leader = new HashMap<>();
         leader.put("name", null);
@@ -678,4 +740,8 @@ public class TeacherServiceImpl implements ITeacherService {
         }
         return works != null && !works.isEmpty();
     }
+
+    private static final String ASSIGNED = "ASSIGNED";
+
+    private static final String REVIEWED = "REVIEWED";
 }

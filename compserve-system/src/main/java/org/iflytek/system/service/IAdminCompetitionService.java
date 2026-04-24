@@ -67,4 +67,34 @@ public interface IAdminCompetitionService
 
     // 增加查询评分明细接口
     List<Map<String, Object>> selectScoresByParticipationId(Long participationId);
+
+    /**
+     * 查询赛事评审老师池
+     */
+    List<Map<String, Object>> selectReviewersByCompetitionId(Long competitionId);
+
+    /**
+     * 查询可加入赛事评审老师池的老师
+     */
+    List<Map<String, Object>> selectReviewerCandidatesByCompetitionId(Long competitionId);
+
+    /**
+     * 添加老师进入赛事评审老师池
+     */
+    Map<String, Object> addReviewersToCompetition(Long competitionId, List<Long> reviewerIds, Long operatorId);
+
+    /**
+     * 自动分配赛事评审老师
+     */
+    Map<String, Object> autoAssignReviewers(Long competitionId, Integer reviewerCountPerTeam, Long operatorId);
+
+    /**
+     * 撤销老师赛事评审资格并处理分配
+     */
+    Map<String, Object> revokeReviewerAndReassign(Long competitionId, Long reviewerId, Long operatorId);
+
+    /**
+     * 手动调整单队评审老师
+     */
+    Map<String, Object> updateTeamReviewers(Long competitionId, Long registerId, Long teamId, List<Long> reviewerIds, Long operatorId);
 }

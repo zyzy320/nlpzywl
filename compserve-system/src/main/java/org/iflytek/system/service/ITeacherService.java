@@ -61,7 +61,7 @@ public interface ITeacherService
      * @param participationId 参赛ID（registerId）
      * @return 评分记录列表
      */
-    List<Map<String, Object>> getTeamScores(Long participationId);
+    List<Map<String, Object>> getTeamScores(Long participationId, Long teacherId);
 
     /**
      * 提交评分

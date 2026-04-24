@@ -209,7 +209,7 @@
             r.team_name as teamName,
             r.team_members as teamMembers,
             r.work_name as workName,            r.work_description as workDescription, r.teacher_name as teacherName,      r.register_time as registerTime,
-            (SELECT AVG(score) FROM competition_score WHERE register_id = r.register_id) as avgScore
+            (SELECT AVG(score) FROM competition_score WHERE participation_id = r.register_id) as avgScore
         FROM competition_register r
         WHERE r.register_id = #{registerId}
     </select>

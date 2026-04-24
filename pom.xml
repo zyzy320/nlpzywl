@@ -11,7 +11,8 @@
     <name>compserve</name>
     <url>http://www.ruoyi.vip</url>
     <description>竞赛服务平台</description>
-    
+
+    <!-- 技术栈 -->
     <properties>
         <compserve.version>3.9.1</compserve.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
