@@ -94,25 +94,22 @@ public class TeacherController extends BaseController
     /**
      * 查询队伍详情（包含材料路径）
      */
-    @GetMapping("/review/{competitionId}/teams/{teamId}")
-    public AjaxResult getReviewTeamDetail(@PathVariable Long competitionId, @PathVariable Long teamId)
+    @GetMapping("/review/{competitionId}/participations/{participationId}")
+    public AjaxResult getReviewTeamDetail(@PathVariable Long competitionId, @PathVariable Long participationId)
     {
         Long teacherId = getUserId();
-        Map<String, Object> detail = teacherService.getReviewTeamDetail(competitionId, teamId, teacherId);
+        Map<String, Object> detail = teacherService.getReviewTeamDetail(competitionId, participationId, teacherId);
         return success(detail);
     }
 
     /**
      * 查询队伍的评分记录
      */
-    @GetMapping("/review/{competitionId}/teams/{teamId}/scores")
-    public AjaxResult getTeamScores(@PathVariable Long competitionId, @PathVariable Long teamId)
+    @GetMapping("/review/{competitionId}/participations/{participationId}/scores")
+    public AjaxResult getTeamScores(@PathVariable Long competitionId, @PathVariable Long participationId)
     {
-        // 先获取队伍详情以获取participationId
         Long teacherId = getUserId();
-        Map<String, Object> detail = teacherService.getReviewTeamDetail(competitionId, teamId, teacherId);
-        Long participationId = (Long) detail.get("registerId");
-        
+        teacherService.getReviewTeamDetail(competitionId, participationId, teacherId);
         List<Map<String, Object>> scores = teacherService.getTeamScores(participationId, teacherId);
         return success(scores);
     }

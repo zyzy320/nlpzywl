@@ -206,7 +206,7 @@ const loadData = async () => {
 }
 
 const handleReview = (team) => {
-    router.push(`/teacher/review/${competitionId}/${team.teamId}`)
+    router.push(`/teacher/review/${competitionId}/${team.registerId}`)
 }
 
 onMounted(() => {

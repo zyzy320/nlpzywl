@@ -221,11 +221,14 @@ public class TeacherServiceImpl implements ITeacherService {
     }
 
     @Override
-    public Map<String, Object> getReviewTeamDetail(Long competitionId, Long teamId, Long teacherId) {
+    public Map<String, Object> getReviewTeamDetail(Long competitionId, Long participationId, Long teacherId) {
         ensureCompetitionReviewAccess(competitionId, teacherId, "You do not have permission to view this team");
 
-        CompetitionRegister register = registerMapper.selectByCompetitionAndTeam(competitionId, teamId);
+        CompetitionRegister register = registerMapper.selectById(participationId);
         if (register == null) {
+            throw new ServiceException("This team is not registered for the competition");
+        }
+        if (!competitionId.equals(register.getCompetitionId())) {
             throw new ServiceException("This team is not registered for the competition");
         }
         CompetitionReviewAssignment assignment = assignmentMapper.selectByParticipationAndReviewer(register.getRegisterId(), teacherId);
@@ -238,6 +241,8 @@ public class TeacherServiceImpl implements ITeacherService {
         Map<String, Object> result = new HashMap<>();
         result.put("teamId", register.getTeamId());
         result.put("teamName", register.getTeamName());
+        Competition competition = competitionMapper.selectCompetitionById(competitionId);
+        result.put("competitionName", competition != null ? competition.getCompetitionName() : null);
         result.put("registerId", register.getRegisterId());
         result.put("assignmentId", assignment.getId());
         result.put("registerTime", register.getRegisterTime());

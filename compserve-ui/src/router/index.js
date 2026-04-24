@@ -168,7 +168,7 @@ export const constantRoutes = [
     meta: { roles: ["teacher"] },
   },
   {
-    path: "/teacher/review/:competitionId/:teamId",
+    path: "/teacher/review/:competitionId/:participationId",
     component: () => import("@/views/teacher/review/CompetitionReview.vue"),
     hidden: true,
     meta: { roles: ["teacher"] },
