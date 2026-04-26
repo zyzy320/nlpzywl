@@ -141,15 +141,19 @@
           <el-button
             v-if="registered"
             type="success"
-            class="premium-submit-btn"
+            :class="['premium-submit-btn', { 'upload-fail-btn': showUploadSubmitError }]"
             :loading="materialLoading"
             @click="submitMaterial"
           >
             <i class="fas fa-cloud-upload-alt"></i>
-            {{ submitBtnText }}
+            {{ heroUploadButtonText }}
           </el-button>
-          <el-button v-else type="primary" @click="handleUploadMaterial"
-            >上传资料</el-button
+          <el-button
+            v-else
+            type="primary"
+            :class="{ 'upload-fail-btn': showUploadSubmitError }"
+            @click="handleUploadMaterial"
+          >{{ heroUploadButtonText }}</el-button
           >
         </div>
       </div>
@@ -228,6 +232,7 @@
               <div class="section-title-wrapper">
                 <i class="fas fa-chalkboard-teacher section-icon"></i>
                 <span class="section-title">指导老师信息</span>
+                <span v-if="showTeacherRequiredError" class="required-hint">必填写</span>
               </div>
               <div class="card-grid">
                 <div
@@ -511,6 +516,7 @@
                   <div class="section-title-wrapper">
                     <i class="fas fa-chalkboard-teacher section-icon"></i>
                     <span class="section-title">指导老师信息</span>
+                    <span v-if="showTeacherRequiredError" class="required-hint">必填写</span>
                   </div>
                   <div class="card-grid">
                     <div
@@ -729,6 +735,7 @@
             <div class="card-header">
               <i class="fas fa-upload card-icon"></i>
               <span>资料上传</span>
+              <span v-if="showMaterialRequiredError" class="required-hint">必填写</span>
               <el-tag
                 v-if="!registered"
                 type="primary"
@@ -2297,6 +2304,28 @@ const hasAnyFiles = computed(
       materialForm.value.otherPath
     ),
 );
+const currentTeacherList = computed(() =>
+  registered.value ? teacherList.value : registerForm.value.teachers,
+);
+const needsTeacherValidation = computed(
+  () => registered.value || registerForm.value.registerType === "create",
+);
+const hasTeacherInfo = computed(
+  () => Array.isArray(currentTeacherList.value) && currentTeacherList.value.length > 0,
+);
+const submissionValidationTriggered = ref(false);
+const showTeacherRequiredError = computed(
+  () =>
+    submissionValidationTriggered.value &&
+    needsTeacherValidation.value &&
+    !hasTeacherInfo.value,
+);
+const showMaterialRequiredError = computed(
+  () => submissionValidationTriggered.value && !hasAnyFiles.value,
+);
+const showUploadSubmitError = computed(
+  () => showTeacherRequiredError.value || showMaterialRequiredError.value,
+);
 const isFinalSuccess = computed(() => {
   // 必须有文件，且没有未保存的更改，且上一次提交的路径不为空
   if (hasUnsavedChanges.value) return false;
@@ -2309,6 +2338,9 @@ const isFinalSuccess = computed(() => {
 });
 const submitBtnText = computed(() =>
   hasAnyFiles.value ? "更新并提交资料" : "提交资料",
+);
+const heroUploadButtonText = computed(() =>
+  showUploadSubmitError.value ? "有未填写，上传失败" : "上传资料",
 );
 const showTeacherDialog = ref(false);
 const showMemberDialog = ref(false);
@@ -3476,8 +3508,9 @@ function refreshStatus() {
 }
 
 async function handleUploadMaterial() {
-  if (!registerForm.value.teachers || registerForm.value.teachers.length === 0) {
-    ElMessage.warning("请先完善报名信息，添加指导老师");
+  submissionValidationTriggered.value = true;
+  if ((needsTeacherValidation.value && !hasTeacherInfo.value) || !hasAnyFiles.value) {
+    ElMessage.warning("请先完善指导老师信息并上传至少一份资料");
     return;
   }
   
@@ -3497,6 +3530,15 @@ async function handleUploadMaterial() {
 }
 
 function submitMaterial() {
+  submissionValidationTriggered.value = true;
+  if (needsTeacherValidation.value && !hasTeacherInfo.value) {
+    ElMessage.warning("请先完善指导老师信息");
+    return;
+  }
+  if (!hasAnyFiles.value) {
+    ElMessage.warning("资料上传为必填项，请至少上传一种资料");
+    return;
+  }
   if (!materialForm.value.registerId) {
     ElMessage.warning("请先完成报名");
     return;
@@ -3543,6 +3585,7 @@ function submitMaterial() {
     fileNames: JSON.stringify(filesInfo),
   })
     .then(() => {
+      submissionValidationTriggered.value = false;
       ElMessage.success(hasFiles ? "提交成功" : "已清空并保存状态");
       if (!hasFiles) {
         lastSubmitTime.value = "";
@@ -5341,6 +5384,14 @@ function toggleCreateTeamNameAction() {
   color: var(--section-title-color);
 }
 
+.required-hint {
+  margin-left: 10px;
+  font-size: 12px;
+  line-height: 1;
+  color: #ef4444;
+  font-weight: 600;
+}
+
 .card-icon {
   margin-right: 12px;
   color: var(--el-color-primary);
@@ -5372,6 +5423,20 @@ function toggleCreateTeamNameAction() {
   font-weight: 800;
   color: #334155;
   letter-spacing: -0.3px;
+}
+
+.upload-fail-btn {
+  background: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #fff !important;
+  box-shadow: 0 12px 24px rgba(239, 68, 68, 0.24) !important;
+}
+
+.upload-fail-btn:hover,
+.upload-fail-btn:focus {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #fff !important;
 }
 
 .card-grid {
