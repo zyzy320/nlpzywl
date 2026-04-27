@@ -126,6 +126,10 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             throw new ServiceException("Registration period has ended");
         }
+        if (teamId == null && (teacherList == null || teacherList.isEmpty()))
+        {
+            throw new ServiceException("请填写指导老师信息");
+        }
 
         String finalTeamName;
         String finalTeamMembers = teamMembers;
@@ -505,9 +509,25 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         return url;
     }
 
+    private boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    private String getDocumentPath(String pdfPath) {
+        if (!hasText(pdfPath)) {
+            return "";
+        }
+        String[] parts = pdfPath.split("\\|", -1);
+        return parts.length > 0 ? parts[0].trim() : "";
+    }
+
     @Override
     public void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames)
     {
+        if (!hasText(pptPath) || !hasText(getDocumentPath(pdfPath)))
+        {
+            throw new ServiceException("申报书资料和PPT演示资料均为必填项");
+        }
         CompetitionParticipation participation = competitionParticipationMapper.selectById(registerId);
         if (participation == null)
         {

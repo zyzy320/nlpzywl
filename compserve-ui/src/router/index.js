@@ -191,20 +191,14 @@ export const constantRoutes = [
     component: () => import("@/views/sys-admin/layout"),
     hidden: true,
     meta: { roles: ["sys_admin", "admin", "comp_admin"] },
-    redirect: "/sys-admin/dashboard",
+    redirect: "/sys-admin/competition-list",
     children: [
-      {
-        path: "dashboard",
-        component: () => import("@/views/sys-admin/dashboard"),
-        name: "SysAdminDashboard",
-        meta: { title: "仪表盘", roles: ["sys_admin", "admin", "comp_admin"] },
-      },
       {
         path: "competition-management", // 新增的赛事管理路由
         component: () => import("@/views/sys-admin/competition-management"),
         name: "SysAdminCompetitionManagement",
         meta: {
-          title: "赛事管理",
+          title: "发布赛事",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
       },
@@ -213,7 +207,7 @@ export const constantRoutes = [
         component: () => import("@/views/sys-admin/competition-list"),
         name: "SysAdminCompetitionList",
         meta: {
-          title: "赛事总览",
+          title: "智能赛事管理",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
       },
@@ -258,7 +252,7 @@ export const constantRoutes = [
         component: () => import("@/views/sys-admin/competition-management"),
         name: "SysAdminCompetitionManagement",
         meta: {
-          title: "赛事管理",
+          title: "发布赛事",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
       },

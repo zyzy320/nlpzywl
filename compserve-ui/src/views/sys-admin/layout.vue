@@ -118,24 +118,6 @@
           </p>
           <nav class="space-y-1.5">
             <router-link
-              to="/sys-admin/dashboard"
-              custom
-              v-slot="{ navigate, isActive }"
-            >
-              <a
-                href="#"
-                @click="navigate"
-                :class="['sidebar-item', 'group', isActive ? 'active' : '']"
-              >
-                <i
-                  class="fa fa-tachometer w-5 text-center transition-transform group-hover:scale-110"
-                ></i>
-                <span>智能赛事管理</span>
-                <div v-if="isActive" class="active-indicator"></div>
-              </a>
-            </router-link>
-
-            <router-link
               to="/sys-admin/competition-list"
               custom
               v-slot="{ navigate, isActive }"
@@ -148,7 +130,7 @@
                 <i
                   class="fa fa-list-alt w-5 text-center transition-transform group-hover:scale-110"
                 ></i>
-                <span>赛事总览报告</span>
+                <span>智能赛事管理</span>
                 <div v-if="isActive" class="active-indicator"></div>
               </a>
             </router-link>
@@ -237,7 +219,7 @@
                 <i
                   class="fa fa-trophy w-5 text-center transition-transform group-hover:scale-110"
                 ></i>
-                <span>赛事管理</span>
+                <span>发布赛事</span>
                 <div v-if="isActive" class="active-indicator"></div>
               </a>
             </router-link>

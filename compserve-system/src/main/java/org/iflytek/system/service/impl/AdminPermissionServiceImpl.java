@@ -120,12 +120,6 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
         {
             try
             {
-                if (isAdvisor(teacherId, competitionId))
-                {
-                    log.warn("Teacher ID {} is already an advisor for competition ID {}, cannot grant review permission", teacherId, competitionId);
-                    continue;
-                }
-
                 CompetitionPermission existing = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
                 if (existing != null)
                 {
@@ -188,8 +182,6 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
                 continue;
             }
 
-            boolean advisorConflict = isAdvisor(permission.getUserId(), permission.getCompetitionId());
-
             Competition competition = competitionMapper.selectCompetitionById(permission.getCompetitionId());
             if (competition == null)
             {
@@ -212,8 +204,8 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
             item.put("teacherUserName", teacher.getUserName());
             item.put("teacherPhone", teacher.getPhonenumber());
             item.put("teacherEmail", teacher.getEmail());
-            item.put("advisorConflict", advisorConflict);
-            item.put("advisorConflictMessage", advisorConflict ? "该老师当前是本赛事指导老师，此赋权已失效，请及时撤销" : null);
+            item.put("advisorConflict", false);
+            item.put("advisorConflictMessage", null);
 
             result.add(item);
         }

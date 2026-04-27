@@ -6,9 +6,9 @@
         <nav class="flex mb-2" aria-label="Breadcrumb">
           <ol class="inline-flex items-center space-x-1 md:space-x-2">
             <li class="inline-flex items-center">
-              <router-link to="/sys-admin/dashboard" class="inline-flex items-center text-sm font-medium text-gray-500 hover:text-admin-600 transition-colors">
+              <router-link to="/sys-admin/competition-list" class="inline-flex items-center text-sm font-medium text-gray-500 hover:text-admin-600 transition-colors">
                 <i class="fa fa-home mr-2"></i>
-                赛事管理
+                智能赛事管理
               </router-link>
             </li>
             <li aria-current="page">

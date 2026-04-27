@@ -170,7 +170,7 @@
       <div class="step-line" :class="{ completed: registered }"></div>
       <div
         class="step-item"
-        :class="{ active: registered && !hasAnyFiles, completed: hasAnyFiles }"
+        :class="{ active: registered && !hasRequiredMaterialFiles, completed: hasRequiredMaterialFiles }"
       >
         <div class="step-num">2</div>
         <div class="step-label">上传参赛资料</div>
@@ -179,7 +179,7 @@
       <div
         class="step-item"
         :class="{
-          active: hasAnyFiles && !isFinalSuccess,
+          active: hasRequiredMaterialFiles && !isFinalSuccess,
           completed: isFinalSuccess,
         }"
       >
@@ -787,7 +787,7 @@
                   <div class="upload-icon-wrapper doc-icon">
                     <i class="fas fa-file-alt"></i>
                   </div>
-                  <div class="upload-label">申报书资料</div>
+                  <div class="upload-label">申报书资料 <span class="required-star">*</span></div>
                   <el-form-item label-width="0">
                     <!-- 未上传：显示上传虚线框 -->
                     <FileUpload
@@ -903,7 +903,7 @@
                   <div class="upload-icon-wrapper ppt-icon">
                     <i class="fas fa-file-powerpoint"></i>
                   </div>
-                  <div class="upload-label">PPT演示资料</div>
+                  <div class="upload-label">PPT演示资料 <span class="required-star">*</span></div>
                   <el-form-item label-width="0">
                     <!-- 未上传 -->
                     <FileUpload
@@ -2304,6 +2304,13 @@ const hasAnyFiles = computed(
       materialForm.value.otherPath
     ),
 );
+const hasRequiredMaterialFiles = computed(
+  () =>
+    !!(
+      getPathString(materialForm.value.docPath) &&
+      getPathString(materialForm.value.pptPath)
+    ),
+);
 const currentTeacherList = computed(() =>
   registered.value ? teacherList.value : registerForm.value.teachers,
 );
@@ -2321,19 +2328,18 @@ const showTeacherRequiredError = computed(
     !hasTeacherInfo.value,
 );
 const showMaterialRequiredError = computed(
-  () => submissionValidationTriggered.value && !hasAnyFiles.value,
+  () => submissionValidationTriggered.value && !hasRequiredMaterialFiles.value,
 );
 const showUploadSubmitError = computed(
   () => showTeacherRequiredError.value || showMaterialRequiredError.value,
 );
 const isFinalSuccess = computed(() => {
-  // 必须有文件，且没有未保存的更改，且上一次提交的路径不为空
+  // 必须提交申报书和 PPT，且没有未保存的更改。
   if (hasUnsavedChanges.value) return false;
-  if (!hasAnyFiles.value) return false;
+  if (!hasRequiredMaterialFiles.value) return false;
   return !!(
-    lastSubmittedPaths.value.docPath ||
-    lastSubmittedPaths.value.pptPath ||
-    lastSubmittedPaths.value.otherPath
+    lastSubmittedPaths.value.docPath &&
+    lastSubmittedPaths.value.pptPath
   );
 });
 const submitBtnText = computed(() =>
@@ -3237,6 +3243,11 @@ function submitRegister() {
         reject(new Error("请完整填写所有成员信息"));
         return;
       }
+      if (!hasTeacherInfo.value) {
+        ElMessage.warning("请填写指导老师信息");
+        reject(new Error("请填写指导老师信息"));
+        return;
+      }
     } else {
       if (!registerForm.value.selectedTeamId) {
         ElMessage.warning("请选择要加入的队伍");
@@ -3509,8 +3520,8 @@ function refreshStatus() {
 
 async function handleUploadMaterial() {
   submissionValidationTriggered.value = true;
-  if ((needsTeacherValidation.value && !hasTeacherInfo.value) || !hasAnyFiles.value) {
-    ElMessage.warning("请先完善指导老师信息并上传至少一份资料");
+  if ((needsTeacherValidation.value && !hasTeacherInfo.value) || !hasRequiredMaterialFiles.value) {
+    ElMessage.warning("请先完善指导老师信息，并上传申报书资料和PPT演示资料");
     return;
   }
   
@@ -3535,8 +3546,8 @@ function submitMaterial() {
     ElMessage.warning("请先完善指导老师信息");
     return;
   }
-  if (!hasAnyFiles.value) {
-    ElMessage.warning("资料上传为必填项，请至少上传一种资料");
+  if (!hasRequiredMaterialFiles.value) {
+    ElMessage.warning("请上传申报书资料和PPT演示资料后再提交");
     return;
   }
   if (!materialForm.value.registerId) {
@@ -4577,6 +4588,11 @@ function toggleCreateTeamNameAction() {
   font-weight: 800;
   color: #1e293b;
   margin-bottom: 20px;
+}
+
+.required-star {
+  color: #f56c6c;
+  font-weight: 900;
 }
 
 .upload-item-card :deep(.el-upload-dragger) {

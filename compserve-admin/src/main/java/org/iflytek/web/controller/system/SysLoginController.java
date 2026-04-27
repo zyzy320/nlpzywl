@@ -53,15 +53,19 @@ public class SysLoginController
      * @param loginBody 登录信息
      * @return 结果
      */
+    //@PostMapping("/login")表示这个方法接收前端的/login POST请求
     @PostMapping("/login")
     public AjaxResult login(@RequestBody LoginBody loginBody)
+    //@RequestBody LoginBody loginBody表示前端传来的JSON会被自动封装成LoginBody对象
     {
         AjaxResult ajax = AjaxResult.success();
         // 生成令牌
+        //方法内部没有自己查库，没有自己比密码，而是直接调用LoginBody对象
         String token = loginService.login(loginBody.getUsername(), loginBody.getPassword(), loginBody.getCode(),
                 loginBody.getUuid());
         ajax.put(Constants.TOKEN, token);
         return ajax;
+        //说明Controller不负责真正登录，它只是“接请求，再把事情交给Service”
     }
 
     /**

@@ -230,7 +230,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
         ensureCompetitionExists(competitionId);
 
         Map<Long, SysUser> currentPool = listCompetitionReviewers(competitionId);
-        Set<Long> advisorUserIds = loadCompetitionAdvisorUserIds(competitionId);
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (SysUser teacher : listAllTeacherUsers())
@@ -240,12 +239,11 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
                 continue;
             }
             Map<String, Object> item = new HashMap<>();
-            boolean advisor = advisorUserIds.contains(teacher.getUserId());
             item.put("userId", teacher.getUserId());
             item.put("teacherName", getDisplayName(teacher));
             item.put("phone", teacher.getPhonenumber());
-            item.put("disabled", advisor);
-            item.put("disabledReason", advisor ? "该老师当前是本赛事指导老师，不能加入评审老师池" : null);
+            item.put("disabled", false);
+            item.put("disabledReason", null);
             result.add(item);
         }
         result.sort((a, b) -> {
@@ -265,17 +263,14 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     public Map<String, Object> addReviewersToCompetition(Long competitionId, List<Long> reviewerIds, Long operatorId)
     {
         ensureCompetitionExists(competitionId);
-        sanitizeCompetitionAdvisorReviewers(competitionId);
         if (reviewerIds == null || reviewerIds.isEmpty())
         {
             throw new ServiceException("请选择要加入老师池的老师");
         }
 
         Set<Long> uniqueReviewerIds = new LinkedHashSet<>(reviewerIds);
-        Set<Long> advisorUserIds = loadCompetitionAdvisorUserIds(competitionId);
         Map<Long, SysUser> usersById = loadUsersByIds(uniqueReviewerIds);
 
-        List<String> advisorNames = new ArrayList<>();
         int addedCount = 0;
         int skippedCount = 0;
 
@@ -284,12 +279,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
             SysUser reviewer = usersById.get(reviewerId);
             if (reviewer == null)
             {
-                skippedCount++;
-                continue;
-            }
-            if (advisorUserIds.contains(reviewerId))
-            {
-                advisorNames.add(getDisplayName(reviewer));
                 skippedCount++;
                 continue;
             }
@@ -321,14 +310,7 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
         Map<String, Object> result = new HashMap<>();
         result.put("addedCount", addedCount);
         result.put("skippedCount", skippedCount);
-        if (!advisorNames.isEmpty())
-        {
-            result.put("message", "已加入 " + addedCount + " 位老师，以下指导老师未加入：" + String.join("、", advisorNames));
-        }
-        else
-        {
-            result.put("message", "已加入 " + addedCount + " 位老师进入评审老师池");
-        }
+        result.put("message", "已加入 " + addedCount + " 位老师进入评审老师池");
         return result;
     }
 
@@ -341,7 +323,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
             throw new ServiceException("每支队伍的评审老师人数必须大于0");
         }
         ensureCompetitionExists(competitionId);
-        sanitizeCompetitionAdvisorReviewers(competitionId);
         return reassignCompetition(competitionId, reviewerCountPerTeam, operatorId, null);
     }
 
@@ -350,7 +331,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     public Map<String, Object> revokeReviewerAndReassign(Long competitionId, Long reviewerId, Long operatorId)
     {
         ensureCompetitionExists(competitionId);
-        sanitizeCompetitionAdvisorReviewers(competitionId);
         SysUser reviewer = sysUserMapper.selectUserById(reviewerId);
         if (reviewer == null)
         {
@@ -393,7 +373,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> updateTeamReviewers(Long competitionId, Long registerId, Long teamId, List<Long> reviewerIds, Long operatorId)
     {
-        sanitizeCompetitionAdvisorReviewers(competitionId);
         if (reviewerIds == null)
         {
             throw new ServiceException("评审老师列表不能为空");
@@ -498,7 +477,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     private Map<String, Object> reassignCompetition(Long competitionId, Integer reviewerCountPerTeam, Long operatorId,
             Set<Long> targetParticipationIds)
     {
-        Set<Long> competitionAdvisorUserIds = loadCompetitionAdvisorUserIds(competitionId);
         Map<Long, SysUser> reviewerPool = listCompetitionReviewers(competitionId);
         if (reviewerPool.isEmpty())
         {
@@ -550,9 +528,10 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
             Set<Long> chosenReviewerIds = fixedAssignments.stream()
                     .map(CompetitionReviewAssignment::getReviewerId)
                     .collect(Collectors.toCollection(HashSet::new));
+            Set<Long> teamAdvisorUserIds = getAdvisorUserIdsByTeamId(register.getTeamId());
 
             List<SysUser> candidates = reviewerPool.values().stream()
-                    .filter(item -> !competitionAdvisorUserIds.contains(item.getUserId()))
+                    .filter(item -> !teamAdvisorUserIds.contains(item.getUserId()))
                     .filter(item -> !chosenReviewerIds.contains(item.getUserId()))
                     .collect(Collectors.toList());
 
@@ -660,11 +639,7 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     private void attachAssignmentInfo(Long competitionId, List<Map<String, Object>> teams)
     {
         Map<Long, SysUser> reviewerPool = listCompetitionReviewers(competitionId);
-        Set<Long> advisorUserIds = loadCompetitionAdvisorUserIds(competitionId);
         List<CompetitionReviewAssignment> competitionAssignments = competitionReviewAssignmentMapper.selectByCompetitionId(competitionId);
-        competitionAssignments = competitionAssignments.stream()
-                .filter(item -> !advisorUserIds.contains(item.getReviewerId()))
-                .collect(Collectors.toList());
         Map<Long, SysUser> reviewerById = loadUsersByIds(competitionAssignments.stream()
                 .map(CompetitionReviewAssignment::getReviewerId)
                 .collect(Collectors.toSet()));
@@ -685,12 +660,15 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
             team.put("sortNo", index++);
 
             List<CompetitionReviewAssignment> assignments = assignmentByParticipation.getOrDefault(participationId, Collections.emptyList());
+            Set<Long> teamAdvisorUserIds = advisorUserIdsByTeam.getOrDefault(teamId, Collections.emptySet());
+            assignments = assignments.stream()
+                    .filter(item -> !teamAdvisorUserIds.contains(item.getReviewerId()))
+                    .collect(Collectors.toList());
             team.put("assignedReviewers", buildAssignedReviewerItems(assignments, reviewerById));
 
             String advisorNames = advisorLabelByTeam.get(teamId);
             team.put("advisorNames", StringUtils.isEmpty(advisorNames) ? team.get("teacher_name") : advisorNames);
 
-            Set<Long> teamAdvisorUserIds = advisorUserIdsByTeam.getOrDefault(teamId, Collections.emptySet());
             int eligibleReviewerCount = (int) reviewerPool.values().stream()
                     .filter(item -> !teamAdvisorUserIds.contains(item.getUserId()))
                     .count();
@@ -777,7 +755,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     private Map<Long, SysUser> listCompetitionReviewers(Long competitionId)
     {
         Map<Long, SysUser> reviewers = new LinkedHashMap<>();
-        Set<Long> advisorUserIds = loadCompetitionAdvisorUserIds(competitionId);
         List<CompetitionPermission> permissions = competitionPermissionMapper.selectByCompetitionId(competitionId);
         Map<Long, SysUser> usersById = loadUsersByIds(permissions.stream()
                 .filter(permission -> permission.getPermissionId() != null && permission.getPermissionId() == 1)
@@ -786,10 +763,6 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
         for (CompetitionPermission permission : permissions)
         {
             if (permission.getPermissionId() == null || permission.getPermissionId() != 1)
-            {
-                continue;
-            }
-            if (advisorUserIds.contains(permission.getUserId()))
             {
                 continue;
             }

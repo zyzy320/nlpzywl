@@ -54,11 +54,10 @@
                 :key="teacher.userId"
                 :label="teacher.nickName || teacher.userName"
                 :value="teacher.userId"
-                :disabled="isTeacherDisabled(teacher.userId)"
               >
                 <div class="flex justify-between items-center w-full">
                   <span>{{ teacher.nickName || teacher.userName }} ({{ teacher.userName }})</span>
-                  <span v-if="isTeacherDisabled(teacher.userId)" class="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded">指导老师不可选</span>
+                  <span v-if="isTeacherDisabled(teacher.userId)" class="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded">指导老师，可赋权</span>
                 </div>
               </el-option>
             </el-select>
@@ -254,7 +253,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listCompetitions, listTeachers, grantPermission, revokePermission, listPermissions, checkAdvisor } from '@/api/admin/permission'
+import { listCompetitions, listTeachers, grantPermission, revokePermission, listPermissions } from '@/api/admin/permission'
 import { parseTime } from '@/utils/ruoyi'
 
 const loading = ref(false)
@@ -331,13 +330,6 @@ function handleCompetitionChange(val) {
   disabledTeacherIds.value = []
   queryParams.competitionId = val || null
   getList()
-  if (!val) return
-  
-  teacherList.value.forEach(t => {
-    checkAdvisor(t.userId, val).then(res => {
-      if (res.data) disabledTeacherIds.value.push(t.userId)
-    })
-  })
 }
 
 const isTeacherDisabled = (id) => disabledTeacherIds.value.includes(id)

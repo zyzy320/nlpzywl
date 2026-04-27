@@ -63,16 +63,29 @@ public class SysLoginService
     public String login(String username, String password, String code, String uuid)
     {
         // 验证码校验
+        //先确认你输入的验证码对不对，验证码不对，后面连用户名密码都不能继续验证
+        //所以登录不是一上来就比密码，是先过验证码
         validateCaptcha(username, code, uuid);
         // 登录前置校验
+        //这一步主要是基础的规则：
+        //用户名不能为空
+        //密码不能为空
+        //长度要合法
+        //IP不能在黑名单里
         loginPreCheck(username, password);
         // 用户验证
         Authentication authentication = null;
         try
         {
+            //“最核心的代码”
+            //他的意思不是“已经认证成功了”，而是把用户名和密码打包成一个“待认证对象”
+            //现在把用户提交的账号密码装进一个盒子里，准备交给Spring Security
             UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(username, password);
+            //“关键代码”
+            //正式把登录这件事交给Spring Security框架处理，由框架来接管认证流程
             AuthenticationContextHolder.setContext(authenticationToken);
             // 该方法会去调用UserDetailsServiceImpl.loadUserByUsername
+            //真正执行认证动作的入口
             authentication = authenticationManager.authenticate(authenticationToken);
         }
         catch (Exception e)

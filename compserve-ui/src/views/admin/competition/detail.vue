@@ -32,15 +32,40 @@
           导出参赛名单 (Excel)
         </button>
 
-        <div class="flex items-center gap-4 bg-white/10 px-4 py-1.5 rounded-xl border border-white/10">
-          <div class="text-right hidden md:block">
-            <p class="text-white text-xs font-black leading-none">系统管理员</p>
-            <p class="text-white/50 text-[10px] font-mono">admin</p>
-          </div>
-          <div class="w-8 h-8 bg-white rounded-full flex items-center justify-center border-2 border-white/20">
-            <i class="fa fa-user-circle text-[#722ed1]"></i>
-          </div>
-        </div>
+        <el-dropdown trigger="click" placement="bottom-end" @command="handleUserCommand">
+          <button class="user-menu-trigger">
+            <div class="text-right hidden md:block">
+              <p class="text-white text-xs font-black leading-none">系统管理员</p>
+              <p class="text-white/50 text-[10px] font-mono">{{ userStore.name || 'admin' }}</p>
+            </div>
+            <div class="w-8 h-8 bg-white rounded-full flex items-center justify-center border-2 border-white/20">
+              <i class="fa fa-user-circle text-[#722ed1]"></i>
+            </div>
+            <i class="fa fa-chevron-down text-white/80 text-xs"></i>
+          </button>
+          <template #dropdown>
+            <div class="user-dropdown-panel">
+              <div class="px-5 py-4 border-b border-gray-100">
+                <div class="text-base font-black text-gray-900">系统管理员</div>
+                <div class="text-sm text-gray-500 mt-2">{{ userStore.name || 'admin' }}@example.com</div>
+              </div>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">
+                  <div class="user-dropdown-item">
+                    <span class="user-dropdown-icon"><i class="fa fa-user-circle-o"></i></span>
+                    <span>个人中心</span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item command="logout">
+                  <div class="user-dropdown-item">
+                    <span class="user-dropdown-icon"><i class="fa fa-sign-out"></i></span>
+                    <span>退出登录</span>
+                  </div>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </div>
+          </template>
+        </el-dropdown>
       </div>
     </nav>
 
@@ -302,7 +327,7 @@
           <div class="rounded-2xl border border-gray-100 p-4">
             <div class="flex items-center justify-between mb-3">
               <div class="text-sm font-semibold text-gray-800">可添加老师</div>
-              <div class="text-xs text-gray-400">本赛事指导老师不可加入</div>
+              <div class="text-xs text-gray-400">指导老师可加入，但不能评审自己指导的队伍</div>
             </div>
             <div v-loading="addReviewerLoading" class="max-h-[420px] overflow-auto pr-1">
               <el-checkbox-group v-model="selectedAddReviewerIds" class="w-full">
@@ -386,7 +411,7 @@
                   <span class="font-medium text-gray-800">{{ reviewer.teacherName }}</span>
                   <span class="text-xs text-gray-400 ml-2">{{ reviewer.phone || '未填写手机号' }}</span>
                 </el-checkbox>
-                <span v-if="isAdvisorReviewer(reviewer.userId)" class="text-xs text-red-500">指导老师禁选</span>
+                <span v-if="isAdvisorReviewer(reviewer.userId)" class="text-xs text-red-500">不可评审自己指导的队伍</span>
                 <span v-else-if="isLockedReviewer(reviewer.userId)" class="text-xs text-green-600">已评分保留</span>
                 <span v-else class="text-xs text-gray-400">当前负载 {{ reviewer.assignedCount }}</span>
               </div>
@@ -415,6 +440,7 @@
 import { ref, onMounted, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import useUserStore from '@/store/modules/user'
 import {
   getCompetitionDetail,
   listCompetitionReviewers,
@@ -429,6 +455,7 @@ import { previewImageSrc } from '@/utils/media'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 const info = ref({})
 const teamList = ref([])
 
@@ -556,6 +583,24 @@ const closeAddReviewerDialog = (force = false) => {
   addReviewerVisible.value = false
   addReviewerKeyword.value = ''
   selectedAddReviewerIds.value = []
+}
+
+const handleUserCommand = (command) => {
+  if (command === 'profile') {
+    router.push('/sys-admin/profile')
+    return
+  }
+  if (command === 'logout') {
+    ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }).then(() => {
+      userStore.logOut().then(() => {
+        location.href = '/index'
+      })
+    }).catch(() => {})
+  }
 }
 
 const handleExport = () => {
@@ -763,6 +808,48 @@ const bannerSrc = computed(() => {
 
 .team-table-row:hover {
   background: rgba(250, 245, 255, 0.7);
+}
+
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
+  transition: all 0.2s ease;
+}
+
+.user-menu-trigger:hover,
+.user-menu-trigger:focus {
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+}
+
+.user-dropdown-panel {
+  min-width: 220px;
+  overflow: hidden;
+}
+
+.user-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 180px;
+  padding: 6px 0;
+  font-size: 15px;
+}
+
+.user-dropdown-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f4f6;
+  color: #4b5563;
 }
 
 .reviewer-option {
