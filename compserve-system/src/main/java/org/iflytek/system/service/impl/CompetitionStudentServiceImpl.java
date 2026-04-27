@@ -126,11 +126,6 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             throw new ServiceException("Registration period has ended");
         }
-        if (teamId == null && (teacherList == null || teacherList.isEmpty()))
-        {
-            throw new ServiceException("请填写指导老师信息");
-        }
-
         String finalTeamName;
         String finalTeamMembers = teamMembers;
 
@@ -147,7 +142,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             {
                 throw new ServiceException("The team does not belong to this competition");
             }
-            finalTeamName = teamInfo.getTeamName();
+            finalTeamName = StringUtils.isEmpty(teamName) ? teamInfo.getTeamName() : teamName;
 
             // Update team members for an existing team.
             if (!StringUtils.isEmpty(teamMembers))
@@ -283,6 +278,10 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
         }
 
+        if (teamId != null && !StringUtils.isEmpty(finalTeamName))
+        {
+            competitionRegisterMapper.updateTeamNameByTeamId(teamId, finalTeamName);
+        }
         syncTeamMembersRegistration(competitionId, teamId, finalTeamName, finalTeamMembers, now);
         replaceTeacherTeams(teamId, teacherList);
 

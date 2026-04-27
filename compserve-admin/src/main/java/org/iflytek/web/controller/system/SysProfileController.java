@@ -66,16 +66,24 @@ public class SysProfileController extends BaseController
     public AjaxResult updateProfile(@RequestBody SysUser user)
     {
         LoginUser loginUser = getLoginUser();
-        SysUser currentUser = loginUser.getUser();
-        currentUser.setNickName(user.getNickName());
-        currentUser.setEmail(user.getEmail());
-        currentUser.setPhonenumber(user.getPhonenumber());
-        currentUser.setSex(user.getSex());
-        currentUser.setStudentName(user.getStudentName());
-        currentUser.setStudentNo(user.getStudentNo());
-        currentUser.setCollegeName(user.getCollegeName());
-        currentUser.setMajorName(user.getMajorName());
-        currentUser.setClassName(user.getClassName());
+        SysUser currentUser = userService.selectUserById(loginUser.getUserId());
+        if (currentUser == null) {
+            currentUser = loginUser.getUser();
+        }
+        if (user.getNickName() != null) currentUser.setNickName(user.getNickName());
+        if (user.getEmail() != null) currentUser.setEmail(user.getEmail());
+        if (user.getPhonenumber() != null) currentUser.setPhonenumber(user.getPhonenumber());
+        if (user.getSex() != null) currentUser.setSex(user.getSex());
+        if (user.getStudentName() != null) currentUser.setStudentName(user.getStudentName());
+        if (user.getStudentNo() != null) currentUser.setStudentNo(user.getStudentNo());
+        if (user.getCollegeName() != null) currentUser.setCollegeName(user.getCollegeName());
+        if (user.getMajorName() != null) currentUser.setMajorName(user.getMajorName());
+        if (user.getClassName() != null) currentUser.setClassName(user.getClassName());
+        if (user.getWorkUnit() != null) currentUser.setWorkUnit(user.getWorkUnit());
+        if (user.getTitle() != null) currentUser.setTitle(user.getTitle());
+        if (user.getPosition() != null) currentUser.setPosition(user.getPosition());
+        if (user.getPoliticalStatus() != null) currentUser.setPoliticalStatus(user.getPoliticalStatus());
+        if (user.getBirthDate() != null) currentUser.setBirthDate(user.getBirthDate());
         if (StringUtils.isNotEmpty(user.getPhonenumber()) && !userService.checkPhoneUnique(currentUser))
         {
             return error("修改用户'" + loginUser.getUsername() + "'失败，手机号码已存在");
@@ -87,6 +95,7 @@ public class SysProfileController extends BaseController
         if (userService.updateUserProfile(currentUser) > 0)
         {
             // 更新缓存用户信息
+            loginUser.setUser(currentUser);
             tokenService.setLoginUser(loginUser);
             return success();
         }

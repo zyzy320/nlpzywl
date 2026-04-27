@@ -193,11 +193,13 @@
                         </div>
                       </div>
                     </el-form-item>
-                    <div class="form-actions">
-                      <el-checkbox v-model="registerForm.agree">
-                        我已阅读并同意 <a href="#" class="link-text">服务条款</a> 和 <a href="#" class="link-text">隐私政策</a>
-                      </el-checkbox>
-                    </div>
+                    <el-form-item prop="agree">
+                      <div class="form-actions full-width">
+                        <el-checkbox v-model="registerForm.agree">
+                          我已阅读并同意 <a href="#" class="link-text">服务条款</a> 和 <a href="#" class="link-text">隐私政策</a>
+                        </el-checkbox>
+                      </div>
+                    </el-form-item>
                     <el-button
                       :loading="loading"
                       size="large" 
@@ -327,6 +329,7 @@ function handleLogin() {
     if (valid) {
       loading.value = true
       userStore.login(loginForm.value).then(() => {
+        saveLoginRemember()
         // 获取用户信息以决定跳转
         userStore.getInfo().then((res) => {
           const roles = res.roles || []
@@ -366,6 +369,11 @@ function handleLogin() {
 
 // 注册逻辑
 function handleRegister() {
+  if (!registerForm.value.agree) {
+    ElMessage.warning("请先勾选同意服务条款和隐私政策")
+    proxy.$refs.registerRef.validateField("agree")
+    return
+  }
   proxy.$refs.registerRef.validate(valid => {
     if (valid) {
       loading.value = true;
@@ -388,6 +396,32 @@ function handleRegister() {
   });
 }
 
+function saveLoginRemember() {
+  const key = "compserve-login-remember"
+  if (loginForm.value.rememberMe) {
+    localStorage.setItem(key, JSON.stringify({
+      username: loginForm.value.username,
+      password: loginForm.value.password,
+      rememberMe: true
+    }))
+    return
+  }
+  localStorage.removeItem(key)
+}
+
+function loadLoginRemember() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("compserve-login-remember") || "{}")
+    if (saved.rememberMe) {
+      loginForm.value.username = saved.username || ""
+      loginForm.value.password = saved.password || ""
+      loginForm.value.rememberMe = true
+    }
+  } catch (e) {
+    localStorage.removeItem("compserve-login-remember")
+  }
+}
+
 // 获取验证码
 function getCode() {
   getCodeImg().then(res => {
@@ -402,15 +436,7 @@ function getCode() {
 
 onMounted(() => {
   getCode()
-  
-  // 手动将 loginForm 的值设置为空
-  loginForm.value = {
-    username: "",
-    password: "",
-    rememberMe: false,
-    code: "",
-    uuid: loginForm.value.uuid // 保留 uuid 值
-  }
+  loadLoginRemember()
 
   const initParticles = () => {
     if (window.particlesJS) {
@@ -513,8 +539,8 @@ onMounted(() => {
   font-family: 'Poppins', sans-serif;
   background-color: #f8fafc;
   position: relative;
-  min-height: 100vh;
-  overflow-x: hidden;
+  height: 100vh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -535,14 +561,14 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   flex-grow: 1;
-  min-height: 100vh;
+  height: 100vh;
 }
 
 .nav-bar {
   background: transparent;
   width: 100%;
   z-index: 10;
-  padding: 1rem 0;
+  padding: 0.5rem 0;
 }
 
 .nav-content {
@@ -552,7 +578,7 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 4rem;
+  height: 3rem;
 }
 
 .logo-container {
@@ -579,7 +605,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 0.5rem 1rem;
+  min-height: 0;
 }
 
 .container {
@@ -770,7 +797,11 @@ onMounted(() => {
 
 .footer {
   background-color: #f9fafb;
-  padding: 2rem 0;
+  padding: 0.75rem 0;
+}
+
+.full-width {
+  width: 100%;
 }
 
 .footer-content {
