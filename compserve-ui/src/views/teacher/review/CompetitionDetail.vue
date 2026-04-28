@@ -193,19 +193,72 @@ const formatDate = (str) => {
 const loadData = async () => {
     loading.value = true
     try {
+        console.log('[TeacherReviewDetail] loadData:start', {
+            competitionId,
+            autoStart: route.query.autoStart
+        })
         const compRes = await getTeacherCompetitionDetail(competitionId)
         competition.value = compRes.data
         
         const teamRes = await getReviewTeams(competitionId)
-        teams.value = teamRes.data || []
+        teams.value = sortTeams(teamRes.data || [])
+        console.log('[TeacherReviewDetail] teams:loaded', teams.value.map(team => ({
+            registerId: team.registerId,
+            participationId: team.participationId,
+            teamId: team.teamId,
+            teamName: team.teamName,
+            reviewed: team.reviewed,
+            submitTime: team.submitTime,
+            registerTime: team.registerTime
+        })))
+        if (route.query.autoStart === '1') {
+            autoStartReview()
+        }
     } catch (e) {
-        console.error(e)
+        console.error('[TeacherReviewDetail] loadData:error', e)
     } finally {
         loading.value = false
     }
 }
 
+const sortTeams = (list) => {
+    return list.slice().sort((a, b) => {
+        const timeA = a.registerTime ? new Date(a.registerTime).getTime() : Number.MAX_SAFE_INTEGER
+        const timeB = b.registerTime ? new Date(b.registerTime).getTime() : Number.MAX_SAFE_INTEGER
+        if (timeA !== timeB) {
+            return timeA - timeB
+        }
+        return (a.registerId || 0) - (b.registerId || 0)
+    })
+}
+
+const autoStartReview = () => {
+    const target = teams.value.find(team => !team.reviewed) || teams.value[0]
+    console.log('[TeacherReviewDetail] autoStartReview:selected', target ? {
+        registerId: target.registerId,
+        participationId: target.participationId,
+        teamId: target.teamId,
+        teamName: target.teamName,
+        reviewed: target.reviewed,
+        submitTime: target.submitTime,
+        registerTime: target.registerTime
+    } : null)
+    if (!target?.registerId) {
+        console.warn('[TeacherReviewDetail] autoStartReview:no-registerId', target)
+        return
+    }
+    handleReview(target)
+}
+
 const handleReview = (team) => {
+    console.log('[TeacherReviewDetail] handleReview:navigate', {
+        competitionId,
+        registerId: team?.registerId,
+        participationId: team?.participationId,
+        teamId: team?.teamId,
+        teamName: team?.teamName,
+        targetPath: `/teacher/review/${competitionId}/${team?.registerId}`
+    })
     router.push(`/teacher/review/${competitionId}/${team.registerId}`)
 }
 

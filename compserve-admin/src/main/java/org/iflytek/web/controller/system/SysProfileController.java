@@ -66,19 +66,6 @@ public class SysProfileController extends BaseController
     public AjaxResult updateProfile(@RequestBody SysUser user)
     {
         LoginUser loginUser = getLoginUser();
-        SysUser currentUser = loginUser.getUser();
-        currentUser.setNickName(user.getNickName());
-        currentUser.setEmail(user.getEmail());
-        currentUser.setPhonenumber(user.getPhonenumber());
-        currentUser.setSex(user.getSex());
-        currentUser.setStudentName(user.getStudentName());
-        currentUser.setStudentNo(user.getStudentNo());
-        currentUser.setCollegeName(user.getCollegeName());
-        currentUser.setMajorName(user.getMajorName());
-        currentUser.setClassName(user.getClassName());
-        currentUser.setPosition(user.getPosition());
-        currentUser.setTitle(user.getTitle());
-        currentUser.setWorkUnit(user.getWorkUnit());
         SysUser currentUser = userService.selectUserById(loginUser.getUserId());
         if (currentUser == null) {
             currentUser = loginUser.getUser();
@@ -92,9 +79,9 @@ public class SysProfileController extends BaseController
         if (user.getCollegeName() != null) currentUser.setCollegeName(user.getCollegeName());
         if (user.getMajorName() != null) currentUser.setMajorName(user.getMajorName());
         if (user.getClassName() != null) currentUser.setClassName(user.getClassName());
-        if (user.getWorkUnit() != null) currentUser.setWorkUnit(user.getWorkUnit());
-        if (user.getTitle() != null) currentUser.setTitle(user.getTitle());
         if (user.getPosition() != null) currentUser.setPosition(user.getPosition());
+        if (user.getTitle() != null) currentUser.setTitle(user.getTitle());
+        if (user.getWorkUnit() != null) currentUser.setWorkUnit(user.getWorkUnit());
         if (user.getPoliticalStatus() != null) currentUser.setPoliticalStatus(user.getPoliticalStatus());
         if (user.getBirthDate() != null) currentUser.setBirthDate(user.getBirthDate());
         if (StringUtils.isNotEmpty(user.getPhonenumber()) && !userService.checkPhoneUnique(currentUser))

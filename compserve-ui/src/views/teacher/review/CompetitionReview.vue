@@ -268,6 +268,11 @@ const progressPercentage = computed(() => {
 
 // Methods
 const init = async () => {
+  console.log('[TeacherCompetitionReview] init:start', {
+    routeCompetitionId: route.params.competitionId,
+    routeParticipationId: route.params.participationId,
+    fullPath: route.fullPath
+  })
   resetPreviewState()
   await loadTeamInfo()
   await loadScores()
@@ -277,8 +282,21 @@ const init = async () => {
 const loadTeamInfo = async () => {
   try {
     const currentParticipationId = route.params.participationId
+    console.log('[TeacherCompetitionReview] loadTeamInfo:request', {
+      competitionId,
+      currentParticipationId,
+      requestUrl: `/teacher/review/${competitionId}/participations/${currentParticipationId}`
+    })
     const res = await getReviewTeamDetail(competitionId, currentParticipationId)
     const data = res.data || {}
+    console.log('[TeacherCompetitionReview] loadTeamInfo:response', {
+      registerId: data.registerId,
+      teamId: data.teamId,
+      teamName: data.teamName,
+      competitionName: data.competitionName,
+      submitTime: data.submitTime,
+      fileCount: Array.isArray(data.files) ? data.files.length : 0
+    })
     teamName.value = data.teamName
     competitionName.value = data.competitionName // Assuming API returns this
     // 后端返回的 registerId 即为 participationId
@@ -315,7 +333,11 @@ const loadTeamInfo = async () => {
       selectFile(attachments.value[0])
     }
   } catch (error) {
-    console.error(error)
+    console.error('[TeacherCompetitionReview] loadTeamInfo:error', {
+      competitionId,
+      currentParticipationId: route.params.participationId,
+      error
+    })
     ElMessage.error('加载队伍信息失败')
   }
 }
@@ -323,8 +345,18 @@ const loadTeamInfo = async () => {
 const loadScores = async () => {
   try {
     const currentParticipationId = route.params.participationId
+    console.log('[TeacherCompetitionReview] loadScores:request', {
+      competitionId,
+      currentParticipationId,
+      requestUrl: `/teacher/review/${competitionId}/participations/${currentParticipationId}/scores`
+    })
     const res = await getTeamScores(competitionId, currentParticipationId)
     const scores = res.data || []
+    console.log('[TeacherCompetitionReview] loadScores:response', {
+      currentParticipationId,
+      scoreCount: scores.length,
+      firstScore: scores[0] || null
+    })
     if (scores.length > 0) {
       const latest = scores[0]
       scoreForm.value.score = latest.score
@@ -339,7 +371,11 @@ const loadScores = async () => {
       hasReviewed.value = false
     }
   } catch (error) {
-    console.error(error)
+    console.error('[TeacherCompetitionReview] loadScores:error', {
+      competitionId,
+      currentParticipationId: route.params.participationId,
+      error
+    })
   }
 }
 
@@ -357,8 +393,20 @@ const loadProgress = async () => {
       })
       totalCount.value = teamsList.value.length
       reviewedCount.value = teamsList.value.filter(t => t.reviewed).length
+      console.log('[TeacherCompetitionReview] loadProgress:teams', teamsList.value.map(team => ({
+        registerId: team.registerId,
+        participationId: team.participationId,
+        teamId: team.teamId,
+        teamName: team.teamName,
+        reviewed: team.reviewed,
+        submitTime: team.submitTime,
+        registerTime: team.registerTime
+      })))
     } catch (e) {
-      console.error(e)
+      console.error('[TeacherCompetitionReview] loadProgress:error', {
+        competitionId,
+        error: e
+      })
     }
 }
 
@@ -683,6 +731,10 @@ watch(
   () => route.params.participationId,
   (newId) => {
     if (newId) {
+      console.log('[TeacherCompetitionReview] route.params.participationId:changed', {
+        newId,
+        fullPath: route.fullPath
+      })
       resetPreviewState()
       init()
     }

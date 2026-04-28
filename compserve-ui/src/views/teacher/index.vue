@@ -961,24 +961,14 @@ function viewCompetitionDetail(comp) {
 
 // 开始评审
 function startReview(comp) {
-  loadingReviewable.value = true
-  getReviewTeams(comp.competitionId)
-    .then(res => {
-      const teams = res.data || []
-      if (teams.length > 0) {
-        // 直接进入第一个队伍的评分界面
-        const firstTeam = teams[0]
-        router.push(`/teacher/review/${comp.competitionId}/${firstTeam.teamId}`)
-      } else {
-        ElMessage.info('暂无参赛队伍')
-      }
-    })
-    .catch(() => {
-      ElMessage.error('加载队伍列表失败')
-    })
-    .finally(() => {
-      loadingReviewable.value = false
-    })
+  console.log('[TeacherStartReview] clicked', {
+    competitionId: comp?.competitionId,
+    competitionName: comp?.competitionName
+  })
+  router.push({
+    path: `/teacher/review/${comp.competitionId}/detail`,
+    query: { autoStart: '1' }
+  })
 }
 
 // 查看评审详情
@@ -1007,7 +997,11 @@ function loadReviewTeams(competitionId) {
 // 跳转到评审页面
 function goToReview(team) {
   if (!currentReviewCompetition.value) return
-  router.push(`/teacher/review/${currentReviewCompetition.value.competitionId}/${team.teamId}`)
+  if (!team?.registerId) {
+    ElMessage.warning('无法获取评审报名记录')
+    return
+  }
+  router.push(`/teacher/review/${currentReviewCompetition.value.competitionId}/${team.registerId}`)
 }
 
 // 查看队伍详情
@@ -1023,7 +1017,13 @@ function viewTeamDetail(team) {
     return
   }
 
-  getReviewTeamDetail(competitionId, team.teamId)
+  if (!team?.registerId) {
+    ElMessage.warning('无法获取队伍报名记录')
+    loadingTeamDetail.value = false
+    return
+  }
+
+  getReviewTeamDetail(competitionId, team.registerId)
     .then(res => {
       const detail = res.data || {}
       // 解析队伍成员JSON
@@ -1067,7 +1067,12 @@ function viewTeamDetail(team) {
 function loadTeamScores() {
   if (!currentReviewCompetition.value || !currentTeam.value) return
   
-  getTeamScores(currentReviewCompetition.value.competitionId, currentTeam.value.teamId)
+  if (!currentTeam.value.registerId) {
+    ElMessage.warning('无法获取评分记录对应的报名记录')
+    return
+  }
+
+  getTeamScores(currentReviewCompetition.value.competitionId, currentTeam.value.registerId)
     .then(res => {
       teamScores.value = res.data || []
     })
@@ -1090,11 +1095,11 @@ function getLeaderInitial(name) {
 }
 
 function goToReviewFromMyTeams(team) {
-  if (!team?.competitionId || !team?.teamId) {
+  if (!team?.competitionId || !team?.registerId) {
     ElMessage.warning('无法获取评审跳转信息')
     return
   }
-  router.push(`/teacher/review/${team.competitionId}/${team.teamId}`)
+  router.push(`/teacher/review/${team.competitionId}/${team.registerId}`)
 }
 
 function loadTeacherProfile() {
