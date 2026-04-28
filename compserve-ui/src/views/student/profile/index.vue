@@ -346,6 +346,7 @@ import { getRecentRegistrations, getTeamInvitations, approveTeamInvitation, reje
 import { formatDate as formatDateText } from "@/utils/index"
 import { ElMessageBox, ElMessage } from "element-plus"
 import useUserStore from "@/store/modules/user"
+import { watch } from 'vue'
 const router = useRouter()
 const route = useRoute()
 
@@ -472,6 +473,7 @@ function getUser() {
 
 onMounted(() => {
   getUser()
+  loadCollegeMajorData()
   if (!isTeacher.value) {
     getRecentRegistrations(100).then(res => {
       registeredCount.value = Array.isArray(res.data) ? res.data.length : 0
