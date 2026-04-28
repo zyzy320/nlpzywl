@@ -70,9 +70,9 @@
             <span class="tag chip"><i class="fa fa-user"></i><span class="tag-text">账号：{{ state.user.userName || '未填写' }}</span></span>
             <span class="tag chip"><i class="fa fa-briefcase"></i><span class="tag-text">职位：{{ teacherProfile.position }}</span></span>
             <span class="tag chip"><i class="fa fa-graduation-cap"></i><span class="tag-text">职称：{{ teacherProfile.title }}</span></span>
-            <span class="tag chip"><i class="fa fa-sitemap"></i><span class="tag-text">部门：{{ teacherProfile.department }}</span></span>
+            <span class="tag chip"><i class="fa fa-building"></i><span class="tag-text">工作单位：{{ teacherProfile.workUnit }}</span></span>
             <span class="tag chip"><i class="fa fa-envelope"></i><span class="tag-text">邮箱：{{ state.user.email || '未填写' }}</span></span>
-            <span class="tag chip"><i class="fa fa-phone"></i><span class="tag-text">电话：{{ state.user.phonenumber || '未填写' }}</span></span>
+            <span class="tag chip"><i class="fa fa-phone"></i><span class="tag-text">手机号：{{ state.user.phonenumber || '未填写' }}</span></span>
           </div>
           <div class="meta">
             <span><i class="fa fa-users"></i> 角色：{{ state.roleGroup }}</span>
@@ -157,7 +157,7 @@
                 <span class="label">手机</span>
                 <span class="value">{{ state.user.phonenumber || '未填写' }}</span>
               </li>
-              <li v-if="state.user.dept">
+              <li v-if="state.user.dept && !isTeacher">
                 <span class="label">部门</span>
                 <span class="value">{{ state.user.dept.deptName }}</span>
               </li>
@@ -202,10 +202,6 @@
               <li>
                 <span class="label">职称</span>
                 <span class="value">{{ teacherProfile.title }}</span>
-              </li>
-              <li>
-                <span class="label">所属部门</span>
-                <span class="value">{{ teacherProfile.department }}</span>
               </li>
               <li>
                 <span class="label">工作单位</span>
@@ -265,13 +261,24 @@
               <el-form-item label="姓名" prop="realName">
                 <el-input v-model="editForm.realName" maxlength="30" />
               </el-form-item>
+              <template v-if="isTeacher">
+                <el-form-item label="职位" prop="position">
+                  <el-input v-model="editForm.position" maxlength="30" />
+                </el-form-item>
+                <el-form-item label="职称" prop="title">
+                  <el-input v-model="editForm.title" maxlength="30" />
+                </el-form-item>
+                <el-form-item label="工作单位" prop="workUnit">
+                  <el-input v-model="editForm.workUnit" maxlength="100" />
+                </el-form-item>
+              </template>
               <el-form-item label="性别" prop="sex">
                 <el-radio-group v-model="editForm.sex">
                   <el-radio value="0">男</el-radio>
                   <el-radio value="1">女</el-radio>
                 </el-radio-group>
               </el-form-item>
-              <el-form-item label="电话" prop="phonenumber" required>
+              <el-form-item label="手机号" prop="phonenumber" required>
                 <el-input v-model="editForm.phonenumber" maxlength="11" />
               </el-form-item>
               <el-form-item label="邮箱" prop="email" required>
@@ -529,6 +536,9 @@ const editDialogVisible = ref(false)
 const editForm = reactive({
   userName: '',
   realName: '',
+  position: '',
+  title: '',
+  workUnit: '',
   studentNo: '',
   college: '',
   major: '',
@@ -541,6 +551,9 @@ const colleges = ['计算机学院', '电子信息学院', '数学学院', '人�
 const majors = ['软件工程', '计算机科学', '人工智能', '信息工程']
 const editRules = {
   realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
+  position: [{ required: true, message: '请输入职位', trigger: 'blur' }],
+  title: [{ required: true, message: '请输入职称', trigger: 'blur' }],
+  workUnit: [{ required: true, message: '请输入工作单位', trigger: 'blur' }],
   college: [{ required: true, message: '请选择学院', trigger: 'change' }],
   major: [{ required: true, message: '请选择专业', trigger: 'change' }],
   className: [{ required: true, message: '请输入班级', trigger: 'blur' }],
@@ -665,6 +678,9 @@ async function rejectInvitation(teamId, studentNo) {
 function openEdit() {
   editForm.userName = state.user.userName || ''
   editForm.realName = isTeacher.value ? (state.user.nickName || '') : (state.user.studentName || '')
+  editForm.position = state.user.position || state.postGroup || ''
+  editForm.title = state.user.title || state.user.remark || ''
+  editForm.workUnit = state.user.workUnit || (state.user.dept && state.user.dept.deptName) || state.user.collegeName || ''
   editForm.studentNo = state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName || ''
   editForm.college = state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
   editForm.major = state.user.majorName || state.user.major || ''
@@ -689,6 +705,9 @@ async function submitEdit() {
   const payload = isTeacher.value
     ? {
         nickName: editForm.realName,
+        position: editForm.position,
+        title: editForm.title,
+        workUnit: editForm.workUnit,
         phonenumber: editForm.phonenumber,
         email: editForm.email,
         sex: editForm.sex
@@ -711,6 +730,9 @@ async function submitEdit() {
     state.user.sex = payload.sex
     if (isTeacher.value) {
       state.user.nickName = editForm.realName
+      state.user.position = editForm.position
+      state.user.title = editForm.title
+      state.user.workUnit = editForm.workUnit
     } else {
       state.user.studentName = editForm.realName
       state.user.studentNo = editForm.studentNo
