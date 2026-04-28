@@ -120,12 +120,6 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
         {
             try
             {
-                if (isAdvisor(teacherId, competitionId))
-                {
-                    log.warn("Teacher ID {} is already an advisor for competition ID {}, cannot grant review permission", teacherId, competitionId);
-                    continue;
-                }
-
                 CompetitionPermission existing = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
                 if (existing != null)
                 {
@@ -210,6 +204,8 @@ public class AdminPermissionServiceImpl implements IAdminPermissionService
             item.put("teacherUserName", teacher.getUserName());
             item.put("teacherPhone", teacher.getPhonenumber());
             item.put("teacherEmail", teacher.getEmail());
+            item.put("advisorConflict", false);
+            item.put("advisorConflictMessage", null);
 
             result.add(item);
         }

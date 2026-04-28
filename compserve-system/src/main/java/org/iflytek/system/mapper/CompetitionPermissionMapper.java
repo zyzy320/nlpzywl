@@ -37,4 +37,9 @@ public interface CompetitionPermissionMapper
      * 查询所有权限记录
      */
     List<CompetitionPermission> selectAll();
+
+    /**
+     * 根据赛事查询权限记录
+     */
+    List<CompetitionPermission> selectByCompetitionId(Long competitionId);
 }

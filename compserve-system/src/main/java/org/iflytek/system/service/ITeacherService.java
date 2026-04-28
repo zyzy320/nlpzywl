@@ -50,18 +50,18 @@ public interface ITeacherService
     /**
      * 查询队伍详情（包含材料路径）
      * @param competitionId 竞赛ID
-     * @param teamId 队伍ID
+     * @param participationId 参赛记录ID
      * @param teacherId 教师ID（用于检查权限）
      * @return 队伍详情
      */
-    Map<String, Object> getReviewTeamDetail(Long competitionId, Long teamId, Long teacherId);
+    Map<String, Object> getReviewTeamDetail(Long competitionId, Long participationId, Long teacherId);
 
     /**
      * 查询队伍的评分记录
      * @param participationId 参赛ID（registerId）
      * @return 评分记录列表
      */
-    List<Map<String, Object>> getTeamScores(Long participationId);
+    List<Map<String, Object>> getTeamScores(Long participationId, Long teacherId);
 
     /**
      * 提交评分

@@ -126,7 +126,6 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             throw new ServiceException("Registration period has ended");
         }
-
         String finalTeamName;
         String finalTeamMembers = teamMembers;
 
@@ -143,7 +142,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             {
                 throw new ServiceException("The team does not belong to this competition");
             }
-            finalTeamName = teamInfo.getTeamName();
+            finalTeamName = StringUtils.isEmpty(teamName) ? teamInfo.getTeamName() : teamName;
 
             // Update team members for an existing team.
             if (!StringUtils.isEmpty(teamMembers))
@@ -279,6 +278,10 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
         }
 
+        if (teamId != null && !StringUtils.isEmpty(finalTeamName))
+        {
+            competitionRegisterMapper.updateTeamNameByTeamId(teamId, finalTeamName);
+        }
         syncTeamMembersRegistration(competitionId, teamId, finalTeamName, finalTeamMembers, now);
         replaceTeacherTeams(teamId, teacherList);
 
@@ -505,9 +508,25 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         return url;
     }
 
+    private boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    private String getDocumentPath(String pdfPath) {
+        if (!hasText(pdfPath)) {
+            return "";
+        }
+        String[] parts = pdfPath.split("\\|", -1);
+        return parts.length > 0 ? parts[0].trim() : "";
+    }
+
     @Override
     public void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames)
     {
+        if (!hasText(pptPath) || !hasText(getDocumentPath(pdfPath)))
+        {
+            throw new ServiceException("申报书资料和PPT演示资料均为必填项");
+        }
         CompetitionParticipation participation = competitionParticipationMapper.selectById(registerId);
         if (participation == null)
         {

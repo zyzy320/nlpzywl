@@ -53,7 +53,6 @@
                 :key="teacher.userId"
                 :label="`${teacher.nickName || teacher.userName} (${teacher.userName})`"
                 :value="teacher.userId"
-                :disabled="isTeacherDisabled(teacher.userId)"
               >
                 <div>
                   <div>{{ teacher.nickName || teacher.userName }}</div>
@@ -61,7 +60,7 @@
                     {{ teacher.userName }}
                     <span v-if="teacher.phonenumber"> | {{ teacher.phonenumber }}</span>
                     <span v-if="isTeacherDisabled(teacher.userId)" style="color: #f56c6c;">
-                      （该教师是该竞赛的指导老师，不能赋权）
+                      （该教师是该竞赛的指导老师，可赋权但不能评审自己指导的队伍）
                     </span>
                   </div>
                 </div>
@@ -141,7 +140,7 @@
 <script setup name="Permission">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listCompetitions, listTeachers, grantPermission, revokePermission, listPermissions, checkAdvisor } from '@/api/admin/permission'
+import { listCompetitions, listTeachers, grantPermission, revokePermission, listPermissions } from '@/api/admin/permission'
 import { parseTime } from '@/utils/ruoyi'
 
 // 表单数据
@@ -203,33 +202,7 @@ function loadTeachers() {
 function handleCompetitionChange(competitionId) {
   // 清空已选择的教师
   grantForm.value.teacherIds = []
-  // 检查哪些教师是指导老师（需要调用后端接口）
-  if (competitionId) {
-    checkAdvisors(competitionId)
-  } else {
-    disabledTeacherIds.value = []
-  }
-}
-
-// 检查指导老师
-function checkAdvisors(competitionId) {
   disabledTeacherIds.value = []
-  if (!competitionId) return
-  
-  // 检查每个教师是否是指导老师
-  const checkPromises = teacherList.value.map(teacher => {
-    return checkAdvisor(teacher.userId, competitionId).then(res => {
-      if (res.data) {
-        disabledTeacherIds.value.push(teacher.userId)
-      }
-    }).catch(() => {
-      // 忽略错误，继续检查下一个
-    })
-  })
-  
-  Promise.all(checkPromises).catch(() => {
-    // 所有检查完成
-  })
 }
 
 // 教师选择变化

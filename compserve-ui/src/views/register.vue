@@ -52,6 +52,11 @@
           <img :src="codeUrl" @click="getCode" class="register-code-img"/>
         </div>
       </el-form-item>
+      <el-form-item prop="agree">
+        <el-checkbox v-model="registerForm.agree">
+          我已阅读并同意 服务条款 和 隐私政策
+        </el-checkbox>
+      </el-form-item>
       <el-form-item style="width:100%;">
         <el-button
           :loading="loading"
@@ -76,7 +81,7 @@
 </template>
 
 <script setup>
-import { ElMessageBox } from "element-plus"
+import { ElMessage, ElMessageBox } from "element-plus"
 import { getCodeImg, register } from "@/api/login"
 import defaultSettings from '@/settings'
 
@@ -90,7 +95,8 @@ const registerForm = ref({
   password: "",
   confirmPassword: "",
   code: "",
-  uuid: ""
+  uuid: "",
+  agree: false
 })
 
 const equalToPassword = (rule, value, callback) => {
@@ -115,7 +121,14 @@ const registerRules = {
     { required: true, trigger: "blur", message: "请再次输入您的密码" },
     { required: true, validator: equalToPassword, trigger: "blur" }
   ],
-  code: [{ required: true, trigger: "change", message: "请输入验证码" }]
+  code: [{ required: true, trigger: "change", message: "请输入验证码" }],
+  agree: [{
+    validator: (rule, value, callback) => {
+      if (!value) callback(new Error("请同意服务条款和隐私政策"))
+      else callback()
+    },
+    trigger: "change"
+  }]
 }
 
 const codeUrl = ref("")
@@ -123,6 +136,11 @@ const loading = ref(false)
 const captchaEnabled = ref(true)
 
 function handleRegister() {
+  if (!registerForm.value.agree) {
+    ElMessage.warning("请先勾选同意服务条款和隐私政策")
+    proxy.$refs.registerRef.validateField("agree")
+    return
+  }
   proxy.$refs.registerRef.validate(valid => {
     if (valid) {
       loading.value = true

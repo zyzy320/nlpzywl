@@ -42,17 +42,17 @@ export function getReviewTeams(competitionId) {
 }
 
 // 教师端：获取队伍详情（包含材料路径）
-export function getReviewTeamDetail(competitionId, teamId) {
+export function getReviewTeamDetail(competitionId, participationId) {
   return request({
-    url: `/teacher/review/${competitionId}/teams/${teamId}`,
+    url: `/teacher/review/${competitionId}/participations/${participationId}`,
     method: 'get'
   })
 }
 
 // 教师端：获取队伍的评分记录
-export function getTeamScores(competitionId, teamId) {
+export function getTeamScores(competitionId, participationId) {
   return request({
-    url: `/teacher/review/${competitionId}/teams/${teamId}/scores`,
+    url: `/teacher/review/${competitionId}/participations/${participationId}/scores`,
     method: 'get'
   })
 }

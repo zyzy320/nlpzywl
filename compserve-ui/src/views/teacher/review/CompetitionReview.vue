@@ -215,7 +215,6 @@ import { getToken } from '@/utils/auth'
 const route = useRoute()
 const router = useRouter()
 const competitionId = route.params.competitionId
-const teamId = route.params.teamId
 
 // Data
 const teamName = ref('')
@@ -277,9 +276,8 @@ const init = async () => {
 
 const loadTeamInfo = async () => {
   try {
-    // 动态获取当前的 teamId
-    const currentTeamId = route.params.teamId
-    const res = await getReviewTeamDetail(competitionId, currentTeamId)
+    const currentParticipationId = route.params.participationId
+    const res = await getReviewTeamDetail(competitionId, currentParticipationId)
     const data = res.data || {}
     teamName.value = data.teamName
     competitionName.value = data.competitionName // Assuming API returns this
@@ -324,8 +322,8 @@ const loadTeamInfo = async () => {
 
 const loadScores = async () => {
   try {
-    const currentTeamId = route.params.teamId
-    const res = await getTeamScores(competitionId, currentTeamId)
+    const currentParticipationId = route.params.participationId
+    const res = await getTeamScores(competitionId, currentParticipationId)
     const scores = res.data || []
     if (scores.length > 0) {
       const latest = scores[0]
@@ -652,12 +650,12 @@ const handlePrev = async () => {
   if (teamsList.value.length === 0) {
       await loadProgress()
   }
-  const currentTeamId = Number(route.params.teamId)
-  const currentIndex = teamsList.value.findIndex(t => t.teamId === currentTeamId)
+  const currentParticipationId = Number(route.params.participationId)
+  const currentIndex = teamsList.value.findIndex(t => t.registerId === currentParticipationId)
   
   if (currentIndex > 0) {
     const prevTeam = teamsList.value[currentIndex - 1]
-    await router.push(`/teacher/review/${competitionId}/${prevTeam.teamId}`)
+    await router.push(`/teacher/review/${competitionId}/${prevTeam.registerId}`)
     // init() 会在 watch 中自动触发
   } else {
     ElMessage.info('已经是第一个队伍了')
@@ -668,12 +666,12 @@ const handleNext = async () => {
   if (teamsList.value.length === 0) {
       await loadProgress()
   }
-  const currentTeamId = Number(route.params.teamId)
-  const currentIndex = teamsList.value.findIndex(t => t.teamId === currentTeamId)
+  const currentParticipationId = Number(route.params.participationId)
+  const currentIndex = teamsList.value.findIndex(t => t.registerId === currentParticipationId)
   
   if (currentIndex !== -1 && currentIndex < teamsList.value.length - 1) {
     const nextTeam = teamsList.value[currentIndex + 1]
-    await router.push(`/teacher/review/${competitionId}/${nextTeam.teamId}`)
+    await router.push(`/teacher/review/${competitionId}/${nextTeam.registerId}`)
     // init() 会在 watch 中自动触发
   } else {
     ElMessage.info('已经是最后一个队伍了')
@@ -682,7 +680,7 @@ const handleNext = async () => {
 
 // 监听路由参数变化，重新加载数据
 watch(
-  () => route.params.teamId,
+  () => route.params.participationId,
   (newId) => {
     if (newId) {
       resetPreviewState()

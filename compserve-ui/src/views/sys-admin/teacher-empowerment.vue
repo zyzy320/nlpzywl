@@ -50,18 +50,23 @@
               class="w-full admin-el-select"
             >
               <el-option
-                v-for="teacher in teacherList"
+                v-for="teacher in availableTeacherList"
                 :key="teacher.userId"
                 :label="teacher.nickName || teacher.userName"
                 :value="teacher.userId"
-                :disabled="isTeacherDisabled(teacher.userId)"
               >
                 <div class="flex justify-between items-center w-full">
                   <span>{{ teacher.nickName || teacher.userName }} ({{ teacher.userName }})</span>
-                  <span v-if="isTeacherDisabled(teacher.userId)" class="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded">指导老师不可选</span>
+                  <span v-if="isTeacherDisabled(teacher.userId)" class="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded">指导老师，可赋权</span>
                 </div>
               </el-option>
             </el-select>
+            <div v-if="grantForm.competitionId" class="mt-2 text-xs text-gray-500">
+              可添加 {{ availableTeacherList.length }} 位老师
+              <span v-if="currentCompetitionPermissionList.length">
+                ，当前已赋权 {{ currentCompetitionPermissionList.length }} 位
+              </span>
+            </div>
           </el-form-item>
 
           <div class="md:col-span-2 flex justify-end gap-3 pt-2">
@@ -72,6 +77,67 @@
             </button>
           </div>
         </el-form>
+
+        <div v-if="grantForm.competitionId" class="mt-6 rounded-2xl border border-admin-100 bg-admin-50/40 p-5">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <div class="text-sm font-semibold text-gray-900">当前赛事已赋权老师</div>
+              <div class="text-xs text-gray-500 mt-1">
+                {{ currentCompetitionName || '已选赛事' }}：
+                <span class="text-admin-700 font-medium">{{ currentCompetitionPermissionList.length }}</span>
+                位
+              </div>
+            </div>
+            <div v-if="currentCompetitionPermissionList.length" class="text-xs text-gray-400">
+              选中赛事后自动展示
+            </div>
+          </div>
+
+          <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div v-for="i in 3" :key="`selected-loading-${i}`" class="h-16 rounded-xl bg-white/80 animate-pulse border border-gray-100"></div>
+          </div>
+
+          <div v-else-if="currentCompetitionPermissionList.length === 0" class="rounded-xl bg-white/80 border border-dashed border-gray-200 px-4 py-6 text-center text-sm text-gray-500">
+            当前赛事还没有赋权老师
+          </div>
+
+          <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div
+              v-for="teacher in currentCompetitionPermissionList"
+              :key="`selected-${teacher.competitionId}-${teacher.userId}`"
+              class="rounded-xl bg-white border border-gray-100 px-4 py-3 shadow-sm"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-full bg-admin-100 text-admin-700 flex items-center justify-center font-bold text-sm shrink-0">
+                    {{ (teacher.teacherName || teacher.teacherUserName || '教').charAt(0) }}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <div class="text-sm font-semibold text-gray-900 truncate">{{ teacher.teacherName }}</div>
+                      <span v-if="teacher.advisorConflict" class="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600">
+                        指导老师冲突
+                      </span>
+                    </div>
+                    <div class="text-xs text-gray-500 truncate">{{ teacher.teacherUserName }}</div>
+                    <div class="text-xs text-gray-400 mt-1">{{ teacher.teacherPhone || '未填写手机号' }}</div>
+                    <div v-if="teacher.advisorConflictMessage" class="text-[11px] text-red-500 mt-1">
+                      {{ teacher.advisorConflictMessage }}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="teacher-remove-btn"
+                  title="移除赋权"
+                  @click="handleRevoke(teacher)"
+                >
+                  <i class="fa fa-times"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -148,8 +214,16 @@
                       {{ (row.teacherName || row.teacherUserName || '教').charAt(0) }}
                     </div>
                     <div>
-                      <div class="text-sm font-medium text-gray-900">{{ row.teacherName }}</div>
+                      <div class="flex items-center gap-2">
+                        <div class="text-sm font-medium text-gray-900">{{ row.teacherName }}</div>
+                        <span v-if="row.advisorConflict" class="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600">
+                          赋权已失效
+                        </span>
+                      </div>
                       <div class="text-xs text-gray-500">{{ row.teacherUserName }}</div>
+                      <div v-if="row.advisorConflictMessage" class="text-[11px] text-red-500 mt-1">
+                        {{ row.advisorConflictMessage }}
+                      </div>
                     </div>
                   </div>
                 </td>
@@ -177,9 +251,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listCompetitions, listTeachers, grantPermission, revokePermission, listPermissions, checkAdvisor } from '@/api/admin/permission'
+import { listCompetitions, listTeachers, grantPermission, revokePermission, listPermissions } from '@/api/admin/permission'
 import { parseTime } from '@/utils/ruoyi'
 
 const loading = ref(false)
@@ -206,6 +280,33 @@ const queryParams = reactive({
   teacherName: ''
 })
 
+const currentCompetitionPermissionList = computed(() => {
+  if (!grantForm.competitionId) return []
+  return permissionList.value.filter(item => item.competitionId === grantForm.competitionId)
+})
+
+const currentCompetitionName = computed(() => {
+  const matched = competitionList.value.find(item => item.competitionId === grantForm.competitionId)
+  return matched?.competitionName || ''
+})
+
+const currentCompetitionPermissionUserIds = computed(() =>
+  currentCompetitionPermissionList.value
+    .map(item => Number(item.userId))
+    .filter(item => !Number.isNaN(item))
+)
+
+const availableTeacherList = computed(() => {
+  if (!grantForm.competitionId) return teacherList.value
+  const grantedUserIds = new Set(currentCompetitionPermissionUserIds.value)
+  const selectedUserIds = new Set((grantForm.teacherIds || []).map(item => Number(item)).filter(item => !Number.isNaN(item)))
+  return teacherList.value.filter(item => {
+    const userId = Number(item.userId)
+    if (Number.isNaN(userId)) return false
+    return !grantedUserIds.has(userId) && !selectedUserIds.has(userId)
+  })
+})
+
 function loadData() {
   listCompetitions().then(res => competitionList.value = res.data || [])
   listTeachers().then(res => teacherList.value = res.data || [])
@@ -227,13 +328,8 @@ function getList() {
 function handleCompetitionChange(val) {
   grantForm.teacherIds = []
   disabledTeacherIds.value = []
-  if (!val) return
-  
-  teacherList.value.forEach(t => {
-    checkAdvisor(t.userId, val).then(res => {
-      if (res.data) disabledTeacherIds.value.push(t.userId)
-    })
-  })
+  queryParams.competitionId = val || null
+  getList()
 }
 
 const isTeacherDisabled = (id) => disabledTeacherIds.value.includes(id)
@@ -265,6 +361,8 @@ function resetGrantForm() {
   grantForm.competitionId = null
   grantForm.teacherIds = []
   disabledTeacherIds.value = []
+  queryParams.competitionId = null
+  getList()
 }
 
 function handleQuery() { getList() }
@@ -286,6 +384,7 @@ onMounted(loadData)
 .table-row-hover { @apply transition-colors hover:bg-gray-50/50; }
 .table-icon-btn { @apply w-8 h-8 flex items-center justify-center rounded-lg transition-colors; }
 .table-icon-btn-ban { @apply text-red-600 hover:bg-red-50; }
+.teacher-remove-btn { @apply w-8 h-8 rounded-lg border border-red-100 text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0 flex items-center justify-center; }
 .fade-in { animation: fadeIn 0.3s ease-out; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 

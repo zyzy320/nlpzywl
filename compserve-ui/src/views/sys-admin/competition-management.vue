@@ -3,7 +3,7 @@
     <el-card class="box-card">
       <template #header>
         <div class="card-header">
-          <span>赛事管理</span>
+          <span>发布赛事</span>
         </div>
       </template>
 

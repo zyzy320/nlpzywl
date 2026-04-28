@@ -3,6 +3,7 @@ package org.iflytek.system.mapper;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.ibatis.annotations.Param;
 import org.iflytek.system.domain.CompetitionRegister;
 
 /**
@@ -50,7 +51,15 @@ public interface CompetitionRegisterMapper
      * @param teamMembers 队伍成员JSON
      * @return 影响行数
      */
-    int updateTeamMembersByTeamId(Long teamId, String teamMembers);
+    int updateTeamMembersByTeamId(@Param("teamId") Long teamId, @Param("teamMembers") String teamMembers);
+
+    /**
+     * 更新队伍名称
+     * @param teamId 队伍ID
+     * @param teamName 队伍名称
+     * @return 影响行数
+     */
+    int updateTeamNameByTeamId(@Param("teamId") Long teamId, @Param("teamName") String teamName);
 
     /**
      * 查询所有队伍

@@ -141,15 +141,19 @@
           <el-button
             v-if="registered"
             type="success"
-            class="premium-submit-btn"
+            :class="['premium-submit-btn', { 'upload-fail-btn': showUploadSubmitError }]"
             :loading="materialLoading"
             @click="submitMaterial"
           >
             <i class="fas fa-cloud-upload-alt"></i>
-            {{ submitBtnText }}
+            {{ heroUploadButtonText }}
           </el-button>
-          <el-button v-else type="primary" @click="handleUploadMaterial"
-            >上传资料</el-button
+          <el-button
+            v-else
+            type="primary"
+            :class="{ 'upload-fail-btn': showUploadSubmitError }"
+            @click="handleUploadMaterial"
+          >{{ heroUploadButtonText }}</el-button
           >
         </div>
       </div>
@@ -166,7 +170,7 @@
       <div class="step-line" :class="{ completed: registered }"></div>
       <div
         class="step-item"
-        :class="{ active: registered && !hasAnyFiles, completed: hasAnyFiles }"
+        :class="{ active: registered && !hasRequiredMaterialFiles, completed: hasRequiredMaterialFiles }"
       >
         <div class="step-num">2</div>
         <div class="step-label">上传参赛资料</div>
@@ -175,7 +179,7 @@
       <div
         class="step-item"
         :class="{
-          active: hasAnyFiles && !isFinalSuccess,
+          active: hasRequiredMaterialFiles && !isFinalSuccess,
           completed: isFinalSuccess,
         }"
       >
@@ -228,6 +232,7 @@
               <div class="section-title-wrapper">
                 <i class="fas fa-chalkboard-teacher section-icon"></i>
                 <span class="section-title">指导老师信息</span>
+                <span v-if="showTeacherRequiredError" class="required-hint">必填写</span>
               </div>
               <div class="card-grid">
                 <div
@@ -511,6 +516,7 @@
                   <div class="section-title-wrapper">
                     <i class="fas fa-chalkboard-teacher section-icon"></i>
                     <span class="section-title">指导老师信息</span>
+                    <span v-if="showTeacherRequiredError" class="required-hint">必填写</span>
                   </div>
                   <div class="card-grid">
                     <div
@@ -729,6 +735,7 @@
             <div class="card-header">
               <i class="fas fa-upload card-icon"></i>
               <span>资料上传</span>
+              <span v-if="showMaterialRequiredError" class="required-hint">必填写</span>
               <el-tag
                 v-if="!registered"
                 type="primary"
@@ -780,7 +787,7 @@
                   <div class="upload-icon-wrapper doc-icon">
                     <i class="fas fa-file-alt"></i>
                   </div>
-                  <div class="upload-label">申报书资料</div>
+                  <div class="upload-label">申报书资料 <span class="required-star">*</span></div>
                   <el-form-item label-width="0">
                     <!-- 未上传：显示上传虚线框 -->
                     <FileUpload
@@ -896,7 +903,7 @@
                   <div class="upload-icon-wrapper ppt-icon">
                     <i class="fas fa-file-powerpoint"></i>
                   </div>
-                  <div class="upload-label">PPT演示资料</div>
+                  <div class="upload-label">PPT演示资料 <span class="required-star">*</span></div>
                   <el-form-item label-width="0">
                     <!-- 未上传 -->
                     <FileUpload
@@ -1432,22 +1439,26 @@
             </el-input>
           </el-form-item>
           <el-form-item label="学院" prop="college">
-            <el-input
+            <el-select
               v-model="newMemberForm.college"
-              placeholder="请输入学院"
+              placeholder="请选择学院"
               class="invite-input"
+              filterable
+              @change="onMemberCollegeChange(newMemberForm)"
             >
-              <template #prefix><i class="fas fa-university"></i></template>
-            </el-input>
+              <el-option v-for="college in collegeOptions" :key="college" :label="college" :value="college" />
+            </el-select>
           </el-form-item>
           <el-form-item label="专业" prop="major">
-            <el-input
+            <el-select
               v-model="newMemberForm.major"
-              placeholder="请输入专业"
+              placeholder="请先选择学院"
               class="invite-input"
+              filterable
+              :disabled="!newMemberForm.college"
             >
-              <template #prefix><i class="fas fa-book"></i></template>
-            </el-input>
+              <el-option v-for="major in newMemberMajorOptions" :key="major" :label="major" :value="major" />
+            </el-select>
           </el-form-item>
           <el-form-item label="电话" prop="phone">
             <el-input
@@ -1965,14 +1976,27 @@
             </el-input>
           </el-form-item>
           <el-form-item label="学院" prop="college">
-            <el-input v-model="editMemberForm.college" :disabled="!isMemberEditMode" placeholder="请输入队员学院" class="invite-input">
-              <template #prefix><i class="fas fa-university"></i></template>
-            </el-input>
+            <el-select
+              v-model="editMemberForm.college"
+              :disabled="!isMemberEditMode"
+              placeholder="请选择队员学院"
+              class="invite-input"
+              filterable
+              @change="onMemberCollegeChange(editMemberForm)"
+            >
+              <el-option v-for="college in collegeOptions" :key="college" :label="college" :value="college" />
+            </el-select>
           </el-form-item>
           <el-form-item label="专业" prop="major">
-            <el-input v-model="editMemberForm.major" :disabled="!isMemberEditMode" placeholder="请输入队员专业" class="invite-input">
-              <template #prefix><i class="fas fa-book"></i></template>
-            </el-input>
+            <el-select
+              v-model="editMemberForm.major"
+              :disabled="!isMemberEditMode || !editMemberForm.college"
+              placeholder="请先选择学院"
+              class="invite-input"
+              filterable
+            >
+              <el-option v-for="major in editMemberMajorOptions" :key="major" :label="major" :value="major" />
+            </el-select>
           </el-form-item>
           <el-form-item label="电话" prop="phone">
             <el-input v-model="editMemberForm.phone" :disabled="!isMemberEditMode" placeholder="请输入队员电话" class="invite-input">
@@ -2045,22 +2069,26 @@
             </el-input>
           </el-form-item>
           <el-form-item label="学院" prop="college">
-            <el-input
+            <el-select
               v-model="newMemberRegister.college"
-              placeholder="请输入学院"
+              placeholder="请选择学院"
               class="invite-input"
+              filterable
+              @change="onMemberCollegeChange(newMemberRegister)"
             >
-              <template #prefix><i class="fas fa-university"></i></template>
-            </el-input>
+              <el-option v-for="college in collegeOptions" :key="college" :label="college" :value="college" />
+            </el-select>
           </el-form-item>
           <el-form-item label="专业" prop="major">
-            <el-input
+            <el-select
               v-model="newMemberRegister.major"
-              placeholder="请输入专业"
+              placeholder="请先选择学院"
               class="invite-input"
+              filterable
+              :disabled="!newMemberRegister.college"
             >
-              <template #prefix><i class="fas fa-book"></i></template>
-            </el-input>
+              <el-option v-for="major in newMemberRegisterMajorOptions" :key="major" :label="major" :value="major" />
+            </el-select>
           </el-form-item>
           <el-form-item label="电话" prop="phone">
             <el-input
@@ -2089,15 +2117,7 @@
           >
           <el-button
             type="primary"
-            @click="() => {
-              newMemberRegisterRef.value.validate(valid => {
-                if (valid) {
-                  registerForm.value.members.push({ ...newMemberRegister.value });
-                  addMemberDialogVisibleRegister.value = false;
-                  ElMessage.success('添加队员成功');
-                }
-              });
-            }"
+            @click="confirmAddMemberRegister"
             class="btn-confirm"
             >添加队员</el-button
           >
@@ -2297,18 +2317,49 @@ const hasAnyFiles = computed(
       materialForm.value.otherPath
     ),
 );
+const hasRequiredMaterialFiles = computed(
+  () =>
+    !!(
+      getPathString(materialForm.value.docPath) &&
+      getPathString(materialForm.value.pptPath)
+    ),
+);
+const currentTeacherList = computed(() =>
+  registered.value ? teacherList.value : registerForm.value.teachers,
+);
+const needsTeacherValidation = computed(
+  () => registered.value || registerForm.value.registerType === "create",
+);
+const hasTeacherInfo = computed(
+  () => Array.isArray(currentTeacherList.value) && currentTeacherList.value.length > 0,
+);
+const submissionValidationTriggered = ref(false);
+const showTeacherRequiredError = computed(
+  () =>
+    submissionValidationTriggered.value &&
+    needsTeacherValidation.value &&
+    !hasTeacherInfo.value,
+);
+const showMaterialRequiredError = computed(
+  () => submissionValidationTriggered.value && !hasRequiredMaterialFiles.value,
+);
+const showUploadSubmitError = computed(
+  () => showTeacherRequiredError.value || showMaterialRequiredError.value,
+);
 const isFinalSuccess = computed(() => {
-  // 必须有文件，且没有未保存的更改，且上一次提交的路径不为空
+  // 必须提交申报书和 PPT，且没有未保存的更改。
   if (hasUnsavedChanges.value) return false;
-  if (!hasAnyFiles.value) return false;
+  if (!hasRequiredMaterialFiles.value) return false;
   return !!(
-    lastSubmittedPaths.value.docPath ||
-    lastSubmittedPaths.value.pptPath ||
-    lastSubmittedPaths.value.otherPath
+    lastSubmittedPaths.value.docPath &&
+    lastSubmittedPaths.value.pptPath
   );
 });
 const submitBtnText = computed(() =>
   hasAnyFiles.value ? "更新并提交资料" : "提交资料",
+);
+const heroUploadButtonText = computed(() =>
+  showUploadSubmitError.value ? "有未填写，上传失败" : "上传资料",
 );
 const showTeacherDialog = ref(false);
 const showMemberDialog = ref(false);
@@ -2358,6 +2409,24 @@ function viewMemberDetails(member, index) {
   memberDetailDialogVisible.value = true;
 }
 
+const collegeMajorMap = {
+  "计算机学院": ["计算机科学与技术", "软件工程", "网络工程", "数据科学与大数据技术"],
+  "电子信息学院": ["电子信息工程", "通信工程", "微电子科学与工程", "集成电路设计与集成系统"],
+  "数学学院": ["数学与应用数学", "信息与计算科学", "统计学", "应用统计学"],
+  "人工智能学院": ["人工智能", "智能科学与技术", "机器人工程", "模式识别与智能系统"],
+};
+const collegeOptions = Object.keys(collegeMajorMap);
+const getMajorOptions = (college) => collegeMajorMap[college] || [];
+const newMemberMajorOptions = computed(() => getMajorOptions(newMemberForm.college));
+const newMemberRegisterMajorOptions = computed(() => getMajorOptions(newMemberRegister.value.college));
+const editMemberMajorOptions = computed(() => getMajorOptions(editMemberForm.value.college));
+
+function onMemberCollegeChange(member, field = "major") {
+  if (member) {
+    member[field] = "";
+  }
+}
+
 // 队员表单验证规则
 const memberRules = {
   name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
@@ -2366,8 +2435,8 @@ const memberRules = {
     { len: 12, message: '学号必须为12位数字', trigger: ['blur', 'change'] },
     { pattern: /^\d{12}$/, message: '学号格式不正确，必须为12位数字', trigger: ['blur', 'change'] }
   ],
-  college: [{ required: true, message: '请输入学院', trigger: 'blur' }],
-  major: [{ required: true, message: '请输入专业', trigger: 'blur' }],
+  college: [{ required: true, message: '请选择学院', trigger: 'change' }],
+  major: [{ required: true, message: '请选择专业', trigger: 'change' }],
   phone: [
     { required: true, message: '请输入电话', trigger: 'blur' },
     { len: 11, message: '手机号必须为11位数字', trigger: ['blur', 'change'] },
@@ -3205,6 +3274,11 @@ function submitRegister() {
         reject(new Error("请完整填写所有成员信息"));
         return;
       }
+      if (!hasTeacherInfo.value) {
+        ElMessage.warning("请填写指导老师信息");
+        reject(new Error("请填写指导老师信息"));
+        return;
+      }
     } else {
       if (!registerForm.value.selectedTeamId) {
         ElMessage.warning("请选择要加入的队伍");
@@ -3476,8 +3550,9 @@ function refreshStatus() {
 }
 
 async function handleUploadMaterial() {
-  if (!registerForm.value.teachers || registerForm.value.teachers.length === 0) {
-    ElMessage.warning("请先完善报名信息，添加指导老师");
+  submissionValidationTriggered.value = true;
+  if ((needsTeacherValidation.value && !hasTeacherInfo.value) || !hasRequiredMaterialFiles.value) {
+    ElMessage.warning("请先完善指导老师信息，并上传申报书资料和PPT演示资料");
     return;
   }
   
@@ -3497,6 +3572,15 @@ async function handleUploadMaterial() {
 }
 
 function submitMaterial() {
+  submissionValidationTriggered.value = true;
+  if (needsTeacherValidation.value && !hasTeacherInfo.value) {
+    ElMessage.warning("请先完善指导老师信息");
+    return;
+  }
+  if (!hasRequiredMaterialFiles.value) {
+    ElMessage.warning("请上传申报书资料和PPT演示资料后再提交");
+    return;
+  }
   if (!materialForm.value.registerId) {
     ElMessage.warning("请先完成报名");
     return;
@@ -3543,6 +3627,7 @@ function submitMaterial() {
     fileNames: JSON.stringify(filesInfo),
   })
     .then(() => {
+      submissionValidationTriggered.value = false;
       ElMessage.success(hasFiles ? "提交成功" : "已清空并保存状态");
       if (!hasFiles) {
         lastSubmitTime.value = "";
@@ -4031,7 +4116,10 @@ function openAddMemberDialog() {
   // 重置表单
   newMemberForm.name = "";
   newMemberForm.studentNo = "";
+  newMemberForm.college = "";
   newMemberForm.major = "";
+  newMemberForm.phone = "";
+  newMemberForm.email = "";
   showAddMember.value = true;
 }
 
@@ -4040,51 +4128,47 @@ function addMemberDirectly() {
     ElMessage.warning("未找到队伍信息");
     return;
   }
-  
-  // 表单校验
-  if (!newMemberForm.name || !newMemberForm.studentNo || !newMemberForm.major) {
-    ElMessage.warning("请完整填写队员信息");
-    return;
-  }
-  
-  // 构建队员数据
-  const newMember = {
-    name: newMemberForm.name,
-    studentNo: newMemberForm.studentNo,
-    major: newMemberForm.major,
-    role: "member",
-    status: "approved" // 直接添加为已批准状态
-  };
-  
-  // 获取当前队伍成员
-  const currentMembers = [...userStatus.value.allMembers];
-  
-  // 检查是否已存在该队员
-  const existingMember = currentMembers.find(m => m.studentNo === newMemberForm.studentNo);
-  if (existingMember) {
-    ElMessage.warning("该队员已在队伍中");
-    return;
-  }
-  
-  // 添加新队员
-  currentMembers.push(newMember);
-  
-  // 保存队伍信息
-  const payload = {
-    competitionId: competitionId,
-    teamId: userStatus.value.teamId,
-    teamName: userStatus.value.teamName,
-    teamMembersJson: JSON.stringify(currentMembers),
-  };
-  
-  registerCompetition(payload)
-    .then(() => {
-      ElMessage.success("队员添加成功");
-      refreshStatus();
-    })
-    .catch((err) => {
-      ElMessage.error(err?.message || "添加失败");
-    });
+
+  newMemberFormRef.value.validate(valid => {
+    if (!valid) return;
+
+    const newMember = {
+      name: newMemberForm.name,
+      studentNo: newMemberForm.studentNo,
+      college: newMemberForm.college,
+      major: newMemberForm.major,
+      phone: newMemberForm.phone,
+      email: newMemberForm.email,
+      role: "member",
+      status: "approved"
+    };
+
+    const currentMembers = [...userStatus.value.allMembers];
+    const existingMember = currentMembers.find(m => m.studentNo === newMemberForm.studentNo);
+    if (existingMember) {
+      ElMessage.warning("该队员已在队伍中");
+      return;
+    }
+
+    currentMembers.push(newMember);
+
+    const payload = {
+      competitionId: competitionId,
+      teamId: userStatus.value.teamId,
+      teamName: userStatus.value.teamName,
+      teamMembersJson: JSON.stringify(currentMembers),
+    };
+
+    registerCompetition(payload)
+      .then(() => {
+        ElMessage.success("队员添加成功");
+        showAddMember.value = false;
+        refreshStatus();
+      })
+      .catch((err) => {
+        ElMessage.error(err?.message || "添加失败");
+      });
+  });
 }
 
 // 处理用户操作命令
@@ -4133,15 +4217,29 @@ function cancelEditTeamName() {
 }
 
 function saveTeamName() {
-  if (!editTeamNameForm.value.name) {
+  const name = (editTeamNameForm.value.name || "").trim();
+  if (!name) {
     ElMessage.warning("请输入队伍名称");
     return;
   }
-  // 这里需要调用更新队伍名称的API
-  ElMessage.success("队伍名称更新成功");
-  userStatus.value.teamName = editTeamNameForm.value.name;
-  editingTeamName.value = false;
-  editTeamNameForm.value.name = "";
+  if (!userStatus.value.teamId) {
+    ElMessage.warning("未找到队伍信息");
+    return;
+  }
+  registerCompetition({
+    competitionId: competitionId,
+    teamId: userStatus.value.teamId,
+    teamName: name,
+    teamMembersJson: JSON.stringify(userStatus.value.allMembers || []),
+    teacherList: teacherList.value.map((t) => ({ ...t })),
+  }).then(() => {
+    ElMessage.success("队伍名称更新成功");
+    editingTeamName.value = false;
+    editTeamNameForm.value.name = "";
+    refreshStatus();
+  }).catch((err) => {
+    ElMessage.error(err?.message || "队伍名称更新失败");
+  });
 }
 
 function saveCreateTeamName() {
@@ -4150,10 +4248,24 @@ function saveCreateTeamName() {
     ElMessage.warning("请输入队伍名称");
     return;
   }
-  registerForm.value.teamName = name;
-  createTeamNameSaved.value = true;
-  createTeamNameEditing.value = false;
-  ElMessage.success("队伍名称已保存");
+  registerLoading.value = true;
+  registerCompetition({
+    competitionId: competitionId,
+    teamId: userStatus.value.teamId || null,
+    teamName: name,
+    teamMembersJson: userStatus.value.teamId ? JSON.stringify(userStatus.value.allMembers || []) : "[]",
+    teacherList: registerForm.value.teachers.map((t) => ({ ...t })),
+  }).then(() => {
+    registerForm.value.teamName = name;
+    createTeamNameSaved.value = true;
+    createTeamNameEditing.value = false;
+    ElMessage.success("队伍名称已保存");
+    refreshStatus();
+  }).catch((err) => {
+    ElMessage.error(err?.message || "队伍名称保存失败");
+  }).finally(() => {
+    registerLoading.value = false;
+  });
 }
 
 function editCreateTeamName() {
@@ -4534,6 +4646,11 @@ function toggleCreateTeamNameAction() {
   font-weight: 800;
   color: #1e293b;
   margin-bottom: 20px;
+}
+
+.required-star {
+  color: #f56c6c;
+  font-weight: 900;
 }
 
 .upload-item-card :deep(.el-upload-dragger) {
@@ -5341,6 +5458,14 @@ function toggleCreateTeamNameAction() {
   color: var(--section-title-color);
 }
 
+.required-hint {
+  margin-left: 10px;
+  font-size: 12px;
+  line-height: 1;
+  color: #ef4444;
+  font-weight: 600;
+}
+
 .card-icon {
   margin-right: 12px;
   color: var(--el-color-primary);
@@ -5372,6 +5497,20 @@ function toggleCreateTeamNameAction() {
   font-weight: 800;
   color: #334155;
   letter-spacing: -0.3px;
+}
+
+.upload-fail-btn {
+  background: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #fff !important;
+  box-shadow: 0 12px 24px rgba(239, 68, 68, 0.24) !important;
+}
+
+.upload-fail-btn:hover,
+.upload-fail-btn:focus {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #fff !important;
 }
 
 .card-grid {

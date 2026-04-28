@@ -59,7 +59,7 @@
           <userAvatar />
         </div>
         <div class="profile-info">
-          <h1 class="name">{{ student.name }}</h1>
+          <h1 class="name">{{ isTeacher ? teacherProfile.name : student.name }}</h1>
           <div v-if="!isTeacher" class="tags">
             <span class="tag chip"><i class="fa fa-university"></i><span class="tag-text">学院：{{ student.college }}</span></span>
             <span class="tag chip"><i class="fa fa-book-open"></i><span class="tag-text">专业：{{ student.major }}</span></span>
@@ -293,13 +293,13 @@
                 <el-input v-model="editForm.studentNo" disabled />
               </el-form-item>
               <el-form-item label="学院" prop="college" required>
-                <el-select v-model="editForm.college" placeholder="请选择学院" filterable>
+                <el-select v-model="editForm.college" placeholder="请选择学院" filterable @change="onProfileCollegeChange">
                   <el-option v-for="c in colleges" :key="c" :label="c" :value="c" />
                 </el-select>
               </el-form-item>
               <el-form-item label="专业" prop="major" required>
-                <el-select v-model="editForm.major" placeholder="请选择专业" filterable>
-                  <el-option v-for="m in majors" :key="m" :label="m" :value="m" />
+                <el-select v-model="editForm.major" placeholder="请先选择学院" filterable :disabled="!editForm.college">
+                  <el-option v-for="m in profileMajorOptions" :key="m" :label="m" :value="m" />
                 </el-select>
               </el-form-item>
               <el-form-item label="班级" prop="className" required>
@@ -462,10 +462,11 @@ const completeness = computed(() => {
 })
 
 function getUser() {
-  getUserProfile().then(response => {
+  return getUserProfile().then(response => {
     state.user = response.data
     state.roleGroup = response.roleGroup
     state.postGroup = response.postGroup
+    return response
   })
 }
 
@@ -547,8 +548,14 @@ const editForm = reactive({
   phonenumber: '',
   email: ''
 })
-const colleges = ['计算机学院', '电子信息学院', '数学学院', '人工智能学院']
-const majors = ['软件工程', '计算机科学', '人工智能', '信息工程']
+const collegeMajorMap = {
+  '计算机学院': ['计算机科学与技术', '软件工程', '网络工程', '数据科学与大数据技术'],
+  '电子信息学院': ['电子信息工程', '通信工程', '微电子科学与工程', '集成电路设计与集成系统'],
+  '数学学院': ['数学与应用数学', '信息与计算科学', '统计学', '应用统计学'],
+  '人工智能学院': ['人工智能', '智能科学与技术', '机器人工程', '模式识别与智能系统']
+}
+const colleges = Object.keys(collegeMajorMap)
+const profileMajorOptions = computed(() => collegeMajorMap[editForm.college] || [])
 const editRules = {
   realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
   position: [{ required: true, message: '请输入职位', trigger: 'blur' }],
@@ -681,6 +688,7 @@ function openEdit() {
   editForm.position = state.user.position || state.postGroup || ''
   editForm.title = state.user.title || state.user.remark || ''
   editForm.workUnit = state.user.workUnit || (state.user.dept && state.user.dept.deptName) || state.user.collegeName || ''
+  editForm.realName = isTeacher.value ? teacherProfile.value.name : (state.user.studentName || '')
   editForm.studentNo = state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName || ''
   editForm.college = state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
   editForm.major = state.user.majorName || state.user.major || ''
@@ -689,6 +697,10 @@ function openEdit() {
   editForm.phonenumber = state.user.phonenumber || ''
   editForm.email = state.user.email || ''
   editDialogVisible.value = true
+}
+
+function onProfileCollegeChange() {
+  editForm.major = ''
 }
 
 async function submitEdit() {
@@ -710,7 +722,12 @@ async function submitEdit() {
         workUnit: editForm.workUnit,
         phonenumber: editForm.phonenumber,
         email: editForm.email,
-        sex: editForm.sex
+        sex: editForm.sex,
+        workUnit: state.user.workUnit,
+        title: state.user.title,
+        position: state.user.position,
+        politicalStatus: state.user.politicalStatus,
+        birthDate: state.user.birthDate
       }
     : {
         phonenumber: editForm.phonenumber,
@@ -740,9 +757,11 @@ async function submitEdit() {
       state.user.majorName = editForm.major
       state.user.className = editForm.className
     }
+    await getUser()
+    userStore.nickName = state.user.nickName || state.user.studentName || userStore.nickName
+    userStore.name = state.user.userName || userStore.name
     ElMessage.success('修改成功')
     editDialogVisible.value = false
-    getUser()
   } catch (err) {
     const msg = (err && err.msg) || (err && err.message) || (err && err.response && err.response.data && err.response.data.msg) || '保存失败'
     ElMessage.error(msg)

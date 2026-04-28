@@ -119,6 +119,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where team_id = #{teamId}
     </update>
 
+    <update id="updateTeamNameByTeamId">
+        update competition_register
+        set team_name = #{teamName}
+        where team_id = #{teamId}
+    </update>
+
     <select id="selectAllTeams" resultMap="RegisterResult">
         select distinct team_id, team_name, team_members, competition_id
         from competition_register
