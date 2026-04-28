@@ -1,4 +1,4 @@
-﻿﻿<template>
+﻿﻿﻿﻿﻿<template>
   <div class="student-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -343,6 +343,7 @@
 import userAvatar from "@/views/system/user/profile/userAvatar.vue"
 import { getUserProfile, updateUserProfile, updateUserPwd } from "@/api/system/user"
 import { getRecentRegistrations, getTeamInvitations, approveTeamInvitation, rejectTeamInvitation } from "@/api/competition"
+import { getColleges, getMajorsByCollege } from "@/api/college-major"
 import { formatDate as formatDateText } from "@/utils/index"
 import { ElMessageBox, ElMessage } from "element-plus"
 import useUserStore from "@/store/modules/user"
@@ -550,14 +551,37 @@ const editForm = reactive({
   phonenumber: '',
   email: ''
 })
-const collegeMajorMap = {
+import { ref } from 'vue'
+
+const collegeMajorMap = ref({
+  '粮油食品学院': ['粮食工程', '食品科学与工程', '食品质量与安全'],
   '计算机学院': ['计算机科学与技术', '软件工程', '网络工程', '数据科学与大数据技术'],
   '电子信息学院': ['电子信息工程', '通信工程', '微电子科学与工程', '集成电路设计与集成系统'],
   '数学学院': ['数学与应用数学', '信息与计算科学', '统计学', '应用统计学'],
   '人工智能学院': ['人工智能', '智能科学与技术', '机器人工程', '模式识别与智能系统']
+})
+const colleges = computed(() => Object.keys(collegeMajorMap.value))
+
+async function loadCollegeMajorData() {
+  try {
+    const collegeRes = await getColleges()
+    if (collegeRes && collegeRes.data && Array.isArray(collegeRes.data)) {
+      const newMap = {}
+      for (const college of collegeRes.data) {
+        const majorRes = await getMajorsByCollege(college)
+        if (majorRes && majorRes.data && Array.isArray(majorRes.data)) {
+          newMap[college] = majorRes.data
+        }
+      }
+      if (Object.keys(newMap).length > 0) {
+        collegeMajorMap.value = newMap
+      }
+    }
+  } catch (error) {
+    console.error('加载学院专业数据失败:', error)
+  }
 }
-const colleges = Object.keys(collegeMajorMap)
-const profileMajorOptions = computed(() => collegeMajorMap[editForm.college] || [])
+const profileMajorOptions = computed(() => collegeMajorMap.value[editForm.college] || [])
 const editRules = {
   realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
   position: [{ required: true, message: '请输入职位', trigger: 'blur' }],
