@@ -2,10 +2,8 @@ package org.iflytek.system.service.impl;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.text.SimpleDateFormat;
+import java.util.*;
 
 import com.github.pagehelper.PageHelper;
 import org.apache.poi.ss.usermodel.*;
@@ -24,6 +22,7 @@ import org.iflytek.system.mapper.SysRoleMapper;
 import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.SysUserRoleMapper;
 import org.iflytek.system.mapper.TeacherTeamMapper;
+import org.iflytek.system.mapper.TeacherTeamRelMapper;
 import org.iflytek.system.service.IAdminUserService;
 import org.iflytek.system.service.ISysUserService;
 import org.slf4j.Logger;
@@ -31,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -55,6 +55,12 @@ public class AdminUserServiceImpl implements IAdminUserService
 
     @Autowired
     private TeacherTeamMapper teacherTeamMapper;
+
+    @Autowired
+    private TeacherTeamRelMapper teacherTeamRelMapper;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -258,7 +264,27 @@ public class AdminUserServiceImpl implements IAdminUserService
     @Transactional(rollbackFor = Exception.class)
     public int deleteTeachers(Long[] userIds)
     {
-        return sysUserService.deleteUserByIds(userIds);
+        log.info("开始删除教师，用户ID列表: {}", java.util.Arrays.toString(userIds));
+        // 先获取要删除用户的手机号
+        List<SysUser> users = userMapper.selectUsersByIds(java.util.Arrays.asList(userIds));
+        for (SysUser user : users) {
+            if (user != null && StringUtils.isNotEmpty(user.getPhonenumber())) {
+                // 获取教师表中的记录（可能有多条）
+                List<TeacherTeam> teacherTeams = teacherTeamMapper.selectBaseTeachersByPhone(user.getPhonenumber());
+                for (TeacherTeam teacherTeam : teacherTeams) {
+                    // 先删除团队关系表中的记录
+                    int relDeleted = teacherTeamRelMapper.deleteByTeacherId(teacherTeam.getId());
+                    log.info("删除教师团队关系记录，教师ID: {}, 删除条数: {}", teacherTeam.getId(), relDeleted);
+                }
+                // 删除教师团队表中的所有相关记录
+                int deleted = teacherTeamMapper.deleteByPhone(user.getPhonenumber());
+                log.info("删除教师团队表记录，手机号: {}, 删除条数: {}", user.getPhonenumber(), deleted);
+            }
+        }
+        // 删除用户相关记录
+        int result = sysUserService.deleteUserByIds(userIds);
+        log.info("删除教师完成，删除条数: {}", result);
+        return result;
     }
 
     @Override
@@ -444,7 +470,6 @@ public class AdminUserServiceImpl implements IAdminUserService
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> importTeachers(MultipartFile file)
     {
         if (file == null || file.isEmpty())
@@ -462,6 +487,10 @@ public class AdminUserServiceImpl implements IAdminUserService
 
         int successCount = 0;
         int failCount = 0;
+        // 用于记录已处理的教师信息，检测同一文件内的重复
+        java.util.Set<String> existingUserNames = new java.util.HashSet<>();
+        java.util.Set<String> existingPhones = new java.util.HashSet<>();
+        java.util.Set<String> existingEmails = new java.util.HashSet<>();
 
         try (InputStream inputStream = file.getInputStream();
              Workbook workbook = new XSSFWorkbook(inputStream)) {
@@ -485,6 +514,10 @@ public class AdminUserServiceImpl implements IAdminUserService
                     String nickName = getCellValue(row.getCell(0));
                     String sexText = getCellValue(row.getCell(1));
                     String phonenumber = getCellValue(row.getCell(2));
+                    // 清理电话号码，移除所有非数字字符
+                    if (StringUtils.isNotEmpty(phonenumber)) {
+                        phonenumber = phonenumber.replaceAll("\\D", "");
+                    }
                     String email = getCellValue(row.getCell(3));
                     String userName = getCellValue(row.getCell(4));
                     String password = getCellValue(row.getCell(5));
@@ -493,7 +526,10 @@ public class AdminUserServiceImpl implements IAdminUserService
                     String position = getCellValue(row.getCell(8));
                     String politicalStatus = getCellValue(row.getCell(9));
                     String birthDate = getCellValue(row.getCell(10));
-                    
+
+                    // 格式化出生年月为 YYYY-MM 格式（支持只填写年月的情况）
+                    birthDate = formatBirthDate(birthDate);
+
                     // 处理性别字段，将文本转换为数字
                     String sex = "0"; // 默认男
                     if ("女".equals(sexText)) {
@@ -501,7 +537,7 @@ public class AdminUserServiceImpl implements IAdminUserService
                     } else if ("男".equals(sexText)) {
                         sex = "0";
                     }
-                    
+
                     // 状态默认为正常
                     String status = "0";
 
@@ -513,11 +549,19 @@ public class AdminUserServiceImpl implements IAdminUserService
                         continue;
                     }
 
-                    // 检查账号是否已存在
+                    // 检查账号是否已存在（数据库中）
                     SysUser existUser = userMapper.checkUserNameUnique(userName);
                     if (existUser != null)
                     {
-                        log.warn("第{}行：账号已存在，跳过：{}", i + 1, userName);
+                        log.warn("第{}行：账号已存在于系统中，跳过：{}", i + 1, userName);
+                        failCount++;
+                        continue;
+                    }
+
+                    // 检查账号是否在当前文件中重复
+                    if (existingUserNames.contains(userName))
+                    {
+                        log.warn("第{}行：账号在当前文件中重复，跳过：{}", i + 1, userName);
                         failCount++;
                         continue;
                     }
@@ -528,6 +572,51 @@ public class AdminUserServiceImpl implements IAdminUserService
                         log.warn("第{}行：手机号码不能为空", i + 1);
                         failCount++;
                         continue;
+                    }
+
+                    // 验证手机号码格式（必须是11位数字）
+                    if (phonenumber.length() != 11 || !phonenumber.matches("^1[3-9]\\d{9}$"))
+                    {
+                        log.warn("第{}行：手机号码[{}]格式不正确，长度={}，必须是11位数字", i + 1, phonenumber, phonenumber.length());
+                        failCount++;
+                        continue;
+                    }
+
+                    // 检查手机号码是否已存在（数据库中）
+                    SysUser existPhoneUser = userMapper.checkPhoneUnique(phonenumber);
+                    if (existPhoneUser != null)
+                    {
+                        log.warn("第{}行：手机号码已存在于系统中，跳过：{}", i + 1, phonenumber);
+                        failCount++;
+                        continue;
+                    }
+
+                    // 检查手机号码是否在当前文件中重复
+                    if (existingPhones.contains(phonenumber))
+                    {
+                        log.warn("第{}行：手机号码在当前文件中重复，跳过：{}", i + 1, phonenumber);
+                        failCount++;
+                        continue;
+                    }
+
+                    // 检查邮箱是否已存在（数据库中）
+                    if (StringUtils.isNotEmpty(email))
+                    {
+                        SysUser existEmailUser = userMapper.checkEmailUnique(email);
+                        if (existEmailUser != null)
+                        {
+                            log.warn("第{}行：邮箱已存在于系统中，跳过：{}", i + 1, email);
+                            failCount++;
+                            continue;
+                        }
+
+                        // 检查邮箱是否在当前文件中重复
+                        if (existingEmails.contains(email))
+                        {
+                            log.warn("第{}行：邮箱在当前文件中重复，跳过：{}", i + 1, email);
+                            failCount++;
+                            continue;
+                        }
                     }
 
                     // 生成密码（如果未指定，使用默认规则：账号+123456）
@@ -554,16 +643,24 @@ public class AdminUserServiceImpl implements IAdminUserService
                     user.setCreateBy("admin"); // 创建人
                     user.setRoleIds(new Long[] { teacherRoleId }); // 分配教师角色
 
-                    // 插入用户
-                    int rows = sysUserService.insertUser(user);
-                    if (rows > 0)
-                    {
-                        // 更新教师档案
-                        upsertTeacherProfile(user, null);
+                    // 插入用户（使用编程式事务确保独立）
+                    try {
+                        log.info("准备插入教师数据 - 账号:{}, 姓名:{}, 手机号:{}, 手机号长度:{}", userName, nickName, phonenumber, phonenumber.length());
+                        transactionTemplate.execute(txStatus -> {
+                            sysUserService.insertUser(user);
+                            upsertTeacherProfile(user, null);
+                            return null;
+                        });
+                        // 记录已成功导入的信息，用于检测后续重复
+                        existingUserNames.add(userName);
+                        existingPhones.add(phonenumber);
+                        if (StringUtils.isNotEmpty(email))
+                        {
+                            existingEmails.add(email);
+                        }
                         successCount++;
-                    }
-                    else
-                    {
+                    } catch (Exception e) {
+                        log.error("导入教师账号失败（第{}行）：{}", i + 1, e.getMessage(), e);
                         failCount++;
                     }
                 }
@@ -595,16 +692,36 @@ public class AdminUserServiceImpl implements IAdminUserService
         {
             return "";
         }
-        
+
         try {
             switch (cell.getCellType()) {
                 case STRING:
                     return StringUtils.trim(cell.getStringCellValue());
                 case NUMERIC:
-                    if (DateUtil.isCellDateFormatted(cell)) {
-                        return cell.getStringCellValue();
+                    // 尝试判断是否为日期类型（Excel日期序列号范围）
+                    double numericValue = cell.getNumericCellValue();
+                    // Excel日期序列号：1900-01-01 = 1, 2100-12-31 ≈ 730485
+                    // 也包含负数日期（1900年之前）
+                    if (DateUtil.isCellDateFormatted(cell) || (numericValue > 0 && numericValue < 730485) || (numericValue > -693594 && numericValue < 0)) {
+                        try {
+                            // 将日期格式化为 YYYY-MM 格式（数据库字段为 varchar(7)）
+                            Date dateValue = cell.getDateCellValue();
+                            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM");
+                            sdf.setLenient(false);
+                            String formattedDate = sdf.format(dateValue);
+                            log.debug("日期解析成功：原始值={}, 格式化后={}", numericValue, formattedDate);
+                            return formattedDate;
+                        } catch (Exception e) {
+                            log.warn("日期解析失败：原始值={}, 错误={}", numericValue, e.getMessage());
+                            // 如果日期解析失败，当作普通数字处理
+                        }
+                    }
+                    // 处理数字类型，避免科学计数法，确保电话号码正确
+                    if (numericValue == Math.floor(numericValue) && !Double.isInfinite(numericValue)) {
+                        // 整数类型，转换为长整型再转字符串，避免科学计数法
+                        return StringUtils.trim(String.valueOf((long) numericValue));
                     } else {
-                        return StringUtils.trim(String.valueOf(cell.getNumericCellValue()));
+                        return StringUtils.trim(String.valueOf(numericValue));
                     }
                 case BOOLEAN:
                     return StringUtils.trim(String.valueOf(cell.getBooleanCellValue()));
@@ -622,5 +739,82 @@ public class AdminUserServiceImpl implements IAdminUserService
                 return "";
             }
         }
+    }
+
+    /**
+     * 格式化出生年月为 YYYY-MM 格式
+     * 支持多种输入格式：
+     * - YYYY-MM-DD -> YYYY-MM
+     * - YYYY/MM/DD -> YYYY-MM
+     * - YYYY-MM -> YYYY-MM
+     * - YYYY/MM -> YYYY-MM
+     * - YYYY年MM月DD日 -> YYYY-MM
+     * - YYYY年MM月 -> YYYY-MM
+     * - YYYYMMDD -> YYYY-MM
+     * - YYYYMM -> YYYY-MM
+     * - 不规范格式如 1905/6/8 -> YYYY-MM
+     */
+    private String formatBirthDate(String birthDate) {
+        if (StringUtils.isEmpty(birthDate)) {
+            return birthDate;
+        }
+        
+        // 去除首尾空格
+        birthDate = StringUtils.trim(birthDate);
+        
+        // 首先尝试解析为Excel日期序列号（如 32933 对应某个日期）
+        // Excel日期序列号：1900-01-01 = 1, 2100-12-31 ≈ 730485
+        try {
+            double excelSerial = Double.parseDouble(birthDate);
+            if (excelSerial > 0 && excelSerial < 730485) {
+                // 使用Apache POI的日期工具转换Excel序列号
+                Date dateValue = DateUtil.getJavaDate(excelSerial);
+                SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM");
+                String formattedDate = sdf.format(dateValue);
+                log.debug("Excel日期序列号解析成功：原始值={}, 格式化后={}", excelSerial, formattedDate);
+                return formattedDate;
+            }
+        } catch (Exception e) {
+            // 不是有效数字，继续尝试其他格式
+        }
+        
+        // 定义可能的日期格式
+        String[] patterns = {
+            "yyyy-MM-dd", "yyyy/MM/dd", "yyyy-MM", "yyyy/MM",
+            "yyyy年MM月dd日", "yyyy年MM月",
+            "yyyy.MM.dd", "yyyy.MM",
+            "yyyyMMdd", "yyyyMM"
+        };
+        
+        // 尝试解析日期字符串
+        for (String pattern : patterns) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(pattern);
+                Date date = sdf.parse(birthDate);
+                SimpleDateFormat outputFormat = new SimpleDateFormat("yyyy-MM");
+                return outputFormat.format(date);
+            } catch (Exception e) {
+                // 尝试下一个格式
+                continue;
+            }
+        }
+        
+        // 尝试处理不规范的日期格式（如 1905/6/8）
+        try {
+            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("(\\d{4})[/\\-.年](\\d{1,2})[/\\-.月]?(\\d{1,2})?");
+            java.util.regex.Matcher matcher = pattern.matcher(birthDate);
+            if (matcher.find()) {
+                int year = Integer.parseInt(matcher.group(1));
+                int month = Integer.parseInt(matcher.group(2));
+                if (month >= 1 && month <= 12) {
+                    return String.format("%04d-%02d", year, month);
+                }
+            }
+        } catch (Exception e) {
+            // 忽略解析错误
+        }
+        
+        // 如果都无法解析，返回原值（后续验证会报错）
+        return birthDate;
     }
 }

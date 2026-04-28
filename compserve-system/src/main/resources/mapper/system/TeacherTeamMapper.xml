@@ -81,4 +81,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <delete id="deleteBaseTeacherByPhone" parameterType="string">
         delete from tb_teacher_team where phone = #{phone} and team_id is null
     </delete>
+
+    <delete id="deleteByPhone" parameterType="string">
+        delete from tb_teacher_team where phone = #{phone}
+    </delete>
 </mapper>

@@ -17,5 +17,7 @@ public interface TeacherTeamRelMapper
 
     int deleteByTeamId(Long teamId);
 
+    int deleteByTeacherId(Long teacherId);
+
     int batchInsert(@Param("list") List<TeacherTeamRel> list);
 }

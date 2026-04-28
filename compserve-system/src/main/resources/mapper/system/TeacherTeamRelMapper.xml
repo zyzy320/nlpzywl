@@ -48,6 +48,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         delete from tb_teacher_team_rel where team_id = #{teamId}
     </delete>
 
+    <delete id="deleteByTeacherId" parameterType="long">
+        delete from tb_teacher_team_rel where teacher_id = #{teacherId}
+    </delete>
+
     <insert id="batchInsert">
         insert into tb_teacher_team_rel (teacher_id, team_id)
         values

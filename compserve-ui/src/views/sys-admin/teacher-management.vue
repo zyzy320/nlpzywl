@@ -22,7 +22,32 @@
       </div>
     </div>
 
-    <!-- Excel导入预览 -->
+  <!-- 导入中遮罩 -->
+  <div v-if="importing" class="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]">
+    <div class="bg-white rounded-xl p-8 flex flex-col items-center gap-4 shadow-2xl">
+      <div class="w-12 h-12 border-4 border-admin-600 border-t-transparent rounded-full animate-spin"></div>
+      <p class="text-lg font-medium text-gray-800">正在导入中...</p>
+      <p class="text-sm text-gray-500">请稍候，系统正在处理您的导入请求</p>
+    </div>
+  </div>
+
+  <!-- 导入失败弹窗 -->
+  <el-dialog v-model="importFailVisible" title="导入失败详情" width="800px" custom-class="admin-dialog" :close-on-click-modal="false">
+    <div class="max-h-[400px] overflow-y-auto">
+      <div class="space-y-2">
+        <div v-for="(reason, index) in importFailReasons" :key="index" class="text-sm text-red-600 bg-red-50 px-4 py-2 rounded-lg">
+          {{ reason }}
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <div class="flex justify-end gap-3">
+        <button class="btn-admin-primary px-6 py-2" @click="importFailVisible = false">关闭</button>
+      </div>
+    </template>
+  </el-dialog>
+
+  <!-- Excel导入预览 -->
     <el-dialog v-model="importPreviewVisible" title="Excel导入预览" width="900px" custom-class="admin-dialog">
       <div class="max-h-[400px] overflow-y-auto border rounded-lg">
         <table class="admin-table">
@@ -279,6 +304,8 @@ const excelFile = ref(null)
 const importPreviewVisible = ref(false)
 const importPreview = ref([])
 const importing = ref(false)
+const importFailVisible = ref(false)
+const importFailReasons = ref([])
 
 const queryParams = reactive({ pageNum: 1, pageSize: 10, userName: null, phonenumber: null, status: null })
 const batchForm = reactive({ accountPrefix: 'teacher_', count: 10, defaultPassword: '', nicknamePrefix: '教师' })
@@ -437,7 +464,7 @@ function handleExcelChange(e) {
         console.log('解析的数据:', jsonData)
         
         // 处理导入预览数据
-        importPreview.value = jsonData.map(item => {
+        const previewData = jsonData.map((item, index) => {
           // 处理性别字段，将文本转换为数字
           let sex = '0'; // 默认男
           if (item['性别（男/女）'] === '女') {
@@ -447,6 +474,7 @@ function handleExcelChange(e) {
           }
           
           return {
+            rowIndex: index + 2, // 行号（Excel从1开始，跳过表头）
             userName: item['用户账号'] || '',
             nickName: item['姓名'] || '',
             sex: sex,
@@ -462,7 +490,15 @@ function handleExcelChange(e) {
           }
         })
         
+        importPreview.value = previewData
+        
         console.log('预览数据:', importPreview.value)
+        
+        // 检查是否有重复数据
+        const hasDuplicates = previewData.some(item => item.isDuplicate)
+        if (hasDuplicates) {
+          ElMessage.warning('检测到重复数据（姓名和联系电话都相同），已在预览中标记，请确认是否继续导入')
+        }
         
         importPreviewVisible.value = true
         console.log('显示预览对话框')
@@ -506,6 +542,7 @@ function importExcel() {
     // 检查response结构，确保正确获取successCount和failCount
     let successCount = 0
     let failCount = 0
+    let failReasons = []
     
     // 处理不同的响应结构
     if (response && typeof response === 'object') {
@@ -513,15 +550,24 @@ function importExcel() {
         // 直接从response中获取
         successCount = response.successCount
         failCount = response.failCount || 0
+        failReasons = response.failReasons || []
       } else if (response.data && typeof response.data === 'object' && response.data.successCount !== undefined) {
         // 从response.data中获取
         successCount = response.data.successCount
         failCount = response.data.failCount || 0
+        failReasons = response.data.failReasons || []
       }
     }
     
-    ElMessage.success(`成功导入${successCount}个教师账号，失败${failCount}个`)
     importing.value = false
+    
+    if (failCount > 0 && failReasons.length > 0) {
+      // 显示失败详情弹窗
+      importFailReasons.value = failReasons
+      importFailVisible.value = true
+    }
+    
+    ElMessage.success(`成功导入${successCount}个教师账号，失败${failCount}个`)
     importPreviewVisible.value = false
     getList()
     // 重置
@@ -530,8 +576,8 @@ function importExcel() {
   }).catch(error => {
     console.error('导入失败:', error)
     console.error('错误详情:', error.response)
-    ElMessage.error('导入失败，请检查网络连接或文件格式')
     importing.value = false
+    ElMessage.error('导入失败，请检查网络连接或文件格式')
   })
 }
 
