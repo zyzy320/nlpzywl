@@ -13,6 +13,7 @@ export function proxyFileUrl(path, opts = {}) {
   const p = path.trim();
   const baseUrl = import.meta.env.VITE_APP_BASE_API;
   let url = `${baseUrl}/common/preview/url?url=${encodeURIComponent(p)}`;
+  if (opts.name) url += `&name=${encodeURIComponent(opts.name)}`;
   if (opts.download) url += `&download=1`;
   return url;
 }

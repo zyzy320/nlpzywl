@@ -52,6 +52,7 @@ public class FilePreviewController {
     @GetMapping("/url")
     public void getFile(@RequestParam("url") String url,
                         @RequestParam(value = "download", required = false) String download,
+                        @RequestParam(value = "name", required = false) String name,
                         HttpServletResponse response) {
         try {
             String signedUrl = url;
@@ -79,8 +80,9 @@ public class FilePreviewController {
             response.setContentType(conn.getContentType());
             response.setContentLength(conn.getContentLength());
             if ("1".equals(download) || "true".equalsIgnoreCase(download)) {
-                String name = new File(new URI(url).getPath()).getName();
-                response.setHeader("Content-Disposition", "attachment; filename=\"" + name + "\"; filename*=UTF-8''" + java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8) + "");
+                String downloadName = StringUtils.isNotBlank(name) ? name : new File(new URI(url).getPath()).getName();
+                downloadName = downloadName.replace("\\", "_").replace("/", "_").replace("\"", "");
+                response.setHeader("Content-Disposition", "attachment; filename=\"" + downloadName + "\"; filename*=UTF-8''" + java.net.URLEncoder.encode(downloadName, java.nio.charset.StandardCharsets.UTF_8) + "");
             }
             
             IOUtils.copy(conn.getInputStream(), response.getOutputStream());

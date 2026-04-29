@@ -41,11 +41,6 @@ public class OnlyOfficeService
         {
             officeUrl = proxyBaseUrl + "/common/preview/url?url=" + URLEncoder.encode(signedUrl, StandardCharsets.UTF_8);
         }
-        logUrlProbe("OnlyOffice signedUrl probe", signedUrl);
-        if (!officeUrl.equals(signedUrl))
-        {
-            logUrlProbe("OnlyOffice proxyUrl probe", officeUrl);
-        }
         String ext = name != null && name.contains(".") ? name.substring(name.lastIndexOf(".") + 1).toLowerCase() : "";
         String type = "word";
         if ("ppt".equals(ext) || "pptx".equals(ext)) type = "slide";
@@ -64,9 +59,15 @@ public class OnlyOfficeService
         customization.put("chat", false);
         customization.put("feedback", false);
         customization.put("help", false);
-        customization.put("compactToolbar", true);
+        customization.put("compactToolbar", false);
+        customization.put("hideRightMenu", true);
+        customization.put("forcesave", false);
+        Map<String, Object> user = new HashMap<>();
+        user.put("id", "teacher-preview");
+        user.put("name", "指导老师");
         editorConfig.put("customization", customization);
         editorConfig.put("mode", "view");
+        editorConfig.put("user", user);
         dto.setEditorConfig(editorConfig);
 
         dto.setToken(buildToken(dto));

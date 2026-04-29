@@ -625,33 +625,21 @@
           <div class="team-materials-section">
             <h4 class="info-title">参赛材料</h4>
             <div class="materials-list">
-              <div v-if="currentTeam.pptPath" class="material-item">
-                <el-icon><Document /></el-icon>
-                <span class="material-name">{{ getFileName(currentTeam.pptPath) }}</span>
-                <el-button type="success" size="small" @click="downloadMaterial(currentTeam.pptPath)">
-                  下载
-                </el-button>
-              </div>
-              <div v-if="currentTeam.pdfPath" class="material-item">
-                <el-icon><Document /></el-icon>
-                <span class="material-name">{{ getFileName(currentTeam.pdfPath) }}</span>
-                <el-button type="success" size="small" @click="downloadMaterial(currentTeam.pdfPath)">
-                  下载
-                </el-button>
-              </div>
               <div
-                v-for="file in currentTeam.files || []"
+                v-for="file in materialFiles"
                 :key="`${file.type || 'file'}-${file.url}`"
                 class="material-item"
               >
                 <el-icon><Document /></el-icon>
-                <span class="material-name">{{ file.name || getFileName(file.url) }}</span>
+                <button class="material-name material-preview-link" type="button" @click="previewMaterial(file)">
+                  {{ file.name || getFileName(file.url) }}
+                </button>
                 <el-tag size="small" type="info">{{ file.type || '作品文件' }}</el-tag>
-                <el-button type="success" size="small" @click="downloadMaterial(file.url)">
+                <el-button type="success" size="small" @click="downloadMaterial(file)">
                   下载
                 </el-button>
               </div>
-              <div v-if="!currentTeam.pptPath && !currentTeam.pdfPath && !(currentTeam.files && currentTeam.files.length)" class="empty-materials">
+              <div v-if="!materialFiles.length" class="empty-materials">
                 <span>暂无参赛材料</span>
               </div>
             </div>
@@ -681,7 +669,7 @@
             <div v-else class="empty-scores">
               <span>暂无评分记录</span>
             </div>
-              <el-button type="primary" @click="openScoreForm">添加评分</el-button>
+              <el-button v-if="currentTeam?.canReview" type="primary" @click="openScoreForm">添加评分</el-button>
           </div>
         </div>
       </div>
@@ -719,11 +707,46 @@
       </template>
     </el-dialog>
 
+    <!-- 材料预览弹窗 -->
+    <el-dialog
+      v-model="materialPreviewVisible"
+      :title="currentPreviewFile?.name || '材料预览'"
+      width="82vw"
+      class="material-preview-dialog"
+      append-to-body
+      destroy-on-close
+      @closed="destroyMaterialPreview"
+    >
+      <div v-loading="materialPreviewLoading" class="material-preview-body">
+        <iframe
+          v-if="materialPreviewType === 'pdf'"
+          :src="materialPreviewUrl"
+          class="material-preview-frame"
+          frameborder="0"
+        ></iframe>
+        <div v-else-if="materialPreviewType === 'image'" class="material-preview-image">
+          <el-image :src="materialPreviewUrl" fit="contain" :preview-src-list="[materialPreviewUrl]" />
+        </div>
+        <video
+          v-else-if="materialPreviewType === 'video'"
+          :src="materialPreviewUrl"
+          controls
+          class="material-preview-video"
+        ></video>
+        <div v-else-if="materialPreviewType === 'office'" id="teacher-material-onlyoffice" class="material-preview-office"></div>
+        <el-empty v-else description="该文件格式暂不支持在线预览，请下载查看" />
+      </div>
+      <template #footer>
+        <el-button @click="materialPreviewVisible = false">关闭</el-button>
+        <el-button v-if="currentPreviewFile?.url" type="primary" @click="downloadMaterial(currentPreviewFile)">下载</el-button>
+      </template>
+    </el-dialog>
+
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, nextTick, watch, onBeforeUnmount, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { 
   User, Setting, Trophy, Clock, UserFilled, Star, 
@@ -745,7 +768,8 @@ import {
   deleteScore as deleteScoreApi,
   getMyTeamCompetitions
 } from '@/api/teacher'
-import download from '@/plugins/download'
+import request from '@/utils/request'
+import { proxyFileUrl } from '@/utils/media'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -888,6 +912,25 @@ const scoreForm = ref({
 const scoreFormVisible = ref(false)
 const editingScore = ref(null) // 正在编辑的评分ID
 const teamScores = ref([]) // 当前队伍的评分记录
+const materialPreviewVisible = ref(false)
+const materialPreviewLoading = ref(false)
+const currentPreviewFile = ref(null)
+const materialPreviewType = ref('')
+const materialPreviewUrl = ref('')
+const materialDocEditor = shallowRef(null)
+
+const materialFiles = computed(() => {
+  const team = currentTeam.value || {}
+  const files = Array.isArray(team.files) ? team.files.filter(file => file && file.url) : []
+  if (files.length > 0) {
+    return uniqueMaterialFiles(files)
+  }
+
+  const fallback = []
+  addLegacyMaterial(fallback, team.pptPath, 'ppt')
+  splitMaterialPaths(team.pdfPath).forEach(path => addLegacyMaterial(fallback, path, guessFileType(path)))
+  return uniqueMaterialFiles(fallback)
+})
 
 // 筛选后的竞赛列表（前端筛选，仅用于显示）
 const filteredCompetitions = computed(() => {
@@ -1091,8 +1134,141 @@ function loadTeamScores() {
 // 获取文件名
 function getFileName(filePath) {
   if (!filePath) return ''
-  const parts = filePath.split('/')
+  const cleanPath = String(filePath).split('?')[0]
+  const parts = cleanPath.split('/')
   return parts[parts.length - 1] || filePath
+}
+
+function splitMaterialPaths(value) {
+  if (!value) return []
+  return String(value).split('|').map(item => item.trim()).filter(Boolean)
+}
+
+function addLegacyMaterial(list, url, type) {
+  if (!url) return
+  list.push({
+    name: getFileName(url),
+    url,
+    type: type || guessFileType(url)
+  })
+}
+
+function uniqueMaterialFiles(files) {
+  const seen = new Set()
+  const result = []
+  files.forEach(file => {
+    const url = file?.url
+    if (!url) return
+    const key = String(url).split('?')[0].trim()
+    if (!key || seen.has(key)) return
+    seen.add(key)
+    const name = file.name || getFileName(url)
+    result.push({
+      ...file,
+      name,
+      type: guessFileType(name || url)
+    })
+  })
+  return result
+}
+
+function guessFileType(filePath) {
+  const name = getFileName(filePath).toLowerCase()
+  const ext = name.includes('.') ? name.substring(name.lastIndexOf('.') + 1) : ''
+  if (['ppt', 'pptx'].includes(ext)) return 'ppt'
+  if (['doc', 'docx', 'pdf'].includes(ext)) return ext
+  if (['zip', 'rar', '7z'].includes(ext)) return 'zip'
+  return ext || '作品文件'
+}
+
+function getPreviewType(file) {
+  const name = `${file?.name || getFileName(file?.url)}`.toLowerCase()
+  const ext = name.includes('.') ? name.substring(name.lastIndexOf('.') + 1) : ''
+  if (ext === 'pdf') return 'pdf'
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return 'image'
+  if (['mp4', 'webm', 'ogg'].includes(ext)) return 'video'
+  if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext)) return 'office'
+  return 'unknown'
+}
+
+function loadOnlyOfficeScript() {
+  return new Promise((resolve, reject) => {
+    if (window.DocsAPI) {
+      resolve()
+      return
+    }
+    const script = document.createElement('script')
+    script.src = import.meta.env.VITE_APP_ONLYOFFICE_API
+    script.onload = () => resolve()
+    script.onerror = reject
+    document.head.appendChild(script)
+  })
+}
+
+function destroyMaterialPreview() {
+  if (materialDocEditor.value) {
+    materialDocEditor.value.destroyEditor()
+    materialDocEditor.value = null
+  }
+  materialPreviewUrl.value = ''
+  materialPreviewType.value = ''
+  materialPreviewLoading.value = false
+}
+
+async function previewMaterial(file) {
+  if (!file?.url) {
+    ElMessage.warning('材料路径不存在')
+    return
+  }
+  destroyMaterialPreview()
+  currentPreviewFile.value = {
+    ...file,
+    name: file.name || getFileName(file.url)
+  }
+  materialPreviewType.value = getPreviewType(currentPreviewFile.value)
+  materialPreviewVisible.value = true
+  materialPreviewLoading.value = true
+
+  try {
+    if (['pdf', 'image', 'video'].includes(materialPreviewType.value)) {
+      materialPreviewUrl.value = proxyFileUrl(file.url)
+      return
+    }
+
+    if (materialPreviewType.value === 'office') {
+      materialPreviewUrl.value = file.url
+      await loadOnlyOfficeScript()
+      const res = await request({
+        url: '/common/onlyoffice/config',
+        method: 'get',
+        params: {
+          url: file.url,
+          name: currentPreviewFile.value.name
+        }
+      })
+      const config = res.data
+      if (!config || !window.DocsAPI) {
+        throw new Error('OnlyOffice config unavailable')
+      }
+      materialPreviewLoading.value = false
+      await nextTick()
+      materialDocEditor.value = new window.DocsAPI.DocEditor('teacher-material-onlyoffice', {
+        width: '100%',
+        height: '100%',
+        documentType: config.documentType,
+        document: config.document,
+        editorConfig: config.editorConfig,
+        token: config.token
+      })
+      return
+    }
+  } catch (e) {
+    console.error(e)
+    materialPreviewType.value = 'unknown'
+    ElMessage.error('预览失败，请下载查看')
+  } finally {
+    materialPreviewLoading.value = false
+  }
 }
 
 // 获取负责人首字母
@@ -1130,14 +1306,15 @@ function loadTeacherProfile() {
 }
 
 // 下载材料
-function downloadMaterial(filePath) {
+function downloadMaterial(file) {
+  const filePath = typeof file === 'string' ? file : file?.url
+  const fileName = typeof file === 'string' ? getFileName(file) : (file?.name || getFileName(filePath))
   if (!filePath) {
     ElMessage.warning('材料路径不存在')
     return
   }
-  
-  // 使用下载插件下载文件
-  download.name(filePath, false)
+
+  window.open(proxyFileUrl(filePath, { download: true, name: fileName }), '_blank')
 }
 
 // 打开评分表单
@@ -1456,6 +1633,7 @@ watch(() => route.query.menu, (menu) => {
 
 onMounted(() => {
   loadTeacherProfile()
+  loadOnlyOfficeScript().catch(() => {})
   // 先加载统计数据
   updateStats()
   // 然后加载竞赛列表
@@ -1465,6 +1643,10 @@ onMounted(() => {
   } else if (activeMenu.value === 'my-teams') {
     loadMyTeamCompetitions()
   }
+})
+
+onBeforeUnmount(() => {
+  destroyMaterialPreview()
 })
 </script>
 
@@ -2858,6 +3040,66 @@ onMounted(() => {
   border-radius: 12px;
   font-size: 14px;
   font-weight: 500;
+}
+
+.material-preview-link {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #1f2f46;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.material-preview-link:hover {
+  color: #6f49f5;
+  text-decoration: underline;
+}
+
+.material-preview-dialog :deep(.el-dialog__body) {
+  padding-top: 8px;
+}
+
+.material-preview-body {
+  height: 72vh;
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+}
+
+.material-preview-frame,
+.material-preview-office {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  border: 0;
+  background: #fff;
+}
+
+.material-preview-office :deep(iframe) {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.material-preview-image {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.material-preview-image :deep(.el-image) {
+  width: 100%;
+  height: 100%;
+}
+
+.material-preview-video {
+  width: 100%;
+  max-height: 100%;
+  background: #000;
 }
 
 /* 空表格状态 */
