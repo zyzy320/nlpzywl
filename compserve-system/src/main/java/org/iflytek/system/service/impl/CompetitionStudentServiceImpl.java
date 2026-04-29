@@ -1123,6 +1123,10 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                             if (nn == null) nn = u.getUserName();
                             if (nn != null) m.put("name", nn);
                         }
+                        Object collegeObj = m.get("college");
+                        if ((collegeObj == null || String.valueOf(collegeObj).isEmpty()) && u.getCollegeName() != null) {
+                            m.put("college", u.getCollegeName());
+                        }
                         Object majorObj = m.get("major");
                         if ((majorObj == null || String.valueOf(majorObj).isEmpty()) && u.getMajorName() != null) {
                             m.put("major", u.getMajorName());

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿<template>
   <div class="student-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -831,8 +831,11 @@ function submitPwd() {
   pwdRef.value.validate(valid => {
     if (!valid) return
     updateUserPwd(pwdForm.oldPassword, pwdForm.newPassword).then(() => {
-      ElMessage.success('修改成功')
+      ElMessage.success('修改成功，请重新登录')
       pwdDialogVisible.value = false
+      userStore.logOut().then(() => {
+        router.push('/login')
+      })
     }).catch((e) => {
       const msg = (e && e.msg) || (e && e.message) || (e && e.response && e.response.data && e.response.data.msg) || '修改失败'
       ElMessage.error(msg)

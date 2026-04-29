@@ -2201,6 +2201,7 @@ import defAva from "@/assets/images/profile.jpg";
 import { getUserProfile } from "@/api/system/user";
 import { getStudentAvatars, getUserAvatarsByIds, getStudentAvatarsByNames } from "@/api/admin/user";
 import { searchTeachers } from "@/api/teacher";
+import { getColleges, getMajorsByCollege } from "@/api/college-major";
 import { proxyFileUrl } from "@/utils/media";
 
 const route = useRoute();
@@ -2409,14 +2410,37 @@ function viewMemberDetails(member, index) {
   memberDetailDialogVisible.value = true;
 }
 
-const collegeMajorMap = {
-  "计算机学院": ["计算机科学与技术", "软件工程", "网络工程", "数据科学与大数据技术"],
-  "电子信息学院": ["电子信息工程", "通信工程", "微电子科学与工程", "集成电路设计与集成系统"],
-  "数学学院": ["数学与应用数学", "信息与计算科学", "统计学", "应用统计学"],
-  "人工智能学院": ["人工智能", "智能科学与技术", "机器人工程", "模式识别与智能系统"],
-};
-const collegeOptions = Object.keys(collegeMajorMap);
-const getMajorOptions = (college) => collegeMajorMap[college] || [];
+const collegeMajorMap = ref({});
+const collegeOptions = computed(() => Object.keys(collegeMajorMap.value));
+
+async function loadCollegeMajorData() {
+  try {
+    const res = await getColleges();
+    if (res && res.data) {
+      const colleges = res.data;
+      const map = {};
+      for (const college of colleges) {
+        const majorsRes = await getMajorsByCollege(college);
+        if (majorsRes && majorsRes.data) {
+          map[college] = majorsRes.data;
+        } else {
+          map[college] = [];
+        }
+      }
+      collegeMajorMap.value = map;
+    }
+  } catch (error) {
+    console.error('加载学院专业数据失败:', error);
+    collegeMajorMap.value = {
+      "计算机学院": ["计算机科学与技术", "软件工程", "网络工程", "数据科学与大数据技术"],
+      "电子信息学院": ["电子信息工程", "通信工程", "微电子科学与工程", "集成电路设计与集成系统"],
+      "数学学院": ["数学与应用数学", "信息与计算科学", "统计学", "应用统计学"],
+      "人工智能学院": ["人工智能", "智能科学与技术", "机器人工程", "模式识别与智能系统"],
+    };
+  }
+}
+
+const getMajorOptions = (college) => collegeMajorMap.value[college] || [];
 const newMemberMajorOptions = computed(() => getMajorOptions(newMemberForm.college));
 const newMemberRegisterMajorOptions = computed(() => getMajorOptions(newMemberRegister.value.college));
 const editMemberMajorOptions = computed(() => getMajorOptions(editMemberForm.value.college));
@@ -4191,6 +4215,7 @@ const handleCommand = (command) => {
 onMounted(async () => {
   await ensureCompMeta();
   await loadCurrentProfile();
+  await loadCollegeMajorData();
   await refreshStatus();
   const u = currentProfile.value || {};
   if (!registerForm.value.leader.name && !registerForm.value.leader.studentNo && !registerForm.value.leader.major) {
