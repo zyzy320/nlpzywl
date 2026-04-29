@@ -219,8 +219,6 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public Map<String, Object> getReviewTeamDetail(Long competitionId, Long participationId, Long teacherId) {
-        ensureCompetitionReviewAccess(competitionId, teacherId, "You do not have permission to view this team");
-
         CompetitionRegister register = registerMapper.selectById(participationId);
         if (register == null) {
             throw new ServiceException("This team is not registered for the competition");
@@ -228,8 +226,13 @@ public class TeacherServiceImpl implements ITeacherService {
         if (!competitionId.equals(register.getCompetitionId())) {
             throw new ServiceException("This team is not registered for the competition");
         }
+
+        boolean isAdvisor = isTeamAdvisor(getTeacherProfileIdsByUserId(teacherId), register.getTeamId());
+        CompetitionPermission permission = permissionMapper.selectByUserAndCompetition(teacherId, competitionId);
+        boolean hasReviewAccess = permission != null && permission.getPermissionId() == 1;
         CompetitionReviewAssignment assignment = assignmentMapper.selectByParticipationAndReviewer(register.getRegisterId(), teacherId);
-        if (assignment == null) {
+        boolean isAssignedReviewer = hasReviewAccess && assignment != null;
+        if (!isAdvisor && !isAssignedReviewer) {
             throw new ServiceException("This team is not assigned to you");
         }
 
@@ -241,7 +244,9 @@ public class TeacherServiceImpl implements ITeacherService {
         Competition competition = competitionMapper.selectCompetitionById(competitionId);
         result.put("competitionName", competition != null ? competition.getCompetitionName() : null);
         result.put("registerId", register.getRegisterId());
-        result.put("assignmentId", assignment.getId());
+        result.put("assignmentId", assignment != null ? assignment.getId() : null);
+        result.put("canReview", isAssignedReviewer && !isAdvisor);
+        result.put("isAdvisor", isAdvisor);
         result.put("registerTime", register.getRegisterTime());
         result.put("teamMembers", register.getTeamMembers());
         result.put("advisor", buildAdvisorLabel(register.getTeamId()));

@@ -1052,8 +1052,11 @@ function viewTeamDetail(team) {
         }
       }
       
-      // 加载评分记录
-      loadTeamScores()
+      if (currentTeam.value?.canReview) {
+        loadTeamScores()
+      } else {
+        teamScores.value = []
+      }
     })
     .catch(() => {
       ElMessage.error('加载队伍详情失败')
@@ -1066,6 +1069,10 @@ function viewTeamDetail(team) {
 // 加载队伍评分记录
 function loadTeamScores() {
   if (!currentReviewCompetition.value || !currentTeam.value) return
+  if (!currentTeam.value.canReview) {
+    teamScores.value = []
+    return
+  }
   
   if (!currentTeam.value.registerId) {
     ElMessage.warning('无法获取评分记录对应的报名记录')
