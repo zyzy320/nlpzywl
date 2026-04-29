@@ -109,7 +109,7 @@
                       </div>
                     </el-form-item>
                     <div class="form-actions">
-                      <el-checkbox v-model="loginForm.rememberMe">记住我</el-checkbox>
+                      <el-checkbox v-model="loginForm.rememberMe" @change="handleRememberChange">记住我</el-checkbox>
                       <a href="#" class="forgot-password">忘记密码?</a>
                     </div>
                     <el-button
@@ -247,6 +247,7 @@ const loading = ref(false)
 const captchaEnabled = ref(true)
 const codeUrl = ref("")
 const redirect = ref(undefined)
+const rememberKey = "compserve-login-remember"
 
 // 登录表单
 const loginForm = ref({
@@ -397,28 +398,37 @@ function handleRegister() {
 }
 
 function saveLoginRemember() {
-  const key = "compserve-login-remember"
   if (loginForm.value.rememberMe) {
-    localStorage.setItem(key, JSON.stringify({
+    localStorage.setItem(rememberKey, JSON.stringify({
       username: loginForm.value.username,
       password: loginForm.value.password,
       rememberMe: true
     }))
     return
   }
-  localStorage.removeItem(key)
+  clearLoginRemember()
+}
+
+function clearLoginRemember() {
+  localStorage.removeItem(rememberKey)
+}
+
+function handleRememberChange(checked) {
+  if (!checked) {
+    clearLoginRemember()
+  }
 }
 
 function loadLoginRemember() {
   try {
-    const saved = JSON.parse(localStorage.getItem("compserve-login-remember") || "{}")
+    const saved = JSON.parse(localStorage.getItem(rememberKey) || "{}")
     if (saved.rememberMe) {
       loginForm.value.username = saved.username || ""
       loginForm.value.password = saved.password || ""
       loginForm.value.rememberMe = true
     }
   } catch (e) {
-    localStorage.removeItem("compserve-login-remember")
+    clearLoginRemember()
   }
 }
 
