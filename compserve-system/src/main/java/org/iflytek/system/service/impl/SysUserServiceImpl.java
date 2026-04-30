@@ -130,6 +130,15 @@ public class SysUserServiceImpl implements ISysUserService
     }
 
     /**
+     * 根据学号查询用户信息
+     */
+    @Override
+    public SysUser selectUserByStudentNo(String studentNo)
+    {
+        return userMapper.selectUserByStudentNo(studentNo);
+    }
+
+    /**
      * 查询用户所属角色组
      * 
      * @param userName 用户名

@@ -404,54 +404,43 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                         if ("approved".equals(status))
                         {
                             String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
-                            Object nameObj = m.get("name");
-                            Object majorObj = m.get("major");
-                            Object phoneObj = m.get("phone");
-                            Object emailObj = m.get("email");
-                            if ((nameObj == null || String.valueOf(nameObj).isEmpty())
-                                    || (majorObj == null || String.valueOf(majorObj).isEmpty())
-                                    || (phoneObj == null || String.valueOf(phoneObj).isEmpty())
-                                    || (emailObj == null || String.valueOf(emailObj).isEmpty()))
+                            // 总是从 sys_user 表获取最新信息，保持数据同步
+                            SysUser u2 = null;
+                            if (mNo != null && !mNo.isEmpty())
                             {
-                                SysUser u2 = null;
-                                if (mNo != null && !mNo.isEmpty())
+                                u2 = sysUserMapper.selectUserByStudentNo(mNo);
+                                if (u2 == null)
                                 {
-                                    u2 = sysUserMapper.selectUserByStudentNo(mNo);
-                                    if (u2 == null)
-                                    {
-                                        u2 = sysUserMapper.selectUserByUserName(mNo);
+                                    u2 = sysUserMapper.selectUserByUserName(mNo);
+                                }
+                            }
+                            if (u2 != null)
+                            {
+                                // 更新姓名
+                                String nn2 = null;
+                                if (u2.getStudentName() != null && !u2.getStudentName().isEmpty()) {
+                                    nn2 = u2.getStudentName();
+                                } else if (u2.getNickName() != null && !u2.getNickName().isEmpty()) {
+                                    nn2 = u2.getNickName();
+                                } else {
+                                    String uname = u2.getUserName();
+                                    if (uname != null && !uname.isEmpty() && (mNo == null || !uname.equals(mNo))) {
+                                        nn2 = uname;
                                     }
                                 }
-                                if (u2 != null)
-                                {
-                                    if (nameObj == null || String.valueOf(nameObj).isEmpty())
-                                    {
-                                        String nn2 = null;
-                                        if (u2.getStudentName() != null && !u2.getStudentName().isEmpty()) {
-                                            nn2 = u2.getStudentName();
-                                        } else if (u2.getNickName() != null && !u2.getNickName().isEmpty()) {
-                                            nn2 = u2.getNickName();
-                                        } else {
-                                            String uname = u2.getUserName();
-                                            if (uname != null && !uname.isEmpty() && (mNo == null || !uname.equals(mNo))) {
-                                                nn2 = uname;
-                                            }
-                                        }
-                                        if (nn2 != null) m.put("name", nn2);
-                                    }
-                                    if (majorObj == null || String.valueOf(majorObj).isEmpty())
-                                    {
-                                        if (u2.getMajorName() != null) m.put("major", u2.getMajorName());
-                                    }
-                                    if (phoneObj == null || String.valueOf(phoneObj).isEmpty())
-                                    {
-                                        if (u2.getPhonenumber() != null) m.put("phone", u2.getPhonenumber());
-                                    }
-                                    if (emailObj == null || String.valueOf(emailObj).isEmpty())
-                                    {
-                                        if (u2.getEmail() != null) m.put("email", u2.getEmail());
-                                    }
-                                }
+                                if (nn2 != null) m.put("name", nn2);
+                                
+                                // 更新学院
+                                if (u2.getCollegeName() != null) m.put("college", u2.getCollegeName());
+                                
+                                // 更新专业
+                                if (u2.getMajorName() != null) m.put("major", u2.getMajorName());
+                                
+                                // 更新电话
+                                if (u2.getPhonenumber() != null) m.put("phone", u2.getPhonenumber());
+                                
+                                // 更新邮箱
+                                if (u2.getEmail() != null) m.put("email", u2.getEmail());
                             }
                             approved.add(m);
                         }

@@ -78,6 +78,14 @@ export function getUserProfile() {
   })
 }
 
+// 根据学号查询用户信息
+export function getUserByStudentNo(studentNo) {
+  return request({
+    url: '/system/user/studentNo/' + parseStrEmpty(studentNo),
+    method: 'get'
+  })
+}
+
 // 修改用户个人信息
 export function updateUserProfile(data) {
   return request({

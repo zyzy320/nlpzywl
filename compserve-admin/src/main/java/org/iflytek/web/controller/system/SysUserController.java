@@ -95,6 +95,20 @@ public class SysUserController extends BaseController
     }
 
     /**
+     * 根据学号查询用户信息
+     */
+    @GetMapping("/studentNo/{studentNo}")
+    public AjaxResult getUserByStudentNo(@PathVariable String studentNo)
+    {
+        SysUser user = userService.selectUserByStudentNo(studentNo);
+        if (user == null)
+        {
+            user = userService.selectUserByUserName(studentNo);
+        }
+        return success(user);
+    }
+
+    /**
      * 根据用户编号获取详细信息
      */
     @PreAuthorize("@ss.hasPermi('system:user:query')")

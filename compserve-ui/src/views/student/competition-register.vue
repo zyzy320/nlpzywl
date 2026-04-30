@@ -1432,11 +1432,13 @@
           <el-form-item label="学号" prop="studentNo">
             <el-input
               v-model="newMemberForm.studentNo"
-              placeholder="请输入学号"
+              placeholder="请输入学号（输入后自动填充其他信息）"
               class="invite-input"
+              @blur="fetchUserInfoByStudentNo(newMemberForm)"
             >
               <template #prefix><i class="fas fa-id-card"></i></template>
             </el-input>
+            <div class="student-no-hint">输入学号后，系统将自动为您填充其他信息</div>
           </el-form-item>
           <el-form-item label="学院" prop="college">
             <el-select
@@ -2062,11 +2064,13 @@
           <el-form-item label="学号" prop="studentNo">
             <el-input
               v-model="newMemberRegister.studentNo"
-              placeholder="请输入学号"
+              placeholder="请输入学号（输入后自动填充其他信息）"
               class="invite-input"
+              @blur="fetchUserInfoByStudentNo(newMemberRegister)"
             >
               <template #prefix><i class="fas fa-id-card"></i></template>
             </el-input>
+            <div class="student-no-hint">输入学号后，系统将自动为您填充其他信息</div>
           </el-form-item>
           <el-form-item label="学院" prop="college">
             <el-select
@@ -2198,7 +2202,7 @@ import {
 import { getToken } from "@/utils/auth";
 import useUserStore from "@/store/modules/user";
 import defAva from "@/assets/images/profile.jpg";
-import { getUserProfile } from "@/api/system/user";
+import { getUserProfile, getUserByStudentNo } from "@/api/system/user";
 import { getStudentAvatars, getUserAvatarsByIds, getStudentAvatarsByNames } from "@/api/admin/user";
 import { searchTeachers } from "@/api/teacher";
 import { getColleges, getMajorsByCollege } from "@/api/college-major";
@@ -2448,6 +2452,38 @@ const editMemberMajorOptions = computed(() => getMajorOptions(editMemberForm.val
 function onMemberCollegeChange(member, field = "major") {
   if (member) {
     member[field] = "";
+  }
+}
+
+async function fetchUserInfoByStudentNo(member) {
+  if (!member.studentNo) return;
+  
+  try {
+    const res = await getUserByStudentNo(member.studentNo);
+    if (res && res.data) {
+      const user = res.data;
+      if (!member.name) {
+        member.name = user.studentName || user.nickName || user.userName || "";
+      }
+      if (!member.college) {
+        member.college = user.collegeName || (user.dept && user.dept.deptName) || "";
+      }
+      if (!member.major) {
+        member.major = user.majorName || user.major || "";
+      }
+      if (!member.phone) {
+        member.phone = user.phonenumber || user.phone || "";
+      }
+      if (!member.email) {
+        member.email = user.email || "";
+      }
+      ElMessage.success("已自动填充用户信息");
+    } else {
+      ElMessage.info("未找到该学号的用户，请手动填写信息");
+    }
+  } catch (error) {
+    console.error('查询用户信息失败:', error);
+    ElMessage.warning("查询用户信息失败，请手动填写");
   }
 }
 
@@ -5320,6 +5356,14 @@ function toggleCreateTeamNameAction() {
 .invite-input {
   margin-top: 8px;
   width: 100%;
+}
+
+.student-no-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 6px;
+  line-height: 1.4;
+  padding-left: 4px;
 }
 
 .invite-dialog-content {

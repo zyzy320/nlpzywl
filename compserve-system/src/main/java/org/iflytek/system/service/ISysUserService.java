@@ -52,6 +52,14 @@ public interface ISysUserService
     public SysUser selectUserById(Long userId);
 
     /**
+     * 根据学号查询用户信息
+     * 
+     * @param studentNo 学号
+     * @return 用户对象信息
+     */
+    public SysUser selectUserByStudentNo(String studentNo);
+
+    /**
      * 根据用户ID查询用户所属角色组
      * 
      * @param userName 用户名
