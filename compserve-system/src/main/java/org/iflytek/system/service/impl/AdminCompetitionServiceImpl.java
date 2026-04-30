@@ -19,6 +19,7 @@ import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.system.domain.Competition;
+import org.iflytek.system.domain.CompetitionParticipation;
 import org.iflytek.system.domain.CompetitionPermission;
 import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.domain.CompetitionReviewAssignment;
@@ -26,6 +27,7 @@ import org.iflytek.system.domain.CompetitionScore;
 import org.iflytek.system.domain.TeacherTeam;
 import org.iflytek.system.domain.TeacherTeamRel;
 import org.iflytek.system.mapper.CompetitionMapper;
+import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionPermissionMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
 import org.iflytek.system.mapper.CompetitionReviewAssignmentMapper;
@@ -56,6 +58,9 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
 
     @Autowired
     private CompetitionRegisterMapper competitionRegisterMapper;
+
+    @Autowired
+    private CompetitionParticipationMapper competitionParticipationMapper;
 
     @Autowired
     private CompetitionScoreMapper competitionScoreMapper;
@@ -395,6 +400,7 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
         {
             throw new ServiceException("参赛队伍不存在");
         }
+        ensureParticipationRecord(register.getRegisterId());
 
         Set<Long> reviewerIdSet = new HashSet<>(reviewerIds);
         if (reviewerIds.size() != reviewerIdSet.size())
@@ -489,6 +495,10 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
         if (teamRegisters.isEmpty())
         {
             throw new ServiceException("当前赛事没有可分配的参赛队伍");
+        }
+        for (CompetitionRegister register : teamRegisters)
+        {
+            ensureParticipationRecord(register.getRegisterId());
         }
 
         Map<String, CompetitionReviewAssignment> reviewedAssignments = buildReviewedAssignmentMap(competitionId, teamRegisters, operatorId);
@@ -634,6 +644,18 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
         assignment.setUpdateTime(now);
         competitionReviewAssignmentMapper.insertAssignment(assignment);
         return assignment;
+    }
+
+    private void ensureParticipationRecord(Long participationId)
+    {
+        if (participationId == null || competitionParticipationMapper.selectById(participationId) != null)
+        {
+            return;
+        }
+        CompetitionParticipation participation = new CompetitionParticipation();
+        participation.setParticipationId(participationId);
+        participation.setParticipationStatus("未提交");
+        competitionParticipationMapper.insertCompetitionParticipation(participation);
     }
 
     private void attachAssignmentInfo(Long competitionId, List<Map<String, Object>> teams)
