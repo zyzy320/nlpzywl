@@ -20,6 +20,8 @@ public interface TeacherTeamMapper
 
     int updateBaseTeacherByPhone(TeacherTeam teacherTeam);
 
+    int updateBaseTeacherById(TeacherTeam teacherTeam);
+
     int deleteBaseTeacherByPhone(String phone);
 
     int deleteByPhone(String phone);

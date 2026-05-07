@@ -162,6 +162,10 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             {
                 throw new ServiceException("Team name cannot be empty");
             }
+            if (teacherList == null || teacherList.isEmpty())
+            {
+                throw new ServiceException("请填写指导老师信息");
+            }
             // Normalize member payload.
             String normalizedMembers = teamMembers;
             try
@@ -253,7 +257,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
             CompetitionParticipation participation = new CompetitionParticipation();
             participation.setParticipationId(register.getRegisterId());
-            participation.setParticipationStatus("未提交");
+            participation.setParticipationStatus("\u672a\u63d0\u4ea4");
             competitionParticipationMapper.insertCompetitionParticipation(participation);
         }
         else
@@ -273,7 +277,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             {
                 participation = new CompetitionParticipation();
                 participation.setParticipationId(register.getRegisterId());
-                participation.setParticipationStatus("未提交");
+                participation.setParticipationStatus("\u672a\u63d0\u4ea4");
                 competitionParticipationMapper.insertCompetitionParticipation(participation);
             }
         }
@@ -283,9 +287,111 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             competitionRegisterMapper.updateTeamNameByTeamId(teamId, finalTeamName);
         }
         syncTeamMembersRegistration(competitionId, teamId, finalTeamName, finalTeamMembers, now);
-        replaceTeacherTeams(teamId, teacherList);
+        if (teacherList != null)
+        {
+            replaceTeacherTeams(teamId, teacherList);
+        }
 
         return register;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CompetitionRegister saveTeamName(Long competitionId, Long teamId, String teamName, Long userId)
+    {
+        Competition competition = competitionMapper.selectCompetitionById(competitionId);
+        if (competition == null)
+        {
+            throw new ServiceException("Competition not found");
+        }
+        if (StringUtils.isEmpty(teamName))
+        {
+            throw new ServiceException("Team name cannot be empty");
+        }
+
+        Date now = new Date();
+        CompetitionRegister register = competitionRegisterMapper.selectByCompetitionAndUser(competitionId, userId);
+        String teamMembers = register == null ? null : register.getTeamMembers();
+        if (StringUtils.isEmpty(teamMembers))
+        {
+            teamMembers = buildCreatorMemberJson(userId);
+        }
+
+        if (register == null)
+        {
+            register = new CompetitionRegister();
+            register.setCompetitionId(competitionId);
+            register.setUserId(userId);
+            register.setTeamName(teamName);
+            register.setTeamMembers(teamMembers);
+            register.setRegisterTime(now);
+            competitionRegisterMapper.insertCompetitionRegister(register);
+
+            Long newTeamId = register.getRegisterId();
+            register.setTeamId(newTeamId);
+            competitionRegisterMapper.updateCompetitionRegister(register);
+
+        }
+        else
+        {
+            if (teamId == null)
+            {
+                teamId = register.getTeamId() == null ? register.getRegisterId() : register.getTeamId();
+            }
+            register.setTeamId(teamId);
+            register.setTeamName(teamName);
+            register.setTeamMembers(teamMembers);
+            competitionRegisterMapper.updateCompetitionRegister(register);
+        }
+
+        Long finalTeamId = register.getTeamId() == null ? register.getRegisterId() : register.getTeamId();
+        register.setTeamId(finalTeamId);
+        competitionRegisterMapper.updateTeamNameByTeamId(finalTeamId, teamName);
+        return register;
+    }
+
+    private String buildCreatorMemberJson(Long userId)
+    {
+        List<Map<String, Object>> members = new ArrayList<>();
+        SysUser creator = sysUserMapper.selectUserById(userId);
+        Map<String, Object> me = new HashMap<>();
+        if (creator != null)
+        {
+            me.put("userId", creator.getUserId());
+            me.put("name", firstNonEmptyValue(creator.getStudentName(), creator.getNickName(), creator.getUserName()));
+            me.put("studentNo", StringUtils.isEmpty(creator.getStudentNo()) ? creator.getUserName() : creator.getStudentNo());
+            me.put("college", creator.getCollegeName());
+            me.put("major", creator.getMajorName());
+            me.put("phone", creator.getPhonenumber());
+            me.put("email", creator.getEmail());
+        }
+        me.put("status", "approved");
+        me.put("role", "leader");
+        members.add(me);
+        try
+        {
+            return new ObjectMapper().writeValueAsString(members);
+        }
+        catch (Exception e)
+        {
+            return "[]";
+        }
+    }
+
+    private String firstNonEmptyValue(String... values)
+    {
+        if (values == null)
+        {
+            return "";
+        }
+        for (String value : values)
+        {
+            if (!StringUtils.isEmpty(value))
+            {
+                return value;
+            }
+        }
+        return "";
     }
 
     private void syncTeamMembersRegistration(Long competitionId, Long teamId, String teamName, String teamMembers, Date now)
@@ -357,7 +463,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
             CompetitionParticipation p = new CompetitionParticipation();
             p.setParticipationId(r.getRegisterId());
-            p.setParticipationStatus("未提交");
+            p.setParticipationStatus("\u672a\u63d0\u4ea4");
             competitionParticipationMapper.insertCompetitionParticipation(p);
         }
     }
@@ -374,12 +480,17 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             return result;
         }
 
-        result.put("registered", true);
+        List<Map<String, Object>> teacherResponse = buildTeacherResponse(register.getTeamId());
+        CompetitionParticipation participation = competitionParticipationMapper.selectById(register.getRegisterId());
+        boolean teamNameDraft = participation == null && (teacherResponse == null || teacherResponse.isEmpty());
+
+        result.put("registered", !teamNameDraft);
+        result.put("draft", teamNameDraft);
         result.put("registerId", register.getRegisterId());
         result.put("teamId", register.getTeamId());
         result.put("teamName", register.getTeamName());
         result.put("registerTime", register.getRegisterTime());
-        result.put("teacherList", buildTeacherResponse(register.getTeamId()));
+        result.put("teacherList", teacherResponse);
         
         String membersJson = register.getTeamMembers();
         if (membersJson != null)
@@ -521,7 +632,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             participation = new CompetitionParticipation();
             participation.setParticipationId(registerId);
-            participation.setParticipationStatus("未提交");
+            participation.setParticipationStatus("\u672a\u63d0\u4ea4");
             competitionParticipationMapper.insertCompetitionParticipation(participation);
         }
 
@@ -543,7 +654,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         participation.setPptPath(pptPath);
         participation.setPdfPath(pdfPath);
         participation.setSubmitTime(new Date());
-        participation.setParticipationStatus("已提交");
+        participation.setParticipationStatus("\u5df2\u63d0\u4ea4");
 
         competitionParticipationMapper.updateCompetitionParticipation(participation);
 

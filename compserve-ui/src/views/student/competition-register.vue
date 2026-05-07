@@ -152,6 +152,7 @@
             v-else
             type="primary"
             :class="{ 'upload-fail-btn': showUploadSubmitError }"
+            :loading="registerLoading || materialLoading"
             @click="handleUploadMaterial"
           >{{ heroUploadButtonText }}</el-button
           >
@@ -2190,6 +2191,7 @@ import FileUpload from "@/components/FileUpload";
 import {
   getCompetitionTeams,
   registerCompetition,
+  saveCompetitionTeamName,
   applyJoinTeam,
   getCompetitionStatus,
   getUploadedMaterials,
@@ -3295,7 +3297,7 @@ function confirmAddMemberRegister() {
   });
 }
 
-function submitRegister() {
+function submitRegister(options = {}) {
   return new Promise((resolve, reject) => {
     // 表单校验
     if (registerForm.value.registerType === "create") {
@@ -3385,7 +3387,7 @@ function submitRegister() {
       teacherList: registerForm.value.teachers.map((t) => ({ ...t })),
     };
     registerCompetition(payload)
-      .then(() => {
+      .then((response) => {
         const count = Array.isArray(registerForm.value.members)
           ? registerForm.value.members.length
           : 0;
@@ -3394,8 +3396,10 @@ function submitRegister() {
         } else {
           ElMessage.success("队伍创建成功，已成功报名");
         }
-        refreshStatus();
-        resolve();
+        if (options.refresh !== false) {
+          refreshStatus();
+        }
+        resolve(response?.data || response);
       })
       .catch((err) => {
         ElMessage.error(err.message || "报名失败");
@@ -3415,6 +3419,11 @@ function refreshStatus() {
     userStatus.value.teamName = data.teamName || "";
     userStatus.value.isLeader = !!data.isLeader;
     userStatus.value.teamId = data.teamId || null;
+    if (!registered.value && data.teamName) {
+      registerForm.value.teamName = data.teamName;
+      createTeamNameSaved.value = true;
+      createTeamNameEditing.value = false;
+    }
 
     // 确保拿到本人学号，用于后续识别“我本人”
     console.log("Competition Status Data:", data);
@@ -3550,6 +3559,15 @@ function refreshStatus() {
       getUploadedMaterials(materialForm.value.registerId).then((mres) => {
         const d = mres.data || {};
         const pdfVal = d.pdfPath || "";
+        const hasServerMaterials = !!(pdfVal || d.pptPath);
+        const shouldKeepLocalUploads =
+          !hasServerMaterials && hasAnyFiles.value && hasUnsavedChanges.value;
+
+        if (shouldKeepLocalUploads) {
+          lastSubmitTime.value = "";
+          participationStatus.value = d.participationStatus || "未提交";
+          return;
+        }
 
         if (pdfVal) {
           const parts = pdfVal.split("|");
@@ -3610,6 +3628,9 @@ function refreshStatus() {
 }
 
 async function handleUploadMaterial() {
+  if (registerLoading.value || materialLoading.value) {
+    return;
+  }
   submissionValidationTriggered.value = true;
   if ((needsTeacherValidation.value && !hasTeacherInfo.value) || !hasRequiredMaterialFiles.value) {
     ElMessage.warning("请先完善指导老师信息，并上传申报书资料和PPT演示资料");
@@ -3618,7 +3639,19 @@ async function handleUploadMaterial() {
   
   // 先创建队伍
   try {
-    await submitRegister();
+    const register = await submitRegister({ refresh: false });
+    if (register?.registerId) {
+      materialForm.value.registerId = register.registerId;
+    }
+    teacherList.value = registerForm.value.teachers.map((t) => ({ ...t }));
+    registered.value = true;
+    userStatus.value.registered = true;
+    if (register?.teamId) {
+      userStatus.value.teamId = register.teamId;
+    }
+    if (register?.teamName) {
+      userStatus.value.teamName = register.teamName;
+    }
     // 滚动到资料上传区域
     const materialSection = document.querySelector('.material-upload-section');
     if (materialSection) {
@@ -3632,6 +3665,9 @@ async function handleUploadMaterial() {
 }
 
 function submitMaterial() {
+  if (materialLoading.value) {
+    return;
+  }
   submissionValidationTriggered.value = true;
   if (needsTeacherValidation.value && !hasTeacherInfo.value) {
     ElMessage.warning("请先完善指导老师信息");
@@ -3688,6 +3724,10 @@ function submitMaterial() {
   })
     .then(() => {
       submissionValidationTriggered.value = false;
+      lastSubmittedPaths.value.docPath = docPathStr;
+      lastSubmittedPaths.value.pptPath = pptPathStr;
+      lastSubmittedPaths.value.otherPath = otherPathStr;
+      participationStatus.value = "已提交";
       ElMessage.success(hasFiles ? "提交成功" : "已清空并保存状态");
       if (!hasFiles) {
         lastSubmitTime.value = "";
@@ -4287,12 +4327,10 @@ function saveTeamName() {
     ElMessage.warning("未找到队伍信息");
     return;
   }
-  registerCompetition({
+  saveCompetitionTeamName({
     competitionId: competitionId,
     teamId: userStatus.value.teamId,
     teamName: name,
-    teamMembersJson: JSON.stringify(userStatus.value.allMembers || []),
-    teacherList: teacherList.value.map((t) => ({ ...t })),
   }).then(() => {
     ElMessage.success("队伍名称更新成功");
     editingTeamName.value = false;
@@ -4310,18 +4348,23 @@ function saveCreateTeamName() {
     return;
   }
   registerLoading.value = true;
-  registerCompetition({
+  saveCompetitionTeamName({
     competitionId: competitionId,
     teamId: userStatus.value.teamId || null,
     teamName: name,
-    teamMembersJson: userStatus.value.teamId ? JSON.stringify(userStatus.value.allMembers || []) : "[]",
-    teacherList: registerForm.value.teachers.map((t) => ({ ...t })),
-  }).then(() => {
+  }).then((response) => {
+    const register = response?.data || response;
+    if (register?.registerId) {
+      materialForm.value.registerId = register.registerId;
+    }
+    if (register?.teamId) {
+      userStatus.value.teamId = register.teamId;
+    }
+    userStatus.value.teamName = name;
     registerForm.value.teamName = name;
     createTeamNameSaved.value = true;
     createTeamNameEditing.value = false;
     ElMessage.success("队伍名称已保存");
-    refreshStatus();
   }).catch((err) => {
     ElMessage.error(err?.message || "队伍名称保存失败");
   }).finally(() => {

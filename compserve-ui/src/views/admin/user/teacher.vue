@@ -235,6 +235,7 @@ const batchRules = {
 const dialogVisible = ref(false)
 const dialogTitle = ref('')
 const formRef = ref(null)
+const phonePattern = /^1[3-9]\d{9}$/
 const form = reactive({
   userId: null,
   userName: '',
@@ -251,6 +252,13 @@ const rules = {
   ],
   nickName: [
     { required: true, message: '用户昵称不能为空', trigger: 'blur' }
+  ],
+  phonenumber: [
+    { required: true, message: '手机号码不能为空', trigger: 'blur' },
+    { pattern: phonePattern, message: '请输入正确的11位手机号', trigger: ['blur', 'change'] }
+  ],
+  email: [
+    { type: 'email', message: '请输入正确的邮箱地址', trigger: ['blur', 'change'] }
   ],
   password: [
     { required: true, message: '密码不能为空', trigger: 'blur' },
@@ -394,14 +402,23 @@ function submitResetPwd() {
 function submitForm() {
   formRef.value.validate(valid => {
     if (valid) {
+      const payload = {
+        userId: form.userId,
+        userName: form.userName,
+        nickName: form.nickName,
+        phonenumber: form.phonenumber,
+        email: form.email,
+        password: form.password,
+        status: form.status
+      }
       if (form.userId) {
-        updateTeacher(form).then(() => {
+        updateTeacher(payload).then(() => {
           ElMessage.success('修改成功')
           dialogVisible.value = false
           getList()
         })
       } else {
-        insertTeacher(form).then(() => {
+        insertTeacher(payload).then(() => {
           ElMessage.success('新增成功')
           dialogVisible.value = false
           getList()

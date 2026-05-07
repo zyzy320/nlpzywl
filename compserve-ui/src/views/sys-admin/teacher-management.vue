@@ -328,11 +328,18 @@ const form = reactive({
   birthDate: ''
 })
 const formRef = ref(null)
+const phonePattern = /^1[3-9]\d{9}$/
 const rules = {
-  userName: [{ required: true, message: '用户名必填' }],
-  nickName: [{ required: true, message: '昵称必填' }],
-  phonenumber: [{ required: true, message: '联系电话必填' }],
-  password: [{ required: true, message: '密码必填' }]
+  userName: [{ required: true, message: '用户名必填', trigger: 'blur' }],
+  nickName: [{ required: true, message: '昵称必填', trigger: 'blur' }],
+  phonenumber: [
+    { required: true, message: '联系电话必填', trigger: 'blur' },
+    { pattern: phonePattern, message: '请输入正确的11位手机号', trigger: ['blur', 'change'] }
+  ],
+  email: [
+    { type: 'email', message: '请输入正确的电子邮箱', trigger: ['blur', 'change'] }
+  ],
+  password: [{ required: true, message: '密码必填', trigger: 'blur' }]
 }
 
 const resetPwdForm = reactive({ userId: null, newPassword: '', confirmPassword: '' })
@@ -368,7 +375,22 @@ function submitForm() {
   formRef.value.validate(valid => {
     if (!valid) return
     const api = form.userId ? updateTeacher : insertTeacher
-    api(form).then(() => {
+    const payload = {
+      userId: form.userId,
+      userName: form.userName,
+      nickName: form.nickName,
+      sex: form.sex,
+      phonenumber: form.phonenumber,
+      email: form.email,
+      password: form.password,
+      status: form.status,
+      workUnit: form.workUnit,
+      title: form.title,
+      position: form.position,
+      politicalStatus: form.politicalStatus,
+      birthDate: form.birthDate
+    }
+    api(payload).then(() => {
       ElMessage.success('操作成功')
       dialogVisible.value = false
       getList()

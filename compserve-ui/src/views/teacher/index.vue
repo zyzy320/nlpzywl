@@ -1231,7 +1231,7 @@ async function previewMaterial(file) {
 
   try {
     if (['pdf', 'image', 'video'].includes(materialPreviewType.value)) {
-      materialPreviewUrl.value = proxyFileUrl(file.url)
+      materialPreviewUrl.value = proxyFileUrl(file.url, { name: currentPreviewFile.value.name })
       return
     }
 
@@ -1314,7 +1314,13 @@ function downloadMaterial(file) {
     return
   }
 
-  window.open(proxyFileUrl(filePath, { download: true, name: fileName }), '_blank')
+  const link = document.createElement('a')
+  link.href = proxyFileUrl(filePath, { download: true, name: fileName })
+  link.download = fileName
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
 }
 
 // 打开评分表单

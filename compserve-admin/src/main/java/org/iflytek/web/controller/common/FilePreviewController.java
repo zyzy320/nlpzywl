@@ -79,10 +79,12 @@ public class FilePreviewController {
 
             response.setContentType(conn.getContentType());
             response.setContentLength(conn.getContentLength());
+            String responseName = StringUtils.isNotBlank(name) ? name : new File(new URI(url).getPath()).getName();
+            responseName = sanitizeDownloadName(responseName);
             if ("1".equals(download) || "true".equalsIgnoreCase(download)) {
-                String downloadName = StringUtils.isNotBlank(name) ? name : new File(new URI(url).getPath()).getName();
-                downloadName = downloadName.replace("\\", "_").replace("/", "_").replace("\"", "");
-                response.setHeader("Content-Disposition", "attachment; filename=\"" + downloadName + "\"; filename*=UTF-8''" + java.net.URLEncoder.encode(downloadName, java.nio.charset.StandardCharsets.UTF_8) + "");
+                response.setHeader("Content-Disposition", buildContentDisposition("attachment", responseName));
+            } else if (StringUtils.isNotBlank(responseName)) {
+                response.setHeader("Content-Disposition", buildContentDisposition("inline", responseName));
             }
             
             IOUtils.copy(conn.getInputStream(), response.getOutputStream());
@@ -90,6 +92,20 @@ public class FilePreviewController {
             log.error("Proxy file failed", e);
             response.setStatus(500);
         }
+    }
+
+    private String sanitizeDownloadName(String fileName) {
+        if (StringUtils.isBlank(fileName)) {
+            return "";
+        }
+        return fileName.replace("\\", "_").replace("/", "_").replace("\"", "");
+    }
+
+    private String buildContentDisposition(String disposition, String fileName) {
+        String encodedName = java.net.URLEncoder
+                .encode(fileName, java.nio.charset.StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        return disposition + "; filename=\"" + fileName + "\"; filename*=UTF-8''" + encodedName;
     }
     
     private boolean isHostAllowed(String hostPort) {

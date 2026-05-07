@@ -62,6 +62,8 @@ public interface ICompetitionStudentService
     CompetitionRegister registerCompetition(Long competitionId, Long teamId, String teamName, String teamMembers,
             List<Map<String, Object>> teacherList, Long userId);
 
+    CompetitionRegister saveTeamName(Long competitionId, Long teamId, String teamName, Long userId);
+
     /**
      * 提交材料
      *

@@ -32,6 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/user")
 public class AdminUserController extends BaseController
 {
+    private static final String PHONE_PATTERN = "^1[3-9]\\d{9}$";
+    private static final String EMAIL_PATTERN = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+
     @Autowired
     private IAdminUserService adminUserService;
 
@@ -92,6 +95,11 @@ public class AdminUserController extends BaseController
         {
             return error("新增用户'" + user.getUserName() + "'失败，登录账号已存在");
         }
+        AjaxResult validation = validateTeacherContact(user);
+        if (validation != null)
+        {
+            return validation;
+        }
         user.setCreateBy(getUsername());
         int rows = adminUserService.insertTeacher(user);
         return rows > 0 ? success() : error();
@@ -105,6 +113,11 @@ public class AdminUserController extends BaseController
     @PutMapping("/teachers")
     public AjaxResult updateTeacher(@Validated @RequestBody SysUser user)
     {
+        AjaxResult validation = validateTeacherContact(user);
+        if (validation != null)
+        {
+            return validation;
+        }
         user.setUpdateBy(getUsername());
         int rows = adminUserService.updateTeacher(user);
         return rows > 0 ? success() : error();
@@ -279,5 +292,33 @@ public class AdminUserController extends BaseController
     private boolean checkUserNameUnique(SysUser user)
     {
         return sysUserService.checkUserNameUnique(user);
+    }
+
+    private AjaxResult validateTeacherContact(SysUser user)
+    {
+        if (StringUtils.isEmpty(user.getPhonenumber()))
+        {
+            return error("联系电话不能为空");
+        }
+        if (!user.getPhonenumber().matches(PHONE_PATTERN))
+        {
+            return error("联系电话格式不正确，请填写11位手机号");
+        }
+        if (!sysUserService.checkPhoneUnique(user))
+        {
+            return error("联系电话已存在，请更换后重试");
+        }
+        if (StringUtils.isNotEmpty(user.getEmail()))
+        {
+            if (!user.getEmail().matches(EMAIL_PATTERN))
+            {
+                return error("电子邮箱格式不正确");
+            }
+            if (!sysUserService.checkEmailUnique(user))
+            {
+                return error("电子邮箱已存在，请更换后重试");
+            }
+        }
+        return null;
     }
 }

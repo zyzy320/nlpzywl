@@ -42,6 +42,14 @@ export function registerCompetition(data) {
 }
 
 // 学生端：获取竞赛的队伍列表
+export function saveCompetitionTeamName(data) {
+  return request({
+    url: "/student/competition/team/name",
+    method: "post",
+    data: data,
+  });
+}
+
 export function getCompetitionTeams(competitionId) {
   return request({
     url: `/student/competition/${competitionId}/teams`,

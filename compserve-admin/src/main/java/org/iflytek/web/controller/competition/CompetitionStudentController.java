@@ -261,10 +261,11 @@ public class CompetitionStudentController extends BaseController
                 : Long.valueOf(body.get("teamId").toString());
         String teamName = (String) body.get("teamName");
         String teamMembers = (String) body.get("teamMembersJson");
-        List<Map<String, Object>> teacherList = new ArrayList<>();
+        List<Map<String, Object>> teacherList = null;
         Object teacherListObj = body.get("teacherList");
         if (teacherListObj instanceof List<?> rawList)
         {
+            teacherList = new ArrayList<>();
             for (Object item : rawList)
             {
                 if (item instanceof Map<?, ?> rawMap)
@@ -294,6 +295,20 @@ public class CompetitionStudentController extends BaseController
     /**
      * 查询已上传的参赛材料信息
      */
+    @PostMapping("/team/name")
+    public AjaxResult saveTeamName(@RequestBody Map<String, Object> body)
+    {
+        Long competitionId = body.get("competitionId") == null ? null
+                : Long.valueOf(body.get("competitionId").toString());
+        Long teamId = body.get("teamId") == null ? null
+                : Long.valueOf(body.get("teamId").toString());
+        String teamName = (String) body.get("teamName");
+        Long userId = getUserId();
+
+        CompetitionRegister register = competitionStudentService.saveTeamName(competitionId, teamId, teamName, userId);
+        return success(register);
+    }
+
     @GetMapping("/material/{registerId}")
     public AjaxResult getMaterials(@PathVariable Long registerId)
     {

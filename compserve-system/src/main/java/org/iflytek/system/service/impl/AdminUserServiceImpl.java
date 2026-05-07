@@ -235,10 +235,6 @@ public class AdminUserServiceImpl implements IAdminUserService
             return;
         }
         String phone = user.getPhonenumber();
-        if (StringUtils.isNotEmpty(oldPhone) && !oldPhone.equals(phone))
-        {
-            teacherTeamMapper.deleteBaseTeacherByPhone(oldPhone);
-        }
         TeacherTeam teacherTeam = new TeacherTeam();
         teacherTeam.setTeacherName(StringUtils.isNotEmpty(user.getNickName()) ? user.getNickName() : user.getUserName());
         teacherTeam.setSex(user.getSex());
@@ -249,6 +245,16 @@ public class AdminUserServiceImpl implements IAdminUserService
         teacherTeam.setPosition(user.getPosition());
         teacherTeam.setPoliticalStatus(user.getPoliticalStatus());
         teacherTeam.setBirthDate(user.getBirthDate());
+        if (StringUtils.isNotEmpty(oldPhone) && !oldPhone.equals(phone))
+        {
+            TeacherTeam oldProfile = teacherTeamMapper.selectBaseTeacherByPhone(oldPhone);
+            if (oldProfile != null)
+            {
+                teacherTeam.setId(oldProfile.getId());
+                teacherTeamMapper.updateBaseTeacherById(teacherTeam);
+                return;
+            }
+        }
         TeacherTeam exists = teacherTeamMapper.selectBaseTeacherByPhone(phone);
         if (exists == null)
         {
