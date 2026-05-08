@@ -116,9 +116,12 @@
               @change="applyFilters"
             >
               <el-option label="全部" value=""></el-option>
-              <el-option label="算法设计" value="算法设计"></el-option>
-              <el-option label="软件开发" value="软件开发"></el-option>
-              <el-option label="创新创业" value="创新创业"></el-option>
+              <el-option
+                v-for="type in competitionTypeOptions"
+                :key="type"
+                :label="type"
+                :value="type"
+              ></el-option>
             </el-select>
           </div>
 
@@ -790,6 +793,7 @@ import {
   getCompetitionStatus,
   getUploadedMaterials,
   getRecentRegistrations,
+  getCompetitionTypes,
   applyJoinTeam,
   inviteTeamMember,
   removeTeamMember,
@@ -806,6 +810,7 @@ const filterType = ref("");
 const filterLevel = ref("");
 const filterStatus = ref("open");
 const filterParticipants = ref("");
+const competitionTypeOptions = ref([]);
 
 // 竞赛列表
 const competitions = ref([]); // 存储显示的竞赛数据
@@ -870,6 +875,19 @@ function getFilters() {
     status: filterStatus.value,
     // 注意：filterParticipants 暂不传给后端，因为后端没有实现该筛选
   };
+}
+
+function loadCompetitionTypes() {
+  return getCompetitionTypes()
+    .then((res) => {
+      const list = Array.isArray(res.data) ? res.data : [];
+      competitionTypeOptions.value = Array.from(
+        new Set(list.map((type) => String(type || "").trim()).filter(Boolean)),
+      );
+    })
+    .catch(() => {
+      competitionTypeOptions.value = [];
+    });
 }
 
 // 获取竞赛列表（初始加载）
@@ -1422,6 +1440,7 @@ function handleCommand(command) {
 }
 
 onMounted(() => {
+  loadCompetitionTypes();
   loadCompetitions();
   loadRecentRegistrations();
   openFromQuery();

@@ -25,13 +25,21 @@
           />
         </el-form-item>
         <el-form-item label="竞赛类型" prop="competitionType">
-          <el-input
+          <el-select
             v-model="queryParams.competitionType"
-            placeholder="请输入竞赛类型"
+            placeholder="请选择竞赛类型"
             clearable
+            filterable
             style="width: 240px"
-            @keyup.enter="handleQuery"
-          />
+            @change="handleQuery"
+          >
+            <el-option
+              v-for="type in competitionTypeOptions"
+              :key="type"
+              :label="type"
+              :value="type"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="Search" @click="handleQuery"
@@ -176,9 +184,26 @@
           />
         </el-form-item>
         <el-form-item label="竞赛类型" prop="competitionType">
+          <el-select
+            v-model="competitionTypeMode"
+            placeholder="请选择竞赛类型"
+            filterable
+            style="width: 100%"
+            @change="handleFormTypeModeChange"
+          >
+            <el-option
+              v-for="type in competitionTypeOptions"
+              :key="type"
+              :label="type"
+              :value="type"
+            />
+            <el-option label="自定义" value="__custom__" />
+          </el-select>
           <el-input
+            v-if="competitionTypeMode === '__custom__'"
             v-model="form.competitionType"
-            placeholder="请输入竞赛类型（如：算法设计、软件开发等）"
+            placeholder="请输入自定义竞赛类型"
+            style="margin-top: 10px"
           />
         </el-form-item>
         <el-form-item label="竞赛描述" prop="description">
@@ -318,7 +343,7 @@
 </template>
 
 <script setup name="Competition">
-import { ref, reactive } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus } from "@element-plus/icons-vue";
 import { getToken } from "@/utils/auth";
@@ -330,6 +355,7 @@ import {
   addCompetition,
   updateCompetition,
   delCompetition,
+  getCompetitionTypes,
 } from "@/api/admin/competition";
 import { parseTime } from "@/utils/ruoyi";
 
@@ -342,6 +368,8 @@ const multiple = ref(true);
 const total = ref(0);
 const dialogVisible = ref(false);
 const dialogTitle = ref("");
+const competitionTypeOptions = ref([]);
+const competitionTypeMode = ref("");
 const baseUrl = import.meta.env.VITE_APP_BASE_API;
 
 const queryParams = reactive({
@@ -379,6 +407,36 @@ function getList() {
     });
 }
 
+function loadCompetitionTypes() {
+  getCompetitionTypes()
+    .then((res) => {
+      const list = Array.isArray(res.data) ? res.data : [];
+      competitionTypeOptions.value = list.filter((type) => !!type);
+      syncCompetitionTypeMode(form.value?.competitionType);
+    })
+    .catch(() => {
+      competitionTypeOptions.value = [];
+    });
+}
+
+function syncCompetitionTypeMode(type) {
+  if (!type) {
+    competitionTypeMode.value = "";
+    return;
+  }
+  competitionTypeMode.value = competitionTypeOptions.value.includes(type) ? type : "__custom__";
+}
+
+function handleFormTypeModeChange(value) {
+  if (value === "__custom__") {
+    if (competitionTypeOptions.value.includes(form.value.competitionType)) {
+      form.value.competitionType = null;
+    }
+    return;
+  }
+  form.value.competitionType = value;
+}
+
 // 搜索
 function handleQuery() {
   queryParams.pageNum = 1;
@@ -407,6 +465,7 @@ function handleSelectionChange(selection) {
 // 新增
 function handleAdd() {
   reset();
+  loadCompetitionTypes();
   dialogTitle.value = "添加竞赛";
   dialogVisible.value = true;
 }
@@ -428,6 +487,7 @@ function handleUpdate(row) {
         ...competitionData,
         officialFiles: competitionData.officialFiles || []
       };
+      syncCompetitionTypeMode(form.value.competitionType);
       // 统一字段名，确保前后端一致
       if (competitionData.bannerImage && !competitionData.posterImage) {
         form.value.posterImage = competitionData.bannerImage;
@@ -456,12 +516,14 @@ function submitForm() {
         updateCompetition(submitData).then(() => {
           ElMessage.success("修改成功");
           dialogVisible.value = false;
+          loadCompetitionTypes();
           getList();
         });
       } else {
         addCompetition(submitData).then(() => {
           ElMessage.success("新增成功");
           dialogVisible.value = false;
+          loadCompetitionTypes();
           getList();
         });
       }
@@ -507,6 +569,7 @@ function reset() {
     officialFiles: [],
     // bannerImage: null, // 可以保留，但确保与posterImage同步
   };
+  competitionTypeMode.value = "";
   formRef.value?.resetFields();
 }
 
@@ -630,7 +693,10 @@ function removeFile(index) {
   form.value.officialFiles.splice(index, 1);
 }
 
-getList();
+onMounted(() => {
+  loadCompetitionTypes();
+  getList();
+});
 </script>
 
 <style scoped>

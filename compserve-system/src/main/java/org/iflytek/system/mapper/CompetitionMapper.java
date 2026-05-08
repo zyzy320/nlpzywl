@@ -41,6 +41,8 @@ public interface CompetitionMapper
      */
     List<Competition> selectCompetitionList();
 
+    List<String> selectDistinctCompetitionTypes();
+
     /**
      * 分页查询竞赛
      *
@@ -56,7 +58,9 @@ public interface CompetitionMapper
      * @param limit   每页条数
      * @param filters 筛选条件
      */
-    List<Competition> selectCompetitionListByPageAndFilters(int offset, int limit, Map<String, String> filters);
+    List<Competition> selectCompetitionListByPageAndFilters(@Param("offset") int offset,
+                                                            @Param("limit") int limit,
+                                                            @Param("filters") Map<String, String> filters);
 
     /**
      * 根据ID查询竞赛

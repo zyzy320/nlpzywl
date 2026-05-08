@@ -83,6 +83,12 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     }
 
     @Override
+    public List<String> selectCompetitionTypes()
+    {
+        return competitionMapper.selectDistinctCompetitionTypes();
+    }
+
+    @Override
     public List<Map<String, Object>> getCompetitionTeams(Long competitionId)
     {
         List<CompetitionRegister> registers = competitionRegisterMapper.selectByCompetitionId(competitionId);
@@ -883,13 +889,6 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             throw new ServiceException("You do not have permission to cancel this registration");
         }
-        Competition competition = competitionMapper.selectCompetitionById(register.getCompetitionId());
-        Date now = new Date();
-        if (competition != null && competition.getRegisterEndTime() != null && competition.getRegisterEndTime().before(now))
-        {
-            throw new ServiceException("Registration is closed and cannot be cancelled");
-        }
-
         if (register.getTeamId() != null && !StringUtils.isEmpty(register.getTeamMembers()))
         {
             String studentNo = null;
@@ -925,6 +924,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
         }
 
+        competitionWorkMapper.deleteCompetitionWorkByParticipationId(registerId);
         competitionParticipationMapper.deleteById(registerId);
         boolean deleted = competitionRegisterMapper.deleteById(registerId) > 0;
         cleanupTeacherTeamsIfEmpty(register.getTeamId());

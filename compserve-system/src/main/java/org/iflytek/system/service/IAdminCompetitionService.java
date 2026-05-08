@@ -18,6 +18,8 @@ public interface IAdminCompetitionService
 
     public Map<String, Object> selectCompetitionCountStats();
 
+    List<String> selectCompetitionTypes();
+
     /**
      * 查询竞赛列表（支持分页）
      * @param competition 竞赛查询条件

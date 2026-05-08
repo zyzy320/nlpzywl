@@ -101,6 +101,12 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     }
 
     @Override
+    public List<String> selectCompetitionTypes()
+    {
+        return competitionMapper.selectDistinctCompetitionTypes();
+    }
+
+    @Override
     public List<Competition> selectCompetitionList(Competition competition)
     {
         return competitionMapper.selectCompetitionList(competition);

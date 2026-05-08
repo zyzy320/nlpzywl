@@ -80,6 +80,12 @@ public class AdminCompetitionController extends BaseController
         return success(adminCompetitionService.selectCompetitionCountStats());
     }
 
+    @PreAuthorize("@ss.hasPermi('admin:competition:list')")
+    @GetMapping("/types")
+    public AjaxResult getTypes() {
+        return success(adminCompetitionService.selectCompetitionTypes());
+    }
+
     /**
      * 查询竞赛列表（支持分页）
      */

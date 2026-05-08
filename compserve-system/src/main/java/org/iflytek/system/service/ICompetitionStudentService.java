@@ -36,6 +36,11 @@ public interface ICompetitionStudentService
     List<Competition> selectCompetitionsByPageAndFilters(Integer pageNum, Integer pageSize, Map<String, String> filters);
 
     /**
+     * 查询 competition 表中的竞赛类型选项
+     */
+    List<String> selectCompetitionTypes();
+
+    /**
      * 获取竞赛的队伍列表
      *
      * @param competitionId 竞赛ID

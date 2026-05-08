@@ -106,6 +106,12 @@ public class CompetitionStudentController extends BaseController
         return success(result);
     }
 
+    @GetMapping("/types")
+    public AjaxResult types()
+    {
+        return success(competitionStudentService.selectCompetitionTypes());
+    }
+
     /**
      * 获取竞赛的队伍列表
      */

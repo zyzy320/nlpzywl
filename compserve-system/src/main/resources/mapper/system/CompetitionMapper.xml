@@ -99,6 +99,14 @@
         limit #{offset}, #{limit}
     </select>
 
+    <select id="selectDistinctCompetitionTypes" resultType="string">
+        select distinct competition_type
+        from competition
+        where competition_type is not null
+          and competition_type != ''
+        order by competition_type asc
+    </select>
+
     <select id="selectCompetitionListByPageAndFilters" resultMap="CompetitionResult">
         <include refid="selectCompetitionVo"/>
         <where>
@@ -108,7 +116,7 @@
                     OR description like concat('%', #{filters.keyword}, '%'))
                 </if>
                 <if test="filters.type != null and filters.type != ''">
-                    AND competition_type = #{filters.type}
+                    AND trim(competition_type) = trim(#{filters.type})
                 </if>
                 <if test="filters.status != null and filters.status != ''">
                     <choose>

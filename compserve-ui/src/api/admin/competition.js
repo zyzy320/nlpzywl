@@ -16,6 +16,13 @@ export function getCompetitionStats() {
   })
 }
 
+export function getCompetitionTypes() {
+  return request({
+    url: '/admin/competition/types',
+    method: 'get'
+  })
+}
+
 // 管理员端：查询竞赛列表
 export function listCompetition(query) {
   return request({

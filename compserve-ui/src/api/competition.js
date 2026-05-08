@@ -17,6 +17,13 @@ export function listStudentCompetitions(pageNum, pageSize, filters) {
 }
 
 // 学生端：查询当前用户在某个竞赛下的报名状态
+export function getCompetitionTypes() {
+  return request({
+    url: "/student/competition/types",
+    method: "get",
+  });
+}
+
 export function getCompetitionStatus(competitionId) {
   return request({
     url: `/student/competition/${competitionId}/status`,
