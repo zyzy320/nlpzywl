@@ -50,7 +50,7 @@
         <div v-if="activeMenu === 'competition'" class="content-section">
           <div class="section-header">
             <h2 class="section-title">竞赛管理</h2>
-            <p class="section-subtitle">发布、管理和分析竞赛数据</p>
+            <p class="section-subtitle">分析竞赛数据</p>
           </div>
 
           <!-- 统计卡片 -->
@@ -289,12 +289,11 @@
             </div>
           </div>
 
-          <div class="section-header">
-            <h2 class="section-title">我的队伍赛事</h2>
-            <p class="section-subtitle">查看我作为指导老师的队伍参加的竞赛</p>
-          </div>
-
-          <div v-loading="loadingMyTeams" class="my-teams-list-container">
+          <div class="section-header my-teams-header">
+            <div class="my-teams-header-main">
+              <h2 class="section-title">我的队伍赛事</h2>
+              <p class="section-subtitle">查看我作为指导老师的队伍参加的竞赛</p>
+            </div>
             <div class="my-teams-toolbar">
               <el-input
                 v-model="myTeamsKeyword"
@@ -313,6 +312,9 @@
                 <el-option label="已评分" value="已评分" />
               </el-select>
             </div>
+          </div>
+
+          <div v-loading="loadingMyTeams" class="my-teams-list-container">
 
             <div v-if="filteredMyTeamCompetitions.length > 0" class="my-team-competition-list">
               <div
@@ -343,8 +345,8 @@
                         <div class="team-subtitle">{{ team.workName || '待上传作品' }}</div>
                       </div>
                       <div class="team-status-group">
-                        <el-tag :type="team.submissionStatus === '已提交' ? 'success' : 'info'">
-                          {{ team.submissionStatus || '未提交' }}
+                        <el-tag :type="normalizeSubmissionStatus(team) === '已评分' ? 'primary' : normalizeSubmissionStatus(team) === '已提交' ? 'success' : 'info'">
+                          {{ normalizeSubmissionStatus(team) }}
                         </el-tag>
                         <el-tag :type="team.hasMaterials ? 'warning' : 'info'">
                           {{ team.materialStatus || '未上传材料' }}
@@ -535,12 +537,12 @@
               <div class="team-info">
                 <div class="team-name">{{ team.teamName || '未命名队伍' }}</div>
                 <div class="team-meta">
-                  <span class="meta-item">成员数：{{ team.memberCount || 0 }}</span>
+                  <span class="meta-item">成员数：{{ getTeamMemberCount(team) }}</span>
                   <span class="meta-item" v-if="team.advisor">指导老师：{{ team.advisor }}</span>
                 </div>
               </div>
               <div class="team-actions">
-                <el-tag v-if="team.reviewed" type="success" size="small">已评审</el-tag>
+                <el-tag v-if="isTeamReviewed(team)" type="success" size="small">已评审</el-tag>
                 <el-tag v-else type="info" size="small">未评审</el-tag>
                 <el-button type="primary" size="small" @click="goToReview(team)">
                   开始批阅
@@ -583,11 +585,11 @@
               </div>
               <div class="info-item">
                 <span class="item-label">成员数量：</span>
-                <span class="item-value">{{ currentTeam.memberCount || 0 }} 人</span>
+                <span class="item-value">{{ getTeamMemberCount(currentTeam) }} 人</span>
               </div>
               <div class="info-item">
                 <span class="item-label">提交状态：</span>
-                <span class="item-value">{{ currentTeam.submissionStatus || (currentTeam.submitTime ? '已提交' : '未提交') }}</span>
+                <span class="item-value">{{ normalizeSubmissionStatus(currentTeam) }}</span>
               </div>
               <div class="info-item">
                 <span class="item-label">提交时间：</span>
@@ -668,7 +670,7 @@
                   <div class="score-time">时间：{{ formatDate(score.scoreTime) }}</div>
                   <div v-if="score.comment" class="score-comment">评语：{{ score.comment }}</div>
                 </div>
-                <div class="score-actions">
+                <div v-if="currentTeam?.canReview" class="score-actions">
                   <el-button type="primary" size="small" @click="editScore(score)">编辑</el-button>
                   <el-button type="danger" size="small" @click="deleteScoreRecord(score.scoreId)">删除</el-button>
                 </div>
@@ -859,7 +861,7 @@ const totalTeamsCount = computed(() => {
 const myTeamStats = computed(() => ({
   competitionCount: myTeamCompetitions.value.length,
   teamCount: allTeams.value.length,
-  submittedCount: allTeams.value.filter(team => team.submissionStatus === '已提交').length
+  submittedCount: allTeams.value.filter(team => normalizeSubmissionStatus(team) !== '未提交').length
 }))
 
 const filteredMyTeamCompetitions = computed(() => {
@@ -877,9 +879,9 @@ const filteredMyTeamCompetitions = computed(() => {
           return true
         }
         if (myTeamsStatusFilter.value === '已评分') {
-          return team.finalScore !== null && team.finalScore !== undefined
+          return isTeamReviewed(team)
         }
-        return team.submissionStatus === myTeamsStatusFilter.value
+        return normalizeSubmissionStatus(team) === myTeamsStatusFilter.value
       })
       return { ...comp, teams }
     })
@@ -959,6 +961,38 @@ const filteredCompetitions = computed(() => {
 
   return result
 })
+
+function parseTeamMembers(teamMembers) {
+  if (!teamMembers) return []
+  if (Array.isArray(teamMembers)) return teamMembers
+  try {
+    const parsed = typeof teamMembers === 'string' ? JSON.parse(teamMembers) : teamMembers
+    return Array.isArray(parsed) ? parsed : []
+  } catch (e) {
+    return []
+  }
+}
+
+function getTeamMemberCount(team) {
+  if (typeof team?.memberCount === 'number') return team.memberCount
+  return parseTeamMembers(team?.teamMembers).length
+}
+
+function isTeamReviewed(team) {
+  return team?.reviewed === true
+    || team?.submissionStatus === '已评分'
+    || (team?.finalScore !== null && team?.finalScore !== undefined)
+}
+
+function normalizeSubmissionStatus(team) {
+  if (team?.submissionStatus === '已评分' || team?.reviewed === true) {
+    return '已评分'
+  }
+  if (team?.submissionStatus === '已提交' || team?.submitTime) {
+    return '已提交'
+  }
+  return '未提交'
+}
 
 // 格式化日期
 function formatDate(dateStr) {
@@ -1086,28 +1120,27 @@ function viewTeamDetail(team) {
           currentTeam.value = {
             ...currentTeam.value,
             ...detail,
-            members: Array.isArray(members) ? members : []
+            members: Array.isArray(members) ? members : [],
+            memberCount: Array.isArray(members) ? members.length : getTeamMemberCount(detail)
           }
         } catch (e) {
           currentTeam.value = {
             ...currentTeam.value,
             ...detail,
-            members: []
+            members: [],
+            memberCount: getTeamMemberCount(detail)
           }
         }
       } else {
         currentTeam.value = {
           ...currentTeam.value,
           ...detail,
-          members: []
+          members: [],
+          memberCount: getTeamMemberCount(detail)
         }
       }
       
-      if (currentTeam.value?.canReview) {
-        loadTeamScores()
-      } else {
-        teamScores.value = []
-      }
+      loadTeamScores()
     })
     .catch(() => {
       ElMessage.error('加载队伍详情失败')
@@ -1119,18 +1152,20 @@ function viewTeamDetail(team) {
 
 // 加载队伍评分记录
 function loadTeamScores() {
-  if (!currentReviewCompetition.value || !currentTeam.value) return
-  if (!currentTeam.value.canReview) {
-    teamScores.value = []
-    return
-  }
+  if (!currentTeam.value) return
   
   if (!currentTeam.value.registerId) {
     ElMessage.warning('无法获取评分记录对应的报名记录')
     return
   }
 
-  getTeamScores(currentReviewCompetition.value.competitionId, currentTeam.value.registerId)
+  const competitionId = currentTeam.value.competitionId || currentReviewCompetition.value?.competitionId
+  if (!competitionId) {
+    ElMessage.warning('无法获取评分记录对应的竞赛信息')
+    return
+  }
+
+  getTeamScores(competitionId, currentTeam.value.registerId)
     .then(res => {
       teamScores.value = res.data || []
     })
@@ -1483,6 +1518,8 @@ function loadCompetitions(reset = false) {
       if (reset) {
         totalCompetitionsCount.value = total
       }
+
+      ensureCompetitionListFilled()
     })
     .catch(() => {
       ElMessage.error('加载竞赛列表失败')
@@ -1500,6 +1537,24 @@ function loadMore() {
   loadingMore.value = true
   pageNum.value++
   loadCompetitions(false)
+}
+
+async function ensureCompetitionListFilled() {
+  await nextTick()
+  const container = listContainerRef.value
+  if (!container) return
+
+  let guard = 0
+  while (
+    hasMore.value &&
+    !loadingMore.value &&
+    container.scrollHeight <= container.clientHeight + 20 &&
+    guard < 10
+  ) {
+    guard++
+    loadMore()
+    await nextTick()
+  }
 }
 
 // 滚动监听，实现上拉加载更多
@@ -1549,7 +1604,19 @@ function loadMyTeamCompetitions() {
   getMyTeamCompetitions()
     .then(res => {
       const data = res.data || res.rows || []
-      myTeamCompetitions.value = Array.isArray(data) ? data : []
+      myTeamCompetitions.value = Array.isArray(data)
+        ? data.map(comp => ({
+            ...comp,
+            teams: Array.isArray(comp.teams)
+              ? comp.teams.map(team => ({
+                  ...team,
+                  memberCount: getTeamMemberCount(team),
+                  submissionStatus: normalizeSubmissionStatus(team),
+                  reviewed: isTeamReviewed(team)
+                }))
+              : []
+          }))
+        : []
       
       if (myTeamCompetitions.value.length === 0) {
         ElMessage.info('您还没有作为指导老师带领队伍参加任何竞赛')
@@ -1918,6 +1985,17 @@ onBeforeUnmount(() => {
   margin-bottom: 20px;
   padding-top: 8px;
   flex-shrink: 0;
+}
+
+.my-teams-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.my-teams-header-main {
+  min-width: 0;
 }
 
 .section-title {
@@ -2730,7 +2808,18 @@ onBeforeUnmount(() => {
 .my-teams-toolbar {
   display: flex;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-left: auto;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.my-teams-toolbar .search-input {
+  width: 300px;
+}
+
+.my-teams-toolbar .status-select {
+  width: 150px;
 }
 
 .my-team-competition-card {
@@ -3158,6 +3247,10 @@ onBeforeUnmount(() => {
   .competition-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+
+  .my-teams-header {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 900px) {
@@ -3171,6 +3264,21 @@ onBeforeUnmount(() => {
   
   .review-competition-list {
     grid-template-columns: 1fr;
+  }
+
+  .my-teams-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .my-teams-toolbar {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .my-teams-toolbar .search-input,
+  .my-teams-toolbar .status-select {
+    width: 100%;
   }
 }
 </style>

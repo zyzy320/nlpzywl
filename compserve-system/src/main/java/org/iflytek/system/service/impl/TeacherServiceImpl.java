@@ -176,16 +176,8 @@ public class TeacherServiceImpl implements ITeacherService {
                 }
             }
 
-            int memberCount = 0;
+            int memberCount = countTeamMembers(register.getTeamMembers());
             String advisor = buildAdvisorLabel(register.getTeamId());
-            if (register.getTeamMembers() != null && !register.getTeamMembers().isEmpty()) {
-                try {
-                    com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(register.getTeamMembers());
-                    memberCount = members.size();
-                } catch (Exception e) {
-                    log.warn("Failed to parse team members: {}", register.getTeamMembers(), e);
-                }
-            }
 
             Map<String, Object> item = new HashMap<>();
             item.put("teamId", register.getTeamId());
@@ -249,11 +241,13 @@ public class TeacherServiceImpl implements ITeacherService {
         result.put("isAdvisor", isAdvisor);
         result.put("registerTime", register.getRegisterTime());
         result.put("teamMembers", register.getTeamMembers());
+        result.put("memberCount", countTeamMembers(register.getTeamMembers()));
         result.put("advisor", buildAdvisorLabel(register.getTeamId()));
         result.put("pptPath", participation != null ? participation.getPptPath() : null);
         result.put("pdfPath", participation != null ? participation.getPdfPath() : null);
         result.put("submitTime", participation != null ? participation.getSubmitTime() : null);
-        result.put("finalScore", participation != null ? participation.getFinalScore() : null);
+        List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
+        result.put("finalScore", resolveDisplayFinalScore(participation, scores));
         result.put("submissionStatus", participation != null && participation.getSubmitTime() != null ? "已提交" : "未提交");
 
         List<CompetitionWork> works = loadParticipationWorks(register.getRegisterId());
@@ -265,11 +259,13 @@ public class TeacherServiceImpl implements ITeacherService {
 
     @Override
     public List<Map<String, Object>> getTeamScores(Long participationId, Long teacherId) {
+        CompetitionRegister register = registerMapper.selectById(participationId);
+        boolean isAdvisor = register != null && isTeamAdvisor(getTeacherProfileIdsByUserId(teacherId), register.getTeamId());
         List<CompetitionScore> scores = scoreMapper.selectByParticipationId(participationId);
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (CompetitionScore score : scores) {
-            if (!teacherId.equals(score.getReviewerId())) {
+            if (!isAdvisor && !teacherId.equals(score.getReviewerId())) {
                 continue;
             }
             Map<String, Object> item = new HashMap<>();
@@ -477,17 +473,18 @@ public class TeacherServiceImpl implements ITeacherService {
 
             CompetitionParticipation participation = participationMapper.selectById(register.getRegisterId());
             List<CompetitionWork> works = loadParticipationWorks(register.getRegisterId());
+            List<CompetitionScore> scores = scoreMapper.selectByParticipationId(register.getRegisterId());
             boolean canReview = permissionMapper.selectByUserAndCompetition(teacherId, competitionId) != null
                     && !isTeamAdvisor(myTeacherIds, team.getTeamId());
-            boolean reviewed = scoreMapper.selectByParticipationId(register.getRegisterId()).stream()
+            boolean reviewed = scores.stream()
                     .anyMatch(s -> s.getReviewerId().equals(teacherId));
 
             if (participation != null) {
                 teamItem.put("pptPath", participation.getPptPath());
                 teamItem.put("pdfPath", participation.getPdfPath());
                 teamItem.put("submitTime", participation.getSubmitTime());
-                teamItem.put("finalScore", participation.getFinalScore());
             }
+            teamItem.put("finalScore", resolveDisplayFinalScore(participation, scores));
             teamItem.put("files", buildFileResponses(works));
             teamItem.put("workName", resolveWorkName(works));
             teamItem.put("hasMaterials", hasMaterials(participation, works));
@@ -695,6 +692,57 @@ public class TeacherServiceImpl implements ITeacherService {
             log.warn("Failed to parse team members for leader info: {}", teamMembers, e);
         }
         return leader;
+    }
+
+    private int countTeamMembers(String teamMembers) {
+        if (StringUtils.isEmpty(teamMembers)) {
+            return 0;
+        }
+        try {
+            com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(teamMembers);
+            return members == null ? 0 : members.size();
+        } catch (Exception e) {
+            log.warn("Failed to parse team members: {}", teamMembers, e);
+            return 0;
+        }
+    }
+
+    private String resolveSubmissionStatus(CompetitionParticipation participation, List<CompetitionScore> scores) {
+        if (participation == null) {
+            return "未提交";
+        }
+        if (StringUtils.isNotEmpty(participation.getParticipationStatus())) {
+            return participation.getParticipationStatus();
+        }
+        if (scores != null && !scores.isEmpty()) {
+            return "已评分";
+        }
+        if (participation.getSubmitTime() != null) {
+            return "已提交";
+        }
+        return "未提交";
+    }
+
+    private BigDecimal resolveDisplayFinalScore(CompetitionParticipation participation, List<CompetitionScore> scores) {
+        if (participation != null && participation.getFinalScore() != null) {
+            return participation.getFinalScore();
+        }
+        if (scores == null || scores.isEmpty()) {
+            return null;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        int count = 0;
+        for (CompetitionScore score : scores) {
+            if (score == null || score.getScore() == null) {
+                continue;
+            }
+            total = total.add(score.getScore());
+            count++;
+        }
+        if (count == 0) {
+            return null;
+        }
+        return total.divide(BigDecimal.valueOf(count), 2, java.math.RoundingMode.HALF_UP);
     }
 
     private List<CompetitionWork> loadParticipationWorks(Long participationId) {
