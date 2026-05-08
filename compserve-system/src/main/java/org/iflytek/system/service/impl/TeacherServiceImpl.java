@@ -393,10 +393,10 @@ public class TeacherServiceImpl implements ITeacherService {
     @Override
     public List<Map<String, Object>> getMyTeamCompetitions(Long teacherId, String teacherNickName) {
         org.iflytek.common.core.domain.entity.SysUser teacher = sysUserMapper.selectUserById(teacherId);
-        if (teacher == null || StringUtils.isEmpty(teacher.getPhonenumber())) {
+        if (teacher == null || StringUtils.isEmpty(teacher.getUserName())) {
             return new ArrayList<>();
         }
-        List<Long> myTeacherIds = getTeacherProfileIdsByPhone(teacher.getPhonenumber());
+        List<Long> myTeacherIds = getTeacherProfileIdsByUserName(teacher.getUserName());
         if (myTeacherIds.isEmpty()) {
             return new ArrayList<>();
         }
@@ -592,17 +592,17 @@ public class TeacherServiceImpl implements ITeacherService {
             return new ArrayList<>();
         }
         org.iflytek.common.core.domain.entity.SysUser teacher = sysUserMapper.selectUserById(teacherId);
-        if (teacher == null || StringUtils.isEmpty(teacher.getPhonenumber())) {
+        if (teacher == null || StringUtils.isEmpty(teacher.getUserName())) {
             return new ArrayList<>();
         }
-        return getTeacherProfileIdsByPhone(teacher.getPhonenumber());
+        return getTeacherProfileIdsByUserName(teacher.getUserName());
     }
 
-    private List<Long> getTeacherProfileIdsByPhone(String phone) {
-        if (StringUtils.isEmpty(phone)) {
+    private List<Long> getTeacherProfileIdsByUserName(String userName) {
+        if (StringUtils.isEmpty(userName)) {
             return new ArrayList<>();
         }
-        List<TeacherTeam> teachers = teacherTeamMapper.selectBaseTeachersByPhone(phone);
+        List<TeacherTeam> teachers = teacherTeamMapper.selectBaseTeachersByUserName(userName);
         List<Long> teacherIds = new ArrayList<>();
         if (teachers == null) {
             return teacherIds;

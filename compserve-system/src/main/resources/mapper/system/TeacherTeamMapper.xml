@@ -34,6 +34,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         order by id asc
     </select>
 
+    <select id="selectBaseTeacherByUserName" parameterType="string" resultMap="TeacherTeamResult">
+        select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        from tb_teacher_team
+        where user_name = #{userName} and team_id is null
+        limit 1
+    </select>
+
+    <select id="selectBaseTeachersByUserName" parameterType="string" resultMap="TeacherTeamResult">
+        select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        from tb_teacher_team
+        where team_id is null
+          and user_name = #{userName}
+        order by id asc
+    </select>
+
     <select id="selectBaseTeachersByName" parameterType="string" resultMap="TeacherTeamResult">
         select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team

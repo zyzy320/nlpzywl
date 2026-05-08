@@ -10,6 +10,10 @@ public interface TeacherTeamMapper
 
     List<TeacherTeam> selectBaseTeachersByPhone(String phone);
 
+    TeacherTeam selectBaseTeacherByUserName(String userName);
+
+    List<TeacherTeam> selectBaseTeachersByUserName(String userName);
+
     List<TeacherTeam> selectBaseTeachersByName(String teacherName);
 
     List<TeacherTeam> selectBaseTeachersByIds(@Param("ids") List<Long> ids);
