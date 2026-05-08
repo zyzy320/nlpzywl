@@ -1,4 +1,4 @@
-﻿﻿﻿<template>
+﻿<template>
   <div class="teacher-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -36,7 +36,7 @@
             :key="item.key"
             class="nav-item"
             :class="{ active: activeMenu === item.key }"
-            @click="activeMenu = item.key"
+            @click="switchMenu(item.key)"
           >
             <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
             <span class="nav-text">{{ item.label }}</span>
@@ -624,6 +624,7 @@
                   <div class="member-details">
                     <span v-if="member.studentNo">学号：{{ member.studentNo }}</span>
                     <span v-if="member.major">专业：{{ member.major }}</span>
+                    <span v-if="member.college">学院：{{ member.college }}</span>
                     <span v-if="member.phone">电话：{{ member.phone }}</span>
                   </div>
                 </div>
@@ -1702,6 +1703,14 @@ function handleCommand(command) {
 
 function switchMenu(menu) {
   activeMenu.value = menu
+  router.push({ path: '/teacher', query: { menu } })
+  if (menu === 'review') {
+    loadReviewableCompetitions()
+  } else if (menu === 'my-teams') {
+    loadMyTeamCompetitions()
+  } else if (menu === 'competition') {
+    loadCompetitions(true)
+  }
 }
 
 watch(() => route.query.menu, (menu) => {

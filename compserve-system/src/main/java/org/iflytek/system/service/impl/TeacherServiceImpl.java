@@ -18,6 +18,7 @@ import org.iflytek.system.domain.CompetitionRegister;
 import org.iflytek.system.domain.CompetitionReviewAssignment;
 import org.iflytek.system.domain.CompetitionScore;
 import org.iflytek.system.domain.CompetitionWork;
+import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.system.domain.TeacherTeam;
 import org.iflytek.system.domain.TeacherTeamRel;
 import org.iflytek.system.mapper.CompetitionMapper;
@@ -240,8 +241,11 @@ public class TeacherServiceImpl implements ITeacherService {
         result.put("canReview", isAssignedReviewer && !isAdvisor);
         result.put("isAdvisor", isAdvisor);
         result.put("registerTime", register.getRegisterTime());
-        result.put("teamMembers", register.getTeamMembers());
-        result.put("memberCount", countTeamMembers(register.getTeamMembers()));
+        
+        String teamMembersJson = register.getTeamMembers();
+        String synchronizedTeamMembers = syncTeamMembersWithUserTable(teamMembersJson);
+        result.put("teamMembers", synchronizedTeamMembers);
+        result.put("memberCount", countTeamMembers(synchronizedTeamMembers));
         result.put("advisor", buildAdvisorLabel(register.getTeamId()));
         result.put("pptPath", participation != null ? participation.getPptPath() : null);
         result.put("pdfPath", participation != null ? participation.getPdfPath() : null);
@@ -789,6 +793,60 @@ public class TeacherServiceImpl implements ITeacherService {
     private static final String ASSIGNED = "ASSIGNED";
 
     private static final String REVIEWED = "REVIEWED";
+
+    private String syncTeamMembersWithUserTable(String teamMembersJson) {
+        if (StringUtils.isEmpty(teamMembersJson)) {
+            return teamMembersJson;
+        }
+        try {
+            com.alibaba.fastjson2.JSONArray members = com.alibaba.fastjson2.JSON.parseArray(teamMembersJson);
+            if (members == null || members.isEmpty()) {
+                return teamMembersJson;
+            }
+            for (int i = 0; i < members.size(); i++) {
+                com.alibaba.fastjson2.JSONObject member = members.getJSONObject(i);
+                if (member == null) {
+                    continue;
+                }
+                String studentNo = member.getString("studentNo");
+                if (StringUtils.isEmpty(studentNo)) {
+                    continue;
+                }
+                SysUser user = sysUserMapper.selectUserByStudentNo(studentNo);
+                if (user == null) {
+                    user = sysUserMapper.selectUserByUserName(studentNo);
+                }
+                if (user != null) {
+                    String name = user.getStudentName();
+                    if (StringUtils.isEmpty(name)) {
+                        name = user.getNickName();
+                    }
+                    if (StringUtils.isEmpty(name)) {
+                        name = user.getUserName();
+                    }
+                    if (StringUtils.isNotEmpty(name)) {
+                        member.put("name", name);
+                    }
+                    if (user.getCollegeName() != null) {
+                        member.put("college", user.getCollegeName());
+                    }
+                    if (user.getMajorName() != null) {
+                        member.put("major", user.getMajorName());
+                    }
+                    if (user.getPhonenumber() != null) {
+                        member.put("phone", user.getPhonenumber());
+                    }
+                    if (user.getEmail() != null) {
+                        member.put("email", user.getEmail());
+                    }
+                }
+            }
+            return members.toJSONString();
+        } catch (Exception e) {
+            log.warn("Failed to sync team members with user table: {}", teamMembersJson, e);
+            return teamMembersJson;
+        }
+    }
 
     @Override
     public TeacherTeam getTeacherByPhone(String phone) {

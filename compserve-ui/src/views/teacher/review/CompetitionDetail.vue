@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="page-header">
       <div class="header-left">
-        <el-button link @click="$router.push('/teacher')">
+        <el-button link @click="$router.push({ path: '/teacher', query: { menu: 'review' } })">
           <el-icon><ArrowLeft /></el-icon> 返回
         </el-button>
         <span class="page-title">{{ competition?.competitionName || '竞赛详情' }}</span>
@@ -69,14 +69,43 @@
             v-loading="loading"
             :header-cell-style="{ background: '#f9fafc', color: '#606266', fontWeight: '500' }"
         >
-            <el-table-column prop="teamName" label="学生姓名" min-width="150">
+            <el-table-column prop="teamName" label="队伍名称" min-width="150">
                 <template #default="{ row }">
                      <div class="student-info">
                         <span class="student-name">{{ row.teamName }}</span>
                      </div>
                 </template>
             </el-table-column>
-            <el-table-column prop="memberCount" label="队伍人数" width="100" align="center" />
+            <el-table-column prop="memberCount" label="队伍人数" width="80" align="left">
+                <template #default="{ row }">
+                    <div class="member-count-wrapper">
+                        <span class="member-count">{{ row.memberCount }}</span>
+                        <el-popover
+                            v-if="row.teamMembers && getMemberList(row).length > 0"
+                            placement="top"
+                            trigger="click"
+                            width="280"
+                        >
+                            <template #reference>
+                                <el-button size="mini" type="text" class="member-btn">查看队员</el-button>
+                            </template>
+                            <div class="member-popover">
+                                <div class="popover-title">队员列表</div>
+                                <div class="member-items">
+                                    <div 
+                                        v-for="(member, idx) in getMemberList(row)" 
+                                        :key="idx" 
+                                        class="member-item"
+                                    >
+                                        <span class="member-name">{{ member.name || member.userName || member.studentNo }}</span>
+                                        <span v-if="member.major" class="member-major">{{ member.major }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </el-popover>
+                    </div>
+                </template>
+            </el-table-column>
             
             <el-table-column prop="submitTime" label="提交时间" min-width="160">
                 <template #default="{ row }">
@@ -176,6 +205,18 @@ const getStatusClass = (row) => {
     if (!row.submitTime) return 'status-text gray'
     if (row.reviewed) return 'status-text success'
     return 'status-text warning'
+}
+
+const getMemberList = (row) => {
+    if (!row.teamMembers) return []
+    try {
+        const members = typeof row.teamMembers === 'string' 
+            ? JSON.parse(row.teamMembers) 
+            : row.teamMembers
+        return Array.isArray(members) ? members : []
+    } catch (e) {
+        return []
+    }
 }
 
 const formatDate = (str) => {
@@ -505,5 +546,63 @@ onMounted(() => {
 .action-link.danger:hover {
     color: #f78989;
     text-decoration: underline;
+}
+.member-count-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+.member-count {
+    font-weight: 600;
+    color: #303133;
+    font-size: 18px;
+}
+.member-btn {
+    font-size: 12px !important;
+    color: #409eff !important;
+    padding: 0 !important;
+    height: auto !important;
+    line-height: 1;
+}
+.member-btn:hover {
+    color: #66b1ff !important;
+    text-decoration: underline;
+}
+.member-popover {
+    padding: 0;
+}
+.popover-title {
+    padding: 12px 16px;
+    font-weight: 600;
+    color: #303133;
+    border-bottom: 1px solid #ebeef5;
+    background: #fafafa;
+}
+.member-items {
+    padding: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+.member-item {
+    padding: 10px 12px;
+    margin-bottom: 4px;
+    background: #f9fafc;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.member-item:last-child {
+    margin-bottom: 0;
+}
+.member-name {
+    font-weight: 500;
+    color: #303133;
+    font-size: 14px;
+}
+.member-major {
+    font-size: 12px;
+    color: #909399;
 }
 </style>
