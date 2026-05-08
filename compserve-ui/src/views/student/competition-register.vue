@@ -370,7 +370,9 @@
                   @click="viewMemberDetails(m, mi)"
                 >
                   <div class="card-shine"></div>
-                  <div class="card-badge member-badge">队员 {{ mi + 1 }}</div>
+                  <div class="card-badge member-badge" :class="{ 'pending-status': m.status === 'pending' }">
+                    {{ m.status === 'pending' ? '待对方同意' : '队员 ' + (mi + 1) }}
+                  </div>
                   <div class="card-actions-overlay" v-if="userStatus.isLeader">
                     <el-button
                       type="primary"
@@ -705,6 +707,19 @@
                           </div>
                           <div class="line tip-line">点击卡片查看所有信息</div>
                         </div>
+                      </div>
+                    </div>
+
+                    <!-- 邀请队员卡片 -->
+                    <div
+                      class="info-card add-card-modern"
+                      @click="openInviteDialogRegister"
+                    >
+                      <div class="add-content">
+                        <div class="plus-circle">
+                          <i class="fas fa-user-plus"></i>
+                        </div>
+                        <div class="add-text">邀请队员</div>
                       </div>
                     </div>
 
@@ -3489,7 +3504,8 @@ function refreshStatus() {
     userStatus.value.allMembers = members;
     userStatus.value.teamMembers = members.filter((m) => {
       const s = String(m.status || "").toLowerCase();
-      return s === "" || s === "approved";
+      // 保留已通过和待同意的成员
+      return s === "" || s === "approved" || s === "pending";
     });
 
     teacherList.value = Array.isArray(data.teacherList) ? data.teacherList : [];
@@ -3894,9 +3910,30 @@ function sendInvite() {
     return;
   }
   inviteTeamMember(userStatus.value.teamId, sno)
-    .then(() => {
-      ElMessage.success("已发送邀请");
+    .then((response) => {
+      ElMessage.success("已发送邀请，等待对方同意");
       inviteStudentNo.value = "";
+      
+      // 将邀请的队员添加到列表中，状态为待同意
+      if (response && response.data) {
+        const invitedMember = response.data;
+        const newMember = {
+          name: invitedMember.name || "待确认",
+          studentNo: sno,
+          role: "member",
+          status: "pending",
+          college: invitedMember.college || "",
+          major: invitedMember.major || "",
+          phone: invitedMember.phone || "",
+          userId: invitedMember.userId || null,
+          avatarUrl: invitedMember.avatarUrl || ""
+        };
+        
+        // 添加到队伍成员列表
+        if (userStatus.value.teamMembers) {
+          userStatus.value.teamMembers.push(newMember);
+        }
+      }
     })
     .catch((e) => {
       const msg = (e && e.msg) || (e && e.message) || "邀请失败";
@@ -6447,5 +6484,3 @@ function toggleCreateTeamNameAction() {
   font-weight: 600;
 }
 </style>
-
-

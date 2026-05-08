@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="student-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -216,7 +216,10 @@
                 <div class="registered-left">
                   <span class="status-pill" :class="item.statusClass">{{ item.statusText }}</span>
                 </div>
-                <div class="registered-name">{{ item.name }}</div>
+                <div class="registered-name">
+                  {{ item.name }}
+                  <span v-if="item.teamName" class="work-name">- {{ item.teamName }}</span>
+                </div>
                 <div class="registered-actions">
                   <a class="link-detail" @click="gotoCompetition(item)">查看详情 <i class="fas fa-angle-right"></i></a>
                   <a class="link-cancel" v-if="item.registerId" @click="onCancel(item)"><i class="fa fa-times"></i> 取消报名</a>
@@ -618,18 +621,19 @@ function loadRegistered() {
   getRecentRegistrations(5).then(res => {
     const list = res.data || []
     registeredCompetitions.value = list.map(it => {
-      const lvl = deriveLevel(it.competitionName)
-      const st = getStatusInfo(it)
-      return {
-        id: it.competitionId || it.id || `${it.competitionName}-${it.registerTime}`,
-        name: it.competitionName || '未知竞赛',
-        registerId: it.registerId || null,
-        levelCode: lvl.code,
-        levelLabel: lvl.label,
-        statusText: st.text,
-        statusClass: st.cls
-      }
-    })
+          const lvl = deriveLevel(it.competitionName)
+          const st = getStatusInfo(it)
+          return {
+            id: it.competitionId || it.id || `${it.competitionName}-${it.registerTime}-${it.teamName || ''}`,
+            name: it.competitionName || '未知竞赛',
+            teamName: it.teamName || null,
+            registerId: it.registerId || null,
+            levelCode: lvl.code,
+            levelLabel: lvl.label,
+            statusText: st.text,
+            statusClass: st.cls
+          }
+        })
   }).catch(() => {
     registeredCompetitions.value = []
   })
@@ -1428,5 +1432,3 @@ async function copyText(value, label = '') {
   }
 }
 </style>
-
-

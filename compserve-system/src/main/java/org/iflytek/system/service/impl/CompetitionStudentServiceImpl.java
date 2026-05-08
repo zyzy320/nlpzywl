@@ -512,7 +512,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     for (Map<String, Object> m : members)
                     {
                         String status = String.valueOf(m.getOrDefault("status", "")).toLowerCase();
-                        if ("approved".equals(status))
+                        // 保留已通过和待同意的成员
+                        if ("approved".equals(status) || "pending".equals(status))
                         {
                             String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
                             // 总是从 sys_user 表获取最新信息，保持数据同步

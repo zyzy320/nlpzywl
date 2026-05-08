@@ -1,4 +1,4 @@
-﻿<template>
+﻿﻿﻿<template>
   <div class="teacher-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -610,9 +610,17 @@
                 class="member-card"
               >
                 <div class="member-info">
-                  <div class="member-name">{{ member.name || '未填写' }}</div>
+                  <div class="member-header">
+                    <span class="member-name">{{ member.name || '未填写' }}</span>
+                    <span 
+                      v-if="member.status" 
+                      :class="['member-status', member.status]"
+                    >
+                      {{ member.status === 'pending' ? '待同意' : member.status === 'approved' ? '已加入' : member.status }}
+                    </span>
+                  </div>
                   <div class="member-details">
-                    <span v-if="member.studentId">学号：{{ member.studentId }}</span>
+                    <span v-if="member.studentNo">学号：{{ member.studentNo }}</span>
                     <span v-if="member.major">专业：{{ member.major }}</span>
                     <span v-if="member.phone">电话：{{ member.phone }}</span>
                   </div>
@@ -2479,11 +2487,33 @@ onBeforeUnmount(() => {
   padding: 12px;
 }
 
+.member-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
 .member-name {
   font-size: 15px;
   font-weight: 600;
   color: #1f2937;
-  margin-bottom: 8px;
+}
+
+.member-status {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.member-status.pending {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.member-status.approved {
+  background: #d4edda;
+  color: #155724;
 }
 
 .member-details {

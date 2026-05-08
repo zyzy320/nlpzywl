@@ -1072,16 +1072,28 @@ function handleCommand(command) {
 .nav-item {
   color: rgba(255, 255, 255, 0.9);
   text-decoration: none;
-  padding: 8px 16px;
-  border-radius: 8px;
-  transition: all 0.3s;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 0;
+  position: relative;
   cursor: pointer;
+  transition: all 0.3s;
 }
 
 .nav-item:hover,
 .nav-item.active {
-  background: rgba(255, 255, 255, 0.2);
   color: white;
+}
+
+.nav-item.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: white;
+  border-radius: 2px;
 }
 
 .dropdown {

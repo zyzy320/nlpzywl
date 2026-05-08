@@ -77,6 +77,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             cr.team_name as teamName,
             cr.team_members as teamMembers,
             cr.register_time as registerTime,
+            cr.work_name as workName,
             c.competition_name as competitionName
         from competition_register cr
         left join competition c on cr.competition_id = c.competition_id

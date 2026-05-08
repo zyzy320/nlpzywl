@@ -742,7 +742,7 @@ const likeTopic = (topic) => {
 // 查看话题详情
 const viewTopicDetail = (topic) => {
   topic.viewCount++
-  router.push(`/discussion/${topic.id}`)
+  ElMessage.info('该功能正在开发中，敬请期待！')
 }
 
 // 加载更多话题
