@@ -107,3 +107,20 @@ export function searchTeachers(params) {
     params
   })
 }
+
+// 教师端：根据手机号获取单个教师详细信息
+export function getTeacherByPhone(phone) {
+  return request({
+    url: `/teacher/info/by-phone/${phone}`,
+    method: 'get'
+  })
+}
+
+// 教师端：更新教师信息（同步更新 tb_teacher_team 表）
+export function updateTeacherInfo(data) {
+  return request({
+    url: `/teacher/info/update`,
+    method: 'put',
+    data: data
+  })
+}
