@@ -196,4 +196,22 @@ public class TeacherController extends BaseController
     {
         return success(teacherService.searchTeachers(phone, name));
     }
+
+    /**
+     * 根据手机号获取单个教师详细信息
+     */
+    @GetMapping("/info/by-phone/{phone}")
+    public AjaxResult getTeacherByPhone(@PathVariable String phone)
+    {
+        return success(teacherService.getTeacherByPhone(phone));
+    }
+
+    /**
+     * 更新教师信息（同步更新 tb_teacher_team 表）
+     */
+    @PutMapping("/info/update")
+    public AjaxResult updateTeacherInfo(@RequestBody org.iflytek.system.domain.TeacherTeam teacherTeam)
+    {
+        return toAjax(teacherService.updateTeacherInfo(teacherTeam));
+    }
 }

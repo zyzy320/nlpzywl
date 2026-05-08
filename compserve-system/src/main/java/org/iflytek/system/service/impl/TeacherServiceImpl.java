@@ -741,4 +741,26 @@ public class TeacherServiceImpl implements ITeacherService {
     private static final String ASSIGNED = "ASSIGNED";
 
     private static final String REVIEWED = "REVIEWED";
+
+    @Override
+    public TeacherTeam getTeacherByPhone(String phone) {
+        if (StringUtils.isEmpty(phone)) {
+            return null;
+        }
+        return teacherTeamMapper.selectBaseTeacherByPhone(phone);
+    }
+
+    @Override
+    public int updateTeacherInfo(TeacherTeam teacherTeam) {
+        if (teacherTeam == null || StringUtils.isEmpty(teacherTeam.getPhone())) {
+            return 0;
+        }
+        // 先尝试根据手机号更新
+        int result = teacherTeamMapper.updateBaseTeacherByPhone(teacherTeam);
+        if (result == 0 && teacherTeam.getId() != null) {
+            // 如果手机号更新失败，尝试根据ID更新
+            result = teacherTeamMapper.updateBaseTeacherById(teacherTeam);
+        }
+        return result;
+    }
 }

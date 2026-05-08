@@ -6,6 +6,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <resultMap id="TeacherTeamResult" type="org.iflytek.system.domain.TeacherTeam">
         <id property="id" column="id"/>
+        <result property="userName" column="user_name"/>
         <result property="teacherName" column="teacher_name"/>
         <result property="sex" column="sex"/>
         <result property="phone" column="phone"/>
@@ -19,14 +20,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <select id="selectBaseTeacherByPhone" parameterType="string" resultMap="TeacherTeamResult">
-        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
         where phone = #{phone} and team_id is null
         limit 1
     </select>
 
     <select id="selectBaseTeachersByPhone" parameterType="string" resultMap="TeacherTeamResult">
-        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
         where team_id is null
           and phone = #{phone}
@@ -34,7 +35,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <select id="selectBaseTeachersByName" parameterType="string" resultMap="TeacherTeamResult">
-        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
         where team_id is null
           and teacher_name = #{teacherName}
@@ -42,7 +43,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <select id="selectBaseTeachersByIds" resultMap="TeacherTeamResult">
-        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
         where team_id is null
           and id in
@@ -53,7 +54,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <select id="selectBaseTeacherById" parameterType="long" resultMap="TeacherTeamResult">
-        select id, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
+        select id, user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id
         from tb_teacher_team
         where id = #{id}
           and team_id is null
@@ -61,13 +62,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <insert id="insertBaseTeacher" parameterType="org.iflytek.system.domain.TeacherTeam">
-        insert into tb_teacher_team(teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id)
-        values(#{teacherName}, #{sex}, #{phone}, #{email}, #{workUnit}, #{title}, #{position}, #{politicalStatus}, #{birthDate}, null)
+        insert into tb_teacher_team(user_name, teacher_name, sex, phone, email, work_unit, title, position, political_status, birth_date, team_id)
+        values(#{userName}, #{teacherName}, #{sex}, #{phone}, #{email}, #{workUnit}, #{title}, #{position}, #{politicalStatus}, #{birthDate}, null)
     </insert>
 
     <update id="updateBaseTeacherByPhone" parameterType="org.iflytek.system.domain.TeacherTeam">
         update tb_teacher_team
-        set teacher_name = #{teacherName},
+        set user_name = #{userName},
+            teacher_name = #{teacherName},
             sex = #{sex},
             email = #{email},
             work_unit = #{workUnit},
@@ -80,7 +82,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <update id="updateBaseTeacherById" parameterType="org.iflytek.system.domain.TeacherTeam">
         update tb_teacher_team
-        set teacher_name = #{teacherName},
+        set user_name = #{userName},
+            teacher_name = #{teacherName},
             sex = #{sex},
             phone = #{phone},
             email = #{email},

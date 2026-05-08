@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.iflytek.system.domain.Competition;
+import org.iflytek.system.domain.TeacherTeam;
 
 /**
  * 教师端服务接口
@@ -112,4 +113,18 @@ public interface ITeacherService
      * @return 教师信息
      */
     Map<String, Object> searchTeachers(String phone, String name);
+
+    /**
+     * 根据手机号获取单个教师详细信息
+     * @param phone 手机号
+     * @return 教师详细信息
+     */
+    TeacherTeam getTeacherByPhone(String phone);
+
+    /**
+     * 更新教师信息（同步更新 tb_teacher_team 表）
+     * @param teacherTeam 教师信息
+     * @return 更新结果
+     */
+    int updateTeacherInfo(TeacherTeam teacherTeam);
 }

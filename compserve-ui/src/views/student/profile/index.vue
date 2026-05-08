@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="student-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -67,7 +67,7 @@
             <span class="tag chip copyable" @click="copyText(student.studentNo, '学号：')" title="点击复制学号"><i class="fa fa-id-badge"></i><span class="tag-text">学号：{{ student.studentNo }}</span></span>
           </div>
           <div v-else class="tags">
-            <span class="tag chip"><i class="fa fa-user"></i><span class="tag-text">账号：{{ state.user.userName || '未填写' }}</span></span>
+            <span class="tag chip"><i class="fa fa-user"></i><span class="tag-text">用户名：{{ state.user.userName || '未填写' }}</span></span>
             <span class="tag chip"><i class="fa fa-briefcase"></i><span class="tag-text">职位：{{ teacherProfile.position }}</span></span>
             <span class="tag chip"><i class="fa fa-graduation-cap"></i><span class="tag-text">职称：{{ teacherProfile.title }}</span></span>
             <span class="tag chip"><i class="fa fa-building"></i><span class="tag-text">工作单位：{{ teacherProfile.workUnit }}</span></span>
@@ -192,8 +192,8 @@
             <h3><i class="fa fa-briefcase"></i> 教师信息</h3>
             <ul class="info-list">
               <li>
-                <span class="label">姓名</span>
-                <span class="value">{{ teacherProfile.name }}</span>
+                <span class="label">工号</span>
+                <span class="value">{{ teacherProfile.workNo }}</span>
               </li>
               <li>
                 <span class="label">职位</span>
@@ -206,6 +206,14 @@
               <li>
                 <span class="label">工作单位</span>
                 <span class="value">{{ teacherProfile.workUnit }}</span>
+              </li>
+              <li>
+                <span class="label">政治面貌</span>
+                <span class="value">{{ teacherProfile.politicalStatus }}</span>
+              </li>
+              <li>
+                <span class="label">出生年月</span>
+                <span class="value">{{ teacherProfile.birthDate }}</span>
               </li>
             </ul>
           </div>
@@ -256,25 +264,14 @@
       <el-dialog v-model="editDialogVisible" title="编辑个人资料" width="820px" :close-on-click-modal="false" align-center class="center-dialog">
         <div class="dialog-columns">
           <div class="section-card">
-            <div class="section-title"><i class="fa fa-user-circle"></i> {{ isTeacher ? '个人信息' : '账户信息' }}</div>
+            <div class="section-title"><i class="fa fa-user-circle"></i> 账户信息</div>
             <el-form ref="editRef" :model="editForm" :rules="editRules" label-width="90px">
-              <el-form-item label="用户名" v-if="!isTeacher">
+              <el-form-item label="用户名" prop="userName">
                 <el-input v-model="editForm.userName" disabled />
               </el-form-item>
               <el-form-item label="姓名" prop="realName">
                 <el-input v-model="editForm.realName" maxlength="30" />
               </el-form-item>
-              <template v-if="isTeacher">
-                <el-form-item label="职位" prop="position">
-                  <el-input v-model="editForm.position" maxlength="30" />
-                </el-form-item>
-                <el-form-item label="职称" prop="title">
-                  <el-input v-model="editForm.title" maxlength="30" />
-                </el-form-item>
-                <el-form-item label="工作单位" prop="workUnit">
-                  <el-input v-model="editForm.workUnit" maxlength="100" />
-                </el-form-item>
-              </template>
               <el-form-item label="性别" prop="sex">
                 <el-radio-group v-model="editForm.sex">
                   <el-radio value="0">男</el-radio>
@@ -289,25 +286,54 @@
               </el-form-item>
             </el-form>
           </div>
-          <div v-if="!isTeacher" class="section-card">
-            <div class="section-title"><i class="fa fa-id-badge"></i> 学籍信息</div>
+          <div class="section-card">
+            <div class="section-title"><i class="fa fa-id-badge"></i> {{ isTeacher ? '教师信息' : '学籍信息' }}</div>
             <el-form ref="academicRef" :model="editForm" :rules="editRules" label-width="90px">
-              <el-form-item label="学号" prop="studentNo">
-                <el-input v-model="editForm.studentNo" disabled />
-              </el-form-item>
-              <el-form-item label="学院" prop="college" required>
-                <el-select v-model="editForm.college" placeholder="请选择学院" filterable @change="onProfileCollegeChange">
-                  <el-option v-for="c in colleges" :key="c" :label="c" :value="c" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="专业" prop="major" required>
-                <el-select v-model="editForm.major" placeholder="请先选择学院" filterable :disabled="!editForm.college">
-                  <el-option v-for="m in profileMajorOptions" :key="m" :label="m" :value="m" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="班级" prop="className" required>
-                <el-input v-model="editForm.className" maxlength="30" />
-              </el-form-item>
+              <template v-if="isTeacher">
+                <el-form-item label="工号" prop="workNo">
+                  <el-input v-model="editForm.workNo" disabled />
+                </el-form-item>
+                <el-form-item label="职位" prop="position">
+                  <el-input v-model="editForm.position" maxlength="30" />
+                </el-form-item>
+                <el-form-item label="职称" prop="title">
+                  <el-input v-model="editForm.title" maxlength="30" />
+                </el-form-item>
+                <el-form-item label="工作单位" prop="workUnit">
+                  <el-input v-model="editForm.workUnit" maxlength="100" />
+                </el-form-item>
+                <el-form-item label="政治面貌" prop="politicalStatus">
+                  <el-select v-model="editForm.politicalStatus" placeholder="请选择政治面貌">
+                    <el-option value="中共党员">中共党员</el-option>
+                    <el-option value="中共预备党员">中共预备党员</el-option>
+                    <el-option value="共青团员">共青团员</el-option>
+                    <el-option value="群众">群众</el-option>
+                    <el-option value="民主党派">民主党派</el-option>
+                    <el-option value="其他">其他</el-option>
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="出生年月" prop="birthDate">
+                  <el-date-picker v-model="editForm.birthDate" type="month" placeholder="选择出生年月" style="width: 100%;" />
+                </el-form-item>
+              </template>
+              <template v-else>
+                <el-form-item label="学号" prop="studentNo">
+                  <el-input v-model="editForm.studentNo" disabled />
+                </el-form-item>
+                <el-form-item label="学院" prop="college" required>
+                  <el-select v-model="editForm.college" placeholder="请选择学院" filterable @change="onProfileCollegeChange">
+                    <el-option v-for="c in colleges" :key="c" :label="c" :value="c" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="专业" prop="major" required>
+                  <el-select v-model="editForm.major" placeholder="请先选择学院" filterable :disabled="!editForm.college">
+                    <el-option v-for="m in profileMajorOptions" :key="m" :label="m" :value="m" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="班级" prop="className" required>
+                  <el-input v-model="editForm.className" maxlength="30" />
+                </el-form-item>
+              </template>
             </el-form>
           </div>
         </div>
@@ -346,6 +372,7 @@
 import userAvatar from "@/views/system/user/profile/userAvatar.vue"
 import { getUserProfile, updateUserProfile, updateUserPwd } from "@/api/system/user"
 import { getRecentRegistrations, getTeamInvitations, approveTeamInvitation, rejectTeamInvitation } from "@/api/competition"
+import { getTeacherByPhone, updateTeacherInfo } from "@/api/teacher"
 import { getColleges, getMajorsByCollege } from "@/api/college-major"
 import { formatDate as formatDateText } from "@/utils/index"
 import { ElMessageBox, ElMessage } from "element-plus"
@@ -427,14 +454,20 @@ const thirdSummaryValue = computed(() => isTeacher.value ? (state.roleGroup || '
 const unreadCount = computed(() => {
   return invitations.value.filter(it => !it.read && (it.status === 'pending' || it.status === 'PENDING')).length
 })
+const teacherInfo = ref({})
+
 const teacherProfile = computed(() => {
   const u = state.user || {}
+  const t = teacherInfo.value || {}
   return {
-    name: u.nickName || u.studentName || '未填写',
-    position: u.position || state.postGroup || '未填写',
-    title: u.title || u.remark || '未填写',
+    name: t.teacherName || u.nickName || u.studentName || '未填写',
+    workNo: t.userName || u.userName || '未填写',
+    politicalStatus: t.politicalStatus || u.politicalStatus || '未填写',
+    birthDate: t.birthDate || u.birthDate || '未填写',
+    position: t.position || u.position || state.postGroup || '未填写',
+    title: t.title || u.title || u.remark || '未填写',
     department: (u.dept && u.dept.deptName) || u.collegeName || '未填写',
-    workUnit: u.workUnit || ((u.dept && u.dept.deptName) || u.collegeName || '未填写')
+    workUnit: t.workUnit || u.workUnit || ((u.dept && u.dept.deptName) || u.collegeName || '未填写')
   }
 })
 const completeness = computed(() => {
@@ -466,13 +499,25 @@ const completeness = computed(() => {
   return Math.max(0, Math.min(100, Math.round((filled / total) * 100)))
 })
 
-function getUser() {
-  return getUserProfile().then(response => {
-    state.user = response.data
-    state.roleGroup = response.roleGroup
-    state.postGroup = response.postGroup
-    return response
-  })
+async function getUser() {
+  const response = await getUserProfile()
+  state.user = response.data
+  state.roleGroup = response.roleGroup
+  state.postGroup = response.postGroup
+  
+  // 如果是教师，从 tb_teacher_team 表获取教师信息
+  if (isTeacher.value && state.user.phonenumber) {
+    try {
+      const teacherRes = await getTeacherByPhone(state.user.phonenumber)
+      if (teacherRes && teacherRes.data) {
+        teacherInfo.value = teacherRes.data
+      }
+    } catch (error) {
+      console.error('获取教师信息失败:', error)
+    }
+  }
+  
+  return response
 }
 
 onMounted(() => {
@@ -542,10 +587,13 @@ const saving = ref(false)
 const editDialogVisible = ref(false)
 const editForm = reactive({
   userName: '',
+  workNo: '',
   realName: '',
   position: '',
   title: '',
   workUnit: '',
+  politicalStatus: '',
+  birthDate: '',
   studentNo: '',
   college: '',
   major: '',
@@ -714,18 +762,31 @@ async function rejectInvitation(teamId, studentNo) {
 
 function openEdit() {
   editForm.userName = state.user.userName || ''
-  editForm.realName = isTeacher.value ? (state.user.nickName || '') : (state.user.studentName || '')
-  editForm.position = state.user.position || state.postGroup || ''
-  editForm.title = state.user.title || state.user.remark || ''
-  editForm.workUnit = state.user.workUnit || (state.user.dept && state.user.dept.deptName) || state.user.collegeName || ''
-  editForm.realName = isTeacher.value ? teacherProfile.value.name : (state.user.studentName || '')
-  editForm.studentNo = state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName || ''
-  editForm.college = state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
-  editForm.major = state.user.majorName || state.user.major || ''
-  editForm.className = state.user.className || state.user.classNo || state.user.clazz || ''
-  editForm.sex = String(state.user.sex ?? '0')
-  editForm.phonenumber = state.user.phonenumber || ''
-  editForm.email = state.user.email || ''
+  
+  // 如果是教师，优先从 tb_teacher_team 表获取信息
+  if (isTeacher.value) {
+    const t = teacherInfo.value || {}
+    editForm.workNo = t.userName || state.user.userName || '' // 工号与用户名一致
+    editForm.realName = t.teacherName || state.user.nickName || ''
+    editForm.position = t.position || state.user.position || state.postGroup || ''
+    editForm.title = t.title || state.user.title || state.user.remark || ''
+    editForm.workUnit = t.workUnit || state.user.workUnit || (state.user.dept && state.user.dept.deptName) || state.user.collegeName || ''
+    editForm.politicalStatus = t.politicalStatus || state.user.politicalStatus || ''
+    editForm.birthDate = t.birthDate || state.user.birthDate || ''
+    editForm.sex = t.sex || String(state.user.sex ?? '0')
+    editForm.phonenumber = t.phone || state.user.phonenumber || ''
+    editForm.email = t.email || state.user.email || ''
+  } else {
+    editForm.realName = state.user.studentName || ''
+    editForm.studentNo = state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName || ''
+    editForm.college = state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
+    editForm.major = state.user.majorName || state.user.major || ''
+    editForm.className = state.user.className || state.user.classNo || state.user.clazz || ''
+    editForm.sex = String(state.user.sex ?? '0')
+    editForm.phonenumber = state.user.phonenumber || ''
+    editForm.email = state.user.email || ''
+  }
+  
   editDialogVisible.value = true
 }
 
@@ -753,11 +814,8 @@ async function submitEdit() {
         phonenumber: editForm.phonenumber,
         email: editForm.email,
         sex: editForm.sex,
-        workUnit: state.user.workUnit,
-        title: state.user.title,
-        position: state.user.position,
-        politicalStatus: state.user.politicalStatus,
-        birthDate: state.user.birthDate
+        politicalStatus: editForm.politicalStatus,
+        birthDate: editForm.birthDate
       }
     : {
         phonenumber: editForm.phonenumber,
@@ -772,6 +830,29 @@ async function submitEdit() {
   saving.value = true
   try {
     await updateUserProfile(payload)
+    
+    // 如果是教师，同步更新 tb_teacher_team 表
+    if (isTeacher.value) {
+      const teacherTeamPayload = {
+        phone: editForm.phonenumber,
+        userName: editForm.userName, // 用户名（工号）
+        teacherName: editForm.realName,
+        sex: editForm.sex,
+        email: editForm.email,
+        workUnit: editForm.workUnit,
+        title: editForm.title,
+        position: editForm.position,
+        politicalStatus: editForm.politicalStatus,
+        birthDate: editForm.birthDate,
+        id: teacherInfo.value.id
+      }
+      try {
+        await updateTeacherInfo(teacherTeamPayload)
+      } catch (teacherErr) {
+        console.error('同步更新教师团队信息失败:', teacherErr)
+      }
+    }
+    
     state.user.phonenumber = payload.phonenumber
     state.user.email = payload.email
     state.user.sex = payload.sex
@@ -780,6 +861,8 @@ async function submitEdit() {
       state.user.position = editForm.position
       state.user.title = editForm.title
       state.user.workUnit = editForm.workUnit
+      state.user.politicalStatus = editForm.politicalStatus
+      state.user.birthDate = editForm.birthDate
     } else {
       state.user.studentName = editForm.realName
       state.user.studentNo = editForm.studentNo
