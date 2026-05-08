@@ -83,6 +83,9 @@
 		<if test="phonenumber != null and phonenumber != ''">
 			AND u.phonenumber like concat('%', #{phonenumber}, '%')
 		</if>
+		<if test="status != null and status != ''">
+			AND u.status = #{status}
+		</if>
 		<if test="params.beginTime != null and params.beginTime != ''"><!-- 开始时间检索 -->
 			AND date_format(u.create_time,'%Y%m%d') &gt;= date_format(#{params.beginTime},'%Y%m%d')
 		</if>
@@ -93,6 +96,9 @@
 			AND (u.dept_id = #{deptId} OR u.dept_id IN ( SELECT t.dept_id FROM sys_dept t WHERE find_in_set(#{deptId}, ancestors) ))
 		</if>
 		<!-- 数据范围过滤 -->
+		<if test="status != null and status != ''">
+			AND u.status = #{status}
+		</if>
 		${params.dataScope}
 	</select>
 
@@ -108,6 +114,9 @@
 		</if>
 		<if test="phonenumber != null and phonenumber != ''">
 			AND u.phonenumber like concat('%', #{phonenumber}, '%')
+		</if>
+		<if test="status != null and status != ''">
+			AND u.status = #{status}
 		</if>
 		<!-- 数据范围过滤 -->
 		${params.dataScope}

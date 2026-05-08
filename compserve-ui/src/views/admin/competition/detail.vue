@@ -437,7 +437,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
@@ -450,7 +450,7 @@ import {
   autoAssignCompetitionReviewers,
   updateCompetitionTeamReviewers
 } from '@/api/admin/competition'
-import request from '@/utils/request'
+import request, { download } from '@/utils/request'
 import { previewImageSrc } from '@/utils/media'
 
 const route = useRoute()
@@ -458,6 +458,8 @@ const router = useRouter()
 const userStore = useUserStore()
 const info = ref({})
 const teamList = ref([])
+const loading = ref(false)
+const loadError = ref('')
 
 const filterRange = reactive({ min: null, max: null })
 const currentSort = ref('')
@@ -481,6 +483,12 @@ const selectedReviewerIds = ref([])
 const teamReviewerSaving = ref(false)
 const invalidSelectedReviewers = ref([])
 
+const getPathCompetitionId = () => {
+  const match = window.location.pathname.match(/competition-detail\/([^/?#]+)/)
+  return match ? decodeURIComponent(match[1]) : undefined
+}
+
+const competitionId = computed(() => route.params.id || route.query.competitionId || route.query.id || getPathCompetitionId())
 const sortedTeamList = computed(() => teamList.value || [])
 const reviewerPoolStats = computed(() => {
   const total = reviewerPool.value.length
@@ -526,7 +534,15 @@ const parseMembers = (s) => {
 
 const getLeader = (s) => {
   const m = parseMembers(s)
-  return m.length > 0 ? m[0].name : '未知'
+  if (Array.isArray(m)) {
+    return m.find(item => item?.role === 'leader' && item?.name)?.name ||
+      m.find(item => item?.name)?.name ||
+      '未知'
+  }
+  if (m && typeof m === 'object') {
+    return m.leader || m.name || '未知'
+  }
+  return '未知'
 }
 
 const buildQueryParams = () => ({
@@ -535,21 +551,129 @@ const buildQueryParams = () => ({
   maxScore: filterRange.max !== null && filterRange.max !== '' ? filterRange.max : undefined
 })
 
-const loadData = () => {
-  getCompetitionDetail(route.params.id, buildQueryParams()).then((res) => {
-    info.value = res.competition || {}
-    teamList.value = (res.teams || []).map((team) => ({
-      ...team,
-      assignedReviewers: team.assignedReviewers || [],
-      advisorUserIds: team.advisorUserIds || []
-    }))
+const getCachedCompetition = () => {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem('adminCompetitionDetailSnapshot') || '{}')
+    const cachedId = cached?.competitionId || cached?.competition_id || cached?.id
+    return String(cachedId || '') === String(competitionId.value || '') ? cached : {}
+  } catch {
+    return {}
+  }
+}
+
+const normalizeDetailPayload = (res) => {
+  if (res?.competition || res?.teams) {
+    return res
+  }
+  if (res?.data?.competition || res?.data?.teams) {
+    return res.data
+  }
+  return {}
+}
+
+const getCachedDetailPayload = () => {
+  const id = competitionId.value
+  if (!id) {
+    return {}
+  }
+  try {
+    return normalizeDetailPayload(JSON.parse(sessionStorage.getItem(`adminCompetitionDetailPayload:${id}`) || '{}'))
+  } catch {
+    return {}
+  }
+}
+
+const applyDetailPayload = (data) => {
+  info.value = data.competition || getCachedCompetition()
+  teamList.value = (Array.isArray(data.teams) ? data.teams : []).map((team) => ({
+    ...team,
+    assignedReviewers: team.assignedReviewers || [],
+    advisorUserIds: team.advisorUserIds || []
+  }))
+}
+
+const hasDetailData = (data) => {
+  return !!(data?.competition?.competitionId || (Array.isArray(data?.teams) && data.teams.length > 0))
+}
+
+const requestDetailFrom = (baseURL, id) => {
+  return request({
+    baseURL,
+    url: `/admin/competition/detail/${id}`,
+    method: 'get',
+    params: buildQueryParams(),
+    headers: { silent: true }
   })
+}
+
+const fetchCompetitionDetail = async (id) => {
+  let primary = {}
+  try {
+    primary = normalizeDetailPayload(await getCompetitionDetail(id, buildQueryParams()))
+    if (hasDetailData(primary)) {
+      return primary
+    }
+  } catch (error) {
+    console.warn('competition detail primary request failed:', error)
+  }
+
+  const fallbackBases = ['', '/dev-api', '/prod-api']
+  for (const baseURL of fallbackBases) {
+    try {
+      const fallback = normalizeDetailPayload(await requestDetailFrom(baseURL, id))
+      if (hasDetailData(fallback)) {
+        return fallback
+      }
+    } catch (error) {
+      console.warn(`competition detail fallback failed: ${baseURL || 'current-origin'}`, error)
+    }
+  }
+  return primary
+}
+
+const loadData = async () => {
+  const id = competitionId.value
+  if (!id) {
+    loadError.value = 'competition id missing'
+    info.value = {}
+    teamList.value = []
+    ElMessage.warning('赛事ID缺失，无法加载参赛队伍')
+    return
+  }
+
+  loading.value = true
+  loadError.value = ''
+  try {
+    const cached = getCachedDetailPayload()
+    if (hasDetailData(cached)) {
+      applyDetailPayload(cached)
+    }
+    const data = await fetchCompetitionDetail(id)
+    if (hasDetailData(data)) {
+      applyDetailPayload(data)
+      sessionStorage.setItem(`adminCompetitionDetailPayload:${id}`, JSON.stringify(data))
+    } else if (!hasDetailData(cached)) {
+      applyDetailPayload({})
+    }
+  } catch (error) {
+    loadError.value = error?.message || String(error || '')
+    const cached = getCachedDetailPayload()
+    if (hasDetailData(cached)) {
+      applyDetailPayload(cached)
+    } else {
+      info.value = getCachedCompetition()
+      teamList.value = []
+    }
+    console.error(error)
+  } finally {
+    loading.value = false
+  }
 }
 
 const loadReviewerPool = async () => {
   reviewerPoolLoading.value = true
   try {
-    const res = await listCompetitionReviewers(route.params.id)
+    const res = await listCompetitionReviewers(competitionId.value)
     reviewerPool.value = res.data || []
   } finally {
     reviewerPoolLoading.value = false
@@ -564,7 +688,7 @@ const openReviewerPool = async () => {
 const loadReviewerCandidates = async () => {
   addReviewerLoading.value = true
   try {
-    const res = await listCompetitionReviewerCandidates(route.params.id)
+    const res = await listCompetitionReviewerCandidates(competitionId.value)
     reviewerCandidates.value = res.data || []
   } finally {
     addReviewerLoading.value = false
@@ -603,13 +727,32 @@ const handleUserCommand = (command) => {
   }
 }
 
+const safeFileName = (name) => String(name || '赛事')
+  .replace(/[\\/:*?"<>|]/g, '_')
+  .replace(/\s+/g, ' ')
+  .trim()
+
 const handleExport = () => {
+  const competitionName = info.value.competitionName || '赛事'
+  if (!confirm(`确认要导出《${competitionName}》的参赛名单吗？`)) {
+    return
+  }
+  download('admin/competition/export', {
+    competitionId: competitionId.value,
+    sortType: currentSort.value,
+    minScore: filterRange.min,
+    maxScore: filterRange.max
+  }, `${safeFileName(competitionName)}_参赛名单.xlsx`, {
+    transformRequest: [(params) => JSON.stringify(params)],
+    headers: { 'Content-Type': 'application/json;charset=utf-8' }
+  })
+  return
   if (confirm(`确认要导出《${info.value.competitionName}》的参赛名单吗？`)) {
     request({
       url: '/admin/competition/export',
       method: 'post',
       data: {
-        competitionId: route.params.id,
+        competitionId: competitionId.value,
         sortType: currentSort.value,
         minScore: filterRange.min,
         maxScore: filterRange.max
@@ -635,7 +778,7 @@ const applyRangeFilter = () => {
 }
 
 const handleTeamJump = (team) => {
-  router.push(`/admin/competition-team/${route.params.id}/${team.register_id}/index`)
+  router.push(`/admin/competition-team/${competitionId.value}/${team.register_id}/index`)
 }
 
 const handleDeleteReviewer = async (reviewer) => {
@@ -643,7 +786,7 @@ const handleDeleteReviewer = async (reviewer) => {
     await ElMessageBox.confirm(`确认移除评审老师 ${reviewer.teacherName} 吗？`, '提示', { type: 'warning' })
     assignmentBusy.value = true
     assignmentBusyText.value = '正在重排受影响队伍'
-    const res = await deleteCompetitionReviewer(route.params.id, reviewer.userId)
+    const res = await deleteCompetitionReviewer(competitionId.value, reviewer.userId)
     const data = res.data || {}
     ElMessage.success(data.message || '操作成功')
     if (data.assignmentResult?.affectedTeamCount) {
@@ -672,7 +815,7 @@ const handleAutoAssign = async () => {
     assignmentBusy.value = true
     assignmentBusyText.value = '正在分配评审老师'
     autoAssignLoading.value = true
-    const res = await autoAssignCompetitionReviewers(route.params.id, { reviewerCountPerTeam: Number(value) })
+    const res = await autoAssignCompetitionReviewers(competitionId.value, { reviewerCountPerTeam: Number(value) })
     const data = res.data || {}
     const skipped = (data.skippedTeams || []).map(item => `${item.teamName}(${item.reason})`).join('，')
     ElMessage.success(`已完成 ${data.successTeamCount || 0} 支队伍分配`)
@@ -698,7 +841,7 @@ const submitAddReviewers = async () => {
   }
   addReviewerSaving.value = true
   try {
-    const res = await addCompetitionReviewers(route.params.id, {
+    const res = await addCompetitionReviewers(competitionId.value, {
       reviewerIds: selectedAddReviewerIds.value
     })
     const data = res.data || {}
@@ -752,7 +895,7 @@ const submitTeamReviewers = async () => {
 
   teamReviewerSaving.value = true
   try {
-    await updateCompetitionTeamReviewers(route.params.id, editingTeam.value.team_id, {
+    await updateCompetitionTeamReviewers(competitionId.value, editingTeam.value.team_id, {
       registerId: editingTeam.value.register_id,
       reviewerIds: selectedReviewerIds.value
     })
@@ -772,7 +915,13 @@ const closeTeamReviewerDialog = () => {
   invalidSelectedReviewers.value = []
 }
 
-onMounted(() => loadData())
+watch(
+  () => competitionId.value,
+  () => {
+    loadData()
+  },
+  { immediate: true }
+)
 
 const bannerSrc = computed(() => {
   const p = info.value?.bannerImage || ''

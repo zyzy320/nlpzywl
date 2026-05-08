@@ -369,11 +369,14 @@ const formRef = ref(null);
 // 查询列表
 function getList() {
   loading.value = true;
-  listCompetition(queryParams).then((res) => {
-    competitionList.value = res.rows;
-    total.value = res.total;
-    loading.value = false;
-  });
+  listCompetition(queryParams)
+    .then((res) => {
+      competitionList.value = res.rows || [];
+      total.value = res.total || 0;
+    })
+    .finally(() => {
+      loading.value = false;
+    });
 }
 
 // 搜索
@@ -410,14 +413,21 @@ function handleAdd() {
 
 function handleUpdate(row) {
   reset();
-  const competitionId = row.competitionId || ids.value[0];
+  const competitionId = row?.competitionId || ids.value[0];
+  if (!competitionId) {
+    ElMessage.warning("请先选择要修改的竞赛");
+    return;
+  }
   console.log("获取竞赛详情，ID:", competitionId);
   getCompetition(competitionId)
     .then((res) => {
       console.log("API响应:", res);
-      const competitionData = res.competition || {};
+      const competitionData = res.competition || res.data?.competition || res.data || res || {};
       console.log("竞赛数据:", competitionData);
-      form.value = competitionData;
+      form.value = {
+        ...competitionData,
+        officialFiles: competitionData.officialFiles || []
+      };
       // 统一字段名，确保前后端一致
       if (competitionData.bannerImage && !competitionData.posterImage) {
         form.value.posterImage = competitionData.bannerImage;
@@ -438,7 +448,9 @@ function submitForm() {
       // 确保提交的数据包含正确的字段名
       const submitData = { ...form.value };
       // 如果后端期望的是bannerImage字段，添加这一行
-      submitData.bannerImage = form.value.posterImage;
+      if (form.value.posterImage) {
+        submitData.bannerImage = form.value.posterImage;
+      }
 
       if (submitData.competitionId) {
         updateCompetition(submitData).then(() => {
@@ -458,6 +470,24 @@ function submitForm() {
 }
 
 // 表单重置
+function handleDelete(row) {
+  const competitionIds = row?.competitionId ? [row.competitionId] : ids.value;
+  if (!competitionIds.length) {
+    ElMessage.warning("请先选择要删除的竞赛");
+    return;
+  }
+  ElMessageBox.confirm("确认删除选中的竞赛吗？", "警告", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning"
+  }).then(() => {
+    return delCompetition(competitionIds.join(","));
+  }).then(() => {
+    ElMessage.success("删除成功");
+    getList();
+  }).catch(() => {});
+}
+
 function reset() {
   form.value = {
     competitionId: null,
@@ -466,7 +496,12 @@ function reset() {
     description: null,
     competitionLink: null,
     posterImage: null,
+    bannerImage: null,
     announcement: null,
+    learningLink: null,
+    learningImage: null,
+    learningDescription: null,
+    learningCount: null,
     registerStartTime: null,
     registerEndTime: null,
     officialFiles: [],

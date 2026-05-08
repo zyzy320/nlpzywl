@@ -51,12 +51,36 @@
     </select>
 
     <select id="selectCompetitionList" parameterType="org.iflytek.system.domain.Competition" resultMap="CompetitionResult">
-        select c.*,
-        (select count(register_id) from competition_register t where t.competition_id = c.competition_id and t.team_id is not null) as team_count
+        select
+            c.competition_id,
+            c.competition_name,
+            c.description,
+            c.competition_type,
+            c.competition_link,
+            c.banner_image,
+            c.announcement,
+            c.learning_link,
+            c.learning_image,
+            c.learning_description,
+            c.learning_count,
+            c.register_start_time,
+            c.register_end_time,
+            c.create_time,
+            c.update_time,
+            coalesce(tc.team_count, 0) as team_count
         from competition c
+        left join (
+            select competition_id, count(distinct register_id) as team_count
+            from competition_register
+            where team_id is not null
+            group by competition_id
+        ) tc on tc.competition_id = c.competition_id
         <where>
             <if test="competitionName != null and competitionName != ''">
                 AND c.competition_name like concat('%', #{competitionName}, '%')
+            </if>
+            <if test="competitionType != null and competitionType != ''">
+                AND c.competition_type like concat('%', #{competitionType}, '%')
             </if>
             <if test="status != null and status != ''">
                 <choose>

@@ -10,7 +10,31 @@
           <span class="text-white/60 text-[10px] font-bold uppercase tracking-tighter">高校竞赛AI智驭平台</span>
         </div>
       </div>
-      <div class="flex items-center gap-4 bg-white/10 px-4 py-1.5 rounded-xl border border-white/10">
+      <el-dropdown trigger="click" placement="bottom-end" @command="handleUserCommand">
+        <button class="user-menu-trigger">
+          <div class="text-right hidden md:block">
+            <p class="text-white text-xs font-black leading-none">系统管理员</p>
+            <p class="text-white/50 text-[10px] font-mono">{{ userStore.name || 'admin' }}</p>
+          </div>
+          <div class="w-8 h-8 bg-white rounded-full flex items-center justify-center border-2 border-white/20">
+            <i class="fa fa-user-circle text-[#722ed1]"></i>
+          </div>
+          <i class="fa fa-chevron-down text-white/80 text-xs"></i>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="profile">
+              <i class="fa fa-user-circle-o mr-2"></i>
+              <span>个人中心</span>
+            </el-dropdown-item>
+            <el-dropdown-item command="logout" divided>
+              <i class="fa fa-sign-out mr-2"></i>
+              <span>退出登录</span>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+      <div class="hidden">
         <div class="text-right hidden md:block">
           <p class="text-white text-xs font-black leading-none">系统管理员</p>
           <p class="text-white/50 text-[10px] font-mono">admin</p>
@@ -197,9 +221,12 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import request from '@/utils/request'
+import { ElMessageBox } from 'element-plus'
+import useUserStore from '@/store/modules/user'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 
 const team = ref({
   teamName: '',
@@ -242,6 +269,24 @@ const handleExport = () => {
   console.log("执行导出...")
 }
 
+const handleUserCommand = (command) => {
+  if (command === 'profile') {
+    router.push('/sys-admin/profile')
+    return
+  }
+  if (command === 'logout') {
+    ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }).then(() => {
+      userStore.logOut().then(() => {
+        location.href = '/index'
+      })
+    }).catch(() => {})
+  }
+}
+
 onMounted(() => fetchDetail())
 </script>
 
@@ -249,4 +294,17 @@ onMounted(() => fetchDetail())
 @import url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css');
 * { -webkit-font-smoothing: antialiased; }
 .text-left { text-align: left !important; }
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.375rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+.user-menu-trigger:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
 </style>

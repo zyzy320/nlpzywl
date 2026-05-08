@@ -136,7 +136,12 @@
                 <td class="text-sm text-gray-600">{{ item.userName }}</td>
                 <td class="text-sm text-gray-600">{{ item.phonenumber || '-' }}</td>
                 <td>
-                  <el-switch v-model="item.status" active-value="0" inactive-value="1" @change="handleStatusChange(item)" />
+                  <el-switch
+                    v-model="item.status"
+                    active-value="0"
+                    inactive-value="1"
+                    @change="value => handleStatusChange(item, value)"
+                  />
                 </td>
                 <td class="text-xs text-gray-500">{{ parseTime(item.createTime, '{y}-{m}-{d}') }}</td>
                 <td class="text-right">
@@ -349,10 +354,17 @@ const resetPwdRules = {
   confirmPassword: [{ validator: (r, v, cb) => v !== resetPwdForm.newPassword ? cb(new Error('不一致')) : cb(), trigger: 'blur' }]
 }
 
+function normalizeStatus(status) {
+  return String(status) === '1' ? '1' : '0'
+}
+
 function getList() {
   loading.value = true
   listTeachers(queryParams).then(res => {
-    teacherList.value = res.rows
+    teacherList.value = (res.rows || []).map(item => ({
+      ...item,
+      status: normalizeStatus(item.status)
+    }))
     total.value = res.total
     loading.value = false
   }).finally(() => loading.value = false)
@@ -405,9 +417,17 @@ function handleDelete(row) {
   })
 }
 
-function handleStatusChange(row) {
-  changeTeacherStatus(row.userId, row.status).then(() => ElMessage.success('已更新状态'))
-    .catch(() => row.status = row.status === '0' ? '1' : '0')
+function handleStatusChange(row, value) {
+  const nextStatus = normalizeStatus(value)
+  const previousStatus = nextStatus === '0' ? '1' : '0'
+  row.status = nextStatus
+  changeTeacherStatus(row.userId, nextStatus).then(() => {
+    ElMessage.success(nextStatus === '0' ? '已设为正常' : '已设为停用')
+    getList()
+  }).catch(() => {
+    row.status = previousStatus
+    ElMessage.error('状态更新失败')
+  })
 }
 
 function handleResetPwd(row) {

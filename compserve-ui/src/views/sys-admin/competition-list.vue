@@ -73,7 +73,7 @@
         <div
             v-for="item in competitionList"
             :key="item.competitionId"
-            @click="handleDetail(item.competitionId)"
+            @click="handleDetail(item)"
             class="admin-card cursor-pointer group hover:-translate-y-1 transition-all duration-300"
         >
           <div class="relative">
@@ -109,8 +109,8 @@
             </div>
 
             <div class="pt-4 border-t border-gray-100 flex justify-between items-center">
-              <button class="text-admin-600 hover:underline text-sm font-medium">详情</button>
-              <a v-if="item.competitionLink" :href="item.competitionLink" target="_blank" class="text-gray-400 hover:text-admin-600 transition-colors">
+              <button type="button" class="text-admin-600 hover:underline text-sm font-medium">详情</button>
+              <a v-if="item.competitionLink" :href="item.competitionLink" target="_blank" @click.stop class="text-gray-400 hover:text-admin-600 transition-colors">
                 <i class="fa fa-external-link"></i>
               </a>
             </div>
@@ -134,7 +134,7 @@
 import { ref, onMounted, reactive, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
-import { listCompetition, getCompetitionStats } from '@/api/admin/competition'
+import { listCompetition, getCompetitionStats, getCompetitionDetail } from '@/api/admin/competition'
 import { previewImageSrc } from '@/utils/media'
 
 const router = useRouter()
@@ -159,9 +159,27 @@ const queryParams = reactive({
 })
 
 /** 跳转详情页逻辑 */
-const handleDetail = (id) => {
-  // 零语境提醒：必须传递ID，否则浏览器不知道你要看哪场比赛内容
-  router.push('/admin/competition-detail/' + id)
+const getCompetitionId = (item) => {
+  return item?.competitionId || item?.competition_id || item?.id
+}
+
+const handleDetail = async (item) => {
+  const id = getCompetitionId(item)
+  if (!id) {
+    console.warn('competition id is missing on card item:', item)
+    return
+  }
+  sessionStorage.setItem('adminCompetitionDetailSnapshot', JSON.stringify(item))
+  try {
+    const detail = await getCompetitionDetail(id)
+    sessionStorage.setItem(`adminCompetitionDetailPayload:${id}`, JSON.stringify(detail))
+  } catch (error) {
+    console.error('prefetch competition detail failed:', error)
+  }
+  router.push({
+    path: `/admin/competition-detail/${id}`,
+    query: { competitionId: id }
+  })
 }
 
 /** 初始化或更新统计图表 */

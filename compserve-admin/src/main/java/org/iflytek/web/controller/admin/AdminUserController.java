@@ -161,10 +161,14 @@ public class AdminUserController extends BaseController
     public AjaxResult changeTeacherStatus(@PathVariable Long userId, @RequestBody Map<String, String> body)
     {
         String status = body.get("status");
+        if (!"0".equals(status) && !"1".equals(status))
+        {
+            return error("教师状态参数不正确");
+        }
         SysUser user = new SysUser();
         user.setUserId(userId);
         user.setStatus(status);
-        int rows = sysUserService.updateUser(user);
+        int rows = sysUserService.updateUserStatus(user);
         return rows > 0 ? success() : error();
     }
 

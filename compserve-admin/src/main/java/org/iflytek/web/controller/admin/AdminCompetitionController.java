@@ -1,24 +1,37 @@
 package org.iflytek.web.controller.admin;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.iflytek.common.annotation.Log;
 import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.common.core.page.TableDataInfo;
 import org.iflytek.common.enums.BusinessType;
+import org.iflytek.common.exception.ServiceException;
 import org.iflytek.common.utils.PageUtils;
 import org.iflytek.common.utils.SecurityUtils;
+import org.iflytek.common.utils.StringUtils;
+import org.iflytek.common.utils.poi.ExcelUtil;
 import org.iflytek.system.domain.Competition;
 import org.iflytek.system.domain.CompetitionFile;
 import org.iflytek.system.domain.CompetitionRegister;
+import org.iflytek.system.domain.CompetitionTeamExport;
 import org.iflytek.system.service.IAdminCompetitionService;
 import org.iflytek.system.service.ICompetitionFileService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 
 /**
@@ -28,6 +41,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/admin/competition")
 public class AdminCompetitionController extends BaseController
 {
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
     @Autowired
     private IAdminCompetitionService adminCompetitionService;
 
@@ -143,6 +158,48 @@ public class AdminCompetitionController extends BaseController
         return ajax;
     }
 
+    @Log(title = "导出参赛名单", businessType = BusinessType.EXPORT)
+    @PostMapping("/export")
+    public void export(HttpServletResponse response, @RequestBody Map<String, Object> body)
+    {
+        Long competitionId = toLong(body.get("competitionId"));
+        if (competitionId == null)
+        {
+            throw new ServiceException("赛事ID不能为空");
+        }
+
+        Competition competition = adminCompetitionService.selectCompetitionById(competitionId);
+        if (competition == null)
+        {
+            throw new ServiceException("赛事不存在");
+        }
+
+        String sortType = toStringValue(body.get("sortType"));
+        Double minScore = toDouble(body.get("minScore"));
+        Double maxScore = toDouble(body.get("maxScore"));
+        List<Map<String, Object>> teams = adminCompetitionService.selectTeamListByCompId(
+                competitionId, sortType, minScore, maxScore);
+
+        List<CompetitionTeamExport> rows = new ArrayList<>();
+        int index = 1;
+        for (Map<String, Object> team : teams)
+        {
+            CompetitionTeamExport row = new CompetitionTeamExport();
+            row.setSortNo(index++);
+            row.setTeamName(defaultText(team.get("team_name")));
+            row.setWorkName(defaultText(team.get("work_name")));
+            row.setLeaderName(resolveLeaderName(team.get("team_members")));
+            row.setAdvisorNames(defaultText(firstNonNull(team.get("advisorNames"), team.get("teacher_name"))));
+            row.setReviewerNames(resolveReviewerNames(team.get("assignedReviewers")));
+            row.setAvgScore(formatScore(team.get("avg_score")));
+            row.setRegisterTime(toDate(team.get("register_time")));
+            rows.add(row);
+        }
+
+        ExcelUtil<CompetitionTeamExport> util = new ExcelUtil<>(CompetitionTeamExport.class);
+        util.exportExcel(response, rows, safeSheetName(competition.getCompetitionName()) + "参赛名单");
+    }
+
     /**
      * 获取单支队伍的评审明细（用于前端大弹窗）
      */
@@ -234,5 +291,147 @@ public class AdminCompetitionController extends BaseController
         }
         return AjaxResult.success(
                 adminCompetitionService.updateTeamReviewers(competitionId, registerId, teamId, reviewerIds, SecurityUtils.getUserId()));
+    }
+
+    private Long toLong(Object value)
+    {
+        if (value == null || StringUtils.isEmpty(String.valueOf(value)))
+        {
+            return null;
+        }
+        if (value instanceof Number)
+        {
+            return ((Number) value).longValue();
+        }
+        return Long.valueOf(String.valueOf(value));
+    }
+
+    private Double toDouble(Object value)
+    {
+        if (value == null || StringUtils.isEmpty(String.valueOf(value)))
+        {
+            return null;
+        }
+        if (value instanceof Number)
+        {
+            return ((Number) value).doubleValue();
+        }
+        return Double.valueOf(String.valueOf(value));
+    }
+
+    private String toStringValue(Object value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
+    }
+
+    private Date toDate(Object value)
+    {
+        return value instanceof Date ? (Date) value : null;
+    }
+
+    private Object firstNonNull(Object first, Object second)
+    {
+        return first != null ? first : second;
+    }
+
+    private String defaultText(Object value)
+    {
+        String text = toStringValue(value);
+        return StringUtils.isEmpty(text) ? "暂无" : text;
+    }
+
+    private String formatScore(Object value)
+    {
+        if (value == null || StringUtils.isEmpty(String.valueOf(value)))
+        {
+            return "0.00";
+        }
+        try
+        {
+            BigDecimal decimal = new BigDecimal(String.valueOf(value));
+            return decimal.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        }
+        catch (Exception e)
+        {
+            return String.valueOf(value);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private String resolveLeaderName(Object teamMembers)
+    {
+        String fallback = "未知";
+        if (teamMembers == null)
+        {
+            return fallback;
+        }
+        try
+        {
+            Object parsed = teamMembers;
+            if (teamMembers instanceof String)
+            {
+                String text = String.valueOf(teamMembers).trim();
+                if (StringUtils.isEmpty(text))
+                {
+                    return fallback;
+                }
+                parsed = OBJECT_MAPPER.readValue(text, Object.class);
+            }
+            if (parsed instanceof List)
+            {
+                List<Map<String, Object>> members = (List<Map<String, Object>>) parsed;
+                for (Map<String, Object> member : members)
+                {
+                    if ("leader".equals(toStringValue(member.get("role"))) && StringUtils.isNotEmpty(toStringValue(member.get("name"))))
+                    {
+                        return toStringValue(member.get("name"));
+                    }
+                }
+                for (Map<String, Object> member : members)
+                {
+                    if (StringUtils.isNotEmpty(toStringValue(member.get("name"))))
+                    {
+                        return toStringValue(member.get("name"));
+                    }
+                }
+            }
+            if (parsed instanceof Map)
+            {
+                Map<String, Object> member = (Map<String, Object>) parsed;
+                return defaultText(firstNonNull(member.get("leader"), member.get("name")));
+            }
+        }
+        catch (Exception e)
+        {
+            return fallback;
+        }
+        return fallback;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String resolveReviewerNames(Object assignedReviewers)
+    {
+        if (!(assignedReviewers instanceof List))
+        {
+            return "暂无";
+        }
+        List<Object> reviewers = (List<Object>) assignedReviewers;
+        String names = reviewers.stream()
+                .filter(item -> item instanceof Map)
+                .map(item -> toStringValue(((Map<String, Object>) item).get("reviewerName")))
+                .filter(StringUtils::isNotEmpty)
+                .collect(Collectors.joining(" / "));
+        return StringUtils.isEmpty(names) ? "暂无" : names;
+    }
+
+    private String safeSheetName(String name)
+    {
+        String text = StringUtils.isEmpty(name) ? "赛事" : name;
+        return text.replaceAll("[\\\\/?*\\[\\]:]", "_");
     }
 }
