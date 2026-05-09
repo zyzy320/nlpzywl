@@ -190,10 +190,7 @@ public class CompetitionStudentController extends BaseController
     {
         Long teamId = body.get("teamId") == null ? null : Long.valueOf(body.get("teamId").toString());
         Long userId = getUserId();
-        String name = (String) body.get("name");
-        String major = (String) body.get("major");
-        String teacherName = (String) body.get("teacherName");
-        boolean ok = competitionStudentService.applyJoinTeam(teamId, userId, name, major, teacherName);
+        boolean ok = competitionStudentService.applyJoinTeam(teamId, userId);
         return success(ok);
     }
 

@@ -139,7 +139,7 @@
         </div>
         <div class="hero-actions">
           <el-button
-            v-if="registered"
+            v-if="registered && !isReadOnlyMemberView"
             type="success"
             :class="['premium-submit-btn', { 'upload-fail-btn': showUploadSubmitError }]"
             :loading="materialLoading"
@@ -149,11 +149,11 @@
             {{ heroUploadButtonText }}
           </el-button>
           <el-button
-            v-else
+            v-else-if="!isReadOnlyMemberView"
             type="primary"
             :class="{ 'upload-fail-btn': showUploadSubmitError }"
             :loading="registerLoading || materialLoading"
-            @click="handleUploadMaterial"
+            @click="registerForm.registerType === 'join' ? submitJoinApplication() : handleUploadMaterial()"
           >{{ heroUploadButtonText }}</el-button
           >
         </div>
@@ -221,7 +221,7 @@
                   <el-button size="small" @click="cancelEditTeamName" class="summary-cancel-btn">取消</el-button>
                 </span>
                 <span v-else class="summary-team-name">{{ summaryTeamName }}</span>
-                <el-button v-if="registered && !editingTeamName" link size="small" class="summary-edit-btn" @click="startEditTeamName">编辑</el-button>
+                <el-button v-if="registered && !editingTeamName && !isReadOnlyMemberView" link size="small" class="summary-edit-btn" @click="startEditTeamName">编辑</el-button>
               </div>
               <div class="register-summary-item">
                 <span class="summary-item-label">指导老师</span>
@@ -235,7 +235,7 @@
           </div>
 
           <!-- 已报名：展示我的报名信息 -->
-          <div v-if="registered" class="my-register">
+          <div v-if="showRegisteredSection" class="my-register">
             <div class="info-section">
               <div class="section-title-wrapper">
                 <i class="fas fa-chalkboard-teacher section-icon"></i>
@@ -251,7 +251,7 @@
                 >
                   <div class="card-shine"></div>
                   <div class="card-badge teacher-badge">指导老师</div>
-                  <div class="card-actions-overlay">
+                  <div v-if="!isReadOnlyMemberView" class="card-actions-overlay">
                     <el-button
                       type="primary"
                       circle
@@ -300,7 +300,7 @@
                     </div>
                   </div>
                 </div>
-                <div class="info-card add-card-modern" @click="openAddTeacher">
+                <div v-if="!isReadOnlyMemberView" class="info-card add-card-modern" @click="openAddTeacher">
                   <div class="card-shine"></div>
                   <div class="add-content">
                     <div class="plus-circle"><i class="fas fa-plus"></i></div>
@@ -380,12 +380,12 @@
                   <div class="card-badge member-badge" :class="{ 'pending-status': m.status === 'pending' }">
                     {{ m.status === 'pending' ? '待对方同意' : '队员 ' + (mi + 1) }}
                   </div>
-                  <div class="card-actions-overlay" v-if="userStatus.isLeader">
+                  <div v-if="!isReadOnlyMemberView" class="card-actions-overlay">
                     <el-button
                       type="primary"
                       circle
                       size="small"
-                      @click.stop="openEditMemberDialog(m, mi)"
+                      @click.stop="handleMemberEdit(m, mi, 'registered')"
                       class="action-btn-mini"
                       title="编辑队员"
                       ><i class="fas fa-edit"></i
@@ -394,7 +394,7 @@
                       type="danger"
                       circle
                       size="small"
-                      @click.stop="removeMemberFromTeam(m.studentNo)"
+                      @click.stop="handleMemberRemove(m, mi, 'registered')"
                       class="action-btn-mini"
                       title="移除队员"
                       ><i class="fas fa-user-minus"></i
@@ -429,6 +429,7 @@
                 </div>
                 <!-- 邀请队员卡片 -->
                 <div
+                  v-if="!isReadOnlyMemberView"
                   class="info-card add-card-modern"
                   @click="openInviteDialog"
                 >
@@ -442,6 +443,7 @@
                 
                 <!-- 添加队员卡片 -->
                 <div
+                  v-if="!isReadOnlyMemberView"
                   class="info-card add-card-modern"
                   @click="openAddMemberDialog"
                 >
@@ -455,7 +457,7 @@
               </div>
             </div>
 
-            <div class="cancel-registration-zone">
+            <div v-if="!isReadOnlyMemberView" class="cancel-registration-zone">
               <el-button
                 type="danger"
                 link
@@ -498,10 +500,15 @@
                   </el-select>
                 </el-form-item>
 
-              <el-alert type="info" :closable="false" show-icon>
-                <template #title>加入队伍将提交申请，待队长审批</template>
-              </el-alert>
-            </template>
+                <el-alert type="info" :closable="false" show-icon>
+                  <template #title>加入队伍将提交申请，待队长审批</template>
+                </el-alert>
+                <div class="join-apply-actions">
+                  <el-button type="primary" @click="submitJoinApplication">
+                    申请加入
+                  </el-button>
+                </div>
+              </template>
 
               <template v-else>
                 <el-form-item label="队伍名称" required>
@@ -686,7 +693,7 @@
                           type="primary"
                           circle
                           size="small"
-                          @click.stop="openViewMemberDialog(m, mi)"
+                          @click.stop="handleMemberEdit(m, mi, 'draft')"
                           class="action-btn-mini"
                           title="编辑队员"
                           ><i class="fas fa-edit"></i>
@@ -695,7 +702,7 @@
                           type="danger"
                           circle
                           size="small"
-                          @click.stop="removeMember(mi)"
+                          @click.stop="handleMemberRemove(m, mi, 'draft')"
                           class="action-btn-mini"
                           title="移除队员"
                           ><i class="fas fa-user-minus"></i>
@@ -772,7 +779,7 @@
               <span>资料上传</span>
               <span v-if="showMaterialRequiredError" class="required-hint">必填写</span>
               <el-tag
-                v-if="!registered"
+                v-if="!registered && !isReadOnlyMemberView"
                 type="primary"
                 effect="plain"
                 style="margin-left: 8px"
@@ -802,7 +809,7 @@
               </el-alert>
 
               <el-alert
-                v-if="lastSubmitTime && hasUnsavedChanges"
+                v-if="!isReadOnlyMemberView && lastSubmitTime && hasUnsavedChanges"
                 type="warning"
                 :closable="false"
                 show-icon
@@ -821,6 +828,8 @@
                 <el-form-item label="作品名称" required>
                   <el-input
                     v-model="materialForm.workName"
+                    :readonly="isReadOnlyMemberView"
+                    :disabled="isReadOnlyMemberView"
                     maxlength="100"
                     show-word-limit
                     placeholder="请输入参赛作品名称"
@@ -829,6 +838,8 @@
                 <el-form-item label="作品简介" required class="work-description-item">
                   <el-input
                     v-model="materialForm.workDescription"
+                    :readonly="isReadOnlyMemberView"
+                    :disabled="isReadOnlyMemberView"
                     type="textarea"
                     :rows="4"
                     maxlength="500"
@@ -850,7 +861,7 @@
                   <el-form-item label-width="0">
                     <!-- 未上传：显示上传虚线框 -->
                     <FileUpload
-                      v-if="!materialForm.docPath"
+                      v-if="!materialForm.docPath && !isReadOnlyMemberView"
                       v-model="materialForm.docPath"
                       :fileType="['doc', 'docx', 'pdf']"
                       :fileSize="50"
@@ -859,7 +870,7 @@
                       @update:files="(files) => (materialForm.docFiles = files)"
                     />
                     <!-- 已上传：极简列表风格进度卡片 -->
-                    <div v-else class="file-minimal-item">
+                    <div v-else-if="materialForm.docPath" class="file-minimal-item">
                       <div class="item-main-content">
                         <div
                           :class="[
@@ -897,6 +908,7 @@
                               }}</span
                             >
                             <i
+                              v-if="!isReadOnlyMemberView"
                               class="fas fa-times remove-trigger"
                               @click="confirmRemoveFile('docPath')"
                               title="移除文件"
@@ -939,12 +951,14 @@
                           <i class="fas fa-download"></i> 下载
                         </el-button>
                         <el-button
+                          v-if="!isReadOnlyMemberView"
                           link
                           class="mini-act-btn update"
                           @click="materialForm.docPath = ''"
                           ><i class="fas fa-sync-alt"></i> 更新</el-button
                         >
                         <el-button
+                          v-if="!isReadOnlyMemberView"
                           link
                           class="mini-act-btn delete-btn"
                           @click="confirmRemoveFile('docPath')"
@@ -952,6 +966,7 @@
                         >
                       </div>
                     </div>
+                    <div v-else class="file-readonly-empty">队长暂未上传申报书资料</div>
                     <span class="help-text"
                       >支持 doc, docx, pdf，单个不超过50MB</span
                     >
@@ -966,7 +981,7 @@
                   <el-form-item label-width="0">
                     <!-- 未上传 -->
                     <FileUpload
-                      v-if="!materialForm.pptPath"
+                      v-if="!materialForm.pptPath && !isReadOnlyMemberView"
                       v-model="materialForm.pptPath"
                       :fileType="['ppt', 'pptx', 'pdf']"
                       :fileSize="100"
@@ -975,7 +990,7 @@
                       @update:files="(files) => (materialForm.pptFiles = files)"
                     />
                     <!-- 已上传：极简列表风格PPT进度卡片 -->
-                    <div v-else class="file-minimal-item">
+                    <div v-else-if="materialForm.pptPath" class="file-minimal-item">
                       <div class="item-main-content">
                         <div
                           :class="[
@@ -1013,6 +1028,7 @@
                               }}</span
                             >
                             <i
+                              v-if="!isReadOnlyMemberView"
                               class="fas fa-times remove-trigger"
                               @click="confirmRemoveFile('pptPath')"
                               title="移除文件"
@@ -1055,12 +1071,14 @@
                           <i class="fas fa-download"></i> 下载
                         </el-button>
                         <el-button
+                          v-if="!isReadOnlyMemberView"
                           link
                           class="mini-act-btn update"
                           @click="materialForm.pptPath = ''"
                           ><i class="fas fa-sync-alt"></i> 更新</el-button
                         >
                         <el-button
+                          v-if="!isReadOnlyMemberView"
                           link
                           class="mini-act-btn delete-btn"
                           @click="confirmRemoveFile('pptPath')"
@@ -1068,6 +1086,7 @@
                         >
                       </div>
                     </div>
+                    <div v-else class="file-readonly-empty">队长暂未上传PPT演示资料</div>
                     <span class="help-text"
                       >支持 ppt, pptx, pdf，单个不超过100MB</span
                     >
@@ -1082,7 +1101,7 @@
                   <el-form-item label-width="0">
                     <!-- 未上传 -->
                     <FileUpload
-                      v-if="!materialForm.otherPath"
+                      v-if="!materialForm.otherPath && !isReadOnlyMemberView"
                       v-model="materialForm.otherPath"
                       :fileType="['zip', 'rar', '7z']"
                       :fileSize="200"
@@ -1093,7 +1112,7 @@
                       "
                     />
                     <!-- 已上传：极简列表风格其他资料进度卡片 -->
-                    <div v-else class="file-minimal-item">
+                    <div v-else-if="materialForm.otherPath" class="file-minimal-item">
                       <div class="item-main-content">
                         <div
                           :class="[
@@ -1131,6 +1150,7 @@
                               }}</span
                             >
                             <i
+                              v-if="!isReadOnlyMemberView"
                               class="fas fa-times remove-trigger"
                               @click="confirmRemoveFile('otherPath')"
                               title="移除文件"
@@ -1173,12 +1193,14 @@
                           <i class="fas fa-download"></i> 下载
                         </el-button>
                         <el-button
+                          v-if="!isReadOnlyMemberView"
                           link
                           class="mini-act-btn update"
                           @click="materialForm.otherPath = ''"
                           ><i class="fas fa-sync-alt"></i> 更新</el-button
                         >
                         <el-button
+                          v-if="!isReadOnlyMemberView"
                           link
                           class="mini-act-btn delete-btn"
                           @click="confirmRemoveFile('otherPath')"
@@ -1186,6 +1208,7 @@
                         >
                       </div>
                     </div>
+                    <div v-else class="file-readonly-empty">当前没有其他补充资料</div>
                     <span class="help-text"
                       >支持 zip, rar, 7z 压缩包，单个不超过200MB</span
                     >
@@ -2325,6 +2348,8 @@ const userStatus = ref({
   reviewStatusText: "",
   teamName: "",
   isLeader: false,
+  canCancel: false,
+  displayRegisterId: "",
   teamMembers: [],
   allMembers: [],
   teamId: null,
@@ -2397,10 +2422,17 @@ const materialForm = ref({
   otherPath: "",
   otherFiles: [],
 });
+const displayRegisterId = ref("");
 const materialLoading = ref(false);
 const inviteStudentNo = ref("");
 const lastSubmitTime = ref("");
 const participationStatus = ref("");
+const isReadOnlyMemberView = computed(
+  () => userStatus.value.hasRecord && !userStatus.value.isLeader,
+);
+const showRegisteredSection = computed(
+  () => registered.value || isReadOnlyMemberView.value,
+);
 const hasAnyFiles = computed(
   () =>
     !!(
@@ -2424,7 +2456,7 @@ const hasWorkInfo = computed(
     ),
 );
 const currentTeacherList = computed(() =>
-  registered.value ? teacherList.value : registerForm.value.teachers,
+  showRegisteredSection.value ? teacherList.value : registerForm.value.teachers,
 );
 const needsTeacherValidation = computed(
   () => registered.value || registerForm.value.registerType === "create",
@@ -2465,16 +2497,24 @@ const submitBtnText = computed(() =>
   hasAnyFiles.value ? "更新并提交资料" : "提交资料",
 );
 const heroUploadButtonText = computed(() =>
+  !registered.value && registerForm.value.registerType === "join"
+    ? "申请加入"
+    :
   showUploadSubmitError.value ? "有未填写，上传失败" : "上传资料",
 );
 const summaryTeacherNames = computed(() => {
-  const source = registered.value ? teacherList.value : registerForm.value.teachers;
+  const source = showRegisteredSection.value ? teacherList.value : registerForm.value.teachers;
   return Array.isArray(source) ? source.map((item) => item?.name).filter(Boolean).join("、") : "";
 });
 const summaryTeamName = computed(() =>
-  registered.value ? userStatus.value.teamName || registerForm.value.teamName || "未命名队伍" : registerForm.value.teamName || userStatus.value.teamName || "未命名队伍",
+  showRegisteredSection.value ? userStatus.value.teamName || registerForm.value.teamName || "未命名队伍" : registerForm.value.teamName || userStatus.value.teamName || "未命名队伍",
 );
 const summaryMissingFields = computed(() => {
+  if (isReadOnlyMemberView.value) {
+    return Array.isArray(userStatus.value.missingFields)
+      ? [...userStatus.value.missingFields]
+      : [];
+  }
   const missing = [];
   if (!summaryTeamName.value || summaryTeamName.value === "未命名队伍") {
     missing.push("队伍名称");
@@ -2537,6 +2577,17 @@ const displayParticipationStatus = computed(() =>
         ? "待审核"
         : participationStatus.value || "未提交"),
 );
+const isCurrentProfileComplete = computed(() => {
+  const leader = registerForm.value.leader || {};
+  return !!(
+    leader.name &&
+    leader.studentNo &&
+    leader.college &&
+    leader.major &&
+    leader.phone &&
+    leader.email
+  );
+});
 const showTeacherDialog = ref(false);
 const showMemberDialog = ref(false);
 const isEditMode = ref(false);
@@ -3163,6 +3214,32 @@ function removeMember(index) {
     .catch(() => {});
 }
 
+function canManageTeamMembers() {
+  if (!userStatus.value.isLeader) {
+    ElMessage.warning("只有队长才能操作队员信息");
+    return false;
+  }
+  return true;
+}
+
+function handleMemberEdit(member, index, source = "draft") {
+  if (!canManageTeamMembers()) return;
+  if (source === "registered") {
+    openEditMemberDialog(member, index);
+    return;
+  }
+  openEditMemberDialog(member, index);
+}
+
+function handleMemberRemove(member, index, source = "draft") {
+  if (!canManageTeamMembers()) return;
+  if (source === "registered") {
+    removeMemberFromTeam(member.studentNo);
+    return;
+  }
+  removeMember(index);
+}
+
 function removeTeacher(index) {
   registerForm.value.teachers.splice(index, 1);
   persistDraftRegistration({ silent: true });
@@ -3645,22 +3722,9 @@ function submitRegister(options = {}) {
     registerLoading.value = true;
 
     if (registerForm.value.registerType === "join") {
-      const me = registerForm.value.members[
-        registerForm.value.members.length - 1
-      ] || { name: "", major: "", studentNo: "", teacherName: "" };
-      applyJoinTeam(registerForm.value.selectedTeamId, me)
-        .then(() => {
-          ElMessage.success("已提交申请，待队长同意");
-          refreshStatus();
-          resolve();
-        })
-        .catch((err) => {
-          ElMessage.error(err.message || "申请失败");
-          reject(err);
-        })
-        .finally(() => {
-          registerLoading.value = false;
-        });
+      submitJoinApplication()
+        .then(resolve)
+        .catch(reject);
       return;
     }
 
@@ -3718,8 +3782,11 @@ function refreshStatus() {
     userStatus.value.reviewStatusText = data.reviewStatusText || "";
     userStatus.value.teamName = data.teamName || "";
     userStatus.value.isLeader = !!data.isLeader;
+    userStatus.value.canCancel = !!data.canCancel;
+    userStatus.value.displayRegisterId = data.displayRegisterId || data.registerId || "";
     userStatus.value.teamId = data.teamId || null;
     userStatus.value.missingFields = Array.isArray(data.missingFields) ? data.missingFields : [];
+    displayRegisterId.value = userStatus.value.displayRegisterId;
     if (!registered.value && data.teamName) {
       registerForm.value.teamName = data.teamName;
       createTeamNameSaved.value = true;
@@ -3874,10 +3941,10 @@ function refreshStatus() {
     }
 
     materialForm.value.registerId = data.registerId || "";
-    if (materialForm.value.registerId) {
+    if (displayRegisterId.value) {
       lastSubmitTime.value = "";
       participationStatus.value = "未提交";
-      getUploadedMaterials(materialForm.value.registerId).then((mres) => {
+      getUploadedMaterials(displayRegisterId.value).then((mres) => {
         const d = mres.data || {};
         const pdfVal = d.pdfPath || "";
         const hasServerMaterials = !!(pdfVal || d.pptPath);
@@ -3954,6 +4021,35 @@ function refreshStatus() {
   });
 }
 
+function submitJoinApplication() {
+  return new Promise((resolve, reject) => {
+    if (!registerForm.value.selectedTeamId) {
+      ElMessage.warning("请选择要加入的队伍");
+      reject(new Error("请选择要加入的队伍"));
+      return;
+    }
+    if (!isCurrentProfileComplete.value) {
+      ElMessage.warning("请先到个人中心完善个人信息后再申请加入队伍");
+      reject(new Error("请先完善个人信息"));
+      return;
+    }
+    registerLoading.value = true;
+    applyJoinTeam(registerForm.value.selectedTeamId)
+      .then(() => {
+        ElMessage.success("已提交申请，待队长审批");
+        refreshStatus();
+        resolve();
+      })
+      .catch((err) => {
+        ElMessage.error(err.message || "申请失败");
+        reject(err);
+      })
+      .finally(() => {
+        registerLoading.value = false;
+      });
+  });
+}
+
 async function handleUploadMaterial() {
   if (registerLoading.value || materialLoading.value) {
     return;
@@ -3997,6 +4093,10 @@ async function handleUploadMaterial() {
 
 function submitMaterial() {
   if (materialLoading.value) {
+    return;
+  }
+  if (isReadOnlyMemberView.value) {
+    ElMessage.warning("队员仅可查看当前队伍报名情况");
     return;
   }
   submissionValidationTriggered.value = true;
@@ -4286,6 +4386,10 @@ function removeMemberFromTeam(studentNo) {
 }
 
 function cancelMyRegistration() {
+  if (isReadOnlyMemberView.value || !userStatus.value.canCancel) {
+    ElMessage.warning("只有队长才能取消报名");
+    return;
+  }
   if (!materialForm.value.registerId) {
     ElMessage.warning("未找到报名记录");
     return;
@@ -4310,6 +4414,10 @@ function cancelMyRegistration() {
 }
 
 function saveAdvisor() {
+  if (isReadOnlyMemberView.value) {
+    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    return;
+  }
   if (!userStatus.value.teamId) {
     ElMessage.warning("未找到队伍信息");
     return;
@@ -4388,6 +4496,10 @@ function viewTeacher(i) {
 }
 
 function deleteTeacher(i) {
+  if (isReadOnlyMemberView.value) {
+    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    return;
+  }
   ElMessageBox.confirm("确定要删除这位指导老师吗？", "提示", {
     confirmButtonText: "确定",
     cancelButtonText: "取消",
@@ -4401,6 +4513,10 @@ function deleteTeacher(i) {
 }
 
 function openAddTeacher() {
+  if (isReadOnlyMemberView.value) {
+    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    return;
+  }
   resetTeacherDialog();
   editTeacherIndex.value = null;
   isEditMode.value = true;
@@ -4568,10 +4684,18 @@ function confirmTeacherEdit() {
 }
 
 function openInviteDialog() {
+  if (isReadOnlyMemberView.value) {
+    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    return;
+  }
   showInvite.value = true;
 }
 
 function openAddMemberDialog() {
+  if (isReadOnlyMemberView.value) {
+    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    return;
+  }
   // 重置表单
   newMemberForm.name = "";
   newMemberForm.studentNo = "";
@@ -5391,6 +5515,23 @@ function toggleCreateTeamNameAction() {
 .mini-act-btn i {
   margin-right: 4px;
   font-size: 11px;
+}
+
+.file-readonly-empty {
+  width: 100%;
+  max-width: 420px;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  margin-bottom: 12px;
+  border: 1px dashed #d8dee9;
+  border-radius: 16px;
+  background: #f8fafc;
+  color: #64748b;
+  text-align: center;
+  line-height: 1.6;
 }
 
 .help-text {
@@ -6230,6 +6371,11 @@ function toggleCreateTeamNameAction() {
   transform: translateY(0);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 20;
+}
+
+.member-card-modern .card-actions-overlay {
+  top: 48px;
+  right: 18px;
 }
 
 .info-card:hover .card-actions-overlay {

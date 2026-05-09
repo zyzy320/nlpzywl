@@ -230,7 +230,7 @@
                 </div>
                 <div class="registered-actions">
                   <a class="link-detail" @click="gotoCompetition(item)">查看详情 <i class="fas fa-angle-right"></i></a>
-                  <a class="link-cancel" v-if="item.registerId" @click="onCancel(item)"><i class="fa fa-times"></i> 取消报名</a>
+                  <a class="link-cancel" v-if="item.registerId && item.canCancel" @click="onCancel(item)"><i class="fa fa-times"></i> 取消报名</a>
                 </div>
               </div>
               <div v-if="registeredCompetitions.length === 0" class="registered-empty">暂无报名记录</div>
@@ -243,14 +243,25 @@
                 <div class="invitation-info">
                   <div class="team-name">{{ invitation.teamName }}</div>
                   <div class="invitation-meta">
-                    <span class="meta-pill">{{ invitation.type === 'apply' ? '入队申请' : '队伍邀请' }}</span>
+                    <span class="meta-pill">
+                      {{
+                        invitation.type === 'apply'
+                          ? '入队申请'
+                          : invitation.type === 'apply-result'
+                            ? '申请结果'
+                            : '队伍邀请'
+                      }}
+                    </span>
                     <span class="meta-user" v-if="invitation.type === 'apply' && (invitation.applicantName || invitation.memberName)">申请人: {{ invitation.applicantName || invitation.memberName }}</span>
                     <span class="meta-user" v-if="invitation.inviterName && invitation.type !== 'apply'">邀请人: {{ invitation.inviterName }}</span>
                     <span class="meta-comp" v-if="invitation.competitionName">竞赛: {{ invitation.competitionName }}</span>
                     <span class="meta-id" v-else>竞赛ID: {{ invitation.competitionId }}</span>
+                    <span v-if="invitation.type === 'apply-result'" class="meta-user">
+                      {{ invitation.status === 'approved' ? '结果：已通过' : '结果：已驳回' }}
+                    </span>
                   </div>
                 </div>
-                <div class="invitation-actions">
+                <div class="invitation-actions" v-if="invitation.status === 'pending'">
                   <button class="btn primary" @click="approveInvitation(invitation.teamId, invitation.memberStudentNo)">同意</button>
                   <button class="btn" @click="rejectInvitation(invitation.teamId, invitation.memberStudentNo)">拒绝</button>
                 </div>
@@ -680,6 +691,7 @@ function loadRegistered() {
             name: it.competitionName || '未知竞赛',
             teamName: it.teamName || null,
             registerId: it.registerId || null,
+            canCancel: !!it.canCancel,
             levelCode: lvl.code,
             levelLabel: lvl.label,
             statusText: st.text,
@@ -734,7 +746,15 @@ function normalizeInvitation(it) {
 function loadInvitations() {
   getTeamInvitations().then(res => {
     const list = Array.isArray(res.data) ? res.data : []
-    invitations.value = list.map(normalizeInvitation)
+    invitations.value = list
+      .map(normalizeInvitation)
+      .sort((a, b) => {
+        const order = { pending: 0, approved: 1, rejected: 1 }
+        const oa = order[a.status] ?? 2
+        const ob = order[b.status] ?? 2
+        if (oa !== ob) return oa - ob
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+      })
   }).catch(() => {
     invitations.value = []
   })

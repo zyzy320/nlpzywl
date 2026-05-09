@@ -135,16 +135,11 @@ export function inviteTeamMember(teamId, studentNo) {
   });
 }
 
-export function applyJoinTeam(teamId, member) {
+export function applyJoinTeam(teamId) {
   return request({
     url: "/student/competition/team/apply",
     method: "post",
-    data: {
-      teamId,
-      name: member?.name || "",
-      major: member?.major || "",
-      teacherName: member?.teacherName || "",
-    },
+    data: { teamId },
   });
 }
 

@@ -117,7 +117,7 @@ public interface ICompetitionStudentService
      * @param applicantUserId 申请人用户ID
      * @return 是否成功
      */
-    boolean applyJoinTeam(Long teamId, Long applicantUserId, String name, String major, String teacherName);
+    boolean applyJoinTeam(Long teamId, Long applicantUserId);
 
     /**
      * 同意邀请或申请（将队员状态改为approved并同步报名）
