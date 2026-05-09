@@ -1390,6 +1390,15 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             if (invited == null) {
                 invited = sysUserMapper.selectUserByUserName(studentNo);
             }
+            
+            // 检查被邀请用户是否已在同一竞赛的其他队伍中报名
+            if (invited != null && invited.getUserId() != null) {
+                CompetitionRegister existingRegister = competitionRegisterMapper.selectByCompetitionAndUser(teamInfo.getCompetitionId(), invited.getUserId());
+                if (existingRegister != null && existingRegister.getTeamId() != null && !existingRegister.getTeamId().equals(teamId)) {
+                    throw new ServiceException("该用户已加入本竞赛的其他队伍，无法重复邀请");
+                }
+            }
+            
             String invitedName = null;
             String invitedMajor = null;
             String invitedPhone = null;
@@ -1441,7 +1450,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             competitionRegisterMapper.updateTeamMembersByTeamId(teamId, newJson);
             return true;
         } catch (Exception e) {
-            throw new ServiceException("Failed to add invitation");
+            throw new ServiceException("邀请失败: " + e.getMessage());
         }
     }
 
@@ -1520,6 +1529,19 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             throw new ServiceException("Team not found");
         }
         CompetitionRegister teamInfo = teamRegs.get(0);
+
+        
+        // 检查被批准用户是否已在同一竞赛的其他队伍中报名
+        SysUser invitedUser = sysUserMapper.selectUserByStudentNo(studentNo);
+        if (invitedUser == null) {
+            invitedUser = sysUserMapper.selectUserByUserName(studentNo);
+        }
+        if (invitedUser != null && invitedUser.getUserId() != null) {
+            CompetitionRegister existingRegister = competitionRegisterMapper.selectByCompetitionAndUser(teamInfo.getCompetitionId(), invitedUser.getUserId());
+            if (existingRegister != null && existingRegister.getTeamId() != null && !existingRegister.getTeamId().equals(teamId)) {
+                throw new ServiceException("该用户已加入本竞赛的其他队伍，无法重复加入");
+            }
+        }
 
         ObjectMapper mapper = new ObjectMapper();
         try {
