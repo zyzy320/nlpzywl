@@ -81,7 +81,7 @@ public interface ICompetitionStudentService
 
 
     void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames, String workName,
-            String workDescription);
+            String workDescription, Long userId);
 
     /**
      * 查询当前用户在某个竞赛下的报名状态

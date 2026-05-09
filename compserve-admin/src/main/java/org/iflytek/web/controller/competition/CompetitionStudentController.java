@@ -347,7 +347,7 @@ public class CompetitionStudentController extends BaseController
         String workName = (String) body.get("workName");
         String workDescription = (String) body.get("workDescription");
 
-        competitionStudentService.submitMaterials(registerId, pptPath, pdfPath, fileNames, workName, workDescription);
+        competitionStudentService.submitMaterials(registerId, pptPath, pdfPath, fileNames, workName, workDescription, getUserId());
         return success();
     }
 

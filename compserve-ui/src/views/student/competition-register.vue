@@ -2427,8 +2427,13 @@ const materialLoading = ref(false);
 const inviteStudentNo = ref("");
 const lastSubmitTime = ref("");
 const participationStatus = ref("");
+const isTeamReviewLocked = computed(() => {
+  const code = (userStatus.value.reviewStatusCode || "").toString().toLowerCase();
+  const text = (userStatus.value.reviewStatusText || "").toString().trim();
+  return code === "in_review" || code === "reviewed" || text === "评审中" || text === "已评审";
+});
 const isReadOnlyMemberView = computed(
-  () => userStatus.value.hasRecord && !userStatus.value.isLeader,
+  () => userStatus.value.hasRecord && (!userStatus.value.isLeader || isTeamReviewLocked.value),
 );
 const showRegisteredSection = computed(
   () => registered.value || isReadOnlyMemberView.value,
@@ -2462,7 +2467,12 @@ const needsTeacherValidation = computed(
   () => registered.value || registerForm.value.registerType === "create",
 );
 const hasTeacherInfo = computed(
-  () => Array.isArray(currentTeacherList.value) && currentTeacherList.value.length > 0,
+  () =>
+    Array.isArray(currentTeacherList.value) &&
+    currentTeacherList.value.some((item) => {
+      const name = String(item?.name || item?.teacherName || "").trim();
+      return !!name;
+    }),
 );
 const submissionValidationTriggered = ref(false);
 const showTeacherRequiredError = computed(
@@ -3216,7 +3226,11 @@ function removeMember(index) {
 
 function canManageTeamMembers() {
   if (!userStatus.value.isLeader) {
-    ElMessage.warning("只有队长才能操作队员信息");
+    ElMessage.warning("只有队长才能操作");
+    return false;
+  }
+  if (isTeamReviewLocked.value) {
+    ElMessage.warning("队伍已进入评审中或已评审，不能再修改报名信息");
     return false;
   }
   return true;
@@ -3615,7 +3629,6 @@ async function ensureDraftTeamRecord(options = {}) {
   if (register?.teamId) {
     userStatus.value.teamId = register.teamId;
   }
-  userStatus.value.hasRecord = true;
   userStatus.value.teamName = name;
   registerForm.value.teamName = name;
   createTeamNameSaved.value = true;
@@ -3927,7 +3940,7 @@ function refreshStatus() {
         }
       });
 
-      if (anyChanged && userStatus.value.isLeader && userStatus.value.teamId) {
+      if (anyChanged && userStatus.value.isLeader && !isTeamReviewLocked.value && userStatus.value.teamId) {
         const payload = {
           competitionId: competitionId,
           teamId: userStatus.value.teamId,
@@ -4096,7 +4109,7 @@ function submitMaterial() {
     return;
   }
   if (isReadOnlyMemberView.value) {
-    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    canManageTeamMembers();
     return;
   }
   submissionValidationTriggered.value = true;
@@ -4387,7 +4400,7 @@ function removeMemberFromTeam(studentNo) {
 
 function cancelMyRegistration() {
   if (isReadOnlyMemberView.value || !userStatus.value.canCancel) {
-    ElMessage.warning("只有队长才能取消报名");
+    canManageTeamMembers();
     return;
   }
   if (!materialForm.value.registerId) {
@@ -4415,7 +4428,7 @@ function cancelMyRegistration() {
 
 function saveAdvisor() {
   if (isReadOnlyMemberView.value) {
-    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    canManageTeamMembers();
     return;
   }
   if (!userStatus.value.teamId) {
@@ -4442,6 +4455,10 @@ function saveAdvisor() {
 }
 
 function editTeacher(i) {
+  if (isReadOnlyMemberView.value) {
+    canManageTeamMembers();
+    return;
+  }
   const t = teacherList.value[i];
   applyTeacherDetails(t);
   teacherSearchForm.phone = t.phone || "";
@@ -4497,7 +4514,7 @@ function viewTeacher(i) {
 
 function deleteTeacher(i) {
   if (isReadOnlyMemberView.value) {
-    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    canManageTeamMembers();
     return;
   }
   ElMessageBox.confirm("确定要删除这位指导老师吗？", "提示", {
@@ -4514,7 +4531,7 @@ function deleteTeacher(i) {
 
 function openAddTeacher() {
   if (isReadOnlyMemberView.value) {
-    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    canManageTeamMembers();
     return;
   }
   resetTeacherDialog();
@@ -4663,6 +4680,10 @@ function searchTeacherProfiles() {
 }
 
 function confirmTeacherEdit() {
+  if (isReadOnlyMemberView.value) {
+    canManageTeamMembers();
+    return;
+  }
   if (!tempTeacher.teacherId) {
     ElMessage.warning("请先查询并确认唯一老师");
     return;
@@ -4685,7 +4706,7 @@ function confirmTeacherEdit() {
 
 function openInviteDialog() {
   if (isReadOnlyMemberView.value) {
-    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    canManageTeamMembers();
     return;
   }
   showInvite.value = true;
@@ -4693,7 +4714,7 @@ function openInviteDialog() {
 
 function openAddMemberDialog() {
   if (isReadOnlyMemberView.value) {
-    ElMessage.warning("队员仅可查看当前队伍报名情况");
+    canManageTeamMembers();
     return;
   }
   // 重置表单
@@ -4707,6 +4728,9 @@ function openAddMemberDialog() {
 }
 
 function addMemberDirectly() {
+  if (!canManageTeamMembers()) {
+    return;
+  }
   if (!userStatus.value.teamId) {
     ElMessage.warning("未找到队伍信息");
     return;
@@ -4791,6 +4815,10 @@ onMounted(async () => {
 
 // 编辑队伍名称
 function startEditTeamName() {
+  if (isReadOnlyMemberView.value) {
+    canManageTeamMembers();
+    return;
+  }
   editTeamNameForm.value.name = userStatus.value.teamName || "";
   editingTeamName.value = true;
 }
@@ -4801,6 +4829,10 @@ function cancelEditTeamName() {
 }
 
 function saveTeamName() {
+  if (isReadOnlyMemberView.value) {
+    canManageTeamMembers();
+    return;
+  }
   const name = (editTeamNameForm.value.name || "").trim();
   if (!name) {
     ElMessage.warning("请输入队伍名称");
@@ -4840,11 +4872,10 @@ function saveCreateTeamName() {
     if (register?.registerId) {
       materialForm.value.registerId = register.registerId;
     }
-    if (register?.teamId) {
-      userStatus.value.teamId = register.teamId;
-    }
-    userStatus.value.hasRecord = true;
-    userStatus.value.teamName = name;
+  if (register?.teamId) {
+    userStatus.value.teamId = register.teamId;
+  }
+  userStatus.value.teamName = name;
     registerForm.value.teamName = name;
     createTeamNameSaved.value = true;
     createTeamNameEditing.value = false;
