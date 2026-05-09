@@ -145,6 +145,7 @@ function handleRegister() {
     if (valid) {
       loading.value = true
       register(registerForm.value).then(res => {
+        loading.value = false
         const username = registerForm.value.username
         ElMessageBox.alert("<font color='red'>恭喜你，您的账号 " + username + " 注册成功！</font>", "系统提示", {
           dangerouslyUseHTMLString: true,

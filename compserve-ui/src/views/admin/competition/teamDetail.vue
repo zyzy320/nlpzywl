@@ -71,7 +71,7 @@
               </div>
               <div class="px-4 py-2 bg-yellow-50 rounded-xl flex items-center gap-2 border border-yellow-100">
                 <i class="fa fa-book text-yellow-600 text-xs"></i>
-                <span class="text-xs font-bold text-gray-600">作品: <span class="text-yellow-700">《{{ team.workName || '尚未命名' }}》</span></span>
+                <span class="text-xs font-bold text-gray-600">作品: <span class="text-yellow-700">《{{ team.workName || '无' }}》</span></span>
               </div>
               <div class="px-4 py-2 bg-orange-50 rounded-xl flex items-center gap-2 border border-orange-100">
                 <i class="fa fa-star text-orange-500 text-xs"></i>
@@ -104,12 +104,12 @@
             <div class="px-2 space-y-4">
               <div>
                 <span class="text-[10px] font-black text-gray-300 uppercase block mb-1">作品名称</span>
-                <p class="text-sm font-black text-gray-700">{{ team.workName || '未命名' }}</p>
+                <p class="text-sm font-black text-gray-700">{{ team.workName || '无' }}</p>
               </div>
               <div class="bg-gray-50 p-6 rounded-2xl">
                 <span class="text-[10px] font-black text-gray-300 uppercase block mb-2">作品简介</span>
                 <p class="text-sm text-gray-500 leading-relaxed italic">
-                  {{ team.workDescription || '该作品暂无详细简介说明。' }}
+                  {{ team.workDescription || '无' }}
                 </p>
               </div>
             </div>

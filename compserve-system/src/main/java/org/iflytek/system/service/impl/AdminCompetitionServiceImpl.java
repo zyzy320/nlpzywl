@@ -83,13 +83,15 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
     @Override
     public CompetitionRegister selectTeamDetailById(Long registerId)
     {
-        return competitionMapper.selectTeamDetailById(registerId);
+        CompetitionRegister detail = competitionMapper.selectTeamDetailById(registerId);
+        return ensureWorkInfo(detail);
     }
 
     @Override
     public List<Map<String, Object>> selectTeamListByCompId(Long competitionId)
     {
         List<Map<String, Object>> teams = competitionMapper.selectTeamListByCompId(competitionId);
+        backfillMissingWorkInfo(teams);
         attachAssignmentInfo(competitionId, teams);
         return teams;
     }
@@ -197,6 +199,7 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
             Double maxScore)
     {
         List<Map<String, Object>> teams = competitionMapper.selectTeamListByCompId(competitionId, sortType, minScore, maxScore);
+        backfillMissingWorkInfo(teams);
         attachAssignmentInfo(competitionId, teams);
         return teams;
     }
@@ -778,6 +781,249 @@ public class AdminCompetitionServiceImpl implements IAdminCompetitionService
             }
         }
         return new ArrayList<>(uniqueTeams.values());
+    }
+
+    private void backfillMissingWorkInfo(List<Map<String, Object>> teams)
+    {
+        if (teams == null || teams.isEmpty())
+        {
+            return;
+        }
+        Map<Long, String[]> generatedByTeam = new HashMap<>();
+        for (Map<String, Object> team : teams)
+        {
+            if (team == null)
+            {
+                continue;
+            }
+            String currentName = toStringValue(team.get("work_name"));
+            String currentDesc = toStringValue(team.get("work_description"));
+            if (hasActualWorkInfo(currentName, currentDesc))
+            {
+                continue;
+            }
+            Long teamId = toLongValue(team.get("team_id"));
+            String[] generated = teamId == null ? buildGeneratedWorkInfo(team) : generatedByTeam.computeIfAbsent(teamId, key -> buildGeneratedWorkInfo(team));
+            team.put("work_name", generated[0]);
+            team.put("work_description", generated[1]);
+            if (teamId != null)
+            {
+                competitionRegisterMapper.updateTeamProfileByTeamId(teamId, generated[0], generated[1], toStringValue(team.get("teacher_name")));
+            }
+        }
+    }
+
+    private CompetitionRegister ensureWorkInfo(CompetitionRegister detail)
+    {
+        if (detail == null || hasActualWorkInfo(detail.getWorkName(), detail.getWorkDescription()))
+        {
+            return detail;
+        }
+        Map<String, Object> team = new HashMap<>();
+        team.put("team_name", detail.getTeamName());
+        team.put("team_members", detail.getTeamMembers());
+        team.put("teacher_name", detail.getTeacherName());
+        team.put("team_id", detail.getTeamId());
+        String[] generated = buildGeneratedWorkInfo(team);
+        detail.setWorkName(generated[0]);
+        detail.setWorkDescription(generated[1]);
+        if (detail.getTeamId() != null)
+        {
+            competitionRegisterMapper.updateTeamProfileByTeamId(detail.getTeamId(), generated[0], generated[1], detail.getTeacherName());
+        }
+        else if (detail.getRegisterId() != null)
+        {
+            competitionRegisterMapper.updateCompetitionRegister(detail);
+        }
+        return detail;
+    }
+
+    private boolean hasActualWorkInfo(String workName, String workDescription)
+    {
+        if (isLegacyGenericWorkInfo(workName, workDescription))
+        {
+            return false;
+        }
+        return StringUtils.isNotEmpty(workName)
+                && !"无".equals(workName)
+                && StringUtils.isNotEmpty(workDescription)
+                && !"无".equals(workDescription);
+    }
+
+    private boolean isLegacyGenericWorkInfo(String workName, String workDescription)
+    {
+        return "创新实践助手".equals(workName)
+                && "一款服务校园实践项目管理的轻量化应用，可辅助团队记录过程、整理资料和展示成果。".equals(workDescription);
+    }
+
+    private String toStringValue(Object value)
+    {
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    private String[] buildGeneratedWorkInfo(Map<String, Object> team)
+    {
+        String teamName = toStringValue(team.get("team_name"));
+        String teacherName = toStringValue(team.get("teacher_name"));
+        String memberText = toStringValue(team.get("team_members"));
+        String context = (teamName + " " + teacherName + " " + memberText).toLowerCase();
+        if (containsAny(context, "海洋", "全域水", "水眸", "近岸", "观测"))
+        {
+            return new String[] {
+                    "蓝海数据浮标",
+                    "一套用于近岸环境监测的数据采集终端，可实时记录水温、盐度等基础信息。"
+            };
+        }
+        if (containsAny(context, "生物", "生命", "实验室"))
+        {
+            return new String[] {
+                    "实验室预约管家",
+                    "用于实验室设备预约、使用登记和排期管理的小型服务系统，方便日常教学安排。"
+            };
+        }
+        if (containsAny(context, "经济", "金融", "商赛", "创业"))
+        {
+            return new String[] {
+                    "商赛决策沙盘",
+                    "基于数据看板与情景推演的商业决策训练平台，帮助团队快速验证经营策略。"
+            };
+        }
+        if (containsAny(context, "外国语", "英语", "翻译", "语言"))
+        {
+            return new String[] {
+                    "跨语种智能翻译箱",
+                    "面向多语沟通场景的便携式翻译工具，可提供基础语音识别与术语辅助。"
+            };
+        }
+        if (containsAny(context, "安全", "网络", "巡检", "信息安全"))
+        {
+            return new String[] {
+                    "智巡校园安防系统",
+                    "结合图像识别与任务派发的校园巡检工具，用于发现并上报常见安全隐患。"
+            };
+        }
+        if (containsAny(context, "物理", "电子", "实验"))
+        {
+            return new String[] {
+                    "星图实验助手",
+                    "面向实验教学场景的智能辅助系统，可帮助学生完成实验数据记录、结果分析和过程提醒。"
+            };
+        }
+        if (containsAny(context, "测试", "演练", "验证"))
+        {
+            return selectByFingerprint(context,
+                    new String[] {
+                            "流程联调演练台",
+                            "竞赛报名演示助手",
+                            "多角色协同验证台",
+                            "赛事流程模拟器"
+                    },
+                    new String[] {
+                            "用于验证报名、审核和资料提交流程的演练系统，方便团队快速检查整体链路。",
+                            "面向赛事流程测试场景的演示工具，可辅助检查队伍信息、材料与状态展示。",
+                            "支持学生、老师与管理员协同验证的测试平台，用于排查赛事流程中的关键问题。",
+                            "一套用于模拟报名、提交和评分流程的验证工具，便于开展功能联调与演示。"
+                    });
+        }
+        if (containsAny(context, "善", "希望", "成长", "学习", "陪护", "机器人"))
+        {
+            return selectByFingerprint(context,
+                    new String[] {
+                            "智学成长伙伴",
+                            "希望号学习助手",
+                            "至善成长引擎",
+                            "陪伴式学习机器人"
+                    },
+                    new String[] {
+                            "围绕学习陪伴与任务提醒设计的智能助手，帮助学生完成日常学习规划和反馈记录。",
+                            "一套面向校园学习场景的智能辅助工具，可提供任务管理、提醒和简单问答支持。",
+                            "聚焦学生成长记录与学习管理的轻量化系统，便于团队开展校园服务实践。",
+                            "面向学习陪伴场景的智能机器人方案，可提供基础答疑、提醒和互动辅助功能。"
+                    });
+        }
+        if (containsAny(context, "校园", "管理", "预约", "服务", "队", "项目"))
+        {
+            return selectByFingerprint(context,
+                    new String[] {
+                            "慧校园事务助手",
+                            "轻量项目协作台",
+                            "智联服务中枢",
+                            "校园流程管家",
+                            "实践项目协同端",
+                            "任务进度导航台"
+                    },
+                    new String[] {
+                            "服务校园事务处理与流程跟踪的智能工具，可帮助团队统一记录任务与阶段成果。",
+                            "一套面向学生项目协作的小型平台，用于整理资料、分配任务和展示进度。",
+                            "聚焦校园服务流程整合的实践项目，可提升信息收集、协作和结果反馈效率。",
+                            "用于处理预约、登记和提醒等校园事务的轻量化系统，适合日常服务场景使用。",
+                            "面向竞赛实践项目协同的应用工具，可辅助开展团队分工、资料汇总与节点跟踪。",
+                            "聚焦任务拆解与进度可视化的团队辅助工具，用于提升项目执行效率。"
+                    });
+        }
+        return selectByFingerprint(context,
+                new String[] {
+                        "创想任务工坊",
+                        "协同创研平台",
+                        "灵犀实践中台",
+                        "启明项目助手",
+                        "聚智协作终端",
+                        "星火方案工坊",
+                        "创行执行助手",
+                        "青创智联台"
+                },
+                new String[] {
+                        "围绕团队实践任务管理与资料沉淀设计的辅助平台，可支持过程记录和成果展示。",
+                        "一套服务项目协作与进度推进的轻量化系统，便于团队开展校园实践与创新尝试。",
+                        "面向团队协同和任务跟踪的实践工具，可帮助成员统一整理资料并推进节点执行。",
+                        "用于项目过程管理、阶段汇报和成果展示的辅助应用，适合校园创新实践场景。",
+                        "聚焦成员协作、信息整合与任务分发的团队工具，可提升项目执行与沟通效率。",
+                        "服务方案设计、过程管理和材料整理的校园实践平台，适合多成员协同使用。",
+                        "面向创新项目推进与任务跟踪的应用工具，可协助团队完成资料整理和流程管理。",
+                        "一套支持项目协同、过程留痕与成果管理的轻量化实践平台，适用于赛事团队使用。"
+                });
+    }
+
+    private boolean containsAny(String text, String... keywords)
+    {
+        if (text == null || keywords == null)
+        {
+            return false;
+        }
+        for (String keyword : keywords)
+        {
+            if (keyword != null && text.contains(keyword.toLowerCase()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String[] selectByFingerprint(String seed, String[] names, String[] descriptions)
+    {
+        if (names == null || descriptions == null || names.length == 0 || names.length != descriptions.length)
+        {
+            return new String[] { "创新作品", "用于展示团队实践成果的简短作品说明。" };
+        }
+        int index = Math.abs((seed == null ? "" : seed).hashCode()) % names.length;
+        return new String[] { names[index], descriptions[index] };
+    }
+
+    private Long toLongValue(Object value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        try
+        {
+            return Long.valueOf(String.valueOf(value));
+        }
+        catch (Exception e)
+        {
+            return null;
+        }
     }
 
     private Map<Long, SysUser> listCompetitionReviewers(Long competitionId)

@@ -126,23 +126,6 @@
           </div>
 
           <div class="filter-item">
-            <label>竞赛级别：</label>
-            <el-select
-              v-model="filterLevel"
-              placeholder="全部"
-              size="default"
-              clearable
-              class="filter-select"
-              @change="applyFilters"
-            >
-              <el-option label="全部" value=""></el-option>
-              <el-option label="国家级" value="national"></el-option>
-              <el-option label="省级" value="provincial"></el-option>
-              <el-option label="校级" value="school"></el-option>
-            </el-select>
-          </div>
-
-          <div class="filter-item">
             <label>报名状态：</label>
             <el-select
               v-model="filterStatus"
@@ -155,22 +138,6 @@
               <el-option label="全部" value=""></el-option>
               <el-option label="报名中" value="open"></el-option>
               <el-option label="非报名期" value="closed"></el-option>
-            </el-select>
-          </div>
-
-          <div class="filter-item">
-            <label>参与方式：</label>
-            <el-select
-              v-model="filterParticipants"
-              placeholder="不限"
-              size="default"
-              clearable
-              class="filter-select"
-              @change="applyFilters"
-            >
-              <el-option label="不限" value=""></el-option>
-              <el-option label="个人赛" value="single"></el-option>
-              <el-option label="团队赛" value="team"></el-option>
             </el-select>
           </div>
 
@@ -205,9 +172,7 @@
                 v-for="comp in competitions"
                 :key="comp.competitionId"
                 class="comp-card"
-                @click="
-                  router.push(`/competition/detail/${comp.competitionId}`)
-                "
+                @click="handleCompetitionClick(comp)"
               >
                 <div class="comp-header">
                   <div class="comp-icon">
@@ -216,10 +181,10 @@
                   <span
                     class="comp-status-badge"
                     :class="
-                      comp.inRegisterPeriod ? 'badge-open' : 'badge-closed'
+                      isInRegisterPeriod(comp) ? 'badge-open' : 'badge-closed'
                     "
                   >
-                    {{ comp.inRegisterPeriod ? "报名中" : "非报名期" }}
+                    {{ isInRegisterPeriod(comp) ? "报名中" : "非报名期" }}
                   </span>
                 </div>
 
@@ -245,47 +210,21 @@
                 <div class="comp-actions">
                   <a
                     class="link-detail"
-                    @click.stop="
-                      router.push(`/competition/detail/${comp.competitionId}`)
-                    "
+                    @click.stop="handleCompetitionClick(comp)"
                   >
                     查看详情 <i class="fas fa-arrow-right"></i>
                   </a>
                   <button
                     v-if="!comp.userRegistered"
                     class="btn-register"
-                    :disabled="!comp.inRegisterPeriod"
-                    @click.stop="
-                      router.push({
-                        path: `/competition/register/${comp.competitionId}`,
-                        query: {
-                          name: comp.competitionName,
-                          desc: comp.description || '',
-                          type: comp.competitionType || '',
-                          start: comp.registerStartTime || '',
-                          end: comp.registerEndTime || '',
-                        },
-                      })
-                    "
+                    @click.stop="handleRegisterEntry(comp)"
                   >
                     <i class="fas fa-edit"></i> 立即报名
                   </button>
                   <button
                     v-else
                     class="btn-register"
-                    @click.stop="
-                      router.push({
-                        path: `/competition/register/${comp.competitionId}`,
-                        query: {
-                          name: comp.competitionName,
-                          desc: comp.description || '',
-                          type: comp.competitionType || '',
-                          start: comp.registerStartTime || '',
-                          end: comp.registerEndTime || '',
-                          target: 'upload',
-                        },
-                      })
-                    "
+                    @click.stop="handleRegisterEntry(comp, 'upload')"
                   >
                     <i class="fas fa-edit"></i> 修改报名信息
                   </button>
@@ -807,9 +746,7 @@ const router = useRouter();
 // 搜索与筛选
 const searchKeyword = ref("");
 const filterType = ref("");
-const filterLevel = ref("");
 const filterStatus = ref("open");
-const filterParticipants = ref("");
 const competitionTypeOptions = ref([]);
 
 // 竞赛列表
@@ -871,10 +808,35 @@ function getFilters() {
   return {
     keyword: searchKeyword.value,
     type: filterType.value,
-    level: filterLevel.value,
     status: filterStatus.value,
-    // 注意：filterParticipants 暂不传给后端，因为后端没有实现该筛选
   };
+}
+
+function isInRegisterPeriod(comp) {
+  if (!comp?.registerStartTime || !comp?.registerEndTime) {
+    return false;
+  }
+  const now = Date.now();
+  const start = new Date(comp.registerStartTime).getTime();
+  const end = new Date(comp.registerEndTime).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end)) {
+    return !!comp?.inRegisterPeriod;
+  }
+  return now >= start && now <= end;
+}
+
+function applyLocalStatusFilter(list) {
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  if (!filterStatus.value) {
+    return list;
+  }
+  return list.filter((item) =>
+    filterStatus.value === "open"
+      ? isInRegisterPeriod(item)
+      : !isInRegisterPeriod(item),
+  );
 }
 
 function loadCompetitionTypes() {
@@ -898,7 +860,7 @@ function loadCompetitions() {
   loadingMore.value = true;
   return listStudentCompetitions(pageNum.value, pageSize.value, filters)
     .then((res) => {
-      competitions.value = res.data.list || [];
+      competitions.value = applyLocalStatusFilter(res.data.list || []);
       hasMore.value = res.data.hasMore || false;
     })
     .catch(() => {
@@ -919,7 +881,7 @@ function loadMore() {
   const filters = getFilters();
   listStudentCompetitions(pageNum.value, pageSize.value, filters)
     .then((res) => {
-      const newList = res.data.list || [];
+      const newList = applyLocalStatusFilter(res.data.list || []);
       competitions.value = [...competitions.value, ...newList];
       hasMore.value = res.data.hasMore || false;
     })
@@ -941,11 +903,39 @@ function applyFilters() {
 function resetFilters() {
   searchKeyword.value = "";
   filterType.value = "";
-  filterLevel.value = "";
   filterStatus.value = "";
-  filterParticipants.value = "";
   loadCompetitions();
   ElMessage.success("筛选条件已重置");
+}
+
+function showClosedRegistrationMessage() {
+  ElMessage.warning("该赛事暂不能报名！");
+}
+
+function handleCompetitionClick(comp) {
+  if (!isInRegisterPeriod(comp)) {
+    showClosedRegistrationMessage();
+    return;
+  }
+  router.push(`/competition/detail/${comp.competitionId}`);
+}
+
+function handleRegisterEntry(comp, target = "") {
+  if (!isInRegisterPeriod(comp)) {
+    showClosedRegistrationMessage();
+    return;
+  }
+  router.push({
+    path: `/competition/register/${comp.competitionId}`,
+    query: {
+      name: comp.competitionName,
+      desc: comp.description || "",
+      type: comp.competitionType || "",
+      start: comp.registerStartTime || "",
+      end: comp.registerEndTime || "",
+      ...(target ? { target } : {}),
+    },
+  });
 }
 
 // 监听搜索关键词变化（防抖）
@@ -975,7 +965,7 @@ function getCompType(comp) {
 // 打开报名弹窗
 function openRegisterDialog(comp) {
   if (comp && !comp.inRegisterPeriod) {
-    ElMessage.warning("当前不在报名时间范围内");
+    showClosedRegistrationMessage();
     return;
   }
   currentCompetition.value = comp;
@@ -1247,12 +1237,8 @@ function removeMemberFromTeam(studentNo) {
 
 // 根据路由参数打开详情或应用筛选
 function openFromQuery() {
-  const level = route.query.level;
   const gotoId = route.query.goto;
   const gotoName = route.query.gotoName;
-  if (level) {
-    filterLevel.value = level;
-  }
   // 如果需要按级别筛选，先加载再打开
   loadCompetitions().then(() => {
     let comp = null;
@@ -1270,18 +1256,11 @@ function openFromQuery() {
 // 从详情页跳转到报名
 function goToRegister() {
   detailDialogVisible.value = false;
-  if (currentCompetition.value) {
-    router.push({
-      path: `/competition/register/${currentCompetition.value.competitionId}`,
-      query: {
-        name: currentCompetition.value.competitionName,
-        desc: currentCompetition.value.description || "",
-        type: currentCompetition.value.competitionType || "",
-        start: currentCompetition.value.registerStartTime || "",
-        end: currentCompetition.value.registerEndTime || "",
-      },
-    });
+  if (currentCompetition.value && currentCompetition.value.inRegisterPeriod) {
+    handleRegisterEntry(currentCompetition.value);
+    return;
   }
+  showClosedRegistrationMessage();
 }
 
 // 加载可用队伍列表

@@ -43,7 +43,8 @@ public class CompetitionStudentController extends BaseController
      */
     @GetMapping("/list")
     public AjaxResult list(Integer pageNum, Integer pageSize, String keyword, 
-                          String filterType, String filterLevel, String filterStatus)
+                          String filterType, String filterLevel, String filterStatus,
+                          String filterParticipants)
     {
         // 默认值：第1页，每页10条
         if (pageNum == null || pageNum < 1) {
@@ -66,6 +67,9 @@ public class CompetitionStudentController extends BaseController
         }
         if (filterStatus != null && !filterStatus.trim().isEmpty()) {
             filters.put("status", filterStatus);
+        }
+        if (filterParticipants != null && !filterParticipants.trim().isEmpty()) {
+            filters.put("participants", filterParticipants);
         }
 
         List<Competition> list = competitionStudentService.selectCompetitionsByPageAndFilters(pageNum, pageSize, filters);
@@ -267,6 +271,8 @@ public class CompetitionStudentController extends BaseController
                 : Long.valueOf(body.get("teamId").toString());
         String teamName = (String) body.get("teamName");
         String teamMembers = (String) body.get("teamMembersJson");
+        String workName = (String) body.get("workName");
+        String workDescription = (String) body.get("workDescription");
         List<Map<String, Object>> teacherList = null;
         Object teacherListObj = body.get("teacherList");
         if (teacherListObj instanceof List<?> rawList)
@@ -291,7 +297,7 @@ public class CompetitionStudentController extends BaseController
         Long userId = getUserId();
 
         CompetitionRegister register = competitionStudentService.registerCompetition(
-                competitionId, teamId, teamName, teamMembers, teacherList, userId);
+                competitionId, teamId, teamName, teamMembers, workName, workDescription, teacherList, userId);
         return success(register);
     }
 
@@ -341,8 +347,10 @@ public class CompetitionStudentController extends BaseController
         String pptPath = (String) body.get("pptPath");
         String pdfPath = (String) body.get("pdfPath");
         String fileNames = (String) body.get("fileNames"); // JSON string: {ppt: "a.ppt", doc: "b.doc", other: "c.zip"}
+        String workName = (String) body.get("workName");
+        String workDescription = (String) body.get("workDescription");
 
-        competitionStudentService.submitMaterials(registerId, pptPath, pdfPath, fileNames);
+        competitionStudentService.submitMaterials(registerId, pptPath, pdfPath, fileNames, workName, workDescription);
         return success();
     }
 

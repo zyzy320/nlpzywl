@@ -660,9 +660,13 @@ function deriveLevel(name) {
   return { code: '', label: '竞赛' }
 }
 function getStatusInfo(item) {
-  const raw = (item.auditStatus ?? item.status ?? item.reviewStatus ?? '').toString().toLowerCase()
-  if (raw === '1' || raw === 'approved' || raw === 'pass') return { text: '已通过', cls: 'status-approved' }
-  if (raw === '2' || raw === 'rejected' || raw === 'fail') return { text: '未通过', cls: 'status-rejected' }
+  const explicitText = (item.reviewStatusText || item.statusText || '').toString().trim()
+  if (explicitText === '已评审') return { text: '已评审', cls: 'status-approved' }
+  if (explicitText === '评审中') return { text: '评审中', cls: 'status-reviewing' }
+  if (explicitText === '待审核') return { text: '待审核', cls: 'status-pending' }
+  const raw = (item.reviewStatusCode ?? item.reviewStatus ?? item.status ?? '').toString().toLowerCase()
+  if (raw === 'reviewed' || raw === 'approved' || raw === 'pass') return { text: '已评审', cls: 'status-approved' }
+  if (raw === 'in_review') return { text: '评审中', cls: 'status-reviewing' }
   return { text: '待审核', cls: 'status-pending' }
 }
 function loadRegistered() {
@@ -1367,6 +1371,7 @@ async function copyText(value, label = '') {
   font-weight: 600;
 }
 .status-approved { background: #dcfce7; color: #16a34a; }
+.status-reviewing { background: #dbeafe; color: #2563eb; }
 .status-pending { background: #fef9c3; color: #ca8a04; }
 .status-rejected { background: #fee2e2; color: #dc2626; }
 .registered-name {

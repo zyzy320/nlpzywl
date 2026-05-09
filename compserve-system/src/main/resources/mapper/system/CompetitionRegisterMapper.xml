@@ -10,6 +10,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="teamId"         column="team_id"/>
         <result property="teamName"       column="team_name"/>
         <result property="teamMembers"    column="team_members"/>
+        <result property="workName"       column="work_name"/>
+        <result property="workDescription" column="work_description"/>
+        <result property="teacherName"    column="teacher_name"/>
         <result property="userId"         column="user_id"/>
         <result property="registerTime"   column="register_time"/>
     </resultMap>
@@ -17,8 +20,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <insert id="insertCompetitionRegister"
             parameterType="org.iflytek.system.domain.CompetitionRegister"
             useGeneratedKeys="true" keyProperty="registerId">
-        insert into competition_register (competition_id, team_id, team_name, team_members, user_id, register_time)
-        values (#{competitionId}, #{teamId}, #{teamName}, #{teamMembers}, #{userId}, #{registerTime})
+        insert into competition_register (
+            competition_id, team_id, team_name, team_members, work_name, work_description, teacher_name, user_id, register_time
+        )
+        values (
+            #{competitionId}, #{teamId}, #{teamName}, #{teamMembers}, #{workName}, #{workDescription}, #{teacherName}, #{userId}, #{registerTime}
+        )
     </insert>
 
     <select id="selectById" parameterType="long" resultMap="RegisterResult">
@@ -27,6 +34,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                team_id,
                team_name,
                team_members,
+               work_name,
+               work_description,
+               teacher_name,
                user_id,
                register_time
         from competition_register
@@ -39,6 +49,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                team_id,
                team_name,
                team_members,
+               work_name,
+               work_description,
+               teacher_name,
                user_id,
                register_time
         from competition_register
@@ -53,6 +66,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                team_id,
                team_name,
                team_members,
+               work_name,
+               work_description,
+               teacher_name,
                user_id,
                register_time
         from competition_register
@@ -65,7 +81,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         update competition_register
         set team_id = #{teamId},
             team_name = #{teamName},
-            team_members = #{teamMembers}
+            team_members = #{teamMembers},
+            work_name = #{workName},
+            work_description = #{workDescription},
+            teacher_name = #{teacherName}
         where register_id = #{registerId}
     </update>
 
@@ -92,6 +111,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                team_id,
                team_name,
                team_members,
+               work_name,
+               work_description,
+               teacher_name,
                user_id,
                register_time
         from competition_register
@@ -104,6 +126,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                team_id,
                team_name,
                team_members,
+               work_name,
+               work_description,
+               teacher_name,
                user_id,
                register_time
         from competition_register
@@ -126,8 +151,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where team_id = #{teamId}
     </update>
 
+    <update id="updateTeamProfileByTeamId">
+        update competition_register
+        set work_name = #{workName},
+            work_description = #{workDescription},
+            teacher_name = #{teacherName}
+        where team_id = #{teamId}
+    </update>
+
     <select id="selectAllTeams" resultMap="RegisterResult">
-        select distinct team_id, team_name, team_members, competition_id
+        select distinct team_id, team_name, team_members, work_name, work_description, teacher_name, competition_id
         from competition_register
         where team_id is not null
     </select>

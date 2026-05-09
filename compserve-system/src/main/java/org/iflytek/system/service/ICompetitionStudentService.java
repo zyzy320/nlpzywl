@@ -65,7 +65,7 @@ public interface ICompetitionStudentService
      * @return 报名记录
      */
     CompetitionRegister registerCompetition(Long competitionId, Long teamId, String teamName, String teamMembers,
-            List<Map<String, Object>> teacherList, Long userId);
+            String workName, String workDescription, List<Map<String, Object>> teacherList, Long userId);
 
     CompetitionRegister saveTeamName(Long competitionId, Long teamId, String teamName, Long userId);
 
@@ -80,7 +80,8 @@ public interface ICompetitionStudentService
 
 
 
-    void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames);
+    void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames, String workName,
+            String workDescription);
 
     /**
      * 查询当前用户在某个竞赛下的报名状态

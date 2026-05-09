@@ -19,11 +19,13 @@ import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URI;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -36,6 +38,8 @@ import org.springframework.beans.factory.annotation.Value;
 public class FilePreviewController {
 
     private static final Logger log = LoggerFactory.getLogger(FilePreviewController.class);
+    private static final long TEMP_PREVIEW_EXPIRE_MILLIS = TimeUnit.MINUTES.toMillis(30);
+    private static final Map<String, TempPreviewFile> TEMP_PREVIEW_FILES = new ConcurrentHashMap<>();
 
     @Autowired
     private MinioUtils minioUtils;
@@ -129,6 +133,185 @@ public class FilePreviewController {
         return false;
     }
 
+    private static class TempPreviewFile {
+        private final Path path;
+        private final String name;
+        private final String contentType;
+        private final long expireAt;
+
+        private TempPreviewFile(Path path, String name, String contentType, long expireAt) {
+            this.path = path;
+            this.name = name;
+            this.contentType = contentType;
+            this.expireAt = expireAt;
+        }
+    }
+
+    private void cleanupExpiredTempPreviewFiles() {
+        long now = System.currentTimeMillis();
+        Iterator<Map.Entry<String, TempPreviewFile>> iterator = TEMP_PREVIEW_FILES.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, TempPreviewFile> entry = iterator.next();
+            TempPreviewFile file = entry.getValue();
+            if (file == null || file.expireAt < now) {
+                iterator.remove();
+                if (file != null && file.path != null) {
+                    try {
+                        Files.deleteIfExists(file.path);
+                    } catch (IOException ignored) {}
+                }
+            }
+        }
+    }
+
+    private String detectMimeType(String fileName) {
+        try {
+            String mimeType = Files.probeContentType(Path.of(fileName));
+            if (StringUtils.isNotBlank(mimeType)) {
+                return mimeType;
+            }
+        } catch (Exception ignore) {}
+        String lower = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".pdf")) return "application/pdf";
+        if (lower.endsWith(".doc")) return "application/msword";
+        if (lower.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        if (lower.endsWith(".ppt")) return "application/vnd.ms-powerpoint";
+        if (lower.endsWith(".pptx")) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+        if (lower.endsWith(".xls")) return "application/vnd.ms-excel";
+        if (lower.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        if (lower.endsWith(".txt") || lower.endsWith(".log") || lower.endsWith(".md") || lower.endsWith(".csv")
+                || lower.endsWith(".json") || lower.endsWith(".xml")) {
+            return "text/plain; charset=UTF-8";
+        }
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".mp4")) return "video/mp4";
+        return "application/octet-stream";
+    }
+
+    private String normalizePreviewType(String fileName) {
+        String lower = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".pdf")) return "pdf";
+        if (lower.endsWith(".doc") || lower.endsWith(".docx") || lower.endsWith(".ppt") || lower.endsWith(".pptx")
+                || lower.endsWith(".xls") || lower.endsWith(".xlsx")) {
+            return "office";
+        }
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")
+                || lower.endsWith(".gif") || lower.endsWith(".webp")) {
+            return "image";
+        }
+        if (lower.endsWith(".txt") || lower.endsWith(".log") || lower.endsWith(".md")
+                || lower.endsWith(".csv") || lower.endsWith(".json") || lower.endsWith(".xml")) {
+            return "text";
+        }
+        if (lower.endsWith(".mp4")) return "video";
+        return "download";
+    }
+
+    private String registerTempPreviewFile(Path path, String name, String contentType) {
+        cleanupExpiredTempPreviewFiles();
+        String token = UUID.randomUUID().toString().replace("-", "");
+        TEMP_PREVIEW_FILES.put(token, new TempPreviewFile(path, name, contentType, System.currentTimeMillis() + TEMP_PREVIEW_EXPIRE_MILLIS));
+        return token;
+    }
+
+    private TempPreviewFile getTempPreviewFile(String id) {
+        cleanupExpiredTempPreviewFiles();
+        return TEMP_PREVIEW_FILES.get(id);
+    }
+
+    private Path downloadZipToTemp(String url) throws IOException {
+        String signedUrl = url.contains("?") ? url : minioUtils.getPrivateUrl(url);
+        Path tempFile = Files.createTempFile("preview_zip_", ".zip");
+        FileUtils.copyURLToFile(new URL(signedUrl), tempFile.toFile());
+        return tempFile;
+    }
+
+    private String findSofficeCommand() {
+        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            String[] commonPaths = {
+                    "C:\\Program Files\\LibreOffice\\program\\soffice.exe",
+                    "C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe"
+            };
+            for (String path : commonPaths) {
+                if (Files.exists(Path.of(path))) {
+                    return path;
+                }
+            }
+            return "soffice.exe";
+        }
+        return "soffice";
+    }
+
+    private Path convertOfficeFileToPdf(Path inputFile) throws IOException, InterruptedException {
+        Path tempOutDir = Files.createTempDirectory("preview_pdf_out_");
+        List<String> command = new ArrayList<>();
+        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            command.add("cmd");
+            command.add("/c");
+        }
+        command.add(findSofficeCommand());
+        command.add("--headless");
+        command.add("--convert-to");
+        command.add("pdf");
+        command.add("--outdir");
+        command.add(tempOutDir.toString());
+        command.add(inputFile.toAbsolutePath().toString());
+
+        ProcessBuilder pb = new ProcessBuilder(command);
+        pb.redirectErrorStream(true);
+        Process process = pb.start();
+        String output = IOUtils.toString(process.getInputStream(), StandardCharsets.UTF_8);
+        boolean finished = process.waitFor(30, TimeUnit.SECONDS);
+        if (!finished) {
+            process.destroy();
+            throw new IOException("Conversion timed out. Output: " + output);
+        }
+        if (process.exitValue() != 0) {
+            throw new IOException("Conversion failed with exit code " + process.exitValue() + ". Output: " + output);
+        }
+
+        String originalName = inputFile.getFileName().toString();
+        String pdfName = originalName.contains(".")
+                ? originalName.substring(0, originalName.lastIndexOf(".")) + ".pdf"
+                : originalName + ".pdf";
+        Path pdfPath = tempOutDir.resolve(pdfName);
+        if (Files.exists(pdfPath)) {
+            return pdfPath;
+        }
+        try (var stream = Files.list(tempOutDir)) {
+            Optional<Path> anyPdf = stream.filter(p -> p.toString().toLowerCase(Locale.ROOT).endsWith(".pdf")).findFirst();
+            if (anyPdf.isPresent()) {
+                return anyPdf.get();
+            }
+        }
+        throw new IOException("PDF conversion output not found");
+    }
+
+    private String registerConvertedPdf(Path pdfPath, String originalName) throws IOException {
+        String displayName = originalName != null && originalName.contains(".")
+                ? originalName.substring(0, originalName.lastIndexOf(".")) + ".pdf"
+                : "preview.pdf";
+        return registerTempPreviewFile(pdfPath, displayName, "application/pdf");
+    }
+
+    private Charset resolveZipCharset(Path tempZip) {
+        Charset charset = StandardCharsets.UTF_8;
+        try (ZipFile zipFile = new ZipFile(tempZip.toFile(), charset)) {
+            Enumeration<? extends ZipEntry> entries = zipFile.entries();
+            while (entries.hasMoreElements()) { entries.nextElement(); }
+            return charset;
+        } catch (IllegalArgumentException | java.util.zip.ZipException e) {
+            return Charset.forName("GBK");
+        } catch (IOException e) {
+            return charset;
+        }
+    }
+
     /**
      * Get ZIP file tree structure
      */
@@ -137,26 +320,10 @@ public class FilePreviewController {
     public AjaxResult getZipTree(@RequestParam("url") String url) {
         Path tempFile = null;
         try {
-            String signedUrl = url.contains("?") ? url : minioUtils.getPrivateUrl(url);
-            
-            // Download to temp
-            tempFile = Files.createTempFile("preview_zip_", ".zip");
-            URL remoteUrl = new URL(signedUrl);
-            FileUtils.copyURLToFile(remoteUrl, tempFile.toFile());
+            tempFile = downloadZipToTemp(url);
 
             List<Map<String, Object>> tree = new ArrayList<>();
-            
-            java.nio.charset.Charset charset = java.nio.charset.StandardCharsets.UTF_8;
-            try {
-                // Try open with UTF-8
-                try (ZipFile zipFile = new ZipFile(tempFile.toFile(), charset)) {
-                    Enumeration<? extends ZipEntry> entries = zipFile.entries();
-                    while (entries.hasMoreElements()) { entries.nextElement(); }
-                }
-            } catch (IllegalArgumentException | java.util.zip.ZipException e) {
-                // Fallback to GBK
-                charset = java.nio.charset.Charset.forName("GBK");
-            }
+            java.nio.charset.Charset charset = resolveZipCharset(tempFile);
 
             try (ZipFile zipFile = new ZipFile(tempFile.toFile(), charset)) {
                 Enumeration<? extends ZipEntry> entries = zipFile.entries();
@@ -179,6 +346,58 @@ public class FilePreviewController {
             if (tempFile != null) {
                 try {
                     Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {}
+            }
+        }
+    }
+
+    @PreAuthorize("@ss.hasRole('teacher') or @ss.hasRole('student') or @ss.hasRole('admin')")
+    @GetMapping("/zip/preview")
+    public AjaxResult prepareZipFilePreview(@RequestParam("url") String url,
+                                            @RequestParam("path") String path) {
+        Path tempZip = null;
+        try {
+            tempZip = downloadZipToTemp(url);
+            Charset charset = resolveZipCharset(tempZip);
+            try (ZipFile zipFile = new ZipFile(tempZip.toFile(), charset)) {
+                ZipEntry entry = zipFile.getEntry(path);
+                if (entry == null || entry.isDirectory()) {
+                    return AjaxResult.error("压缩包内文件不存在");
+                }
+                String fileName = Path.of(entry.getName()).getFileName().toString();
+                String suffix = fileName.contains(".") ? fileName.substring(fileName.lastIndexOf(".")) : ".tmp";
+                Path extracted = Files.createTempFile("zip_preview_item_", suffix);
+                try (InputStream inputStream = zipFile.getInputStream(entry)) {
+                    Files.copy(inputStream, extracted, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+
+                String type = normalizePreviewType(fileName);
+                String mimeType = detectMimeType(fileName);
+                String originalToken = registerTempPreviewFile(extracted, fileName, mimeType);
+                String previewPath = "/common/preview/temp?id=" + originalToken;
+                String downloadPath = previewPath + "&download=1";
+                boolean canPreview = !"download".equals(type);
+
+                if ("office".equals(type)) {
+                    type = "download";
+                    canPreview = false;
+                }
+
+                Map<String, Object> result = new HashMap<>();
+                result.put("name", fileName);
+                result.put("type", type);
+                result.put("canPreview", canPreview);
+                result.put("previewUrl", previewPath);
+                result.put("downloadUrl", downloadPath);
+                return AjaxResult.success(result);
+            }
+        } catch (Exception e) {
+            log.error("Prepare ZIP preview failed", e);
+            return AjaxResult.error("该压缩包内文件暂不支持在线预览");
+        } finally {
+            if (tempZip != null) {
+                try {
+                    Files.deleteIfExists(tempZip);
                 } catch (IOException ignored) {}
             }
         }
@@ -263,6 +482,29 @@ public class FilePreviewController {
         }
     }
 
+    @GetMapping("/temp")
+    public void getTempPreviewFile(@RequestParam("id") String id,
+                                   @RequestParam(value = "download", required = false) String download,
+                                   HttpServletResponse response) {
+        cleanupExpiredTempPreviewFiles();
+        TempPreviewFile file = TEMP_PREVIEW_FILES.get(id);
+        if (file == null || file.path == null || !Files.exists(file.path)) {
+            response.setStatus(404);
+            return;
+        }
+        try {
+            response.setContentType(StringUtils.isBlank(file.contentType) ? "application/octet-stream" : file.contentType);
+            response.setHeader("Content-Disposition",
+                    buildContentDisposition(("1".equals(download) || "true".equalsIgnoreCase(download)) ? "attachment" : "inline",
+                            sanitizeDownloadName(file.name)));
+            response.setContentLengthLong(Files.size(file.path));
+            Files.copy(file.path, response.getOutputStream());
+        } catch (Exception e) {
+            log.error("Read temp preview file failed", e);
+            response.setStatus(500);
+        }
+    }
+
     /**
      * Convert Office file to PDF and stream back
      */
@@ -270,89 +512,31 @@ public class FilePreviewController {
     @GetMapping("/convert/pdf")
     public void convertToPdf(@RequestParam("url") String url, HttpServletResponse response) {
         Path tempIn = null;
-        Path tempOutDir = null;
+        Path tempPdf = null;
         try {
-            String signedUrl = url.contains("?") ? url : minioUtils.getPrivateUrl(url);
             String extension = StringUtils.substringAfterLast(url.split("\\?")[0], ".");
             if (StringUtils.isEmpty(extension)) extension = "tmp";
-
             tempIn = Files.createTempFile("preview_office_", "." + extension);
-            FileUtils.copyURLToFile(new URL(signedUrl), tempIn.toFile());
-
-            tempOutDir = Files.createTempDirectory("preview_pdf_out_");
-
-            // Command: soffice --headless --convert-to pdf --outdir <dir> <file>
-            List<String> command = new ArrayList<>();
-            // Assume 'soffice' is in PATH. On Windows it might be 'soffice.exe'
-            String os = System.getProperty("os.name").toLowerCase();
-            String sofficeCommand = "soffice";
-            
-            if (os.contains("win")) {
-                // Try to find soffice in common paths if not in PATH
-                String[] commonPaths = {
-                    "C:\\Program Files\\LibreOffice\\program\\soffice.exe",
-                    "C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe"
-                };
-                for (String path : commonPaths) {
-                    if (Files.exists(Path.of(path))) {
-                        sofficeCommand = path;
-                        break;
-                    }
+            if (url.startsWith("/common/preview/temp?id=")) {
+                String token = url.substring(url.indexOf("id=") + 3);
+                if (token.contains("&")) {
+                    token = token.substring(0, token.indexOf("&"));
                 }
-                
-                command.add("cmd");
-                command.add("/c");
-                command.add(sofficeCommand); 
-            } else {
-                command.add("soffice");
-            }
-            command.add("--headless");
-            command.add("--convert-to");
-            command.add("pdf");
-            command.add("--outdir");
-            command.add(tempOutDir.toString());
-            command.add(tempIn.toAbsolutePath().toString());
-
-            ProcessBuilder pb = new ProcessBuilder(command);
-            pb.redirectErrorStream(true);
-            Process process = pb.start();
-            
-            // Capture output
-            String output = IOUtils.toString(process.getInputStream(), StandardCharsets.UTF_8);
-            
-            // Wait for completion (timeout 30s)
-            boolean finished = process.waitFor(30, TimeUnit.SECONDS);
-            if (!finished) {
-                process.destroy();
-                throw new IOException("Conversion timed out. Output: " + output);
-            }
-            
-            int exitCode = process.exitValue();
-            if (exitCode != 0) {
-                throw new IOException("Conversion process failed with exit code " + exitCode + ". Output: " + output);
-            }
-
-            // Find result file
-            String originalName = tempIn.getFileName().toString();
-            // LibreOffice usually keeps the name but changes extension
-            String pdfName = originalName.substring(0, originalName.lastIndexOf(".")) + ".pdf";
-            Path pdfPath = tempOutDir.resolve(pdfName);
-
-            if (Files.exists(pdfPath)) {
-                response.setContentType("application/pdf");
-                Files.copy(pdfPath, response.getOutputStream());
-            } else {
-                // Fallback: check if any pdf was created
-                try (var stream = Files.list(tempOutDir)) {
-                    Optional<Path> anyPdf = stream.filter(p -> p.toString().endsWith(".pdf")).findFirst();
-                    if (anyPdf.isPresent()) {
-                        response.setContentType("application/pdf");
-                        Files.copy(anyPdf.get(), response.getOutputStream());
-                    } else {
-                        throw new IOException("PDF conversion failed, output not found. Process Output: " + output);
-                    }
+                TempPreviewFile tempPreviewFile = getTempPreviewFile(token);
+                if (tempPreviewFile == null || tempPreviewFile.path == null || !Files.exists(tempPreviewFile.path)) {
+                    throw new FileNotFoundException("临时预览文件不存在");
                 }
+                Files.copy(tempPreviewFile.path, tempIn, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                String signedUrl = url.startsWith("http://") || url.startsWith("https://")
+                        ? url
+                        : (url.contains("?") ? url : minioUtils.getPrivateUrl(url));
+                FileUtils.copyURLToFile(new URL(signedUrl), tempIn.toFile());
             }
+
+            tempPdf = convertOfficeFileToPdf(tempIn);
+            response.setContentType("application/pdf");
+            Files.copy(tempPdf, response.getOutputStream());
 
         } catch (Exception e) {
             log.error("Convert to PDF failed", e);
@@ -363,7 +547,12 @@ public class FilePreviewController {
         } finally {
             try {
                 if (tempIn != null) Files.deleteIfExists(tempIn);
-                if (tempOutDir != null) FileUtils.deleteDirectory(tempOutDir.toFile());
+                if (tempPdf != null) {
+                    Path parent = tempPdf.getParent();
+                    if (parent != null) {
+                        FileUtils.deleteDirectory(parent.toFile());
+                    }
+                }
             } catch (IOException ignored) {}
         }
     }

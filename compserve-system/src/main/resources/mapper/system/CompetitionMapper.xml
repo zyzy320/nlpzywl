@@ -118,6 +118,38 @@
                 <if test="filters.type != null and filters.type != ''">
                     AND trim(competition_type) = trim(#{filters.type})
                 </if>
+                <if test="filters.level != null and filters.level != ''">
+                    <choose>
+                        <when test='filters.level == "national"'>
+                            AND (
+                                competition_name like concat('%', '全国', '%')
+                                OR competition_name like concat('%', '国家', '%')
+                                OR description like concat('%', '全国', '%')
+                                OR description like concat('%', '国家', '%')
+                                OR description like concat('%', '教育部', '%')
+                                OR description like concat('%', '部委', '%')
+                            )
+                        </when>
+                        <when test='filters.level == "provincial"'>
+                            AND (
+                                competition_name like concat('%', '省赛', '%')
+                                OR competition_name like concat('%', '市赛', '%')
+                                OR description like concat('%', '省赛', '%')
+                                OR description like concat('%', '市赛', '%')
+                                OR description like concat('%', '省级', '%')
+                                OR description like concat('%', '市级', '%')
+                                OR description like concat('%', '区域', '%')
+                            )
+                        </when>
+                        <when test='filters.level == "school"'>
+                            AND (
+                                competition_name like concat('%', '校赛', '%')
+                                OR description like concat('%', '校赛', '%')
+                                OR description like concat('%', '校级', '%')
+                            )
+                        </when>
+                    </choose>
+                </if>
                 <if test="filters.status != null and filters.status != ''">
                     <choose>
                         <when test='filters.status == "open"'>
@@ -125,6 +157,26 @@
                         </when>
                         <when test='filters.status == "closed"'>
                             AND (NOW() &lt; register_start_time OR NOW() &gt; register_end_time)
+                        </when>
+                    </choose>
+                </if>
+                <if test="filters.participants != null and filters.participants != ''">
+                    <choose>
+                        <when test='filters.participants == "team"'>
+                            AND (
+                                competition_name like concat('%', '团队', '%')
+                                OR competition_name like concat('%', '组队', '%')
+                                OR competition_name like concat('%', '团体', '%')
+                                OR description like concat('%', '团队', '%')
+                                OR description like concat('%', '组队', '%')
+                                OR description like concat('%', '团体', '%')
+                            )
+                        </when>
+                        <when test='filters.participants == "single"'>
+                            AND (
+                                competition_name like concat('%', '个人', '%')
+                                OR description like concat('%', '个人', '%')
+                            )
                         </when>
                     </choose>
                 </if>

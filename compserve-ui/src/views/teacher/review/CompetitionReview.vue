@@ -118,7 +118,13 @@
 
           <!-- ZIP Info -->
           <div v-else-if="previewType === 'zip-info'" class="empty-state">
-             <el-empty description="请选择压缩包内的具体文件进行预览" />
+             <el-empty description="请选择压缩包内文件预览，部分格式仅支持下载。" />
+          </div>
+
+          <div v-else-if="previewType === 'download-only'" class="empty-state">
+            <el-empty description="该文件暂不支持在线预览，请下载查看。">
+              <el-button type="primary" @click="downloadCurrentFile">下载查看</el-button>
+            </el-empty>
           </div>
 
           <!-- Fallback -->
@@ -423,6 +429,7 @@ const getFileType = (url) => {
   if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext)) return 'office'
   if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return 'image'
   if (['mp4', 'webm'].includes(ext)) return 'video'
+  if (['txt', 'md', 'json', 'xml', 'log', 'csv'].includes(ext)) return 'text'
   if (['zip', 'rar', '7z'].includes(ext)) return 'zip'
   return 'unknown'
 }
@@ -480,6 +487,7 @@ const selectFile = async (file) => {
   currentFile.value = file
   loadingPreview.value = true
   previewUrl.value = ''
+  textContent.value = ''
   
   if (docEditor.value) {
       docEditor.value.destroyEditor()
@@ -514,12 +522,13 @@ const selectFile = async (file) => {
     if (type === 'image' || type === 'video') {
         // Direct proxy
         previewType.value = type
-        previewUrl.value = `${apiUrl}/common/preview/url?url=${encodeURIComponent(file.url)}`
-        const token = getToken()
-        if (token) {
-             previewUrl.value += `&Authorization=Bearer ${token}`
-        }
-    } else if (type === 'office' || type === 'pdf') {
+        previewUrl.value = file.url.startsWith('http') || file.url.startsWith('/')
+          ? file.url
+          : `${apiUrl}/common/preview/url?url=${encodeURIComponent(file.url)}`
+    } else if (type === 'pdf') {
+         previewType.value = 'pdf'
+         previewUrl.value = file.url
+    } else if (type === 'office') {
          previewType.value = 'onlyoffice'
          previewUrl.value = file.url // 设置 previewUrl 以绕过模板中的非空检查
          
@@ -577,6 +586,14 @@ const selectFile = async (file) => {
          } else {
              ElMessage.error('获取 OnlyOffice 配置失败')
          }
+     } else if (type === 'text') {
+        previewType.value = 'text'
+        const res = await request({
+            url: file.url,
+            method: 'get',
+            responseType: 'text'
+        })
+        textContent.value = typeof res === 'string' ? res : (res?.data || '')
      } else if (type === 'zip') {
         previewType.value = 'zip'
         // Load ZIP tree
@@ -588,6 +605,8 @@ const selectFile = async (file) => {
         // Build tree structure from flat list
         const flatList = res.data || []
         zipTreeData.value = buildTree(flatList)
+    } else if (type === 'download') {
+        previewType.value = 'download-only'
     } else {
         previewType.value = 'unknown'
     }
@@ -616,46 +635,46 @@ const handleZipNodeClick = (data) => {
     if (!data.isDirectory) {
         const zipUrl = currentZipUrl.value || currentFile.value.url
         const innerPath = data.path
-
-        // Use the backend proxy URL
-        let apiUrl = import.meta.env.VITE_APP_BASE_API
-        // Ensure apiUrl is absolute if it's relative
-        if (apiUrl.startsWith('/')) {
-            apiUrl = window.location.origin + apiUrl
-        }
-        
-        console.log('Base API URL:', apiUrl)
-        
-        // We need to use encodeURIComponent for params to handle special chars properly
-        const proxyUrl = `${apiUrl}/common/preview/zip/file?url=${encodeURIComponent(zipUrl)}&path=${encodeURIComponent(innerPath)}`
-        console.log('ZIP Proxy URL:', proxyUrl)
-        
-        // Construct a temporary file object
-        const tempFile = {
-            name: innerPath.split('/').pop(),
-            url: proxyUrl,
-            type: getFileType(innerPath),
-            isInnerFile: true // Mark as inner file
-        }
-        
-        // Let's add token to URL if needed
-        // Since we enabled anonymous access for this endpoint in backend, token is not strictly required
-        // But keeping it doesn't hurt, unless the backend strict validation fails
-        // To be safe and solve the 401 issue completely, let's remove it as we whitelisted the endpoint
-        /*
-        const token = getToken()
-        if (token) {
-            tempFile.url += `&Authorization=Bearer ${token}`
-        }
-        */
-        
-        selectFile(tempFile)
+        request({
+          url: '/common/preview/zip/preview',
+          method: 'get',
+          params: { url: zipUrl, path: innerPath }
+        }).then((res) => {
+          const payload = res.data || {}
+          const tempFile = {
+            name: payload.name || innerPath.split('/').pop(),
+            url: payload.previewUrl,
+            downloadUrl: payload.downloadUrl || payload.previewUrl,
+            type: payload.type || 'download',
+            isInnerFile: true
+          }
+          if (!payload.canPreview) {
+            currentFile.value = tempFile
+            previewType.value = 'download-only'
+            previewUrl.value = ''
+            loadingPreview.value = false
+            ElMessage.info('该压缩包内文件暂不支持在线预览，请下载查看')
+            return
+          }
+          selectFile(tempFile)
+        }).catch(() => {
+          previewType.value = 'download-only'
+          previewUrl.value = ''
+          loadingPreview.value = false
+          ElMessage.warning('该压缩包内文件暂不支持在线预览，请下载查看')
+        })
     }
 }
 
 const downloadCurrentFile = () => {
     if (currentFile.value) {
-        window.open(currentFile.value.url, '_blank')
+        let target = currentFile.value.downloadUrl || currentFile.value.url
+        if (target && !target.startsWith('http') && !target.startsWith('/common/preview/')) {
+          target = `/common/preview/url?url=${encodeURIComponent(target)}&download=1&name=${encodeURIComponent(currentFile.value.name || '')}`
+        } else if (target && target.startsWith('/common/preview/temp?id=')) {
+          target = target.includes('download=1') ? target : `${target}&download=1`
+        }
+        window.open(target, '_blank')
     }
 }
 

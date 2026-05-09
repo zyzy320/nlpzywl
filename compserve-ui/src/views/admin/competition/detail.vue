@@ -171,7 +171,7 @@
             >
               <div class="text-sm font-bold text-gray-500">{{ team.sortNo }}</div>
               <div class="font-bold text-gray-800">{{ team.team_name }}</div>
-              <div class="text-gray-500 text-sm truncate">{{ team.work_name || '《待提交作品》' }}</div>
+              <div class="text-gray-500 text-sm truncate">{{ team.work_name || '无' }}</div>
               <div class="flex justify-center text-center">
                 <div class="flex items-center gap-2">
                   <div class="w-6 h-6 bg-purple-100 rounded-full flex items-center justify-center text-[10px] text-[#722ed1] font-black">

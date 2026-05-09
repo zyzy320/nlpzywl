@@ -24,6 +24,7 @@ import org.iflytek.system.mapper.CompetitionWorkMapper;
 import org.iflytek.system.mapper.CompetitionMapper;
 import org.iflytek.system.mapper.CompetitionParticipationMapper;
 import org.iflytek.system.mapper.CompetitionRegisterMapper;
+import org.iflytek.system.mapper.CompetitionReviewAssignmentMapper;
 import org.iflytek.system.mapper.SysUserMapper;
 import org.iflytek.system.mapper.TeacherTeamMapper;
 import org.iflytek.system.mapper.TeacherTeamRelMapper;
@@ -49,6 +50,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
     @Autowired
     private CompetitionParticipationMapper competitionParticipationMapper;
+
+    @Autowired
+    private CompetitionReviewAssignmentMapper competitionReviewAssignmentMapper;
 
     @Autowired
     private SysUserMapper sysUserMapper;
@@ -116,7 +120,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CompetitionRegister registerCompetition(Long competitionId, Long teamId, String teamName, String teamMembers,
-            List<Map<String, Object>> teacherList, Long userId)
+            String workName, String workDescription, List<Map<String, Object>> teacherList, Long userId)
     {
         Competition competition = competitionMapper.selectCompetitionById(competitionId);
         if (competition == null)
@@ -134,6 +138,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
         String finalTeamName;
         String finalTeamMembers = teamMembers;
+        String finalWorkName = trimToNull(workName);
+        String finalWorkDescription = trimToNull(workDescription);
+        String finalTeacherName = joinTeacherNames(teacherList);
 
         if (teamId != null)
         {
@@ -149,6 +156,18 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 throw new ServiceException("The team does not belong to this competition");
             }
             finalTeamName = StringUtils.isEmpty(teamName) ? teamInfo.getTeamName() : teamName;
+            if (finalWorkName == null)
+            {
+                finalWorkName = trimToNull(teamInfo.getWorkName());
+            }
+            if (finalWorkDescription == null)
+            {
+                finalWorkDescription = trimToNull(teamInfo.getWorkDescription());
+            }
+            if (finalTeacherName == null)
+            {
+                finalTeacherName = trimToNull(teamInfo.getTeacherName());
+            }
 
             // Update team members for an existing team.
             if (!StringUtils.isEmpty(teamMembers))
@@ -239,6 +258,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             register.setUserId(userId);
             register.setRegisterTime(now);
             register.setTeamMembers(finalTeamMembers);
+            register.setWorkName(finalWorkName);
+            register.setWorkDescription(finalWorkDescription);
+            register.setTeacherName(finalTeacherName);
 
             if (teamId != null) {
                 register.setTeamId(teamId);
@@ -276,6 +298,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             register.setTeamId(teamId);
             register.setTeamName(finalTeamName);
             register.setTeamMembers(finalTeamMembers);
+            register.setWorkName(finalWorkName == null ? register.getWorkName() : finalWorkName);
+            register.setWorkDescription(finalWorkDescription == null ? register.getWorkDescription() : finalWorkDescription);
+            register.setTeacherName(finalTeacherName == null ? register.getTeacherName() : finalTeacherName);
             competitionRegisterMapper.updateCompetitionRegister(register);
 
             CompetitionParticipation participation = competitionParticipationMapper.selectById(register.getRegisterId());
@@ -291,6 +316,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         if (teamId != null && !StringUtils.isEmpty(finalTeamName))
         {
             competitionRegisterMapper.updateTeamNameByTeamId(teamId, finalTeamName);
+            competitionRegisterMapper.updateTeamProfileByTeamId(teamId, register.getWorkName(), register.getWorkDescription(),
+                    register.getTeacherName());
         }
         syncTeamMembersRegistration(competitionId, teamId, finalTeamName, finalTeamMembers, now);
         if (teacherList != null)
@@ -406,6 +433,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             return;
         }
+        CompetitionRegister teamProfile = teamId == null ? null
+                : competitionRegisterMapper.selectByCompetitionAndTeam(competitionId, teamId);
         List<Map<String, Object>> members;
         try
         {
@@ -448,6 +477,13 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 CompetitionRegister existing = competitionRegisterMapper.selectByCompetitionAndUser(competitionId, user.getUserId());
                 if (existing.getTeamId() != null && existing.getTeamId().equals(teamId)) {
                     existing.setTeamMembers(teamMembers);
+                    existing.setTeamName(teamName);
+                    if (teamProfile != null)
+                    {
+                        existing.setWorkName(teamProfile.getWorkName());
+                        existing.setWorkDescription(teamProfile.getWorkDescription());
+                        existing.setTeacherName(teamProfile.getTeacherName());
+                    }
                     competitionRegisterMapper.updateCompetitionRegister(existing);
                 }
                 continue;
@@ -459,6 +495,12 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             r.setUserId(user.getUserId());
             r.setRegisterTime(now);
             r.setTeamMembers(teamMembers);
+            if (teamProfile != null)
+            {
+                r.setWorkName(teamProfile.getWorkName());
+                r.setWorkDescription(teamProfile.getWorkDescription());
+                r.setTeacherName(teamProfile.getTeacherName());
+            }
             try
             {
                 competitionRegisterMapper.insertCompetitionRegister(r);
@@ -482,22 +524,43 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         if (register == null)
         {
             result.put("registered", false);
+            result.put("hasRecord", false);
+            result.put("draft", false);
+            result.put("complete", false);
+            result.put("materialSubmitted", false);
+            result.put("missingFields", new ArrayList<>());
             result.put("teacherList", new ArrayList<>());
+            result.put("workName", "");
+            result.put("workDescription", "");
+            result.put("reviewStatusCode", "");
+            result.put("reviewStatusText", "");
+            result.put("teamMembers", "[]");
+            result.put("isLeader", false);
             return result;
         }
 
         List<Map<String, Object>> teacherResponse = buildTeacherResponse(register.getTeamId());
         CompetitionParticipation participation = competitionParticipationMapper.selectById(register.getRegisterId());
-        boolean teamNameDraft = participation == null && (teacherResponse == null || teacherResponse.isEmpty());
+        boolean hasSubmittedMaterials = participation != null
+                && hasText(participation.getPptPath())
+                && hasText(getDocumentPath(participation.getPdfPath()));
+        boolean legacySubmittedRecord = hasSubmittedMaterials && !hasText(register.getWorkName()) && !hasText(register.getWorkDescription());
 
-        result.put("registered", !teamNameDraft);
-        result.put("draft", teamNameDraft);
+        result.put("hasRecord", true);
         result.put("registerId", register.getRegisterId());
         result.put("teamId", register.getTeamId());
         result.put("teamName", register.getTeamName());
         result.put("registerTime", register.getRegisterTime());
         result.put("teacherList", teacherResponse);
-        
+        result.put("workName", legacySubmittedRecord ? "无" : defaultString(register.getWorkName()));
+        result.put("workDescription", legacySubmittedRecord ? "无" : defaultString(register.getWorkDescription()));
+        result.put("materialSubmitted", hasSubmittedMaterials);
+        Map<String, String> reviewStatus = resolveStudentReviewStatus(register.getRegisterId());
+        result.put("reviewStatusCode", reviewStatus.get("code"));
+        result.put("reviewStatusText", reviewStatus.get("text"));
+
+        List<Map<String, Object>> visibleMembers = new ArrayList<>();
+        boolean isLeader = false;
         String membersJson = register.getTeamMembers();
         if (membersJson != null)
         {
@@ -507,8 +570,6 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 List<Map<String, Object>> members = mapper.readValue(membersJson, new TypeReference<List<Map<String, Object>>>() {});
                 if (members != null)
                 {
-                    List<Map<String, Object>> approved = new ArrayList<>();
-                    boolean isLeader = false;
                     SysUser user = sysUserMapper.selectUserById(userId);
                     String myNo = null;
                     if (user != null)
@@ -518,8 +579,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     for (Map<String, Object> m : members)
                     {
                         String status = String.valueOf(m.getOrDefault("status", "")).toLowerCase();
-                        // 保留已通过和待同意的成员
-                        if ("approved".equals(status) || "pending".equals(status))
+                        // 保留已通过、待同意以及历史无状态的成员
+                        if ("approved".equals(status) || "pending".equals(status) || "".equals(status))
                         {
                             String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
                             // 总是从 sys_user 表获取最新信息，保持数据同步
@@ -560,7 +621,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                                 // 更新邮箱
                                 if (u2.getEmail() != null) m.put("email", u2.getEmail());
                             }
-                            approved.add(m);
+                            visibleMembers.add(m);
                         }
                         String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
                         String role = String.valueOf(m.getOrDefault("role", "")).toLowerCase();
@@ -569,7 +630,6 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                             isLeader = true;
                         }
                     }
-                    result.put("teamMembers", mapper.writeValueAsString(approved));
                     if (!isLeader && myNo != null)
                     {
                         for (Map<String, Object> m : members)
@@ -584,25 +644,42 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                             }
                         }
                     }
-                    result.put("isLeader", isLeader);
                 }
                 else
                 {
-                    result.put("teamMembers", "[]");
-                    result.put("isLeader", false);
+                    visibleMembers = new ArrayList<>();
                 }
             }
             catch (Exception e)
             {
-                result.put("teamMembers", membersJson);
-                result.put("isLeader", false);
+                visibleMembers = new ArrayList<>();
             }
+        }
+        List<String> missingFields = buildRegistrationMissingFields(register, teacherResponse, visibleMembers, hasSubmittedMaterials,
+                legacySubmittedRecord);
+        boolean infoComplete = isRegistrationInfoComplete(register, teacherResponse, visibleMembers, legacySubmittedRecord);
+        boolean complete = missingFields.isEmpty();
+
+        if (membersJson == null)
+        {
+            result.put("teamMembers", null);
         }
         else
         {
-            result.put("teamMembers", null);
-            result.put("isLeader", false);
+            try
+            {
+                result.put("teamMembers", new ObjectMapper().writeValueAsString(visibleMembers));
+            }
+            catch (Exception e)
+            {
+                result.put("teamMembers", membersJson);
+            }
         }
+        result.put("registered", infoComplete);
+        result.put("draft", !complete);
+        result.put("complete", complete);
+        result.put("missingFields", missingFields);
+        result.put("isLeader", isLeader);
         return result;
     }
 
@@ -627,12 +704,228 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         return parts.length > 0 ? parts[0].trim() : "";
     }
 
+    private String trimToNull(String value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String defaultString(String value)
+    {
+        return value == null ? "" : value;
+    }
+
+    private String joinTeacherNames(List<Map<String, Object>> teacherList)
+    {
+        if (teacherList == null || teacherList.isEmpty())
+        {
+            return null;
+        }
+        List<String> names = new ArrayList<>();
+        for (Map<String, Object> teacher : teacherList)
+        {
+            if (teacher == null)
+            {
+                continue;
+            }
+            Object rawName = teacher.get("name");
+            String name = trimToNull(rawName == null ? null : String.valueOf(rawName));
+            if (name != null)
+            {
+                names.add(name);
+            }
+        }
+        return names.isEmpty() ? null : String.join("、", names);
+    }
+
+    private List<String> buildRegistrationMissingFields(CompetitionRegister register, List<Map<String, Object>> teacherList,
+            List<Map<String, Object>> members, boolean hasSubmittedMaterials, boolean legacySubmittedRecord)
+    {
+        List<String> missingFields = new ArrayList<>();
+        if (register == null || !hasText(register.getTeamName()))
+        {
+            missingFields.add("队伍名称");
+        }
+        if (teacherList == null || teacherList.isEmpty())
+        {
+            missingFields.add("指导老师");
+        }
+        if (!hasCompleteLeader(members))
+        {
+            missingFields.add("队长信息");
+        }
+        if (!hasCompleteNonLeaderMember(members))
+        {
+            missingFields.add("至少一位队员");
+        }
+        if (!legacySubmittedRecord && !hasText(register == null ? null : register.getWorkName()))
+        {
+            missingFields.add("作品名称");
+        }
+        if (!legacySubmittedRecord && !hasText(register == null ? null : register.getWorkDescription()))
+        {
+            missingFields.add("作品简介");
+        }
+        if (!hasSubmittedMaterials)
+        {
+            missingFields.add("申报书资料/PPT演示资料");
+        }
+        return missingFields;
+    }
+
+    private boolean isRegistrationInfoComplete(CompetitionRegister register, List<Map<String, Object>> teacherList,
+            List<Map<String, Object>> members, boolean legacySubmittedRecord)
+    {
+        return register != null
+                && hasText(register.getTeamName())
+                && teacherList != null
+                && !teacherList.isEmpty()
+                && hasCompleteLeader(members)
+                && hasCompleteNonLeaderMember(members)
+                && (legacySubmittedRecord || hasText(register.getWorkName()))
+                && (legacySubmittedRecord || hasText(register.getWorkDescription()));
+    }
+
+    private boolean hasCompleteLeader(List<Map<String, Object>> members)
+    {
+        if (members == null || members.isEmpty())
+        {
+            return false;
+        }
+        Map<String, Object> leader = null;
+        for (Map<String, Object> member : members)
+        {
+            if ("leader".equalsIgnoreCase(String.valueOf(member.getOrDefault("role", ""))))
+            {
+                leader = member;
+                break;
+            }
+        }
+        if (leader == null)
+        {
+            leader = members.get(0);
+        }
+        return isCompleteStudentMember(leader);
+    }
+
+    private boolean hasCompleteNonLeaderMember(List<Map<String, Object>> members)
+    {
+        if (members == null || members.isEmpty())
+        {
+            return false;
+        }
+        for (Map<String, Object> member : members)
+        {
+            if ("rejected".equalsIgnoreCase(String.valueOf(member.getOrDefault("status", ""))))
+            {
+                continue;
+            }
+            if ("leader".equalsIgnoreCase(String.valueOf(member.getOrDefault("role", ""))))
+            {
+                continue;
+            }
+            if (isCompleteStudentMember(member))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isCompleteStudentMember(Map<String, Object> member)
+    {
+        if (member == null)
+        {
+            return false;
+        }
+        return hasText(memberText(member, "name"))
+                && hasText(memberText(member, "studentNo"))
+                && hasText(memberText(member, "college"))
+                && hasText(memberText(member, "major"))
+                && hasText(memberText(member, "phone"))
+                && hasText(memberText(member, "email"));
+    }
+
+    private String memberText(Map<String, Object> member, String key)
+    {
+        if (member == null || key == null)
+        {
+            return "";
+        }
+        Object value = member.get(key);
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    private Map<String, String> resolveStudentReviewStatus(Long registerId)
+    {
+        Map<String, String> status = new HashMap<>();
+        status.put("code", "");
+        status.put("text", "");
+        if (registerId == null)
+        {
+            return status;
+        }
+        CompetitionParticipation participation = competitionParticipationMapper.selectById(registerId);
+        if (participation == null || participation.getSubmitTime() == null)
+        {
+            return status;
+        }
+
+        List<org.iflytek.system.domain.CompetitionReviewAssignment> assignments =
+                competitionReviewAssignmentMapper.selectByParticipationId(registerId);
+        if (assignments == null || assignments.isEmpty())
+        {
+            status.put("code", "pending_review");
+            status.put("text", "待审核");
+            return status;
+        }
+
+        boolean allReviewed = true;
+        for (org.iflytek.system.domain.CompetitionReviewAssignment assignment : assignments)
+        {
+            if (assignment == null || !"REVIEWED".equalsIgnoreCase(String.valueOf(assignment.getAssignmentStatus())))
+            {
+                allReviewed = false;
+                break;
+            }
+        }
+        if (allReviewed)
+        {
+            status.put("code", "reviewed");
+            status.put("text", "已评审");
+        }
+        else
+        {
+            status.put("code", "in_review");
+            status.put("text", "评审中");
+        }
+        return status;
+    }
+
     @Override
-    public void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames)
+    public void submitMaterials(Long registerId, String pptPath, String pdfPath, String fileNames, String workName,
+            String workDescription)
     {
         if (!hasText(pptPath) || !hasText(getDocumentPath(pdfPath)))
         {
             throw new ServiceException("申报书资料和PPT演示资料均为必填项");
+        }
+        if (!hasText(workName))
+        {
+            throw new ServiceException("请输入作品名称");
+        }
+        if (!hasText(workDescription))
+        {
+            throw new ServiceException("请输入作品简介");
+        }
+        CompetitionRegister register = competitionRegisterMapper.selectById(registerId);
+        if (register == null)
+        {
+            throw new ServiceException("报名记录不存在");
         }
         CompetitionParticipation participation = competitionParticipationMapper.selectById(registerId);
         if (participation == null)
@@ -664,6 +957,14 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         participation.setParticipationStatus("\u5df2\u63d0\u4ea4");
 
         competitionParticipationMapper.updateCompetitionParticipation(participation);
+        register.setWorkName(workName.trim());
+        register.setWorkDescription(workDescription.trim());
+        competitionRegisterMapper.updateCompetitionRegister(register);
+        if (register.getTeamId() != null)
+        {
+            competitionRegisterMapper.updateTeamProfileByTeamId(register.getTeamId(), register.getWorkName(),
+                    register.getWorkDescription(), register.getTeacherName());
+        }
 
         competitionWorkMapper.deleteCompetitionWorkByParticipationId(registerId);
 
@@ -870,6 +1171,24 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
             if (include)
             {
+                Long registerId = null;
+                try
+                {
+                    Object registerIdObj = item.get("registerId");
+                    if (registerIdObj != null)
+                    {
+                        registerId = Long.valueOf(String.valueOf(registerIdObj));
+                    }
+                }
+                catch (Exception ignore)
+                {
+                    registerId = null;
+                }
+                Map<String, String> reviewStatus = resolveStudentReviewStatus(registerId);
+                item.put("reviewStatus", reviewStatus.get("code"));
+                item.put("reviewStatusCode", reviewStatus.get("code"));
+                item.put("reviewStatusText", reviewStatus.get("text"));
+                item.put("status", reviewStatus.get("code"));
                 filtered.add(item);
             }
         }

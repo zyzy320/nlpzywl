@@ -193,7 +193,7 @@ public class AdminCompetitionController extends BaseController
             CompetitionTeamExport row = new CompetitionTeamExport();
             row.setSortNo(index++);
             row.setTeamName(defaultText(team.get("team_name")));
-            row.setWorkName(defaultText(team.get("work_name")));
+            row.setWorkName(defaultWorkText(team.get("work_name")));
             row.setLeaderName(resolveLeaderName(team.get("team_members")));
             row.setAdvisorNames(defaultText(firstNonNull(team.get("advisorNames"), team.get("teacher_name"))));
             row.setReviewerNames(resolveReviewerNames(team.get("assignedReviewers")));
@@ -349,6 +349,12 @@ public class AdminCompetitionController extends BaseController
     {
         String text = toStringValue(value);
         return StringUtils.isEmpty(text) ? "暂无" : text;
+    }
+
+    private String defaultWorkText(Object value)
+    {
+        String text = toStringValue(value);
+        return StringUtils.isEmpty(text) ? "无" : text;
     }
 
     private String formatScore(Object value)

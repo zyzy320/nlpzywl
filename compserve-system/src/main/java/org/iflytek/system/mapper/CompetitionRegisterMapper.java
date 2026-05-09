@@ -62,6 +62,14 @@ public interface CompetitionRegisterMapper
     int updateTeamNameByTeamId(@Param("teamId") Long teamId, @Param("teamName") String teamName);
 
     /**
+     * 按队伍同步作品与指导老师摘要信息
+     */
+    int updateTeamProfileByTeamId(@Param("teamId") Long teamId,
+                                  @Param("workName") String workName,
+                                  @Param("workDescription") String workDescription,
+                                  @Param("teacherName") String teacherName);
+
+    /**
      * 查询所有队伍
      * @return 队伍列表
      */

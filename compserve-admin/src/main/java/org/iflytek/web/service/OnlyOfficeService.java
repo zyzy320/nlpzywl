@@ -35,11 +35,19 @@ public class OnlyOfficeService
     public OnlyOfficeConfigDto generateConfig(String url, String name, String userParams, String proxyBaseUrl)
     {
         OnlyOfficeConfigDto dto = new OnlyOfficeConfigDto();
-        String signedUrl = minioUtils.getPrivateUrl(url);
-        String officeUrl = signedUrl;
-        if (proxyBaseUrl != null && !proxyBaseUrl.trim().isEmpty())
+        String officeUrl;
+        if (isDirectPreviewUrl(url))
         {
-            officeUrl = proxyBaseUrl + "/common/preview/url?url=" + URLEncoder.encode(signedUrl, StandardCharsets.UTF_8);
+            officeUrl = buildAbsolutePreviewUrl(url, proxyBaseUrl);
+        }
+        else
+        {
+            String signedUrl = url.contains("?") ? url : minioUtils.getPrivateUrl(url);
+            officeUrl = signedUrl;
+            if (proxyBaseUrl != null && !proxyBaseUrl.trim().isEmpty())
+            {
+                officeUrl = proxyBaseUrl + "/common/preview/url?url=" + URLEncoder.encode(signedUrl, StandardCharsets.UTF_8);
+            }
         }
         String ext = name != null && name.contains(".") ? name.substring(name.lastIndexOf(".") + 1).toLowerCase() : "";
         String type = "word";
@@ -72,6 +80,39 @@ public class OnlyOfficeService
 
         dto.setToken(buildToken(dto));
         return dto;
+    }
+
+    private boolean isDirectPreviewUrl(String url)
+    {
+        if (url == null)
+        {
+            return false;
+        }
+        return url.startsWith("http://")
+                || url.startsWith("https://")
+                || url.startsWith("/common/preview/");
+    }
+
+    private String buildAbsolutePreviewUrl(String url, String proxyBaseUrl)
+    {
+        if (url == null)
+        {
+            return "";
+        }
+        if (url.startsWith("http://") || url.startsWith("https://"))
+        {
+            return url;
+        }
+        String base = proxyBaseUrl == null ? "" : proxyBaseUrl.trim();
+        if (base.endsWith("/") && url.startsWith("/"))
+        {
+            return base.substring(0, base.length() - 1) + url;
+        }
+        if (!base.endsWith("/") && !url.startsWith("/"))
+        {
+            return base + "/" + url;
+        }
+        return base + url;
     }
 
     private String buildToken(OnlyOfficeConfigDto dto)

@@ -100,7 +100,15 @@
             @click="goToRegister"
             >立即报名</el-button
           >
-          <el-button v-else @click="openUploadDialog">上传文件</el-button>
+          <el-button
+            v-else
+            type="success"
+            class="premium-enter-btn"
+            @click="goToRegister('upload')"
+          >
+            <i class="fas fa-cloud-upload-alt"></i>
+            进入报名
+          </el-button>
         </div>
       </div>
     </section>
@@ -280,6 +288,9 @@
         <div v-if="registerStatus.registered" class="team-info">
           <h4>我的队伍</h4>
           <div class="team-name">{{ registerStatus.teamName }}</div>
+          <div v-if="registerStatus.reviewStatusText" class="team-review-status">
+            当前状态：{{ registerStatus.reviewStatusText }}
+          </div>
           <div class="team-members">
             <h5>队员列表</h5>
             <ul>
@@ -323,6 +334,7 @@ const registerStatus = ref({
   teamName: "",
   teamMembers: [],
   registerId: null,
+  reviewStatusText: "",
 });
 const loading = ref(false);
 const useIframe = ref(false); // 默认为卡片模式，避免直接显示错误
@@ -357,9 +369,11 @@ const fetchCompetitionDetail = async (competitionId) => {
 const getRegisterStatus = (competitionId) => {
   getCompetitionStatus(competitionId)
     .then((res) => {
-      registerStatus.value.registered = !!res.registered;
-      registerStatus.value.teamName = res.teamName || "";
-      registerStatus.value.registerId = res.registerId || null;
+      const data = res?.data || {};
+      registerStatus.value.registered = !!data.registered;
+      registerStatus.value.teamName = data.teamName || "";
+      registerStatus.value.registerId = data.registerId || null;
+      registerStatus.value.reviewStatusText = data.reviewStatusText || "";
     })
     .catch(() => {
       registerStatus.value.registered = false;
@@ -476,7 +490,11 @@ const goBack = () => {
 };
 
 // 跳转到报名页面
-const goToRegister = () => {
+const goToRegister = (target = "") => {
+  if (!currentCompetition.value?.inRegisterPeriod) {
+    ElMessage.warning("该赛事暂不能报名！");
+    return;
+  }
   router.push({
     path: `/competition/register/${currentCompetition.value.competitionId}`,
     query: {
@@ -485,14 +503,9 @@ const goToRegister = () => {
       type: currentCompetition.value.competitionType || "",
       start: currentCompetition.value.registerStartTime || "",
       end: currentCompetition.value.registerEndTime || "",
+      ...(target ? { target } : {}),
     },
   });
-};
-
-// 打开上传文件弹窗
-const openUploadDialog = () => {
-  // 这里需要实现上传文件的逻辑
-  ElMessage.info("上传文件功能待实现");
 };
 
 // 处理用户操作命令
@@ -651,6 +664,26 @@ const handleCommand = (command) => {
   box-shadow: 0 4px 12px rgba(124, 77, 255, 0.3);
 }
 
+.hero-actions .premium-enter-btn {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+  padding: 18px 36px !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 10px 24px rgba(16, 185, 129, 0.28) !important;
+}
+
+.hero-actions .premium-enter-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(16, 185, 129, 0.34) !important;
+}
+
+.hero-actions .premium-enter-btn i {
+  margin-right: 8px;
+}
+
 /* 竞赛类型和时间标签样式 */
 .hero-meta .el-tag {
   border-color: rgba(124, 77, 255, 0.3);
@@ -687,6 +720,18 @@ const handleCommand = (command) => {
 .hero-main {
   flex: 1;
   padding-top: 10px;
+}
+
+.team-review-status {
+  margin: 10px 0 14px;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .hero-title {

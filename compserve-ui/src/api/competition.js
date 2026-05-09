@@ -12,6 +12,7 @@ export function listStudentCompetitions(pageNum, pageSize, filters) {
       filterType: filters?.type || "",
       filterLevel: filters?.level || "",
       filterStatus: filters?.status || "",
+      filterParticipants: filters?.participants || "",
     },
   });
 }
