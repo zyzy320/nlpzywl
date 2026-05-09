@@ -3391,18 +3391,12 @@ function openInviteDialogRegister() {
 }
 
 function confirmInviteRegister() {
-  if (!inviteFormRegister.value.studentNo) {
-    ElMessage.warning("请填写队员学号");
-    return;
-  }
-  // 模拟邀请成功，实际应该调用API
-  registerForm.value.members.push({
-    name: "待确认",
-    studentNo: inviteFormRegister.value.studentNo,
-    major: "待确认",
+  sendDraftInvite(inviteFormRegister.value.studentNo).then((ok) => {
+    if (ok) {
+      inviteDialogVisibleRegister.value = false;
+      inviteFormRegister.value = { studentNo: "" };
+    }
   });
-  inviteDialogVisibleRegister.value = false;
-  ElMessage.success("邀请已发送");
 }
 
 // 队长信息查看对话框（数据来自个人中心）
@@ -3639,6 +3633,32 @@ async function ensureDraftTeamRecord(options = {}) {
   return true;
 }
 
+async function sendDraftInvite(studentNo, options = {}) {
+  const sno = String(studentNo || "").trim();
+  if (!sno) {
+    ElMessage.warning("请填写队员学号");
+    return false;
+  }
+  const canPersist = await ensureDraftTeamRecord({ silent: true });
+  if (!canPersist || !userStatus.value.teamId) {
+    ElMessage.error("请先保存队伍名称");
+    return false;
+  }
+  try {
+    await inviteTeamMember(userStatus.value.teamId, sno);
+    await refreshStatus();
+    if (!options.silent) {
+      ElMessage.success("已发送邀请，等待对方同意");
+    }
+    return true;
+  } catch (error) {
+    if (!options.silent) {
+      ElMessage.error(error?.message || error?.msg || "邀请失败");
+    }
+    return false;
+  }
+}
+
 async function persistDraftRegistration(options = {}) {
   if (registered.value || registerForm.value.registerType !== "create") {
     return false;
@@ -3648,8 +3668,8 @@ async function persistDraftRegistration(options = {}) {
     return false;
   }
   const allMembers = [
-    { ...registerForm.value.leader, role: "leader" },
-    ...registerForm.value.members.map((m) => ({ ...m, role: "member" })),
+    { ...registerForm.value.leader, role: "leader", status: "approved" },
+    ...registerForm.value.members.map((m) => ({ ...m, role: "member", status: m.status || "approved" })),
   ];
   const payload = {
     competitionId: competitionId,

@@ -1,6 +1,9 @@
 package org.iflytek.framework.config;
 
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,11 +14,10 @@ import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.resource.PathResourceResolver;
 import org.iflytek.common.config.RuoYiConfig;
 import org.iflytek.common.constant.Constants;
 import org.iflytek.framework.interceptor.RepeatSubmitInterceptor;
-
-import static org.aspectj.weaver.tools.cache.SimpleCacheFactory.path;
 
 /**
  * 通用配置
@@ -31,9 +33,9 @@ public class ResourcesConfig implements WebMvcConfigurer
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry)
     {
-        /** 本地文件上传路径 */
-        registry.addResourceHandler(Constants.RESOURCE_PREFIX + "/**")
-                .addResourceLocations("file:" + RuoYiConfig.getProfile() + "/");
+        registerLocalResourceHandler(registry, Constants.RESOURCE_PREFIX + "/**", resourcePath ->
+                resourcePath != null && resourcePath.startsWith("avatar/"));
+        registerLocalResourceHandler(registry, "/avatar/**", resourcePath -> true);
 
         /** swagger配置 */
         registry.addResourceHandler("/swagger-ui/**")
@@ -48,6 +50,33 @@ public class ResourcesConfig implements WebMvcConfigurer
     public void addInterceptors(InterceptorRegistry registry)
     {
         registry.addInterceptor(repeatSubmitInterceptor).addPathPatterns("/**");
+    }
+
+    private void registerLocalResourceHandler(ResourceHandlerRegistry registry, String pattern,
+            Predicate<String> fallbackPredicate)
+    {
+        registry.addResourceHandler(pattern)
+                .addResourceLocations("file:" + RuoYiConfig.getProfile() + "/")
+                .resourceChain(true)
+                .addResolver(new PathResourceResolver()
+                {
+                    private final Resource defaultAvatar = new ClassPathResource("static/default-avatar.svg");
+
+                    @Override
+                    protected Resource getResource(String resourcePath, Resource location) throws java.io.IOException
+                    {
+                        Resource requested = location.createRelative(resourcePath);
+                        if (requested.exists() && requested.isReadable())
+                        {
+                            return requested;
+                        }
+                        if (fallbackPredicate != null && fallbackPredicate.test(resourcePath) && defaultAvatar.exists())
+                        {
+                            return defaultAvatar;
+                        }
+                        return null;
+                    }
+                });
     }
 
     /**

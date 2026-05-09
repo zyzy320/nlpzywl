@@ -70,7 +70,7 @@
             coalesce(tc.team_count, 0) as team_count
         from competition c
         left join (
-            select competition_id, count(distinct register_id) as team_count
+            select competition_id, count(distinct team_id) as team_count
             from competition_register
             where team_id is not null
             group by competition_id
@@ -188,7 +188,7 @@
 
     <select id="selectCompetitionById" parameterType="long" resultMap="CompetitionResult">
         select c.*,
-               (select count(register_id) from competition_register t where t.competition_id = c.competition_id and t.team_id is not null) as team_count
+               (select count(distinct t.team_id) from competition_register t where t.competition_id = c.competition_id and t.team_id is not null) as team_count
         from competition c
         where c.competition_id = #{competitionId}
     </select>
@@ -222,6 +222,20 @@
         r.register_time,
         ROUND(COALESCE(AVG(s.score), 0), 2) as avg_score
         FROM competition_register r
+        INNER JOIN (
+            SELECT
+                competition_id,
+                team_id,
+                COALESCE(
+                    MIN(CASE WHEN register_id = team_id THEN register_id END),
+                    MIN(register_id)
+                ) AS main_register_id
+            FROM competition_register
+            WHERE competition_id = #{competitionId}
+              AND team_id IS NOT NULL
+            GROUP BY competition_id, team_id
+        ) team_main
+            ON team_main.main_register_id = r.register_id
         LEFT JOIN competition_score s ON r.register_id = s.participation_id
         WHERE r.competition_id = #{competitionId} AND r.team_id IS NOT NULL
         GROUP BY

@@ -71,11 +71,12 @@
 
         <div class="nav-actions">
           <div class="search-box">
-            <i class="fas fa-search"></i>
+            <i class="fas fa-search" @click="triggerSearch"></i>
             <input
               type="text"
               placeholder="输入关键词搜索"
               v-model="searchKeyword"
+              @keyup.enter="triggerSearch"
             />
           </div>
           <el-dropdown
@@ -806,10 +807,23 @@ const inviteStudentNo = ref("");
 // 构建筛选参数
 function getFilters() {
   return {
-    keyword: searchKeyword.value,
+    keyword: (searchKeyword.value || "").trim(),
     type: filterType.value,
     status: filterStatus.value,
   };
+}
+
+function applyKeywordFilter(list) {
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  const keyword = (searchKeyword.value || "").trim().toLowerCase();
+  if (!keyword) {
+    return list;
+  }
+  return list.filter((item) =>
+    String(item?.competitionName || "").toLowerCase().includes(keyword),
+  );
 }
 
 function isInRegisterPeriod(comp) {
@@ -860,7 +874,9 @@ function loadCompetitions() {
   loadingMore.value = true;
   return listStudentCompetitions(pageNum.value, pageSize.value, filters)
     .then((res) => {
-      competitions.value = applyLocalStatusFilter(res.data.list || []);
+      competitions.value = applyKeywordFilter(
+        applyLocalStatusFilter(res.data.list || []),
+      );
       hasMore.value = res.data.hasMore || false;
     })
     .catch(() => {
@@ -881,7 +897,9 @@ function loadMore() {
   const filters = getFilters();
   listStudentCompetitions(pageNum.value, pageSize.value, filters)
     .then((res) => {
-      const newList = applyLocalStatusFilter(res.data.list || []);
+      const newList = applyKeywordFilter(
+        applyLocalStatusFilter(res.data.list || []),
+      );
       competitions.value = [...competitions.value, ...newList];
       hasMore.value = res.data.hasMore || false;
     })
@@ -897,6 +915,10 @@ function loadMore() {
 // 应用筛选（重新加载数据）
 function applyFilters() {
   loadCompetitions();
+}
+
+function triggerSearch() {
+  applyFilters();
 }
 
 // 重置筛选条件
