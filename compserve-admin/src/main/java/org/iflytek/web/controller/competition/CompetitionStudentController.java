@@ -249,10 +249,10 @@ public class CompetitionStudentController extends BaseController
      * 查询当前用户在指定竞赛下的报名状态
      */
     @GetMapping("/{competitionId}/status")
-    public AjaxResult status(@PathVariable Long competitionId)
+    public AjaxResult status(@PathVariable Long competitionId, @RequestParam(required = false) Long teamId)
     {
         Long userId = getUserId();
-        Map<String, Object> data = competitionStudentService.getUserCompetitionStatus(competitionId, userId);
+        Map<String, Object> data = competitionStudentService.getUserCompetitionStatus(competitionId, userId, teamId);
         return success(data);
     }
 
@@ -374,4 +374,3 @@ public class CompetitionStudentController extends BaseController
         }
     }
 }
-

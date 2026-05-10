@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="student-page">
     <header class="header-nav">
       <div class="nav-container">
@@ -690,6 +690,7 @@ function loadRegistered() {
             id: it.competitionId || it.id || `${it.competitionName}-${it.registerTime}-${it.teamName || ''}`,
             name: it.competitionName || '未知竞赛',
             teamName: it.teamName || null,
+            teamId: it.teamId || null,  // 添加 teamId 字段
             registerId: it.registerId || null,
             canCancel: !!it.canCancel,
             levelCode: lvl.code,
@@ -705,7 +706,8 @@ function loadRegistered() {
 function gotoCompetition(item) {
   const id = item.id || item.competitionId
   const name = item.name
-  router.push({ path: `/competition/register/${id}`, query: { name } })
+  const teamId = item.teamId || item.displayTeamId
+  router.push({ path: `/competition/register/${id}`, query: { name, teamId } })
 }
 async function onCancel(item) {
   if (!item.registerId) return

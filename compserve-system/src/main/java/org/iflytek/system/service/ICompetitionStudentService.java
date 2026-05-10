@@ -93,6 +93,16 @@ public interface ICompetitionStudentService
     Map<String, Object> getUserCompetitionStatus(Long competitionId, Long userId);
 
     /**
+     * 查询用户在指定竞赛下的报名状态（支持指定队伍）
+     *
+     * @param competitionId 竞赛ID
+     * @param userId        用户ID
+     * @param teamId        队伍ID（可选）
+     * @return 报名状态
+     */
+    Map<String, Object> getUserCompetitionStatus(Long competitionId, Long userId, Long teamId);
+
+    /**
      * 查询已上传的参赛材料信息
      *
      * @param registerId 报名ID
@@ -180,4 +190,3 @@ public interface ICompetitionStudentService
 
 
 }
-

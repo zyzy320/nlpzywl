@@ -19,6 +19,15 @@ public interface CompetitionRegisterMapper
 
     CompetitionRegister selectByCompetitionAndUser(Long competitionId, Long userId);
 
+    /**
+     * 根据竞赛ID、用户ID和队伍ID查询报名记录
+     * @param competitionId 竞赛ID
+     * @param userId 用户ID
+     * @param teamId 队伍ID
+     * @return 报名记录
+     */
+    CompetitionRegister selectByCompetitionAndUserAndTeam(@Param("competitionId") Long competitionId, @Param("userId") Long userId, @Param("teamId") Long teamId);
+
     int updateCompetitionRegister(CompetitionRegister register);
 
     /**
@@ -75,4 +84,3 @@ public interface CompetitionRegisterMapper
      */
     List<CompetitionRegister> selectAllTeams();
 }
-

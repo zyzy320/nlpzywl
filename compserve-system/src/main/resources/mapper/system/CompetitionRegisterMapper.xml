@@ -77,6 +77,24 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         limit 1
     </select>
 
+    <select id="selectByCompetitionAndUserAndTeam" resultMap="RegisterResult">
+        select register_id,
+               competition_id,
+               team_id,
+               team_name,
+               team_members,
+               work_name,
+               work_description,
+               teacher_name,
+               user_id,
+               register_time
+        from competition_register
+        where competition_id = #{competitionId}
+          and user_id = #{userId}
+          and team_id = #{teamId}
+        limit 1
+    </select>
+
     <update id="updateCompetitionRegister" parameterType="org.iflytek.system.domain.CompetitionRegister">
         update competition_register
         set team_id = #{teamId},
