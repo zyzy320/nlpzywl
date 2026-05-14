@@ -521,7 +521,7 @@ const userStore = useUserStore();
 // Coze 配置（已填好你的信息）
 const COZE_CONFIG = {
   API_TOKEN:
-    "pat_Cf6QOkQ2vP1DRy2oV5VqCSjiVXiy59j5snf1DJ7PEgZHbmjJi7Oa6hAa89VQirFX",
+    "pat_77kSVaFVMnMS6kLqetBDpr2aEzk14gqzvtcIhPtg0AOj4N27pOHjlUJaStqFOSL8",
   WORKFLOW_ID: "7617000212753760310",
   UPLOAD_URL: "https://api.coze.cn/v1/files/upload",
   WORKFLOW_URL: "https://api.coze.cn/v1/workflow/run",
