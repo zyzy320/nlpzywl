@@ -28,6 +28,8 @@
               <router-link to="/ai-assistant/material-optimization">材料优化</router-link>
             </div>
           </div>
+          <router-link to="/team-matching" class="nav-item" :class="{ active: $route.path === '/team-matching' }">智能组队</router-link>
+          <router-link to="/ability-profile" class="nav-item" :class="{ active: $route.path === '/ability-profile' }">能力画像</router-link>
           <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
         </nav>
 
@@ -558,9 +560,11 @@ body {
 .header-nav {
   background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 100;
+  left: 0;
+  width: 100%;
+  z-index: 1000;
 }
 
 .nav-container {

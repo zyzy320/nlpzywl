@@ -1,4 +1,4 @@
-﻿<template>
+﻿﻿﻿﻿﻿﻿<template>
   <div class="teacher-page">
     <header class="header-nav">
       <div class="nav-container">

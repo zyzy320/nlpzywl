@@ -127,6 +127,18 @@ export const constantRoutes = [
     meta: { roles: ["student"] },
   },
   {
+    path: "/team-matching",
+    component: () => import("@/views/student/team-matching/index.vue"),
+    hidden: true,
+    meta: { roles: ["student"], title: "智能组队" },
+  },
+  {
+    path: "/ability-profile",
+    component: () => import("@/views/student/ability-profile/index.vue"),
+    hidden: true,
+    meta: { roles: ["student"], title: "能力画像" },
+  },
+  {
     path: "/discussion",
     component: () => import("@/views/student/discussion.vue"),
     hidden: true,
