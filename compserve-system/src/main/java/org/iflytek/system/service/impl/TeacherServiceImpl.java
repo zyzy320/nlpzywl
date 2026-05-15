@@ -412,6 +412,7 @@ public class TeacherServiceImpl implements ITeacherService {
 
         List<Map<String, Object>> result = new ArrayList<>();
         Map<Long, Map<String, Object>> competitionMap = new HashMap<>();
+        Set<Long> processedTeams = new HashSet<>();
         List<Long> teamIds = new ArrayList<>();
         for (CompetitionRegister team : allTeams) {
             if (team.getTeamId() != null && !teamIds.contains(team.getTeamId())) {
@@ -428,6 +429,9 @@ public class TeacherServiceImpl implements ITeacherService {
         }
 
         for (CompetitionRegister team : allTeams) {
+            if (team.getTeamId() == null || !processedTeams.add(team.getTeamId())) {
+                continue;
+            }
             List<TeacherTeamRel> advisors = teacherByTeamId.get(team.getTeamId());
             boolean isAdvisor = advisors != null && advisors.stream()
                     .anyMatch(item -> myTeacherIds.contains(item.getTeacherId()));
@@ -435,7 +439,7 @@ public class TeacherServiceImpl implements ITeacherService {
                 continue;
             }
 
-            CompetitionRegister register = registerMapper.selectByCompetitionAndTeam(team.getCompetitionId(), team.getTeamId());
+            CompetitionRegister register = resolvePreferredTeamRegister(team.getCompetitionId(), team.getTeamId());
             if (register == null) {
                 continue;
             }
@@ -502,6 +506,50 @@ public class TeacherServiceImpl implements ITeacherService {
 
         result.addAll(competitionMap.values());
         return result;
+    }
+
+    private CompetitionRegister resolvePreferredTeamRegister(Long competitionId, Long teamId) {
+        if (competitionId == null || teamId == null) {
+            return null;
+        }
+        List<CompetitionRegister> teamRegisters = registerMapper.selectByTeamId(teamId);
+        if (teamRegisters == null || teamRegisters.isEmpty()) {
+            return null;
+        }
+        CompetitionRegister leaderRegister = null;
+        CompetitionRegister submittedRegister = null;
+        CompetitionRegister fallbackRegister = null;
+        for (CompetitionRegister candidate : teamRegisters) {
+            if (candidate == null || candidate.getCompetitionId() == null
+                    || !competitionId.equals(candidate.getCompetitionId())) {
+                continue;
+            }
+            if (fallbackRegister == null
+                    || (candidate.getRegisterId() != null && fallbackRegister.getRegisterId() != null
+                    && candidate.getRegisterId() < fallbackRegister.getRegisterId())) {
+                fallbackRegister = candidate;
+            }
+            if (candidate.getRegisterId() != null && candidate.getRegisterId().equals(teamId)) {
+                leaderRegister = candidate;
+            }
+            CompetitionParticipation participation = participationMapper.selectById(candidate.getRegisterId());
+            if (participation != null && participation.getSubmitTime() != null
+                    && !StringUtils.isEmpty(participation.getPptPath())
+                    && !StringUtils.isEmpty(participation.getPdfPath())) {
+                if (submittedRegister == null
+                        || (candidate.getRegisterId() != null && submittedRegister.getRegisterId() != null
+                        && candidate.getRegisterId() < submittedRegister.getRegisterId())) {
+                    submittedRegister = candidate;
+                }
+            }
+        }
+        if (submittedRegister != null) {
+            return submittedRegister;
+        }
+        if (leaderRegister != null) {
+            return leaderRegister;
+        }
+        return fallbackRegister;
     }
 
     private String buildAdvisorLabel(Long teamId) {

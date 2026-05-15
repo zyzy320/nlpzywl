@@ -77,6 +77,23 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         limit 1
     </select>
 
+    <select id="selectListByCompetitionAndUser" resultMap="RegisterResult">
+        select register_id,
+               competition_id,
+               team_id,
+               team_name,
+               team_members,
+               work_name,
+               work_description,
+               teacher_name,
+               user_id,
+               register_time
+        from competition_register
+        where competition_id = #{competitionId}
+          and user_id = #{userId}
+        order by register_time desc, register_id desc
+    </select>
+
     <select id="selectByCompetitionAndUserAndTeam" resultMap="RegisterResult">
         select register_id,
                competition_id,
@@ -121,6 +138,47 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where cr.user_id = #{userId}
         order by cr.register_time desc
         limit #{limit}
+    </select>
+
+    <select id="selectAllRegistrationsByUser" resultType="java.util.HashMap">
+        select
+            cr.register_id as registerId,
+            cr.competition_id as competitionId,
+            cr.team_id as teamId,
+            cr.team_name as teamName,
+            cr.team_members as teamMembers,
+            cr.register_time as registerTime,
+            cr.work_name as workName,
+            c.competition_name as competitionName
+        from competition_register cr
+        left join competition c on cr.competition_id = c.competition_id
+        where cr.user_id = #{userId}
+        order by cr.register_time desc, cr.register_id desc
+    </select>
+
+    <select id="selectSubmittedRegistrationsByUser" resultType="java.util.HashMap">
+        select
+            cr.register_id as registerId,
+            cr.competition_id as competitionId,
+            cr.team_id as teamId,
+            cr.team_name as teamName,
+            cr.team_members as teamMembers,
+            cr.register_time as registerTime,
+            cr.work_name as workName,
+            c.competition_name as competitionName
+        from competition_register cr
+        inner join competition_participation cp on cp.participation_id = cr.register_id
+        left join competition c on cr.competition_id = c.competition_id
+        where cr.user_id = #{userId}
+          and cp.submit_time is not null
+          and cp.ppt_path is not null
+          and cp.ppt_path != ''
+          and cp.pdf_path is not null
+          and cp.pdf_path != ''
+        order by cp.submit_time desc, cr.register_id desc
+        <if test="limit != null and limit > 0">
+            limit #{limit}
+        </if>
     </select>
 
     <select id="selectByCompetitionId" parameterType="long" resultMap="RegisterResult">

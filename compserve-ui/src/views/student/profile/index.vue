@@ -535,11 +535,7 @@ onMounted(() => {
   getUser()
   loadCollegeMajorData()
   if (!isTeacher.value) {
-    getRecentRegistrations(100).then(res => {
-      registeredCount.value = Array.isArray(res.data) ? res.data.length : 0
-    }).catch(() => {
-      registeredCount.value = 0
-    })
+    loadRegistered()
   }
   
   if (!sideNav.value.some(item => item.key === activeSection.value)) {
@@ -681,17 +677,20 @@ function getStatusInfo(item) {
   return { text: '待审核', cls: 'status-pending' }
 }
 function loadRegistered() {
-  getRecentRegistrations(5).then(res => {
+  return getRecentRegistrations(0).then(res => {
     const list = res.data || []
+    registeredCount.value = Array.isArray(list) ? list.length : 0
     registeredCompetitions.value = list.map(it => {
           const lvl = deriveLevel(it.competitionName)
           const st = getStatusInfo(it)
           return {
-            id: it.competitionId || it.id || `${it.competitionName}-${it.registerTime}-${it.teamName || ''}`,
+            id: it.registerId || it.id || `${it.competitionId}-${it.teamId}-${it.registerTime}`,
+            competitionId: it.competitionId || null,
             name: it.competitionName || '未知竞赛',
             teamName: it.teamName || null,
-            teamId: it.teamId || null,  // 添加 teamId 字段
+            teamId: it.teamId || null,
             registerId: it.registerId || null,
+            displayRegisterId: it.displayRegisterId || null,
             canCancel: !!it.canCancel,
             levelCode: lvl.code,
             levelLabel: lvl.label,
@@ -700,14 +699,23 @@ function loadRegistered() {
           }
         })
   }).catch(() => {
+    registeredCount.value = 0
     registeredCompetitions.value = []
   })
 }
 function gotoCompetition(item) {
-  const id = item.id || item.competitionId
+  const id = item.competitionId
   const name = item.name
   const teamId = item.teamId || item.displayTeamId
-  router.push({ path: `/competition/register/${id}`, query: { name, teamId } })
+  if (!id) return
+  router.push({
+    path: `/competition/register/${id}`,
+    query: {
+      name,
+      teamId,
+      registerId: item.registerId || item.displayRegisterId || ''
+    }
+  })
 }
 async function onCancel(item) {
   if (!item.registerId) return

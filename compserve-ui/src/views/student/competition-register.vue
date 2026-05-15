@@ -378,7 +378,7 @@
                 >
                   <div class="card-shine"></div>
                   <div class="card-badge member-badge" :class="{ 'pending-status': m.status === 'pending' }">
-                    {{ m.status === 'pending' ? '待对方同意' : '队员 ' + (mi + 1) }}
+                    {{ getMemberBadgeText(m, mi) }}
                   </div>
                   <div v-if="!isReadOnlyMemberView" class="card-actions-overlay">
                     <el-button
@@ -2588,7 +2588,25 @@ const displayParticipationStatus = computed(() =>
         : participationStatus.value || "未提交"),
 );
 const isCurrentProfileComplete = computed(() => {
-  const leader = registerForm.value.leader || {};
+  const profile = currentProfile.value || {};
+  const leader = {
+    name:
+      profile.studentName ||
+      profile.name ||
+      profile.nickName ||
+      registerForm.value.leader?.name ||
+      "",
+    studentNo: profile.studentNo || registerForm.value.leader?.studentNo || "",
+    college:
+      profile.dept?.deptName ||
+      profile.collegeName ||
+      profile.college ||
+      registerForm.value.leader?.college ||
+      "",
+    major: profile.majorName || profile.major || registerForm.value.leader?.major || "",
+    phone: profile.phonenumber || profile.phone || registerForm.value.leader?.phone || "",
+    email: profile.email || registerForm.value.leader?.email || "",
+  };
   return !!(
     leader.name &&
     leader.studentNo &&
@@ -2822,6 +2840,12 @@ watch(
   () => userStore.avatar,
   () => {
     avatarTs.value = Date.now();
+  },
+);
+watch(
+  () => [route.query.teamId, route.query.registerId],
+  () => {
+    refreshStatus();
   },
 );
 const myStudentNo = ref("");
@@ -3063,6 +3087,19 @@ function formatMemberFieldValue(key, value) {
   }
 
   return String(value);
+}
+
+function getMemberBadgeText(member, index) {
+  const status = String(member?.status || "").toLowerCase();
+  const type = String(member?.type || "").toLowerCase();
+  if (status === "pending") {
+    if (type === "apply") return "待队长审批";
+    if (type === "invite") return "待对方同意";
+    return "待审核";
+  }
+  if (status === "rejected") return "已拒绝";
+  if (status === "expired") return "已失效";
+  return `队员 ${index + 1}`;
 }
 
 async function viewMemberDetail(member) {
@@ -3769,7 +3806,7 @@ function submitRegister(options = {}) {
 
     const payload = {
       competitionId: competitionId,
-      teamId: null,
+      teamId: userStatus.value.teamId || null,
       teamName: registerForm.value.teamName,
       workName: materialForm.value.workName,
       workDescription: materialForm.value.workDescription,
@@ -3804,7 +3841,12 @@ function submitRegister(options = {}) {
 }
 
 function refreshStatus() {
-  getCompetitionStatus(competitionId).then(async (res) => {
+  const rawTeamId = route.query.teamId;
+  const parsedTeamId = rawTeamId === undefined || rawTeamId === null || rawTeamId === ""
+    ? null
+    : Number(rawTeamId);
+  const statusParams = Number.isFinite(parsedTeamId) ? { teamId: parsedTeamId } : {};
+  getCompetitionStatus(competitionId, statusParams).then(async (res) => {
     const data = res.data || {};
     registered.value = !!data.registered;
     userStatus.value.registered = registered.value;
@@ -3960,15 +4002,7 @@ function refreshStatus() {
         }
       });
 
-      if (anyChanged && userStatus.value.isLeader && !isTeamReviewLocked.value && userStatus.value.teamId) {
-        const payload = {
-          competitionId: competitionId,
-          teamId: userStatus.value.teamId,
-          teamName: userStatus.value.teamName,
-          teamMembersJson: JSON.stringify(members),
-        };
-        registerCompetition(payload).catch(() => {});
-      }
+      // 头像仅用于前端展示，避免异步刷新时把旧成员列表回写到后端。
     } catch (err) {
       console.error("头像同步失败:", err);
     }

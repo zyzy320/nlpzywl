@@ -155,7 +155,7 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             {
                 throw new ServiceException("The team does not belong to this competition");
             }
-            CompetitionRegister operatorRegister = competitionRegisterMapper.selectByCompetitionAndUser(competitionId, userId);
+            CompetitionRegister operatorRegister = competitionRegisterMapper.selectByCompetitionAndUserAndTeam(competitionId, userId, teamId);
             if (operatorRegister == null || operatorRegister.getTeamId() == null || !operatorRegister.getTeamId().equals(teamId))
             {
                 throw new ServiceException("只有队长才能操作");
@@ -215,12 +215,25 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 List<Map<String, Object>> out = new ArrayList<>();
                 for (Map<String, Object> m : members) {
                     String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
+                    String incomingStatus = String.valueOf(m.getOrDefault("status", "")).toLowerCase();
                     if (myNo != null && myNo.equals(mNo)) {
                         hasCreator = true;
                         m.put("status", "approved");
                         m.put("role", "leader");
                         m.remove("type");
+                        m.remove("inviterId");
+                        m.remove("inviterName");
+                    } else if ("approved".equals(incomingStatus)) {
+                        // 直接添加的成员无需本人确认，保留为正式队员
+                        m.put("status", "approved");
+                        if (StringUtils.isEmpty(String.valueOf(m.getOrDefault("role", "")))) {
+                            m.put("role", "member");
+                        }
+                        m.remove("type");
+                        m.remove("inviterId");
+                        m.remove("inviterName");
                     } else {
+                        // 邀请入队的成员保持待确认状态
                         m.put("status", "pending");
                         m.put("type", "invite");
                         if (creator != null) {
@@ -257,7 +270,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
 
         ensureMembersUniqueAcrossCompetition(competitionId, teamId, finalTeamMembers);
 
-        CompetitionRegister register = competitionRegisterMapper.selectByCompetitionAndUser(competitionId, userId);
+        CompetitionRegister register = teamId == null
+                ? null
+                : competitionRegisterMapper.selectByCompetitionAndUserAndTeam(competitionId, userId, teamId);
         if (register == null)
         {
             register = new CompetitionRegister();
@@ -275,14 +290,14 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                 try {
                     competitionRegisterMapper.insertCompetitionRegister(register);
                 } catch (Exception e) {
-                    throw new ServiceException("You have already registered for this competition");
+                    throw new ServiceException("您已加入该队伍，请勿重复操作");
                 }
             } else {
                 // Insert first so we can derive the new team ID.
                 try {
                     competitionRegisterMapper.insertCompetitionRegister(register);
                 } catch (Exception e) {
-                    throw new ServiceException("You have already registered for this competition");
+                    throw new ServiceException("创建队伍失败");
                 }
                 // Use registerId as teamId.
                 Long newTeamId = register.getRegisterId();
@@ -351,37 +366,9 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         }
 
         Date now = new Date();
-        CompetitionRegister register = competitionRegisterMapper.selectByCompetitionAndUser(competitionId, userId);
-        
-        // 如果找到了报名记录，检查用户是否仍然是队伍成员
-        boolean isStillMember = true;
-        if (register != null && register.getTeamId() != null && register.getTeamMembers() != null) {
-            try {
-                ObjectMapper mapper = new ObjectMapper();
-                List<Map<String, Object>> members = mapper.readValue(register.getTeamMembers(), new TypeReference<List<Map<String, Object>>>() {});
-                SysUser user = sysUserMapper.selectUserById(userId);
-                if (user != null) {
-                    String myNo = user.getStudentNo() != null ? user.getStudentNo() : user.getUserName();
-                    isStillMember = false;
-                    for (Map<String, Object> m : members) {
-                        String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
-                        String status = String.valueOf(m.getOrDefault("status", "")).toLowerCase();
-                        if (myNo.equals(mNo) && ("approved".equals(status) || "pending".equals(status) || "".equals(status))) {
-                            isStillMember = true;
-                            break;
-                        }
-                    }
-                }
-            } catch (Exception ignore) {
-                // 解析失败，默认认为是成员
-            }
-        }
-        
-        // 如果用户不再是队伍成员，将 register 置为 null，允许创建新队伍
-        if (!isStillMember) {
-            register = null;
-        }
-        
+        CompetitionRegister register = teamId == null
+                ? null
+                : competitionRegisterMapper.selectByCompetitionAndUserAndTeam(competitionId, userId, teamId);
         if (register != null)
         {
             ensureTeamEditable(register, userId, true);
@@ -390,46 +377,6 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         if (StringUtils.isEmpty(teamMembers))
         {
             teamMembers = buildCreatorMemberJson(userId);
-        }
-
-        if (register == null)
-        {
-            // 检查是否存在其他未删除的报名记录，但只使用用户仍然是成员的记录
-            List<CompetitionRegister> existingRegisters = competitionRegisterMapper.selectByCompetitionId(competitionId);
-            for (CompetitionRegister existing : existingRegisters) {
-                if (existing.getUserId().equals(userId)) {
-                    // 检查用户是否仍然是该队伍的成员
-                    boolean isMemberOfThisTeam = true;
-                    if (existing.getTeamId() != null && existing.getTeamMembers() != null) {
-                        try {
-                            ObjectMapper mapper = new ObjectMapper();
-                            List<Map<String, Object>> members = mapper.readValue(existing.getTeamMembers(), new TypeReference<List<Map<String, Object>>>() {});
-                            SysUser user = sysUserMapper.selectUserById(userId);
-                            if (user != null) {
-                                String myNo = user.getStudentNo() != null ? user.getStudentNo() : user.getUserName();
-                                isMemberOfThisTeam = false;
-                                for (Map<String, Object> m : members) {
-                                    String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
-                                    String status = String.valueOf(m.getOrDefault("status", "")).toLowerCase();
-                                    if (myNo.equals(mNo) && ("approved".equals(status) || "pending".equals(status) || "".equals(status))) {
-                                        isMemberOfThisTeam = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        } catch (Exception ignore) {
-                            // 解析失败，默认认为是成员
-                        }
-                    }
-                    
-                    if (isMemberOfThisTeam) {
-                        // 找到现有记录且用户仍然是成员，使用它而不是创建新记录
-                        register = existing;
-                        ensureTeamEditable(register, userId, true);
-                        break;
-                    }
-                }
-            }
         }
         
         if (register == null)
@@ -836,12 +783,230 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         {
             throw new ServiceException("只有队长才能操作");
         }
+        register = cleanupPendingMembersForLockedTeam(register);
         CompetitionRegister displayRegister = resolveDisplayRegister(register);
         Long displayRegisterId = displayRegister == null ? null : displayRegister.getRegisterId();
         Map<String, String> reviewStatus = resolveStudentReviewStatus(displayRegisterId);
         if (isReviewLockedStatus(reviewStatus.get("code")))
         {
             throw new ServiceException("队伍已进入评审中或已评审，不能再修改报名信息");
+        }
+    }
+
+    private List<CompetitionRegister> listUserRegisters(Long competitionId, Long userId)
+    {
+        if (competitionId == null || userId == null)
+        {
+            return new ArrayList<>();
+        }
+        List<CompetitionRegister> registers = competitionRegisterMapper.selectListByCompetitionAndUser(competitionId, userId);
+        return registers == null ? new ArrayList<>() : registers;
+    }
+
+    private boolean isUserStillMemberOfRegister(CompetitionRegister register, Long userId)
+    {
+        if (register == null || userId == null)
+        {
+            return false;
+        }
+        if (register.getTeamId() == null || StringUtils.isEmpty(register.getTeamMembers()))
+        {
+            return userId.equals(register.getUserId());
+        }
+        String studentNo = getStudentNoByUserId(userId);
+        if (StringUtils.isEmpty(studentNo))
+        {
+            return false;
+        }
+        try
+        {
+            ObjectMapper mapper = new ObjectMapper();
+            List<Map<String, Object>> members = mapper.readValue(register.getTeamMembers(),
+                    new TypeReference<List<Map<String, Object>>>() {});
+            Map<String, Object> member = findTeamMember(members, studentNo);
+            if (member == null)
+            {
+                return false;
+            }
+            String status = String.valueOf(member.getOrDefault("status", "")).toLowerCase();
+            return isActiveMemberStatus(status);
+        }
+        catch (Exception ignore)
+        {
+            return true;
+        }
+    }
+
+    private CompetitionRegister selectDefaultCompetitionRegister(Long competitionId, Long userId)
+    {
+        CompetitionRegister latestVisible = null;
+        for (CompetitionRegister candidate : listUserRegisters(competitionId, userId))
+        {
+            CompetitionRegister cleaned = cleanupPendingMembersForLockedTeam(candidate);
+            if (isUserStillMemberOfRegister(cleaned, userId))
+            {
+                if (isSubmittedRegistration(cleaned))
+                {
+                    return cleaned;
+                }
+                if (latestVisible == null)
+                {
+                    latestVisible = cleaned;
+                }
+            }
+        }
+        return latestVisible;
+    }
+
+    private CompetitionRegister cleanupPendingMembersForLockedTeam(CompetitionRegister register)
+    {
+        if (register == null || register.getTeamId() == null || StringUtils.isEmpty(register.getTeamMembers()))
+        {
+            return register;
+        }
+        CompetitionRegister displayRegister = resolveDisplayRegister(register);
+        Long displayRegisterId = displayRegister == null ? null : displayRegister.getRegisterId();
+        Map<String, String> reviewStatus = resolveStudentReviewStatus(displayRegisterId);
+        if (!isReviewLockedStatus(reviewStatus.get("code")))
+        {
+            return register;
+        }
+        try
+        {
+            ObjectMapper mapper = new ObjectMapper();
+            List<Map<String, Object>> members = mapper.readValue(register.getTeamMembers(),
+                    new TypeReference<List<Map<String, Object>>>() {});
+            if (members == null || members.isEmpty())
+            {
+                return register;
+            }
+            boolean changed = false;
+            long now = System.currentTimeMillis();
+            for (Map<String, Object> member : members)
+            {
+                if (member == null)
+                {
+                    continue;
+                }
+                String status = String.valueOf(member.getOrDefault("status", "")).toLowerCase();
+                if (!"pending".equals(status))
+                {
+                    continue;
+                }
+                String type = String.valueOf(member.getOrDefault("type", "invite")).toLowerCase();
+                if ("apply".equals(type))
+                {
+                    member.put("status", "rejected");
+                    member.put("decisionTime", now);
+                    changed = true;
+                }
+                else
+                {
+                    member.put("status", "expired");
+                    member.put("decisionTime", now);
+                    changed = true;
+                }
+            }
+            if (!changed)
+            {
+                return register;
+            }
+            String newJson = mapper.writeValueAsString(members);
+            competitionRegisterMapper.updateTeamMembersByTeamId(register.getTeamId(), newJson);
+            CompetitionRegister refreshed = competitionRegisterMapper.selectByCompetitionAndUserAndTeam(
+                    register.getCompetitionId(), register.getUserId(), register.getTeamId());
+            if (refreshed != null)
+            {
+                return refreshed;
+            }
+            CompetitionRegister teamRegister = competitionRegisterMapper.selectByCompetitionAndTeam(register.getCompetitionId(), register.getTeamId());
+            if (teamRegister != null)
+            {
+                return teamRegister;
+            }
+            register.setTeamMembers(newJson);
+        }
+        catch (Exception ignore)
+        {
+        }
+        return register;
+    }
+
+    private boolean isSubmittedRegistration(CompetitionRegister register)
+    {
+        if (register == null)
+        {
+            return false;
+        }
+        CompetitionRegister displayRegister = resolveDisplayRegister(register);
+        Long displayRegisterId = displayRegister == null ? null : displayRegister.getRegisterId();
+        if (displayRegisterId == null)
+        {
+            return false;
+        }
+        CompetitionParticipation participation = competitionParticipationMapper.selectById(displayRegisterId);
+        return participation != null
+                && participation.getSubmitTime() != null
+                && hasText(participation.getPptPath())
+                && hasText(getDocumentPath(participation.getPdfPath()));
+    }
+
+    private boolean shouldDisplayRegistrationInProfile(CompetitionRegister register, Long userId)
+    {
+        if (register == null || userId == null)
+        {
+            return false;
+        }
+        if (!isUserStillMemberOfRegister(register, userId))
+        {
+            return false;
+        }
+        if (isSubmittedRegistration(register))
+        {
+            return true;
+        }
+        if (register.getTeamId() == null || StringUtils.isEmpty(register.getTeamMembers()))
+        {
+            return false;
+        }
+        String studentNo = getStudentNoByUserId(userId);
+        if (StringUtils.isEmpty(studentNo))
+        {
+            return false;
+        }
+        try
+        {
+            ObjectMapper mapper = new ObjectMapper();
+            List<Map<String, Object>> members = mapper.readValue(register.getTeamMembers(),
+                    new TypeReference<List<Map<String, Object>>>() {});
+            if (members == null || members.isEmpty())
+            {
+                return false;
+            }
+            int approvedMemberCount = 0;
+            boolean currentUserApproved = false;
+            for (Map<String, Object> member : members)
+            {
+                if (member == null)
+                {
+                    continue;
+                }
+                String memberNo = String.valueOf(member.getOrDefault("studentNo", ""));
+                String status = String.valueOf(member.getOrDefault("status", "")).toLowerCase();
+                if ("approved".equals(status) || "".equals(status))
+                {
+                    approvedMemberCount++;
+                    if (studentNo.equals(memberNo))
+                    {
+                        currentUserApproved = true;
+                    }
+                }
+            }
+            return currentUserApproved && approvedMemberCount >= 2;
+        }
+        catch (Exception ignore)
+        {
+            return false;
         }
     }
 
@@ -956,15 +1121,13 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     {
         Map<String, Object> result = new HashMap<>();
         CompetitionRegister register = null;
-        
-        // 如果指定了 teamId，使用精确查询
+
         if (teamId != null) {
             register = competitionRegisterMapper.selectByCompetitionAndUserAndTeam(competitionId, userId, teamId);
         }
-        
-        // 如果没有指定 teamId 或者没有找到，使用默认查询
-        if (register == null) {
-            register = competitionRegisterMapper.selectByCompetitionAndUser(competitionId, userId);
+
+        if (register == null && teamId == null) {
+            register = selectDefaultCompetitionRegister(competitionId, userId);
         }
         if (register == null)
         {
@@ -987,38 +1150,14 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             return result;
         }
 
+        register = cleanupPendingMembersForLockedTeam(register);
         CompetitionRegister displayRegister = resolveDisplayRegister(register);
         if (displayRegister == null)
         {
             displayRegister = register;
         }
 
-        // 检查用户是否仍然是队伍成员
-        boolean isStillMember = true;
-        if (displayRegister.getTeamId() != null && displayRegister.getTeamMembers() != null) {
-            try {
-                ObjectMapper mapper = new ObjectMapper();
-                List<Map<String, Object>> members = mapper.readValue(displayRegister.getTeamMembers(), new TypeReference<List<Map<String, Object>>>() {});
-                SysUser user = sysUserMapper.selectUserById(userId);
-                if (user != null) {
-                    String myNo = user.getStudentNo() != null ? user.getStudentNo() : user.getUserName();
-                    isStillMember = false;
-                    for (Map<String, Object> m : members) {
-                        String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
-                        String status = String.valueOf(m.getOrDefault("status", "")).toLowerCase();
-                        if (myNo.equals(mNo) && ("approved".equals(status) || "pending".equals(status) || "".equals(status))) {
-                            isStillMember = true;
-                            break;
-                        }
-                    }
-                }
-            } catch (Exception ignore) {
-                // 解析失败，默认认为是成员
-            }
-        }
-
-        // 如果用户不再是队伍成员，返回未注册状态
-        if (!isStillMember) {
+        if (!isUserStillMemberOfRegister(displayRegister, userId)) {
             result.put("registered", false);
             result.put("hasRecord", false);
             result.put("draft", false);
@@ -1602,90 +1741,51 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
     @Override
     public List<Map<String, Object>> getRecentRegistrations(Long userId, Integer limit)
     {
-        if (limit == null || limit <= 0)
-        {
-            limit = 10;
-        }
-        List<Map<String, Object>> raw = competitionRegisterMapper.selectRecentRegistrationsByUser(userId, limit);
+        List<Map<String, Object>> raw = (limit == null || limit <= 0)
+                ? competitionRegisterMapper.selectAllRegistrationsByUser(userId)
+                : competitionRegisterMapper.selectRecentRegistrationsByUser(userId, limit);
         if (raw == null || raw.isEmpty())
         {
             return raw;
         }
-        SysUser user = sysUserMapper.selectUserById(userId);
-        String myNo = null;
-        if (user != null)
-        {
-            myNo = user.getStudentNo() != null ? user.getStudentNo() : user.getUserName();
-        }
         List<Map<String, Object>> filtered = new ArrayList<>();
-        ObjectMapper mapper = new ObjectMapper();
         for (Map<String, Object> item : raw)
         {
-            Object teamMembersObj = item.get("teamMembers");
-            String teamMembers = teamMembersObj != null ? String.valueOf(teamMembersObj) : null;
-
-            if (teamMembers == null || teamMembers.isEmpty())
-            {
-                filtered.add(item);
-                continue;
-            }
-            boolean include = true;
+            Long registerId = null;
             try
             {
-                List<Map<String, Object>> members = mapper.readValue(teamMembers, new TypeReference<List<Map<String, Object>>>() {});
-                if (myNo != null)
+                Object registerIdObj = item.get("registerId");
+                if (registerIdObj != null)
                 {
-                    include = false;
-                    for (Map<String, Object> m : members)
-                    {
-                        String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
-                        String status = String.valueOf(m.getOrDefault("status", ""));
-                        if (myNo.equals(mNo))
-                        {
-                            // 显示所有与用户相关的报名记录，包括 approved、pending、空状态等
-                            include = true;
-                            break;
-                        }
-                    }
+                    registerId = Long.valueOf(String.valueOf(registerIdObj));
                 }
             }
             catch (Exception ignore)
             {
-                include = true;
+                registerId = null;
             }
-            if (include)
+            CompetitionRegister ownRegister = registerId == null ? null : competitionRegisterMapper.selectById(registerId);
+            ownRegister = cleanupPendingMembersForLockedTeam(ownRegister);
+            if (!shouldDisplayRegistrationInProfile(ownRegister, userId))
             {
-                Long registerId = null;
-                try
-                {
-                    Object registerIdObj = item.get("registerId");
-                    if (registerIdObj != null)
-                    {
-                        registerId = Long.valueOf(String.valueOf(registerIdObj));
-                    }
-                }
-                catch (Exception ignore)
-                {
-                    registerId = null;
-                }
-                CompetitionRegister ownRegister = registerId == null ? null : competitionRegisterMapper.selectById(registerId);
-                CompetitionRegister displayRegister = resolveDisplayRegister(ownRegister);
-                Long displayRegisterId = displayRegister == null ? registerId : displayRegister.getRegisterId();
-                Map<String, String> reviewStatus = resolveStudentReviewStatus(displayRegisterId);
-                item.put("reviewStatus", reviewStatus.get("code"));
-                item.put("reviewStatusCode", reviewStatus.get("code"));
-                item.put("reviewStatusText", reviewStatus.get("text"));
-                item.put("status", reviewStatus.get("code"));
-                item.put("displayRegisterId", displayRegisterId);
-                boolean isLeader = isUserLeaderForRegister(ownRegister, userId);
-                item.put("isLeader", isLeader);
-                item.put("canCancel", isLeader && !isReviewLockedStatus(reviewStatus.get("code")));
-                if (displayRegister != null && hasText(displayRegister.getTeamName()))
-                {
-                    item.put("teamName", displayRegister.getTeamName());
-                }
-                filtered.add(item);
+                continue;
             }
+            CompetitionRegister displayRegister = resolveDisplayRegister(ownRegister);
+            Long displayRegisterId = displayRegister == null ? registerId : displayRegister.getRegisterId();
+            Map<String, String> reviewStatus = resolveStudentReviewStatus(displayRegisterId);
+            item.put("reviewStatus", reviewStatus.get("code"));
+            item.put("reviewStatusCode", reviewStatus.get("code"));
+            item.put("reviewStatusText", reviewStatus.get("text"));
+            item.put("status", reviewStatus.get("code"));
+            item.put("displayRegisterId", displayRegisterId);
+            boolean isLeader = isUserLeaderForRegister(ownRegister, userId);
+            item.put("isLeader", isLeader);
+            item.put("canCancel", isLeader && !isReviewLockedStatus(reviewStatus.get("code")));
+            if (displayRegister != null && hasText(displayRegister.getTeamName()))
+            {
+                item.put("teamName", displayRegister.getTeamName());
+            }
+            filtered.add(item);
         }
         return filtered;
     }
@@ -2013,7 +2113,18 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     }
                     if ("pending".equals(status)) {
                         if ("invite".equals(type)) {
-                            throw new ServiceException("该队伍已向您发送邀请，请到我的消息中处理");
+                            m.put("type", "apply");
+                            m.put("applicantUserId", applicantUserId);
+                            m.put("applicantName", applicantName);
+                            m.put("name", applicantName);
+                            m.put("college", collegeName);
+                            m.put("major", majorName);
+                            m.put("phone", phone);
+                            m.put("email", email);
+                            m.put("createTime", new Date().getTime());
+                            m.remove("inviterId");
+                            m.remove("inviterName");
+                            break;
                         }
                         throw new ServiceException("您已提交过申请，请等待队长审批");
                     }
@@ -2073,7 +2184,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
             String targetType = String.valueOf(targetMember.getOrDefault("type", "invite")).toLowerCase();
             if ("apply".equals(targetType)) {
-                CompetitionRegister approverRegister = competitionRegisterMapper.selectByCompetitionAndUser(teamInfo.getCompetitionId(), approverUserId);
+                CompetitionRegister approverRegister = competitionRegisterMapper.selectByCompetitionAndUserAndTeam(
+                        teamInfo.getCompetitionId(), approverUserId, teamId);
                 if (approverRegister == null || approverRegister.getTeamId() == null || !approverRegister.getTeamId().equals(teamId))
                 {
                     throw new ServiceException("只有队长才能操作");
@@ -2168,7 +2280,8 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
             }
             String targetType = String.valueOf(targetMember.getOrDefault("type", "invite")).toLowerCase();
             if ("apply".equals(targetType)) {
-                CompetitionRegister approverRegister = competitionRegisterMapper.selectByCompetitionAndUser(teamInfo.getCompetitionId(), approverUserId);
+                CompetitionRegister approverRegister = competitionRegisterMapper.selectByCompetitionAndUserAndTeam(
+                        teamInfo.getCompetitionId(), approverUserId, teamId);
                 if (approverRegister == null || approverRegister.getTeamId() == null || !approverRegister.getTeamId().equals(teamId))
                 {
                     throw new ServiceException("只有队长才能操作");
@@ -2229,16 +2342,18 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
         List<CompetitionRegister> allTeams = competitionRegisterMapper.selectAllTeams();
         ObjectMapper mapper = new ObjectMapper();
         for (CompetitionRegister team : allTeams) {
+            team = cleanupPendingMembersForLockedTeam(team);
             if (team.getTeamMembers() == null || team.getTeamMembers().isEmpty()) continue;
             try {
                 List<Map<String, Object>> members = mapper.readValue(team.getTeamMembers(), new TypeReference<List<Map<String, Object>>>() {});
-                boolean isApprovedMember = false;
+                boolean isTeamLeader = isUserLeaderForRegister(team, userId);
+                Set<String> pendingApplyNos = new LinkedHashSet<>();
                 for (Map<String, Object> m : members) {
                     String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
                     String status = String.valueOf(m.getOrDefault("status", "pending"));
-                    if (myNo.equals(mNo) && "approved".equalsIgnoreCase(status)) {
-                        isApprovedMember = true;
-                        break;
+                    String type = String.valueOf(m.getOrDefault("type", "invite"));
+                    if ("pending".equalsIgnoreCase(status) && "apply".equalsIgnoreCase(type)) {
+                        pendingApplyNos.add(mNo);
                     }
                 }
                 for (Map<String, Object> m : members) {
@@ -2246,7 +2361,38 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                     String type = String.valueOf(m.getOrDefault("type", "invite"));
                     String mNo = String.valueOf(m.getOrDefault("studentNo", ""));
                     
-                    if ("invite".equalsIgnoreCase(type) && myNo.equals(mNo) && "pending".equalsIgnoreCase(status)) {
+                    if ("apply".equalsIgnoreCase(type) && isTeamLeader && "pending".equalsIgnoreCase(status)) {
+                        Map<String, Object> item = new HashMap<>();
+                        item.put("id", team.getTeamId() + "-" + mNo + "-apply");
+                        item.put("teamId", team.getTeamId());
+                        item.put("teamName", team.getTeamName());
+                        item.put("competitionId", team.getCompetitionId());
+                        item.put("type", "apply");
+                        
+                        String applicantName = m.get("name") != null ? String.valueOf(m.get("name")) : "";
+                        if (applicantName == null || applicantName.trim().isEmpty()) {
+                            SysUser appUser = sysUserMapper.selectUserByStudentNo(mNo);
+                            if (appUser == null) appUser = sysUserMapper.selectUserByUserName(mNo);
+                            if (appUser != null) {
+                                applicantName = appUser.getStudentName();
+                                if (applicantName == null) applicantName = appUser.getNickName();
+                                if (applicantName == null) applicantName = appUser.getUserName();
+                            }
+                        }
+                        
+                        item.put("memberName", applicantName != null ? applicantName : "Unknown member");
+                        item.put("applicantName", applicantName != null ? applicantName : "Unknown member");
+                        item.put("memberStudentNo", mNo);
+                        item.put("status", "pending");
+                        Competition comp = competitionMapper.selectCompetitionById(team.getCompetitionId());
+                        if (comp != null) {
+                            item.put("competitionName", comp.getCompetitionName());
+                        }
+                        result.add(item);
+                    }
+
+                    if ("invite".equalsIgnoreCase(type) && myNo.equals(mNo) && "pending".equalsIgnoreCase(status)
+                            && !pendingApplyNos.contains(mNo)) {
                         Map<String, Object> item = new HashMap<>();
                         item.put("id", team.getTeamId() + "-" + mNo + "-invite");
                         item.put("teamId", team.getTeamId());
@@ -2277,36 +2423,6 @@ public class CompetitionStudentServiceImpl implements ICompetitionStudentService
                         }
                         if (invName != null) item.put("inviterName", invName);
 
-                        Competition comp = competitionMapper.selectCompetitionById(team.getCompetitionId());
-                        if (comp != null) {
-                            item.put("competitionName", comp.getCompetitionName());
-                        }
-                        result.add(item);
-                    }
-                    
-                    if ("apply".equalsIgnoreCase(type) && isApprovedMember && "pending".equalsIgnoreCase(status)) {
-                        Map<String, Object> item = new HashMap<>();
-                        item.put("id", team.getTeamId() + "-" + mNo + "-apply");
-                        item.put("teamId", team.getTeamId());
-                        item.put("teamName", team.getTeamName());
-                        item.put("competitionId", team.getCompetitionId());
-                        item.put("type", "apply");
-                        
-                        String applicantName = m.get("name") != null ? String.valueOf(m.get("name")) : "";
-                        if (applicantName == null || applicantName.trim().isEmpty()) {
-                            SysUser appUser = sysUserMapper.selectUserByStudentNo(mNo);
-                            if (appUser == null) appUser = sysUserMapper.selectUserByUserName(mNo);
-                            if (appUser != null) {
-                                applicantName = appUser.getStudentName();
-                                if (applicantName == null) applicantName = appUser.getNickName();
-                                if (applicantName == null) applicantName = appUser.getUserName();
-                            }
-                        }
-                        
-                        item.put("memberName", applicantName != null ? applicantName : "Unknown member");
-                        item.put("applicantName", applicantName != null ? applicantName : "Unknown member");
-                        item.put("memberStudentNo", mNo);
-                        item.put("status", "pending");
                         Competition comp = competitionMapper.selectCompetitionById(team.getCompetitionId());
                         if (comp != null) {
                             item.put("competitionName", comp.getCompetitionName());

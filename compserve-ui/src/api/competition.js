@@ -25,10 +25,12 @@ export function getCompetitionTypes() {
   });
 }
 
-export function getCompetitionStatus(competitionId) {
+export function getCompetitionStatus(competitionId, params = {}) {
+  const query = params && typeof params === "object" ? params : { teamId: params };
   return request({
     url: `/student/competition/${competitionId}/status`,
     method: "get",
+    params: query,
   });
 }
 

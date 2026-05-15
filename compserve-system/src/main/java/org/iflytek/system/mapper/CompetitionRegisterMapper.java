@@ -20,6 +20,16 @@ public interface CompetitionRegisterMapper
     CompetitionRegister selectByCompetitionAndUser(Long competitionId, Long userId);
 
     /**
+     * 根据竞赛ID和用户ID查询全部报名记录（按最新优先）
+     *
+     * @param competitionId 竞赛ID
+     * @param userId 用户ID
+     * @return 报名记录列表
+     */
+    List<CompetitionRegister> selectListByCompetitionAndUser(@Param("competitionId") Long competitionId,
+                                                             @Param("userId") Long userId);
+
+    /**
      * 根据竞赛ID、用户ID和队伍ID查询报名记录
      * @param competitionId 竞赛ID
      * @param userId 用户ID
@@ -37,6 +47,24 @@ public interface CompetitionRegisterMapper
      * @return 报名记录列表（包含竞赛名称）
      */
     List<Map<String, Object>> selectRecentRegistrationsByUser(Long userId, Integer limit);
+
+    /**
+     * 查询当前用户全部报名记录（包含竞赛名称）
+     *
+     * @param userId 用户ID
+     * @return 报名记录列表
+     */
+    List<Map<String, Object>> selectAllRegistrationsByUser(Long userId);
+
+    /**
+     * 查询用户已正式提交材料的报名记录
+     *
+     * @param userId 用户ID
+     * @param limit 限制条数，null 或小于等于 0 表示不限制
+     * @return 已提交材料的报名记录
+     */
+    List<Map<String, Object>> selectSubmittedRegistrationsByUser(@Param("userId") Long userId,
+                                                                 @Param("limit") Integer limit);
 
     /**
      * 根据竞赛ID查询所有报名记录
