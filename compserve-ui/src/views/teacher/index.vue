@@ -10,6 +10,8 @@
           <router-link :to="{ path: '/teacher', query: { menu: 'competition' } }" class="header-nav-item" :class="{ active: activeMenu === 'competition' }" @click="switchMenu('competition')">赛事管理</router-link>
           <router-link :to="{ path: '/teacher', query: { menu: 'review' } }" class="header-nav-item" :class="{ active: activeMenu === 'review' }" @click="switchMenu('review')">评审管理</router-link>
           <router-link :to="{ path: '/teacher', query: { menu: 'my-teams' } }" class="header-nav-item" :class="{ active: activeMenu === 'my-teams' }" @click="switchMenu('my-teams')">我的队伍赛事</router-link>
+          <router-link :to="{ path: '/teacher', query: { menu: 'mock-test' } }" class="header-nav-item" :class="{ active: activeMenu === 'mock-test' }" @click="switchMenu('mock-test')">竞赛模拟测试</router-link>
+          <router-link :to="{ path: '/teacher', query: { menu: 'smart-training' } }" class="header-nav-item" :class="{ active: activeMenu === 'smart-training' }" @click="switchMenu('smart-training')">智能训练出题</router-link>
         </nav>
         <div class="nav-actions">
           <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
@@ -459,6 +461,485 @@
             </div>
           </div>
         </div>
+
+        <div v-if="activeMenu === 'mock-test'" class="content-section feature-content-section">
+          <div class="section-header feature-header">
+            <div>
+              <h2 class="section-title">竞赛模拟测试</h2>
+              <p class="section-subtitle">查看已发布赛事，并对赛事过程与成绩表现进行静态分析</p>
+            </div>
+            <div class="feature-actions">
+              <el-button type="warning" @click="notifyStaticAction('发布新竞赛')">
+                <i class="fa fa-plus feature-button-icon"></i>
+                发布新竞赛
+              </el-button>
+              <el-button plain @click="notifyStaticAction('导出数据')">
+                <i class="fa fa-download feature-button-icon"></i>
+                导出数据
+              </el-button>
+            </div>
+          </div>
+
+          <div class="feature-stat-grid">
+            <div class="feature-stat-card accent-violet">
+              <div class="feature-stat-label">已发布赛事</div>
+              <div class="feature-stat-value">{{ mockTestSummary.total }}</div>
+              <div class="feature-stat-meta">覆盖 {{ mockTestSummary.totalTeams }} 支参赛队伍</div>
+            </div>
+            <div class="feature-stat-card accent-amber">
+              <div class="feature-stat-label">进行中赛事</div>
+              <div class="feature-stat-value">{{ mockTestSummary.inProgress }}</div>
+              <div class="feature-stat-meta">未开始 {{ mockTestSummary.notStarted }} 场，已结束 {{ mockTestSummary.ended }} 场</div>
+            </div>
+            <div class="feature-stat-card accent-blue">
+              <div class="feature-stat-label">平均提交率</div>
+              <div class="feature-stat-value">{{ mockTestSummary.avgSubmission }}%</div>
+              <div class="feature-stat-meta">平均完赛分 {{ mockTestSummary.avgScore }}</div>
+            </div>
+          </div>
+
+          <div class="feature-top-grid">
+            <section class="feature-panel">
+              <div class="panel-head">
+                <div>
+                  <h3 class="panel-title">赛事状态分布</h3>
+                  <p class="panel-caption">按当前发布状态统计模拟测试安排</p>
+                </div>
+              </div>
+              <div class="distribution-list">
+                <div
+                  v-for="item in mockStatusDistribution"
+                  :key="item.key"
+                  class="distribution-row"
+                >
+                  <div class="distribution-meta">
+                    <span class="distribution-name">{{ item.label }}</span>
+                    <span class="distribution-value">{{ item.count }} 场</span>
+                  </div>
+                  <div class="distribution-track">
+                    <div class="distribution-fill" :style="{ width: `${item.percent}%`, background: item.color }"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="feature-panel">
+              <div class="panel-head">
+                <div>
+                  <h3 class="panel-title">赛事参与热度</h3>
+                  <p class="panel-caption">展示近期开启的模拟赛事参与变化</p>
+                </div>
+              </div>
+              <div class="trend-card">
+                <svg viewBox="0 0 420 180" class="trend-svg" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="mockTrendArea" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.28" />
+                      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.04" />
+                    </linearGradient>
+                  </defs>
+                  <polyline class="trend-area" :points="mockParticipationArea" fill="url(#mockTrendArea)" />
+                  <polyline class="trend-line violet-line" :points="mockParticipationLine" />
+                  <circle
+                    v-for="point in mockParticipationPlot"
+                    :key="point.label"
+                    :cx="point.x"
+                    :cy="point.y"
+                    r="4"
+                    class="trend-dot violet-dot"
+                  />
+                </svg>
+                <div class="trend-axis">
+                  <span v-for="point in mockParticipationPlot" :key="`${point.label}-axis`">{{ point.label }}</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="feature-panel feature-panel-stretch">
+            <div class="feature-tabs">
+              <button
+                v-for="item in mockTestTabs"
+                :key="item.key"
+                type="button"
+                class="feature-tab"
+                :class="{ active: mockTestTab === item.key }"
+                @click="mockTestTab = item.key"
+              >
+                {{ item.label }}
+              </button>
+            </div>
+
+            <div v-if="mockTestTab === 'published'" class="feature-body">
+              <div class="panel-toolbar">
+                <div>
+                  <h3 class="panel-title">最近发布的赛事</h3>
+                  <p class="panel-caption">支持按名称与进行状态快速筛选赛事</p>
+                </div>
+                <div class="toolbar-actions">
+                  <el-input
+                    v-model="mockTestKeyword"
+                    placeholder="搜索竞赛名称..."
+                    class="search-input"
+                    clearable
+                  >
+                    <template #prefix>
+                      <el-icon><Search /></el-icon>
+                    </template>
+                  </el-input>
+                  <el-select v-model="mockTestStatusFilter" placeholder="全部状态" class="status-select">
+                    <el-option label="全部状态" value="" />
+                    <el-option label="未开始" value="not_started" />
+                    <el-option label="进行中" value="in_progress" />
+                    <el-option label="已结束" value="ended" />
+                  </el-select>
+                </div>
+              </div>
+
+              <div v-if="filteredMockPublishedEvents.length" class="feature-card-grid">
+                <article
+                  v-for="event in filteredMockPublishedEvents"
+                  :key="event.id"
+                  class="feature-card"
+                >
+                  <div class="feature-card-top">
+                    <div class="card-status" :class="getStatusClass(event.status)">
+                      <el-icon v-if="event.status === 'ended'"><Check /></el-icon>
+                      <el-icon v-else-if="event.status === 'in_progress'"><Clock /></el-icon>
+                      <el-icon v-else><Calendar /></el-icon>
+                      <span>{{ getStatusText(event.status) }}</span>
+                    </div>
+                    <span class="feature-pill">{{ event.category }}</span>
+                  </div>
+                  <h4 class="feature-card-title">{{ event.name }}</h4>
+                  <p class="feature-card-time">{{ event.time }}</p>
+                  <div class="feature-metric-grid">
+                    <div class="feature-metric-cell">
+                      <span class="feature-metric-name">参与队伍</span>
+                      <span class="feature-metric-value">{{ event.teams }} 队</span>
+                    </div>
+                    <div class="feature-metric-cell">
+                      <span class="feature-metric-name">提交率</span>
+                      <span class="feature-metric-value">{{ event.submissionRate }}%</span>
+                    </div>
+                    <div class="feature-metric-cell">
+                      <span class="feature-metric-name">题目数量</span>
+                      <span class="feature-metric-value">{{ event.questionCount }} 题</span>
+                    </div>
+                    <div class="feature-metric-cell">
+                      <span class="feature-metric-name">平均成绩</span>
+                      <span class="feature-metric-value">{{ event.avgScore }}</span>
+                    </div>
+                  </div>
+                  <div class="feature-card-foot">
+                    <span>赛程：{{ event.duration }}</span>
+                    <span>侧重：{{ event.focus }}</span>
+                  </div>
+                </article>
+              </div>
+              <div v-else class="feature-empty">
+                <el-empty description="未找到匹配的模拟赛事" />
+              </div>
+            </div>
+
+            <div v-else-if="mockTestTab === 'analysis'" class="feature-body">
+              <div class="analysis-grid">
+                <section class="analysis-subpanel">
+                  <div class="panel-head">
+                    <div>
+                      <h3 class="panel-title">赛事分析</h3>
+                      <p class="panel-caption">从参与热度与完成度看赛事运行表现</p>
+                    </div>
+                  </div>
+                  <div class="insight-list">
+                    <div
+                      v-for="item in mockCompetitionInsights"
+                      :key="item.id"
+                      class="insight-item"
+                    >
+                      <div class="insight-top">
+                        <span class="insight-name">{{ item.name }}</span>
+                        <span class="insight-value">{{ item.value }}</span>
+                      </div>
+                      <div class="distribution-track">
+                        <div class="distribution-fill" :style="{ width: `${item.percent}%`, background: item.color }"></div>
+                      </div>
+                      <p class="insight-caption">{{ item.caption }}</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="analysis-subpanel">
+                  <div class="panel-head">
+                    <div>
+                      <h3 class="panel-title">重点观察</h3>
+                      <p class="panel-caption">便于教师定位需要重点跟进的赛事</p>
+                    </div>
+                  </div>
+                  <div class="tag-summary-grid">
+                    <div class="tag-summary-card">
+                      <span class="tag-summary-label">高参与赛事</span>
+                      <strong class="tag-summary-value">{{ mockPrioritySummary.highEngagement }}</strong>
+                      <p class="tag-summary-caption">参与队伍达到 30 队以上</p>
+                    </div>
+                    <div class="tag-summary-card">
+                      <span class="tag-summary-label">需督促赛事</span>
+                      <strong class="tag-summary-value">{{ mockPrioritySummary.needFollowUp }}</strong>
+                      <p class="tag-summary-caption">提交率低于 70% 建议提醒</p>
+                    </div>
+                    <div class="tag-summary-card">
+                      <span class="tag-summary-label">高质量赛事</span>
+                      <strong class="tag-summary-value">{{ mockPrioritySummary.highScore }}</strong>
+                      <p class="tag-summary-caption">平均成绩达到 80 分以上</p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <div v-else class="feature-body">
+              <div class="analysis-grid">
+                <section class="analysis-subpanel">
+                  <div class="panel-head">
+                    <div>
+                      <h3 class="panel-title">成绩分析</h3>
+                      <p class="panel-caption">查看成绩分层，识别高分和待提升区间</p>
+                    </div>
+                  </div>
+                  <div class="distribution-list">
+                    <div
+                      v-for="item in mockScoreBands"
+                      :key="item.label"
+                      class="distribution-row"
+                    >
+                      <div class="distribution-meta">
+                        <span class="distribution-name">{{ item.label }}</span>
+                        <span class="distribution-value">{{ item.count }} 队</span>
+                      </div>
+                      <div class="distribution-track">
+                        <div class="distribution-fill" :style="{ width: `${item.percent}%`, background: item.color }"></div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="analysis-subpanel">
+                  <div class="panel-head">
+                    <div>
+                      <h3 class="panel-title">赛事成绩概览</h3>
+                      <p class="panel-caption">按平均成绩排序，便于查看训练效果</p>
+                    </div>
+                  </div>
+                  <div class="ranking-list">
+                    <div
+                      v-for="item in mockScoreRankings"
+                      :key="item.id"
+                      class="ranking-item"
+                    >
+                      <div class="ranking-index">{{ item.rank }}</div>
+                      <div class="ranking-content">
+                        <div class="ranking-name">{{ item.name }}</div>
+                        <div class="ranking-meta">{{ item.teams }} 队参与，提交率 {{ item.submissionRate }}%</div>
+                      </div>
+                      <div class="ranking-score">{{ item.avgScore }}</div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div v-if="activeMenu === 'smart-training'" class="content-section feature-content-section">
+          <div class="section-header feature-header">
+            <div>
+              <h2 class="section-title">智能训练出题</h2>
+              <p class="section-subtitle">面向不同赛事发布智能训练，并追踪训练完成情况与效果变化</p>
+            </div>
+            <div class="feature-actions">
+              <el-button type="warning" @click="notifyStaticAction('发布新训练')">
+                <i class="fa fa-plus feature-button-icon"></i>
+                发布新训练
+              </el-button>
+              <el-button type="warning" plain @click="notifyStaticAction('AI分析建议')">
+                <i class="fa fa-lightbulb feature-button-icon"></i>
+                AI分析建议
+              </el-button>
+              <el-button plain @click="notifyStaticAction('导出数据')">
+                <i class="fa fa-download feature-button-icon"></i>
+                导出数据
+              </el-button>
+            </div>
+          </div>
+
+          <section class="feature-panel feature-panel-stretch">
+            <div class="panel-head panel-head-inline">
+              <div>
+                <h3 class="panel-title">训练分析仪表盘</h3>
+                <p class="panel-caption">汇总当前已发布训练的完成率、训练时长与效果表现</p>
+              </div>
+              <span class="update-hint">更新时间：刚刚</span>
+            </div>
+
+            <div class="feature-stat-grid dashboard-stat-grid">
+              <div class="feature-stat-card accent-violet">
+                <div class="feature-stat-label">训练完成率</div>
+                <div class="feature-stat-value">{{ trainingDashboard.completionRate }}%</div>
+                <div class="feature-stat-meta">较上周提升 {{ trainingDashboard.completionDelta }}%</div>
+              </div>
+              <div class="feature-stat-card accent-blue">
+                <div class="feature-stat-label">平均训练时长</div>
+                <div class="feature-stat-value">{{ trainingDashboard.avgDuration }} 分钟</div>
+                <div class="feature-stat-meta">最佳训练耗时 {{ trainingDashboard.bestDuration }} 分钟</div>
+              </div>
+              <div class="feature-stat-card accent-amber">
+                <div class="feature-stat-label">训练效果评分</div>
+                <div class="feature-stat-value">{{ trainingDashboard.effectScore }}</div>
+                <div class="feature-stat-meta">高于平均水平 {{ trainingDashboard.effectDelta }}%</div>
+              </div>
+            </div>
+
+            <div class="feature-top-grid">
+              <section class="feature-panel inner-panel">
+                <div class="panel-head">
+                  <div>
+                    <h3 class="panel-title">训练类型分布</h3>
+                    <p class="panel-caption">查看不同训练方向在当前阶段的投放占比</p>
+                  </div>
+                </div>
+                <div class="distribution-list">
+                  <div
+                    v-for="item in trainingTypeDistribution"
+                    :key="item.label"
+                    class="distribution-row"
+                  >
+                    <div class="distribution-meta">
+                      <span class="distribution-name">{{ item.label }}</span>
+                      <span class="distribution-value">{{ item.count }} 个</span>
+                    </div>
+                    <div class="distribution-track">
+                      <div class="distribution-fill" :style="{ width: `${item.percent}%`, background: item.color }"></div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="feature-panel inner-panel">
+                <div class="panel-head">
+                  <div>
+                    <h3 class="panel-title">训练效果趋势</h3>
+                    <p class="panel-caption">最近六个训练周期效果评分变化</p>
+                  </div>
+                </div>
+                <div class="trend-card">
+                  <svg viewBox="0 0 420 180" class="trend-svg" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="trainingTrendArea" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.26" />
+                        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.05" />
+                      </linearGradient>
+                    </defs>
+                    <polyline class="trend-area" :points="trainingTrendArea" fill="url(#trainingTrendArea)" />
+                    <polyline class="trend-line amber-line" :points="trainingTrendLine" />
+                    <circle
+                      v-for="point in trainingTrendPlot"
+                      :key="point.label"
+                      :cx="point.x"
+                      :cy="point.y"
+                      r="4"
+                      class="trend-dot amber-dot"
+                    />
+                  </svg>
+                  <div class="trend-axis">
+                    <span v-for="point in trainingTrendPlot" :key="`${point.label}-axis`">{{ point.label }}</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="feature-panel feature-panel-stretch">
+            <div class="panel-toolbar">
+              <div>
+                <h3 class="panel-title">已发布的训练</h3>
+                <p class="panel-caption">支持按训练名称和训练类型进行筛选</p>
+              </div>
+              <div class="toolbar-actions">
+                <el-select v-model="trainingTypeFilter" class="status-select" placeholder="全部训练">
+                  <el-option label="全部训练" value="" />
+                  <el-option
+                    v-for="item in trainingTypeOptions"
+                    :key="item"
+                    :label="item"
+                    :value="item"
+                  />
+                </el-select>
+                <el-input
+                  v-model="trainingKeyword"
+                  placeholder="搜索训练..."
+                  class="search-input"
+                  clearable
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+              </div>
+            </div>
+
+            <div v-if="filteredTrainingList.length" class="feature-card-grid training-card-grid">
+              <article
+                v-for="item in filteredTrainingList"
+                :key="item.id"
+                class="feature-card training-card"
+              >
+                <div class="feature-card-top">
+                  <div class="training-title-group">
+                    <h4 class="feature-card-title">{{ item.title }}</h4>
+                    <p class="feature-card-time">{{ item.competitionName }}</p>
+                  </div>
+                  <span class="training-status">{{ item.status }}</span>
+                </div>
+                <div class="training-meta-line">
+                  <span>{{ item.publishTime }}</span>
+                  <span>时长：{{ item.duration }}</span>
+                  <span>难度：{{ item.difficulty }}</span>
+                </div>
+                <div class="feature-metric-grid">
+                  <div class="feature-metric-cell">
+                    <span class="feature-metric-name">参与人数</span>
+                    <span class="feature-metric-value">{{ item.participants }}</span>
+                  </div>
+                  <div class="feature-metric-cell">
+                    <span class="feature-metric-name">完成率</span>
+                    <span class="feature-metric-value">{{ item.completionRate }}%</span>
+                  </div>
+                  <div class="feature-metric-cell">
+                    <span class="feature-metric-name">效果评分</span>
+                    <span class="feature-metric-value">{{ item.effectScore }}</span>
+                  </div>
+                  <div class="feature-metric-cell">
+                    <span class="feature-metric-name">训练类型</span>
+                    <span class="feature-metric-value">{{ item.type }}</span>
+                  </div>
+                </div>
+                <p class="training-summary">{{ item.summary }}</p>
+                <div class="training-tags">
+                  <span
+                    v-for="tag in item.tags"
+                    :key="tag"
+                    class="training-tag"
+                  >
+                    {{ tag }}
+                  </span>
+                </div>
+              </article>
+            </div>
+            <div v-else class="feature-empty">
+              <el-empty description="未找到匹配的训练任务" />
+            </div>
+          </section>
+        </div>
       </main>
     </div>
 
@@ -790,11 +1271,9 @@ const activeMenu = ref(route.query.menu || 'competition')
 const menuItems = [
   { key: 'competition', label: '赛事概览查看', icon: TrendCharts },
   { key: 'review', label: '评审管理', icon: Document },
-  { key: 'my-teams', label: '我的队伍赛事', icon: UserFilled }
-  //,
-  //{ key: 'release', label: '智能赛事发布', icon: Promotion },
-  //{ key: 'test', label: '智能模拟测试', icon: Document },
-  //{ key: 'training', label: '智能训练出题', icon: Collection }
+  { key: 'my-teams', label: '我的队伍赛事', icon: UserFilled },
+  { key: 'mock-test', label: '竞赛模拟测试', icon: Promotion },
+  { key: 'smart-training', label: '智能训练出题', icon: Collection }
 ]
 
 // 统计数据
@@ -838,6 +1317,173 @@ const myTeamCompetitions = ref([])
 const loadingMyTeams = ref(false)
 const myTeamsKeyword = ref('')
 const myTeamsStatusFilter = ref('')
+
+const mockTestTab = ref('published')
+const mockTestKeyword = ref('')
+const mockTestStatusFilter = ref('')
+const mockTestTabs = [
+  { key: 'published', label: '已发布赛事' },
+  { key: 'analysis', label: '竞赛分析' },
+  { key: 'score', label: '成绩分析' }
+]
+
+const mockPublishedEvents = ref([
+  {
+    id: 1,
+    name: '蓝桥杯算法模拟赛',
+    status: 'ended',
+    category: '省赛冲刺',
+    time: '2026-05-08 09:00 - 13:00',
+    teams: 32,
+    submissionRate: 88,
+    questionCount: 6,
+    avgScore: 82.6,
+    duration: '4小时',
+    focus: '动态规划 / 搜索'
+  },
+  {
+    id: 2,
+    name: '数字建模模拟测试',
+    status: 'in_progress',
+    category: '建模实战',
+    time: '2026-05-16 08:00 - 12:00',
+    teams: 28,
+    submissionRate: 67,
+    questionCount: 3,
+    avgScore: 76.4,
+    duration: '4小时',
+    focus: '数据处理 / 报告表达'
+  },
+  {
+    id: 3,
+    name: 'ACM 程序设计模拟赛',
+    status: 'not_started',
+    category: '校队选拔',
+    time: '2026-05-20 14:00 - 19:00',
+    teams: 24,
+    submissionRate: 0,
+    questionCount: 10,
+    avgScore: 0,
+    duration: '5小时',
+    focus: '图论 / 字符串'
+  },
+  {
+    id: 4,
+    name: '创新创业商业计划模拟答卷',
+    status: 'ended',
+    category: '项目路演',
+    time: '2026-05-05 19:00 - 21:30',
+    teams: 18,
+    submissionRate: 94,
+    questionCount: 4,
+    avgScore: 85.2,
+    duration: '150分钟',
+    focus: '项目包装 / 财务测算'
+  },
+  {
+    id: 5,
+    name: '电子设计赛题预演测试',
+    status: 'in_progress',
+    category: '赛题预演',
+    time: '2026-05-18 13:30 - 17:30',
+    teams: 21,
+    submissionRate: 72,
+    questionCount: 5,
+    avgScore: 79.5,
+    duration: '4小时',
+    focus: '电路设计 / 文档规范'
+  }
+])
+
+const mockParticipationTrendData = [
+  { label: '第1场', value: 18 },
+  { label: '第2场', value: 24 },
+  { label: '第3场', value: 29 },
+  { label: '第4场', value: 26 },
+  { label: '第5场', value: 32 }
+]
+
+const mockScoreBandsBase = [
+  { label: '90分以上', count: 12, color: 'linear-gradient(90deg, #10b981 0%, #34d399 100%)' },
+  { label: '80-89分', count: 21, color: 'linear-gradient(90deg, #3b82f6 0%, #60a5fa 100%)' },
+  { label: '70-79分', count: 18, color: 'linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%)' },
+  { label: '60-69分', count: 9, color: 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%)' },
+  { label: '60分以下', count: 4, color: 'linear-gradient(90deg, #ef4444 0%, #f87171 100%)' }
+]
+
+const trainingKeyword = ref('')
+const trainingTypeFilter = ref('')
+const trainingTrendData = [
+  { label: '第1周', value: 7.2 },
+  { label: '第2周', value: 7.5 },
+  { label: '第3周', value: 7.8 },
+  { label: '第4周', value: 8.0 },
+  { label: '第5周', value: 8.1 },
+  { label: '第6周', value: 8.4 }
+]
+
+const publishedTrainingList = ref([
+  {
+    id: 1,
+    title: '算法竞赛-动态规划专项',
+    competitionName: '蓝桥杯算法模拟赛',
+    publishTime: '2026-05-15 14:00',
+    duration: '90分钟',
+    difficulty: '中等',
+    participants: 48,
+    completionRate: 82,
+    effectScore: 8.9,
+    type: '算法专项',
+    status: '已发布',
+    summary: '围绕动态规划、背包问题和状态设计发布分层训练，适合作为赛前强化。',
+    tags: ['动态规划', '状态压缩', '赛前强化']
+  },
+  {
+    id: 2,
+    title: '数学建模-数据清洗与可视化',
+    competitionName: '数字建模模拟测试',
+    publishTime: '2026-05-14 09:30',
+    duration: '75分钟',
+    difficulty: '中高',
+    participants: 36,
+    completionRate: 74,
+    effectScore: 8.1,
+    type: '建模实战',
+    status: '进行中',
+    summary: '补足数据清洗、图表呈现和结论表达的训练短板，提升建模报告完成度。',
+    tags: ['数据清洗', '可视化', '报告表达']
+  },
+  {
+    id: 3,
+    title: '程序设计-图论冲刺训练',
+    competitionName: 'ACM 程序设计模拟赛',
+    publishTime: '2026-05-13 19:00',
+    duration: '110分钟',
+    difficulty: '高',
+    participants: 29,
+    completionRate: 69,
+    effectScore: 7.8,
+    type: '赛前冲刺',
+    status: '已发布',
+    summary: '针对最短路、最小生成树与拓扑排序题型进行高强度冲刺训练。',
+    tags: ['图论', '冲刺', '复杂度优化']
+  },
+  {
+    id: 4,
+    title: '双创项目-商业计划书复盘',
+    competitionName: '创新创业商业计划模拟答卷',
+    publishTime: '2026-05-12 16:00',
+    duration: '60分钟',
+    difficulty: '中等',
+    participants: 41,
+    completionRate: 86,
+    effectScore: 8.6,
+    type: '真题复盘',
+    status: '已结束',
+    summary: '通过往届商业计划书案例复盘，帮助团队梳理市场分析和财务测算表达。',
+    tags: ['真题复盘', '商业计划书', '路演准备']
+  }
+])
 
 // 计算所有队伍
 const allTeams = computed(() => {
@@ -889,12 +1535,195 @@ const filteredMyTeamCompetitions = computed(() => {
     .filter(comp => comp.teams.length > 0)
 })
 
+const filteredMockPublishedEvents = computed(() => {
+  const keyword = (mockTestKeyword.value || '').trim().toLowerCase()
+  return mockPublishedEvents.value.filter(event => {
+    const matchesKeyword = !keyword || event.name.toLowerCase().includes(keyword)
+    const matchesStatus = !mockTestStatusFilter.value || event.status === mockTestStatusFilter.value
+    return matchesKeyword && matchesStatus
+  })
+})
+
+const mockTestSummary = computed(() => {
+  const total = mockPublishedEvents.value.length
+  const inProgress = mockPublishedEvents.value.filter(item => item.status === 'in_progress').length
+  const notStarted = mockPublishedEvents.value.filter(item => item.status === 'not_started').length
+  const ended = mockPublishedEvents.value.filter(item => item.status === 'ended').length
+  const totalTeams = mockPublishedEvents.value.reduce((sum, item) => sum + item.teams, 0)
+  const avgSubmission = total
+    ? (mockPublishedEvents.value.reduce((sum, item) => sum + item.submissionRate, 0) / total).toFixed(1)
+    : '0.0'
+  const scoreEvents = mockPublishedEvents.value.filter(item => item.avgScore > 0)
+  const avgScore = scoreEvents.length
+    ? (scoreEvents.reduce((sum, item) => sum + item.avgScore, 0) / scoreEvents.length).toFixed(1)
+    : '0.0'
+  return { total, inProgress, notStarted, ended, totalTeams, avgSubmission, avgScore }
+})
+
+const mockStatusDistribution = computed(() => {
+  const total = mockPublishedEvents.value.length || 1
+  const config = [
+    { key: 'not_started', label: '未开始', color: 'linear-gradient(90deg, #60a5fa 0%, #3b82f6 100%)' },
+    { key: 'in_progress', label: '进行中', color: 'linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%)' },
+    { key: 'ended', label: '已结束', color: 'linear-gradient(90deg, #34d399 0%, #10b981 100%)' }
+  ]
+  return config.map(item => {
+    const count = mockPublishedEvents.value.filter(event => event.status === item.key).length
+    return {
+      ...item,
+      count,
+      percent: Math.max(12, Math.round((count / total) * 100))
+    }
+  })
+})
+
+const mockCompetitionInsights = computed(() => {
+  const maxTeams = Math.max(...mockPublishedEvents.value.map(item => item.teams), 1)
+  return mockPublishedEvents.value
+    .map(item => ({
+      id: item.id,
+      name: item.name,
+      value: `${item.submissionRate}%`,
+      percent: Math.max(18, Math.round((item.teams / maxTeams) * 100)),
+      color: item.status === 'ended'
+        ? 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
+        : item.status === 'in_progress'
+          ? 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%)'
+          : 'linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%)',
+      caption: `参与 ${item.teams} 队，平均成绩 ${item.avgScore || '--'}`
+    }))
+    .sort((a, b) => Number(b.value.replace('%', '')) - Number(a.value.replace('%', '')))
+    .slice(0, 3)
+})
+
+const mockPrioritySummary = computed(() => ({
+  highEngagement: `${mockPublishedEvents.value.filter(item => item.teams >= 30).length} 场`,
+  needFollowUp: `${mockPublishedEvents.value.filter(item => item.submissionRate > 0 && item.submissionRate < 70).length} 场`,
+  highScore: `${mockPublishedEvents.value.filter(item => item.avgScore >= 80).length} 场`
+}))
+
+const mockScoreBands = computed(() => {
+  const total = mockScoreBandsBase.reduce((sum, item) => sum + item.count, 0) || 1
+  return mockScoreBandsBase.map(item => ({
+    ...item,
+    percent: Math.max(12, Math.round((item.count / total) * 100))
+  }))
+})
+
+const mockScoreRankings = computed(() => {
+  return mockPublishedEvents.value
+    .filter(item => item.avgScore > 0)
+    .slice()
+    .sort((a, b) => b.avgScore - a.avgScore)
+    .map((item, index) => ({
+      id: item.id,
+      rank: index + 1,
+      name: item.name,
+      teams: item.teams,
+      submissionRate: item.submissionRate,
+      avgScore: item.avgScore.toFixed(1)
+    }))
+})
+
+const trainingTypeOptions = computed(() => {
+  return [...new Set(publishedTrainingList.value.map(item => item.type))]
+})
+
+const filteredTrainingList = computed(() => {
+  const keyword = (trainingKeyword.value || '').trim().toLowerCase()
+  return publishedTrainingList.value.filter(item => {
+    const matchesKeyword = !keyword
+      || item.title.toLowerCase().includes(keyword)
+      || item.competitionName.toLowerCase().includes(keyword)
+    const matchesType = !trainingTypeFilter.value || item.type === trainingTypeFilter.value
+    return matchesKeyword && matchesType
+  })
+})
+
+const trainingDashboard = computed(() => {
+  const total = publishedTrainingList.value.length || 1
+  const completionRate = (publishedTrainingList.value.reduce((sum, item) => sum + item.completionRate, 0) / total).toFixed(0)
+  const avgDuration = (
+    publishedTrainingList.value.reduce((sum, item) => sum + Number(item.duration.replace('分钟', '')), 0) / total
+  ).toFixed(0)
+  const effectScore = (
+    publishedTrainingList.value.reduce((sum, item) => sum + item.effectScore, 0) / total
+  ).toFixed(1)
+  const bestDuration = Math.min(...publishedTrainingList.value.map(item => Number(item.duration.replace('分钟', ''))))
+  return {
+    completionRate,
+    completionDelta: 12,
+    avgDuration,
+    bestDuration,
+    effectScore,
+    effectDelta: 15
+  }
+})
+
+const trainingTypeDistribution = computed(() => {
+  const total = publishedTrainingList.value.length || 1
+  const colorMap = {
+    '算法专项': 'linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%)',
+    '建模实战': 'linear-gradient(90deg, #3b82f6 0%, #60a5fa 100%)',
+    '赛前冲刺': 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%)',
+    '真题复盘': 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
+  }
+  return trainingTypeOptions.value.map(label => {
+    const count = publishedTrainingList.value.filter(item => item.type === label).length
+    return {
+      label,
+      count,
+      percent: Math.max(18, Math.round((count / total) * 100)),
+      color: colorMap[label] || 'linear-gradient(90deg, #94a3b8 0%, #cbd5e1 100%)'
+    }
+  })
+})
+
 const myTeamsEmptyDescription = computed(() => {
   if (teacherInfo.value.phone === '未填写手机号') {
     return '当前老师账号未维护手机号'
   }
   return '暂无指导队伍'
 })
+
+function buildTrendPlot(series, width = 420, height = 180, baseline = 160) {
+  if (!series.length) return []
+  const paddingX = 28
+  const paddingTop = 20
+  const paddingBottom = height - baseline
+  const usableWidth = width - paddingX * 2
+  const usableHeight = height - paddingTop - paddingBottom
+  const values = series.map(item => Number(item.value) || 0)
+  const max = Math.max(...values, 1)
+  const min = Math.min(...values, 0)
+  const range = max === min ? 1 : max - min
+
+  return series.map((item, index) => {
+    const value = Number(item.value) || 0
+    const x = series.length === 1 ? width / 2 : paddingX + (usableWidth * index) / (series.length - 1)
+    const y = paddingTop + usableHeight - ((value - min) / range) * usableHeight
+    return { ...item, x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }
+  })
+}
+
+function toPolyline(points) {
+  return points.map(point => `${point.x},${point.y}`).join(' ')
+}
+
+function toArea(points, baseline = 160) {
+  if (!points.length) return ''
+  const first = points[0]
+  const last = points[points.length - 1]
+  return `${first.x},${baseline} ${toPolyline(points)} ${last.x},${baseline}`
+}
+
+const mockParticipationPlot = computed(() => buildTrendPlot(mockParticipationTrendData))
+const mockParticipationLine = computed(() => toPolyline(mockParticipationPlot.value))
+const mockParticipationArea = computed(() => toArea(mockParticipationPlot.value))
+
+const trainingTrendPlot = computed(() => buildTrendPlot(trainingTrendData))
+const trainingTrendLine = computed(() => toPolyline(trainingTrendPlot.value))
+const trainingTrendArea = computed(() => toArea(trainingTrendPlot.value))
 
 const myTeamsEmptyTip = computed(() => {
   if (teacherInfo.value.phone === '未填写手机号') {
@@ -1025,6 +1854,10 @@ function getStatusText(status) {
     'ended': '已结束'
   }
   return statusMap[status] || '未知'
+}
+
+function notifyStaticAction(action) {
+  ElMessage.info(`${action}为静态演示功能，当前页面暂未接入后端。`)
 }
 
 // 搜索处理
@@ -1714,7 +2547,7 @@ function switchMenu(menu) {
 }
 
 watch(() => route.query.menu, (menu) => {
-  if (menu === 'review' || menu === 'my-teams' || menu === 'competition') {
+  if (menu === 'review' || menu === 'my-teams' || menu === 'competition' || menu === 'mock-test' || menu === 'smart-training') {
     activeMenu.value = menu
     return
   }
@@ -1965,7 +2798,8 @@ onBeforeUnmount(() => {
 .content-area {
   flex: 1;
   padding: 24px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1974,6 +2808,24 @@ onBeforeUnmount(() => {
   max-width: 100%;
   box-sizing: border-box;
   min-height: 0;
+}
+
+.content-area::-webkit-scrollbar {
+  width: 8px;
+}
+
+.content-area::-webkit-scrollbar-track {
+  background: #eef2f7;
+  border-radius: 999px;
+}
+
+.content-area::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.content-area::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 .content-section {
@@ -1988,6 +2840,14 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   padding: 0;
   min-height: 0;
+}
+
+.feature-content-section {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  min-height: auto;
+  padding-bottom: 28px;
 }
 
 .section-header {
@@ -3236,6 +4096,564 @@ onBeforeUnmount(() => {
   background: #000;
 }
 
+.feature-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.feature-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.feature-button-icon {
+  margin-right: 6px;
+}
+
+.feature-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.dashboard-stat-grid {
+  margin-bottom: 22px;
+}
+
+.feature-stat-card {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.feature-stat-card::after {
+  content: '';
+  position: absolute;
+  right: -24px;
+  top: -24px;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  opacity: 0.18;
+}
+
+.feature-stat-card.accent-violet::after {
+  background: #8b5cf6;
+}
+
+.feature-stat-card.accent-amber::after {
+  background: #f59e0b;
+}
+
+.feature-stat-card.accent-blue::after {
+  background: #3b82f6;
+}
+
+.feature-stat-label {
+  font-size: 13px;
+  color: #64748b;
+  margin-bottom: 12px;
+}
+
+.feature-stat-value {
+  font-size: 30px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.feature-stat-meta {
+  margin-top: 10px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.feature-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.feature-panel {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.feature-panel-stretch {
+  display: flex;
+  flex-direction: column;
+  min-height: auto;
+}
+
+.inner-panel {
+  box-shadow: none;
+  padding: 0;
+  border: 0;
+}
+
+.feature-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.feature-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eef2f7;
+  flex-wrap: wrap;
+}
+
+.feature-tab {
+  border: 0;
+  background: #f8fafc;
+  color: #475569;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.feature-tab:hover,
+.feature-tab.active {
+  background: linear-gradient(135deg, #ede9fe 0%, #dbeafe 100%);
+  color: #4f46e5;
+  box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.12);
+}
+
+.panel-head,
+.panel-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.panel-head-inline {
+  align-items: center;
+}
+
+.panel-title {
+  margin: 0;
+  color: #111827;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.panel-caption {
+  margin: 8px 0 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.update-hint {
+  color: #64748b;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.distribution-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.distribution-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.distribution-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #334155;
+  font-size: 14px;
+}
+
+.distribution-name {
+  font-weight: 600;
+}
+
+.distribution-value {
+  color: #64748b;
+}
+
+.distribution-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #eef2f7;
+  overflow: hidden;
+}
+
+.distribution-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.trend-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trend-svg {
+  width: 100%;
+  height: 180px;
+  display: block;
+}
+
+.trend-line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.trend-area {
+  stroke: none;
+}
+
+.violet-line {
+  stroke: #6366f1;
+}
+
+.amber-line {
+  stroke: #f59e0b;
+}
+
+.trend-dot {
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.violet-dot {
+  fill: #6366f1;
+}
+
+.amber-dot {
+  fill: #f59e0b;
+}
+
+.trend-axis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+  gap: 10px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.trend-axis span {
+  text-align: center;
+}
+
+.feature-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.training-card-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.feature-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 18px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+}
+
+.feature-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.feature-pill,
+.training-status,
+.training-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.feature-pill {
+  padding: 7px 10px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.feature-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.feature-card-time {
+  margin: 6px 0 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.feature-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.feature-metric-cell {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.feature-metric-name {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.feature-metric-value {
+  color: #111827;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.feature-card-foot {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #64748b;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.analysis-subpanel {
+  border: 1px solid #eef2f7;
+  border-radius: 14px;
+  padding: 18px;
+  background: #fcfdff;
+}
+
+.insight-list,
+.ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.insight-item {
+  padding: 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #eef2f7;
+}
+
+.insight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.insight-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.insight-value {
+  font-size: 14px;
+  color: #4f46e5;
+  font-weight: 700;
+}
+
+.insight-caption {
+  margin: 10px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.tag-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tag-summary-card {
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.tag-summary-label {
+  display: block;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.tag-summary-value {
+  display: block;
+  margin-top: 10px;
+  color: #111827;
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.tag-summary-caption {
+  margin: 10px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ranking-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #eef2f7;
+}
+
+.ranking-index {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ede9fe 0%, #dbeafe 100%);
+  color: #4f46e5;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ranking-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.ranking-name {
+  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ranking-meta {
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.ranking-score {
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.training-title-group {
+  min-width: 0;
+}
+
+.training-status {
+  padding: 7px 10px;
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.training-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  color: #64748b;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.training-summary {
+  margin: 14px 0 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.training-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.training-tag {
+  padding: 7px 10px;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+}
+
+.feature-empty {
+  padding: 24px 0 8px;
+}
+
 /* 空表格状态 */
 .empty-table {
   display: flex;
@@ -3259,6 +4677,17 @@ onBeforeUnmount(() => {
 
   .my-teams-header {
     flex-wrap: wrap;
+  }
+
+  .feature-card-grid,
+  .analysis-grid,
+  .feature-top-grid,
+  .tag-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .training-card-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -3288,6 +4717,48 @@ onBeforeUnmount(() => {
   .my-teams-toolbar .search-input,
   .my-teams-toolbar .status-select {
     width: 100%;
+  }
+
+  .nav-container {
+    gap: 18px;
+    padding: 0 16px;
+  }
+
+  .main-nav {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .feature-header,
+  .panel-head,
+  .panel-toolbar,
+  .feature-actions,
+  .toolbar-actions,
+  .feature-card-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .feature-stat-grid,
+  .feature-top-grid,
+  .feature-card-grid,
+  .analysis-grid,
+  .tag-summary-grid,
+  .feature-metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .search-input,
+  .status-select {
+    width: 100%;
+  }
+
+  .ranking-item {
+    align-items: flex-start;
+  }
+
+  .ranking-score {
+    font-size: 18px;
   }
 }
 </style>
