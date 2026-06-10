@@ -1,57 +1,6 @@
 <template>
   <div class="student-page">
-    <!-- 顶部导航栏 -->
-    <header class="header-nav">
-      <div class="nav-container">
-        <div class="logo-section">
-          <i class="fas fa-trophy"></i>
-          <span class="logo-text">智启赛途</span>
-        </div>
-        <nav class="main-nav">
-          <router-link to="/student" class="nav-item">首页</router-link>
-          <router-link to="/competition" class="nav-item">赛事</router-link>
-          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
-          
-          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/mock-exam') || $route.path.includes('/practice') }">
-            <span class="dropdown-trigger">备考中心 <i class="fa fa-angle-down"></i></span>
-            <div class="dropdown-menu">
-              <router-link to="/mock-exam">模拟考试</router-link>
-              <router-link to="/practice">刷题训练</router-link>
-            </div>
-          </div>
-
-          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/ai-assistant') }">
-            <span class="dropdown-trigger">AI助手 <i class="fa fa-angle-down"></i></span>
-            <div class="dropdown-menu">
-              <router-link to="/ai-assistant/mock-defense">模拟答辩</router-link>
-              <router-link to="/ai-assistant/material-optimization">材料优化</router-link>
-            </div>
-          </div>
-          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
-        </nav>
-        <div class="nav-actions">
-          <div class="search-box">
-            <i class="fas fa-search"></i>
-            <input type="text" placeholder="输入搜索内容" v-model="searchKeyword" />
-          </div>
-          <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
-            <div class="avatar-wrapper">
-              <img :src="userStore.avatar" class="user-avatar-circle" />
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <router-link to="/student-center/profile">
-                  <el-dropdown-item>个人中心</el-dropdown-item>
-                </router-link>
-                <el-dropdown-item divided command="logout">
-                  <span>退出</span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-    </header>
+    <StudentNavbar />
 
     <main class="main-content">
       <!-- 页面标题 -->
@@ -184,6 +133,7 @@
 </template>
 
 <script setup>
+import StudentNavbar from "@/components/StudentNavbar.vue";
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import useUserStore from '@/store/modules/user'

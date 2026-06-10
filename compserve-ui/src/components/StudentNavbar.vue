@@ -1,41 +1,107 @@
 <template>
-  <!-- 顶部导航栏 -->
-  <header class="header-nav">
-    <div class="nav-container">
-      <div class="logo-section">
+  <header class="student-navbar">
+    <div class="student-navbar__container">
+      <div class="student-navbar__logo">
         <i class="fas fa-trophy"></i>
-        <span class="logo-text">智启赛途</span>
+        <span class="student-navbar__logo-text">智启赛途</span>
       </div>
 
-      <nav class="main-nav">
-        <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
-        <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
-        <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
-        
-        <div class="nav-item dropdown" :class="{ active: $route.path.includes('/mock-exam') || $route.path.includes('/practice') }">
-          <span class="dropdown-trigger">备考中心 <i class="fa fa-angle-down"></i></span>
-          <div class="dropdown-menu">
+      <nav class="student-navbar__main">
+        <router-link
+          to="/student"
+          class="student-navbar__item"
+          :class="{ active: route.path === '/student' }"
+        >
+          首页
+        </router-link>
+        <router-link
+          to="/competition"
+          class="student-navbar__item"
+          :class="{ active: route.path.startsWith('/competition') }"
+        >
+          赛事
+        </router-link>
+        <router-link
+          to="/learning-resources"
+          class="student-navbar__item"
+          :class="{ active: route.path === '/learning-resources' }"
+        >
+          学习资源
+        </router-link>
+
+        <div
+          class="student-navbar__item student-navbar__dropdown"
+          :class="{
+            active:
+              route.path.includes('/mock-exam') ||
+              route.path.includes('/practice'),
+          }"
+        >
+          <span class="student-navbar__dropdown-trigger">
+            备考中心
+            <i class="fa fa-angle-down"></i>
+          </span>
+          <div class="student-navbar__dropdown-menu">
             <router-link to="/mock-exam">模拟考试</router-link>
             <router-link to="/practice">刷题训练</router-link>
           </div>
         </div>
 
-        <div class="nav-item dropdown" :class="{ active: $route.path.includes('/ai-assistant') }">
-          <span class="dropdown-trigger">AI助手 <i class="fa fa-angle-down"></i></span>
-          <div class="dropdown-menu">
+        <div
+          class="student-navbar__item student-navbar__dropdown"
+          :class="{ active: route.path.includes('/ai-assistant') }"
+        >
+          <span class="student-navbar__dropdown-trigger">
+            AI助手
+            <i class="fa fa-angle-down"></i>
+          </span>
+          <div class="student-navbar__dropdown-menu">
             <router-link to="/ai-assistant/mock-defense">模拟答辩</router-link>
             <router-link to="/ai-assistant/material-optimization">材料优化</router-link>
           </div>
         </div>
-        <router-link to="/team-matching" class="nav-item" :class="{ active: $route.path === '/team-matching' }">智能组队</router-link>
-        <router-link to="/ability-profile" class="nav-item" :class="{ active: $route.path === '/ability-profile' }">能力画像</router-link>
-        <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
+
+        <router-link
+          to="/team-matching"
+          class="student-navbar__item"
+          :class="{ active: route.path === '/team-matching' }"
+        >
+          智能组队
+        </router-link>
+        <router-link
+          to="/ability-profile"
+          class="student-navbar__item"
+          :class="{ active: route.path === '/ability-profile' }"
+        >
+          能力画像
+        </router-link>
+        <router-link
+          to="/competition-guide"
+          class="student-navbar__item"
+          :class="{
+            active:
+              route.path === '/competition-guide' ||
+              route.path === '/discussion',
+          }"
+        >
+          赛事指南
+        </router-link>
       </nav>
 
-      <div class="nav-actions">
-        <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
-          <div class="avatar-wrapper">
-            <img :src="userStore.avatar" class="user-avatar-circle" />
+      <div class="student-navbar__actions">
+        <el-dropdown
+          class="student-navbar__avatar"
+          trigger="hover"
+          @command="handleCommand"
+        >
+          <div class="student-navbar__avatar-wrapper">
+            <img
+              v-if="avatarSrc && !avatarLoadError"
+              :src="avatarSrc"
+              class="student-navbar__avatar-image"
+              @error="avatarLoadError = true"
+            />
+            <i v-else class="fas fa-user student-navbar__avatar-icon"></i>
           </div>
           <template #dropdown>
             <el-dropdown-menu>
@@ -54,23 +120,41 @@
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router';
-import useUserStore from '@/store/modules/user';
+import { ElMessageBox } from "element-plus";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import useUserStore from "@/store/modules/user";
 
-const router = useRouter();
+const route = useRoute();
 const userStore = useUserStore();
+const avatarLoadError = ref(false);
+
+const avatarSrc = computed(() => userStore.avatar || "");
+
+watch(avatarSrc, () => {
+  avatarLoadError.value = false;
+});
 
 const handleCommand = (command) => {
-  if (command === 'logout') {
-    userStore.logout();
-    router.push('/login');
+  if (command !== "logout") {
+    return;
   }
+
+  ElMessageBox.confirm("确定注销并退出系统吗？", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  })
+    .then(() => userStore.logOut())
+    .then(() => {
+      location.href = "/login";
+    })
+    .catch(() => {});
 };
 </script>
 
 <style scoped>
-/* 顶部导航栏 */
-.header-nav {
+.student-navbar {
   background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   position: sticky;
@@ -78,65 +162,76 @@ const handleCommand = (command) => {
   z-index: 100;
 }
 
-.nav-container {
+.student-navbar__container {
   max-width: 1400px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 22px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 64px;
+  justify-content: flex-start;
+  height: 78px;
+  gap: 18px;
 }
 
-.logo-section {
+.student-navbar__logo {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 0 0 auto;
 }
 
-.logo-section i {
-  font-size: 26px;
+.student-navbar__logo i {
+  font-size: 24px;
   color: #fff;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
-.logo-text {
-  font-size: 22px;
+.student-navbar__logo-text {
+  font-size: 19px;
   font-weight: 700;
+  line-height: 1;
   color: #fff;
-  letter-spacing: 1px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
 }
 
-.main-nav {
+.student-navbar__main {
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: flex-start;
+  gap: 18px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 18px;
+  white-space: nowrap;
 }
 
-.nav-item {
+.student-navbar__item {
   position: relative;
-  padding: 12px 20px;
+  padding: 10px 6px;
   color: rgba(255, 255, 255, 0.9);
   font-size: 15px;
   font-weight: 500;
   text-decoration: none;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: all 0.3s ease;
   cursor: pointer;
+  white-space: nowrap;
+  line-height: 1;
 }
 
-.nav-item:hover {
+.student-navbar__item:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.15);
 }
 
-.nav-item.active {
+.student-navbar__item.active {
   color: #fff;
   background: rgba(255, 255, 255, 0.2);
 }
 
-.nav-item.active::after {
-  content: '';
+.student-navbar__item.active::after {
+  content: "";
   position: absolute;
   bottom: 4px;
   left: 50%;
@@ -147,24 +242,23 @@ const handleCommand = (command) => {
   border-radius: 2px;
 }
 
-/* 下拉菜单 */
-.dropdown {
+.student-navbar__dropdown {
   position: relative;
 }
 
-.dropdown-trigger {
+.student-navbar__dropdown-trigger {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.dropdown-menu {
+.student-navbar__dropdown-menu {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  min-width: 160px;
+  min-width: 150px;
   background: #fff;
-  border-radius: 12px;
+  border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
   opacity: 0;
   visibility: hidden;
@@ -173,70 +267,95 @@ const handleCommand = (command) => {
   z-index: 100;
 }
 
-.dropdown:hover .dropdown-menu {
+.student-navbar__dropdown:hover .student-navbar__dropdown-menu {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
 }
 
-.dropdown-menu router-link {
+:deep(.student-navbar__dropdown-menu a) {
   display: block;
-  padding: 12px 16px;
+  padding: 10px 14px;
   color: #333;
-  font-size: 14px;
+  font-size: 13px;
   text-decoration: none;
   transition: background 0.2s ease;
 }
 
-.dropdown-menu router-link:hover {
+:deep(.student-navbar__dropdown-menu a:hover) {
   background: #f5f3ff;
 }
 
-.dropdown-menu router-link:first-child {
-  border-radius: 12px 12px 0 0;
+:deep(.student-navbar__dropdown-menu a:first-child) {
+  border-radius: 8px 8px 0 0;
 }
 
-.dropdown-menu router-link:last-child {
-  border-radius: 0 0 12px 12px;
+:deep(.student-navbar__dropdown-menu a:last-child) {
+  border-radius: 0 0 8px 8px;
 }
 
-/* 用户头像 */
-.nav-actions {
+.student-navbar__actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
-.avatar-container {
+.student-navbar__avatar {
   cursor: pointer;
 }
 
-.avatar-wrapper {
-  width: 40px;
-  height: 40px;
+.student-navbar__avatar-wrapper {
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   overflow: hidden;
   border: 2px solid rgba(255, 255, 255, 0.5);
   transition: border-color 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.avatar-wrapper:hover {
+.student-navbar__avatar-wrapper:hover {
   border-color: #fff;
 }
 
-.user-avatar-circle {
+.student-navbar__avatar-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-/* 响应式 */
+.student-navbar__avatar-icon {
+  color: #fff;
+  font-size: 21px;
+}
+
+@media (max-width: 1280px) {
+  .student-navbar__container {
+    padding: 0 18px;
+    gap: 14px;
+  }
+
+  .student-navbar__main {
+    gap: 12px;
+    margin-left: 12px;
+  }
+
+  .student-navbar__item {
+    padding: 9px 4px;
+    font-size: 14px;
+  }
+}
+
 @media (max-width: 900px) {
-  .main-nav {
+  .student-navbar__main {
     display: none;
   }
-  
-  .nav-container {
+
+  .student-navbar__container {
     padding: 0 16px;
   }
 }

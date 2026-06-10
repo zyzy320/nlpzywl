@@ -1,46 +1,6 @@
 <template>
   <div class="student-page">
-    <header class="header-nav">
-      <div class="nav-container">
-        <div class="logo-section">
-          <i class="fas fa-trophy"></i>
-          <span class="logo-text">智启赛途</span>
-        </div>
-        <nav class="main-nav">
-          <router-link to="/student" class="nav-item" :class="{ active: $route.path === '/student' }">首页</router-link>
-          <router-link to="/competition" class="nav-item" :class="{ active: $route.path === '/competition' }">赛事</router-link>
-          <router-link to="/learning-resources" class="nav-item" :class="{ active: $route.path === '/learning-resources' }">学习资源</router-link>
-
-          <div class="nav-item dropdown" :class="{ active: $route.path.includes('/mock-exam') || $route.path.includes('/practice') }">
-            <span class="dropdown-trigger">备考中心 <i class="fa fa-angle-down"></i></span>
-            <div class="dropdown-menu">
-              <router-link to="/mock-exam">模拟考试</router-link>
-              <router-link to="/practice">刷题训练</router-link>
-            </div>
-          </div>
-
-          <router-link to="/ai-assistant" class="nav-item" :class="{ active: $route.path === '/ai-assistant' }">AI助手</router-link>
-          <router-link to="/competition-guide" class="nav-item" :class="{ active: $route.path === '/competition-guide' }">赛事指南</router-link>
-        </nav>
-        <div class="nav-actions">
-          <el-dropdown @command="handleCommand" class="avatar-container" trigger="hover">
-            <div class="avatar-wrapper">
-              <img :src="userStore.avatar" class="user-avatar-circle" />
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <router-link to="/student-center/profile">
-                  <el-dropdown-item>个人中心</el-dropdown-item>
-                </router-link>
-                <el-dropdown-item divided command="logout">
-                  <span>退出登录</span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-    </header>
+    <StudentNavbar />
     <div class="content-box">
       <h2>AI助手</h2>
     </div>
@@ -48,24 +8,7 @@
 </template>
 
 <script setup name="AiAssistant">
-import { ElMessageBox } from 'element-plus'
-import useUserStore from '@/store/modules/user'
-
-const userStore = useUserStore()
-
-function handleCommand(command) {
-  if (command === 'logout') {
-    ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }).then(() => {
-      userStore.logOut().then(() => {
-        location.href = '/login'
-      })
-    }).catch(() => {})
-  }
-}
+import StudentNavbar from '@/components/StudentNavbar.vue'
 </script>
 
 <style scoped>
