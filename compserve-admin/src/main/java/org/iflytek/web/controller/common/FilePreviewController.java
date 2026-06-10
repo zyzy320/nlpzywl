@@ -109,7 +109,7 @@ public class FilePreviewController {
         String encodedName = java.net.URLEncoder
                 .encode(fileName, java.nio.charset.StandardCharsets.UTF_8)
                 .replace("+", "%20");
-        return disposition + "; filename=\"" + fileName + "\"; filename*=UTF-8''" + encodedName;
+        return disposition + "; filename*=UTF-8''" + encodedName;
     }
     
     private boolean isHostAllowed(String hostPort) {
