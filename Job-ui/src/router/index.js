@@ -267,85 +267,34 @@ export const constantRoutes = [
     component: () => import("@/views/sys-admin/layout"),
     hidden: true,
     meta: { roles: ["sys_admin", "admin", "comp_admin"] },
-    redirect: "/sys-admin/competition-list",
+    redirect: "/sys-admin/source-management",
     children: [
       {
-        path: "competition-management", // 新增的岗位管理路由
-        component: () => import("@/views/sys-admin/competition-management"),
-        name: "SysAdminCompetitionManagement",
+        path: "source-management",
+        component: () => import("@/views/sys-admin/source-management"),
+        name: "SysAdminSourceManagement",
         meta: {
-          title: "发布岗位",
+          title: "采集来源管理",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
       },
       {
-        path: "competition-list",
-        component: () => import("@/views/sys-admin/competition-list"),
-        name: "SysAdminCompetitionList",
+        path: "job-data",
+        component: () => import("@/views/sys-admin/job-data"),
+        name: "SysAdminJobData",
         meta: {
-          title: "智能岗位管理",
+          title: "新兴岗位数据",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
       },
       {
-        path: "user-management",
-        component: () => import("@/views/sys-admin/user-management"),
-        name: "SysAdminUserManagement",
+        path: "skill-graph",
+        component: () => import("@/views/sys-admin/skill-graph"),
+        name: "SysAdminSkillGraph",
         meta: {
-          title: "用户中心",
+          title: "技能图谱",
           roles: ["sys_admin", "admin", "comp_admin"],
         },
-      },
-      {
-        path: "enterprise-management",
-        component: () => import("@/views/sys-admin/enterprise-management"),
-        name: "SysAdminEnterpriseManagement",
-        meta: {
-          title: "企业管理",
-          roles: ["sys_admin", "admin", "comp_admin"],
-        },
-      },
-      {
-        path: "candidate-management",
-        component: () => import("@/views/sys-admin/candidate-management"),
-        name: "SysAdminCandidateManagement",
-        meta: {
-          title: "求职者管理",
-          roles: ["sys_admin", "admin", "comp_admin"],
-        },
-      },
-      {
-        path: "competition-screening",
-        component: () => import("@/views/sys-admin/competition-screening"),
-        name: "SysAdminCompetitionScreening",
-        meta: {
-          title: "简历筛选",
-          roles: ["sys_admin", "admin", "comp_admin"],
-        },
-      },
-      {
-        path: "enterprise-empowerment",
-        component: () => import("@/views/sys-admin/enterprise-empowerment"),
-        name: "SysAdminEnterpriseEmpowerment",
-        meta: {
-          title: "企业授权",
-          roles: ["sys_admin", "admin", "comp_admin"],
-        },
-      },
-      {
-        path: "score-management",
-        component: () => import("@/views/sys-admin/score-management"),
-        name: "SysAdminScoreManagement",
-        meta: {
-          title: "评估管理",
-          roles: ["sys_admin", "admin", "comp_admin"],
-        },
-      },
-      {
-        path: "index",
-        component: () => import("@/views/sys-admin/index"),
-        name: "SysAdminIndex",
-        meta: { title: "首页", roles: ["sys_admin", "admin", "comp_admin"] },
       },
       {
         path: "profile",

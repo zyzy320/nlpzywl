@@ -29,7 +29,6 @@
 
     <div class="admin-shell">
       <aside class="admin-sidebar" :class="{ open: sidebarOpen }">
-        <p class="sidebar-title">管理员功能</p>
         <nav>
           <router-link
             v-for="item in navItems"
@@ -64,13 +63,9 @@ const userStore = useUserStore();
 const sidebarOpen = ref(false);
 
 const navItems = [
-  { label: "新兴岗位数据", path: "/sys-admin/competition-list", icon: "fa fa-line-chart" },
-  { label: "采集任务", path: "/sys-admin/index", icon: "fa fa-calendar-check-o" },
-  { label: "企业管理", path: "/sys-admin/enterprise-management", icon: "fa fa-building-o" },
-  { label: "求职者管理", path: "/sys-admin/candidate-management", icon: "fa fa-address-card-o" },
-  { label: "简历筛选策略", path: "/sys-admin/competition-screening", icon: "fa fa-filter" },
-  { label: "岗位发布审核", path: "/sys-admin/competition-management", icon: "fa fa-briefcase" },
-  { label: "系统用户管理", path: "/sys-admin/user-management", icon: "fa fa-users" },
+  { label: "采集来源管理", path: "/sys-admin/source-management", icon: "fa fa-database" },
+  { label: "新兴岗位数据", path: "/sys-admin/job-data", icon: "fa fa-line-chart" },
+  { label: "技能图谱", path: "/sys-admin/skill-graph", icon: "fa fa-share-alt" },
 ];
 
 const handleCommand = async (command) => {
@@ -166,17 +161,13 @@ const handleCommand = async (command) => {
 }
 
 .admin-sidebar {
+  position: sticky;
+  top: 72px;
+  height: calc(100vh - 72px);
+  overflow-y: auto;
   background: #ffffff;
   border-right: 1px solid #e5edf5;
   padding: 22px 14px;
-}
-
-.sidebar-title {
-  margin: 0 0 14px 10px;
-  color: #94a3b8;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0;
 }
 
 .admin-sidebar nav {
