@@ -466,3 +466,4 @@ onMounted(() => {
   .step-nav__item { flex-direction: row; gap: 8px; }
 }
 </style>
+

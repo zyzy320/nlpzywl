@@ -969,3 +969,4 @@ onMounted(() => {
   .job-detail__footer { flex-direction: column; }
 }
 </style>
+

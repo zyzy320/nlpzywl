@@ -590,3 +590,4 @@ const handleSelect = (job) => {
   .job-detail__info-grid { grid-template-columns: 1fr; }
 }
 </style>
+

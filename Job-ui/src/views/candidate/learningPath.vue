@@ -552,3 +552,4 @@ const openResource = (resource) => {
   .path-stats { grid-template-columns: 1fr; }
 }
 </style>
+
