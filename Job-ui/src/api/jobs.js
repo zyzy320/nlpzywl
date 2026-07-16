@@ -81,6 +81,7 @@ export function getRecentRegistrations(limit = 10) {
     url: "/candidate/competition/recent-registrations",
     method: "get",
     params: { limit },
+    headers: { silent: true },
   });
 }
 

@@ -26,6 +26,14 @@ import Layout from "@/layout";
 
 // 公共路由
 export const constantRoutes = [
+  { path: "/candidate/jobUpload", component: () => import("@/views/candidate/jobUpload.vue"), hidden: true, meta: { roles: ["student"], title: "上传岗位" } },
+  { path: "/candidate/jobParse", component: () => import("@/views/candidate/jobParse.vue"), hidden: true, meta: { roles: ["student"], title: "岗位解析" } },
+  { path: "/candidate/emergingJobMatch", component: () => import("@/views/candidate/emergingJobMatch.vue"), hidden: true, meta: { roles: ["student"], title: "新型岗位匹配度" } },
+  { path: "/candidate/skillProfile", component: () => import("@/views/candidate/skillProfile.vue"), hidden: true, meta: { roles: ["student"], title: "个人技能画像" } },
+  { path: "/candidate/targetJob", component: () => import("@/views/candidate/targetJob.vue"), hidden: true, meta: { roles: ["student"], title: "目标岗位选择" } },
+  { path: "/candidate/jobMatch", component: () => import("@/views/candidate/jobMatch.vue"), hidden: true, meta: { roles: ["student"], title: "人岗匹配" } },
+  { path: "/candidate/gapDiagnosis", component: () => import("@/views/candidate/gapDiagnosis.vue"), hidden: true, meta: { roles: ["student"], title: "差距诊断" } },
+  { path: "/candidate/learningPath", component: () => import("@/views/candidate/learningPath.vue"), hidden: true, meta: { roles: ["student"], title: "个性化学习路线" } },
   {
     path: "/redirect",
     component: Layout,

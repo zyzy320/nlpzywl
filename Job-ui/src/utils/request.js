@@ -109,7 +109,8 @@ service.interceptors.response.use(res => {
     }
   },
   error => {
-    console.log('err' + error)
+    const requestSilent = error && error.config && error.config.headers && error.config.headers.silent === true
+    if (!requestSilent) console.log('err' + error)
     let { message } = error
     if (message == "Network Error") {
       message = "后端接口连接异常"

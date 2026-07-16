@@ -6,7 +6,8 @@ import request from '@/utils/request'
 export function getColleges() {
   return request({
     url: '/system/college-major/colleges',
-    method: 'get'
+    method: 'get',
+    headers: { silent: true }
   })
 }
 
@@ -17,7 +18,8 @@ export function getMajorsByCollege(collegeName) {
   return request({
     url: '/system/college-major/majors',
     method: 'get',
-    params: { collegeName }
+    params: { collegeName },
+    headers: { silent: true }
   })
 }
 

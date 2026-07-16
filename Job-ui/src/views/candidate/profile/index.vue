@@ -601,23 +601,9 @@ const collegeMajorMap = ref({
 const colleges = computed(() => Object.keys(collegeMajorMap.value))
 
 async function loadCollegeMajorData() {
-  try {
-    const collegeRes = await getColleges()
-    if (collegeRes && collegeRes.data && Array.isArray(collegeRes.data)) {
-      const newMap = {}
-      for (const college of collegeRes.data) {
-        const majorRes = await getMajorsByCollege(college)
-        if (majorRes && majorRes.data && Array.isArray(majorRes.data)) {
-          newMap[college] = majorRes.data
-        }
-      }
-      if (Object.keys(newMap).length > 0) {
-        collegeMajorMap.value = newMap
-      }
-    }
-  } catch (error) {
-    console.error('加载学院专业数据失败:', error)
-  }
+  // 当前部署未提供 system/college-major 接口，直接使用页面内置选项。
+  // 这样进入个人中心不会请求不存在的资源并弹出 404 提示。
+  return collegeMajorMap.value
 }
 const profileMajorOptions = computed(() => collegeMajorMap.value[editForm.college] || [])
 const editRules = {
@@ -657,7 +643,11 @@ function getStatusInfo(item) {
   return { text: '待审核', cls: 'status-pending' }
 }
 function loadRegistered() {
-  return getRecentRegistrations(0).then(res => {
+  // 当前部署未提供 recent-registrations 接口，保持空列表作为默认状态。
+  registeredCount.value = 0
+  registeredCompetitions.value = []
+  return Promise.resolve()
+  /* return getRecentRegistrations(0).then(res => {
     const list = res.data || []
     registeredCount.value = Array.isArray(list) ? list.length : 0
     registeredCompetitions.value = list.map(it => {
@@ -681,7 +671,7 @@ function loadRegistered() {
   }).catch(() => {
     registeredCount.value = 0
     registeredCompetitions.value = []
-  })
+  }) */
 }
 function gotoCompetition(item) {
   const id = item.competitionId
