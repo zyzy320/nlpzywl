@@ -5,12 +5,12 @@
 	<modelVersion>4.0.0</modelVersion>
 	
     <groupId>org.iflytek</groupId>
-    <artifactId>compserve</artifactId>
+    <artifactId>job-platform</artifactId>
     <version>3.9.1</version>
 
-    <name>compserve</name>
+    <name>job-platform</name>
     <url>http://www.ruoyi.vip</url>
-    <description>竞赛服务平台</description>
+    <description>多源异构数据驱动岗位和能力图谱平台</description>
 
     <!-- 技术栈 -->
     <properties>
@@ -175,35 +175,35 @@
             <!-- 定时任务-->
             <dependency>
                 <groupId>org.iflytek</groupId>
-                <artifactId>compserve-quartz</artifactId>
+                <artifactId>job-quartz</artifactId>
                 <version>${compserve.version}</version>
             </dependency>
 
             <!-- 代码生成-->
             <dependency>
                 <groupId>org.iflytek</groupId>
-                <artifactId>compserve-generator</artifactId>
+                <artifactId>job-generator</artifactId>
                 <version>${compserve.version}</version>
             </dependency>
 
             <!-- 核心模块-->
             <dependency>
                 <groupId>org.iflytek</groupId>
-                <artifactId>compserve-framework</artifactId>
+                <artifactId>job-framework</artifactId>
                 <version>${compserve.version}</version>
             </dependency>
 
             <!-- 系统模块-->
             <dependency>
                 <groupId>org.iflytek</groupId>
-                <artifactId>compserve-system</artifactId>
+                <artifactId>job-system</artifactId>
                 <version>${compserve.version}</version>
             </dependency>
 
             <!-- 通用工具-->
             <dependency>
                 <groupId>org.iflytek</groupId>
-                <artifactId>compserve-common</artifactId>
+                <artifactId>job-common</artifactId>
                 <version>${compserve.version}</version>
             </dependency>
 
@@ -211,12 +211,12 @@
     </dependencyManagement>
 
     <modules>
-        <module>compserve-admin</module>
-        <module>compserve-framework</module>
-        <module>compserve-system</module>
-        <module>compserve-quartz</module>
-        <module>compserve-generator</module>
-        <module>compserve-common</module>
+        <module>Job-admin</module>
+        <module>Job-framework</module>
+        <module>Job-system</module>
+        <module>Job-quartz</module>
+        <module>Job-generator</module>
+        <module>Job-common</module>
     </modules>
     <packaging>pom</packaging>
 
