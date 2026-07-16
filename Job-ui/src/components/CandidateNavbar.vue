@@ -55,10 +55,16 @@ const navItems = [
   { label: "首页", path: "/candidate", match: ["/candidate"] },
   { label: "岗位列表", path: "/jobs", match: ["/jobs", "/competition"] },
   { label: "上传简历/意向", path: "/candidate/resume-intent", match: ["/candidate/resume-intent"] },
-  { label: "人岗匹配/学习计划", path: "/job-matching", match: ["/job-matching", "/team-matching"] },
+  { label: "上传岗位", path: "/candidate/jobUpload", match: ["/candidate/jobUpload"] },
+  { label: "岗位解析", path: "/candidate/jobParse", match: ["/candidate/jobParse"] },
+  { label: "新型岗位匹配度", path: "/candidate/emergingJobMatch", match: ["/candidate/emergingJobMatch"] },
+  { label: "个人技能画像", path: "/candidate/skillProfile", match: ["/candidate/skillProfile"] },
+  { label: "目标岗位选择", path: "/candidate/targetJob", match: ["/candidate/targetJob"] },
+  { label: "人岗匹配", path: "/candidate/jobMatch", match: ["/candidate/jobMatch", "/job-matching", "/team-matching"] },
+  { label: "差距诊断", path: "/candidate/gapDiagnosis", match: ["/candidate/gapDiagnosis"] },
+  { label: "个性化学习路线", path: "/candidate/learningPath", match: ["/candidate/learningPath"] },
   { label: "模拟题库", path: "/mock-exam", match: ["/mock-exam", "/practice"] },
   { label: "性格测试/岗位推荐", path: "/candidate/personality", match: ["/candidate/personality"] },
-  { label: "求职画像", path: "/ability-profile", match: ["/ability-profile"] },
 ];
 
 const avatarSrc = computed(() => userStore.avatar || "");
