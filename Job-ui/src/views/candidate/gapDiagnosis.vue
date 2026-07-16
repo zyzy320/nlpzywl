@@ -1,490 +1,722 @@
 <template>
   <div class="gap-diagnosis-page">
-    <CandidateNavbar />
+    <!-- 顶部信息栏 -->
+    <header class="page-topbar">
+      <div class="page-topbar__left">
+        <span class="page-topbar__label">目标岗位：</span>
+        <el-tag type="primary" size="large" effect="dark">{{ targetJob }}</el-tag>
+        <span class="page-topbar__divider">|</span>
+        <span class="page-topbar__label">当前匹配度：</span>
+        <span class="page-topbar__score">{{ currentMatch }}%</span>
+      </div>
+      <div class="page-topbar__right">
+        <el-button :icon="Back" @click="goBack" type="default">返回人岗匹配</el-button>
+      </div>
+    </header>
 
-    <main class="gap-diagnosis-page__main">
-      <section class="page-head">
-        <div class="page-head__header">
-          <h1>差距诊断</h1>
-          <p>深入分析你与目标岗位之间的差距，制定针对性提升方案</p>
+    <!-- 主内容区 -->
+    <main class="page-body">
+      <!-- 顶部数据概览栏 -->
+      <section class="overview-cards">
+        <div class="overview-card">
+          <div class="overview-card__icon overview-card__icon--blue"><i class="fas fa-bullseye"></i></div>
+          <div class="overview-card__body">
+            <p class="overview-card__value">{{ targetJob }}</p>
+            <p class="overview-card__label">目标岗位</p>
+          </div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-card__icon overview-card__icon--brand"><i class="fas fa-percent"></i></div>
+          <div class="overview-card__body">
+            <p class="overview-card__value">{{ currentMatch }}%</p>
+            <p class="overview-card__label">当前总匹配度</p>
+          </div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-card__icon overview-card__icon--warning"><i class="fas fa-triangle-exclamation"></i></div>
+          <div class="overview-card__body">
+            <p class="overview-card__value">{{ totalGapSkills }}</p>
+            <p class="overview-card__label">差距技能总数量</p>
+          </div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-card__icon overview-card__icon--success"><i class="fas fa-clock"></i></div>
+          <div class="overview-card__body">
+            <p class="overview-card__value">{{ estimatedPeriod }}</p>
+            <p class="overview-card__label">预计提升周期</p>
+          </div>
         </div>
       </section>
 
-      <section class="content-layout">
-        <div class="content-layout__main">
-          <div class="diagnosis-overview">
-            <div class="diagnosis-overview__header">
-              <h3>差距概览</h3>
-              <span class="diagnosis-overview__target">
-                <i class="fas fa-bullseye"></i>
-                目标岗位：{{ targetJob }}
-              </span>
-            </div>
-
-            <div class="gap-stats">
-              <div class="gap-stat gap-stat--high">
-                <span class="gap-stat__value">{{ highPriorityGaps.length }}</span>
-                <span class="gap-stat__label">高优先级差距</span>
-              </div>
-              <div class="gap-stat gap-stat--medium">
-                <span class="gap-stat__value">{{ mediumPriorityGaps.length }}</span>
-                <span class="gap-stat__label">中优先级差距</span>
-              </div>
-              <div class="gap-stat gap-stat--low">
-                <span class="gap-stat__value">{{ lowPriorityGaps.length }}</span>
-                <span class="gap-stat__label">低优先级差距</span>
-              </div>
-            </div>
+      <!-- 差距分类统计区 -->
+      <section class="category-cards">
+        <div
+          v-for="cat in categories"
+          :key="cat.key"
+          class="category-card"
+          :class="{ 'category-card--active': activeCategory === cat.key }"
+          @click="filterByCategory(cat.key)"
+        >
+          <div class="category-card__count" :style="{ color: cat.color }">{{ cat.count }}</div>
+          <div class="category-card__label">{{ cat.label }}</div>
+          <div class="category-card__bar">
+            <div class="category-card__bar-fill" :style="{ width: cat.percent + '%', background: cat.color }"></div>
           </div>
+          <span class="category-card__percent">{{ cat.percent }}%</span>
+        </div>
+      </section>
 
-          <div class="gap-list">
-            <div class="gap-list__header">
-              <h3>差距详情</h3>
-              <div class="gap-list__filters">
-                <button
-                  v-for="filter in filters"
-                  :key="filter.id"
-                  class="gap-list__filter"
-                  :class="{ 'gap-list__filter--active': activeFilter === filter.id }"
-                  @click="activeFilter = filter.id"
-                >
-                  {{ filter.name }}
-                </button>
-              </div>
-            </div>
-
-            <div class="gap-cards">
-              <div
-                v-for="gap in filteredGaps"
-                :key="gap.id"
-                class="gap-card"
-                :class="['gap-card--' + gap.priority]"
-              >
-                <div class="gap-card__header">
-                  <div class="gap-card__priority">
-                    <span :class="['gap-card__priority-badge', gap.priority]">
-                      {{ getPriorityText(gap.priority) }}
-                    </span>
-                    <span class="gap-card__category">{{ gap.category }}</span>
-                  </div>
-                  <div class="gap-card__progress">
-                    <span class="gap-card__progress-value">{{ gap.gap }}%</span>
-                    <span class="gap-card__progress-label">差距</span>
-                  </div>
-                </div>
-
-                <h4 class="gap-card__title">{{ gap.title }}</h4>
-                <p class="gap-card__description">{{ gap.description }}</p>
-
-                <div class="gap-card__comparison">
-                  <div class="gap-card__comparison-item">
-                    <span class="gap-card__comparison-label">岗位要求</span>
-                    <span class="gap-card__comparison-value">{{ gap.required }}</span>
-                  </div>
-                  <div class="gap-card__comparison-arrow">
-                    <i class="fas fa-arrow-right"></i>
-                  </div>
-                  <div class="gap-card__comparison-item">
-                    <span class="gap-card__comparison-label">当前水平</span>
-                    <span class="gap-card__comparison-value gap-card__comparison-value--current">{{ gap.current }}</span>
-                  </div>
-                </div>
-
-                <div class="gap-card__bar-wrapper">
-                  <div class="gap-card__bar-bg"></div>
-                  <div class="gap-card__bar-current" :style="{ width: (100 - gap.gap) + '%' }"></div>
-                </div>
-
-                <div class="gap-card__actions">
-                  <button class="gap-card__btn gap-card__btn--primary" @click="handleLearn(gap)">
-                    <i class="fas fa-book"></i>
-                    开始学习
-                  </button>
-                  <button class="gap-card__btn gap-card__btn--secondary">
-                    <i class="fas fa-check-circle"></i>
-                    标记掌握
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="diagnosis-chart">
-            <div class="diagnosis-chart__header">
-              <h3>差距分布分析</h3>
-            </div>
-            <div class="chart-container">
-              <div class="chart-ring">
-                <svg viewBox="0 0 200 200" class="ring-svg">
-                  <circle cx="100" cy="100" r="70" fill="none" stroke="#e2e8f0" stroke-width="20" />
-                  <circle cx="100" cy="100" r="70" fill="none" stroke="#ef4444" stroke-width="20" stroke-dasharray="330 1000" stroke-dashoffset="0" stroke-linecap="round" />
-                  <circle cx="100" cy="100" r="70" fill="none" stroke="#f59e0b" stroke-width="20" stroke-dasharray="220 1000" stroke-dashoffset="-330" stroke-linecap="round" />
-                  <circle cx="100" cy="100" r="70" fill="none" stroke="#22c55e" stroke-width="20" stroke-dasharray="110 1000" stroke-dashoffset="-550" stroke-linecap="round" />
-                  <text x="100" y="95" text-anchor="middle" class="ring-center-text">差距</text>
-                  <text x="100" y="115" text-anchor="middle" class="ring-center-value">{{ totalGap }}%</text>
-                </svg>
-              </div>
-              <div class="chart-legend">
-                <div class="chart-legend__item">
-                  <span class="chart-legend__color chart-legend__color--high"></span>
-                  <span class="chart-legend__label">高优先级 ({{ highPercentage }}%)</span>
-                </div>
-                <div class="chart-legend__item">
-                  <span class="chart-legend__color chart-legend__color--medium"></span>
-                  <span class="chart-legend__label">中优先级 ({{ mediumPercentage }}%)</span>
-                </div>
-                <div class="chart-legend__item">
-                  <span class="chart-legend__color chart-legend__color--low"></span>
-                  <span class="chart-legend__label">低优先级 ({{ lowPercentage }}%)</span>
-                </div>
-              </div>
-            </div>
-          </div>
+      <!-- 技能差距表格 -->
+      <section class="table-section">
+        <div class="table-section__header">
+          <h3>
+            <i class="fas fa-table-list" style="color:#165DFF"></i>
+            技能差距明细
+            <el-tag v-if="activeCategory !== 'all'" size="small" closable @close="clearFilter" style="margin-left:8px">
+              {{ getCategoryLabel(activeCategory) }}
+            </el-tag>
+          </h3>
         </div>
 
-        <div class="content-layout__sidebar">
-          <div class="action-card">
-            <div class="action-card__content">
-              <i class="fas fa-chart-line"></i>
-              <div>
-                <h4>差距分析完成</h4>
-                <p>共识别 {{ allGaps.length }} 项差距</p>
-              </div>
-            </div>
-            <router-link to="/candidate/learningPath" class="action-card__btn">
-              <i class="fas fa-arrow-right"></i>
-              生成学习路线
-            </router-link>
-          </div>
+        <el-table
+          :data="filteredTableData"
+          stripe
+          border
+          style="width: 100%"
+          :header-cell-style="{ background: '#f8fafc', color: '#475569', fontWeight: 600 }"
+          :default-sort="{ prop: 'priority', order: 'ascending' }"
+        >
+          <template #empty>
+            <el-empty description="暂无差距数据" />
+          </template>
+          <el-table-column prop="skillName" label="技能名称" min-width="140">
+            <template #default="{ row }">
+              <span class="table-skill-name">{{ row.skillName }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="requiredLevel" label="岗位要求等级" width="120" align="center">
+            <template #default="{ row }">
+              <el-tag :type="levelTagType(row.requiredLevel)" size="small">{{ row.requiredLevel }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="currentLevel" label="当前技能等级" width="120" align="center">
+            <template #default="{ row }">
+              <el-tag :type="levelTagType(row.currentLevel)" size="small" effect="plain">{{ row.currentLevel }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="gapLevel" label="差距等级" width="120" align="center" sortable>
+            <template #default="{ row }">
+              <span class="gap-dot" :class="`gap-dot--${row.gapLevelColor}`"></span>
+              {{ row.gapLevel }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="importance" label="技能重要性" width="140" align="center">
+            <template #default="{ row }">
+              <el-rate :model-value="row.importanceStars" disabled show-score text-color="#f59e0b" />
+            </template>
+          </el-table-column>
+          <el-table-column prop="priority" label="提升优先级" width="110" align="center" sortable>
+            <template #default="{ row }">
+              <el-tag :type="priorityTagType(row.priority)" size="small" effect="dark">{{ row.priority }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="120" align="center" fixed="right">
+            <template #default="{ row }">
+              <el-button type="primary" link size="small" @click="showDetail(row)">
+                <i class="fas fa-magnifying-glass"></i> 查看详情
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </section>
 
-          <div class="priority-guide">
-            <h3>
-              <i class="fas fa-info-circle"></i>
-              优先级说明
-            </h3>
-            <div class="priority-guide__item">
-              <span class="priority-guide__badge priority-guide__badge--high"></span>
-              <div>
-                <span class="priority-guide__title">高优先级</span>
-                <span class="priority-guide__desc">核心技能，岗位硬性要求</span>
-              </div>
-            </div>
-            <div class="priority-guide__item">
-              <span class="priority-guide__badge priority-guide__badge--medium"></span>
-              <div>
-                <span class="priority-guide__title">中优先级</span>
-                <span class="priority-guide__desc">重要技能，提升竞争力</span>
-              </div>
-            </div>
-            <div class="priority-guide__item">
-              <span class="priority-guide__badge priority-guide__badge--low"></span>
-              <div>
-                <span class="priority-guide__title">低优先级</span>
-                <span class="priority-guide__desc">辅助技能，锦上添花</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="quick-stats">
-            <h3>
-              <i class="fas fa-trophy"></i>
-              快速统计
-            </h3>
-            <div class="quick-stat">
-              <span class="quick-stat__value">{{ totalGap }}%</span>
-              <span class="quick-stat__label">总差距</span>
-            </div>
-            <div class="quick-stat">
-              <span class="quick-stat__value">{{ avgGap }}%</span>
-              <span class="quick-stat__label">平均差距</span>
-            </div>
-            <div class="quick-stat">
-              <span class="quick-stat__value">{{ estimatedDays }}</span>
-              <span class="quick-stat__label">预计提升天数</span>
-            </div>
-          </div>
-
-          <div class="tips-card">
-            <h3>
-              <i class="fas fa-lightbulb"></i>
-              提升建议
-            </h3>
-            <ul>
-              <li>优先解决高优先级差距</li>
-              <li>制定合理的学习计划</li>
-              <li>通过实战项目巩固技能</li>
-              <li>定期复盘学习进度</li>
-            </ul>
-          </div>
-        </div>
+      <!-- 底部跳转 -->
+      <section class="bottom-actions">
+        <el-button type="primary" size="large" @click="goToLearningPath">
+          生成个性化学习路线 <el-icon><ArrowRight /></el-icon>
+        </el-button>
       </section>
     </main>
+
+    <!-- 差距详情抽屉 -->
+    <el-drawer
+      v-model="drawerVisible"
+      title="技能差距详情"
+      direction="rtl"
+      size="520px"
+      :before-close="closeDrawer"
+    >
+      <template v-if="currentDetail">
+        <div class="drawer-block">
+          <h4><i class="fas fa-question-circle" style="color:#165DFF"></i> 岗位为什么需要该技能</h4>
+          <p>{{ currentDetail.whyNeeded }}</p>
+        </div>
+        <div class="drawer-block">
+          <h4><i class="fas fa-file-lines" style="color:#22c55e"></i> 用户当前技能证据</h4>
+          <p>{{ currentDetail.currentEvidence }}</p>
+        </div>
+        <div class="drawer-block">
+          <h4><i class="fas fa-grip-lines" style="color:#f59e0b"></i> 具体差距描述</h4>
+          <p>{{ currentDetail.gapDesc }}</p>
+        </div>
+        <div class="drawer-block">
+          <h4><i class="fas fa-book-open" style="color:#8b5cf6"></i> 建议学习内容</h4>
+          <ul>
+            <li v-for="(item, idx) in currentDetail.suggestedContent" :key="idx">{{ item }}</li>
+          </ul>
+        </div>
+        <div class="drawer-block">
+          <h4><i class="fas fa-laptop-code" style="color:#06b6d4"></i> 推荐实践项目</h4>
+          <ul>
+            <li v-for="(item, idx) in currentDetail.practiceProjects" :key="idx">{{ item }}</li>
+          </ul>
+        </div>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
-<script setup>
-import { ref, computed } from 'vue'
+<script setup lang="ts">
+import { ref, reactive, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import CandidateNavbar from '@/components/CandidateNavbar.vue'
+import { Back, ArrowRight } from '@element-plus/icons-vue'
 
-const targetJob = ref('Java开发工程师')
-const activeFilter = ref('all')
+const router = useRouter()
 
-const filters = [
-  { id: 'all', name: '全部' },
-  { id: 'high', name: '高优先级' },
-  { id: 'medium', name: '中优先级' },
-  { id: 'low', name: '低优先级' }
-]
+// ==================== Mock 数据 ====================
+const targetJob = ref('Java高级开发工程师')
+const currentMatch = ref(78)
+const estimatedPeriod = ref('3-6 个月')
 
-const allGaps = ref([
-  { id: 1, title: 'Redis深入应用', category: '技术技能', priority: 'high', gap: 40, required: '熟练掌握', current: '了解', description: '需要深入学习Redis的高级特性，包括分布式锁、缓存策略、数据结构等。' },
-  { id: 2, title: '微服务架构设计', category: '技术技能', priority: 'high', gap: 35, required: '掌握', current: '了解', description: '需要学习微服务架构设计原则、服务治理、熔断降级等知识。' },
-  { id: 3, title: 'Docker容器化', category: '技术技能', priority: 'medium', gap: 30, required: '掌握', current: '入门', description: '需要学习Docker的基本概念、镜像构建、容器编排等。' },
-  { id: 4, title: 'Kubernetes基础', category: '技术技能', priority: 'medium', gap: 45, required: '了解', current: '零基础', description: '需要学习Kubernetes的核心概念、部署配置、服务发现等。' },
-  { id: 5, title: '消息队列', category: '技术技能', priority: 'medium', gap: 25, required: '了解', current: '了解', description: '需要学习消息队列的使用场景、常见消息中间件特性。' },
-  { id: 6, title: '系统设计能力', category: '综合能力', priority: 'high', gap: 30, required: '良好', current: '一般', description: '需要提升系统设计能力，包括架构选型、性能优化、扩展性设计。' },
-  { id: 7, title: '代码审查', category: '软技能', priority: 'low', gap: 20, required: '熟练', current: '一般', description: '需要学习代码审查的方法和技巧，提高代码质量意识。' },
-  { id: 8, title: '技术文档编写', category: '软技能', priority: 'low', gap: 15, required: '良好', current: '一般', description: '需要提升技术文档编写能力，包括设计文档、接口文档等。' }
-])
-
-const highPriorityGaps = computed(() => allGaps.value.filter(g => g.priority === 'high'))
-const mediumPriorityGaps = computed(() => allGaps.value.filter(g => g.priority === 'medium'))
-const lowPriorityGaps = computed(() => allGaps.value.filter(g => g.priority === 'low'))
-
-const filteredGaps = computed(() => {
-  if (activeFilter.value === 'all') return allGaps.value
-  return allGaps.value.filter(g => g.priority === activeFilter.value)
-})
-
-const totalGap = computed(() => {
-  const sum = allGaps.value.reduce((acc, g) => acc + g.gap, 0)
-  return Math.round(sum / allGaps.value.length)
-})
-
-const avgGap = computed(() => totalGap.value)
-
-const estimatedDays = computed(() => {
-  const highDays = highPriorityGaps.value.reduce((acc, g) => acc + Math.ceil(g.gap / 5), 0)
-  const mediumDays = mediumPriorityGaps.value.reduce((acc, g) => acc + Math.ceil(g.gap / 8), 0)
-  const lowDays = lowPriorityGaps.value.reduce((acc, g) => acc + Math.ceil(g.gap / 10), 0)
-  return highDays + mediumDays + lowDays
-})
-
-const highPercentage = computed(() => {
-  const total = allGaps.value.reduce((acc, g) => acc + g.gap, 0)
-  const high = highPriorityGaps.value.reduce((acc, g) => acc + g.gap, 0)
-  return Math.round((high / total) * 100)
-})
-
-const mediumPercentage = computed(() => {
-  const total = allGaps.value.reduce((acc, g) => acc + g.gap, 0)
-  const medium = mediumPriorityGaps.value.reduce((acc, g) => acc + g.gap, 0)
-  return Math.round((medium / total) * 100)
-})
-
-const lowPercentage = computed(() => {
-  return 100 - highPercentage.value - mediumPercentage.value
-})
-
-const getPriorityText = (priority) => {
-  const map = { high: '高优先级', medium: '中优先级', low: '低优先级' }
-  return map[priority] || priority
+interface GapSkill {
+  skillName: string
+  requiredLevel: string
+  currentLevel: string
+  gapLevel: string
+  gapLevelColor: 'green' | 'orange' | 'red'
+  importanceStars: number
+  priority: string
+  category: 'matched' | 'toImprove' | 'missing' | 'transferable'
+  whyNeeded: string
+  currentEvidence: string
+  gapDesc: string
+  suggestedContent: string[]
+  practiceProjects: string[]
 }
 
-const handleLearn = (gap) => {
-  ElMessage.info(`开始学习「${gap.title}」`)
+const tableData: GapSkill[] = reactive([
+  {
+    skillName: 'Java',
+    requiredLevel: '精通',
+    currentLevel: '精通',
+    gapLevel: '无差距',
+    gapLevelColor: 'green',
+    importanceStars: 5,
+    priority: '无需提升',
+    category: 'matched',
+    whyNeeded: 'Java 是后端开发的核心编程语言，岗位要求候选人能够独立完成复杂的业务逻辑开发、性能调优以及代码审查工作。',
+    currentEvidence: '候选人已参与 3 个大型 Java 项目开发与交付，在团队中担任核心开发角色，代码评审通过率 95% 以上。',
+    gapDesc: '当前水平与岗位要求高度一致，无需额外提升，建议保持对新版本特性的关注。',
+    suggestedContent: ['JVM 调优与性能监控进阶', 'Java 21 新特性实践'],
+    practiceProjects: ['参与知名开源项目贡献代码', '对现有系统进行性能瓶颈分析与优化'],
+  },
+  {
+    skillName: 'Spring Boot',
+    requiredLevel: '熟练',
+    currentLevel: '熟练',
+    gapLevel: '无差距',
+    gapLevelColor: 'green',
+    importanceStars: 5,
+    priority: '无需提升',
+    category: 'matched',
+    whyNeeded: 'Spring Boot 是构建微服务应用的主流框架，岗位要求熟练使用其生态组件进行 RESTful API 开发与微服务治理。',
+    currentEvidence: '候选人使用 Spring Boot 完成了多个微服务模块开发，熟练运用自动配置、AOP 切面、拦截器等高级特性。',
+    gapDesc: '与岗位要求匹配良好，建议进一步深入 Spring Cloud 微服务治理体系。',
+    suggestedContent: ['Spring Boot 核心源码解读', 'Spring Cloud 微服务治理实战'],
+    practiceProjects: ['搭建一套完整的微服务脚手架模板'],
+  },
+  {
+    skillName: 'Redis',
+    requiredLevel: '熟练',
+    currentLevel: '掌握',
+    gapLevel: '中等差距',
+    gapLevelColor: 'orange',
+    importanceStars: 4,
+    priority: '高',
+    category: 'toImprove',
+    whyNeeded: 'Redis 在分布式系统中用于缓存加速、分布式锁、消息队列等场景，是高并发系统的必备中间件。',
+    currentEvidence: '候选人了解 Redis 基本数据结构与常用命令，曾在项目中使用 Redis 做简单缓存，但缺乏集群部署与哨兵模式经验。',
+    gapDesc: '缓存穿透/击穿/雪崩防护策略不熟悉，Redis 集群与持久化方案了解不足，需要系统学习高阶特性。',
+    suggestedContent: [
+      'Redis 核心数据结构深入理解与选型',
+      'Redis Cluster 集群部署与哨兵模式',
+      '缓存穿透、击穿、雪崩解决方案',
+      'Redis 持久化机制 RDB/AOF 深入',
+    ],
+    practiceProjects: ['为现有业务系统引入 Redis 缓存层', '搭建 Redis Cluster 并进行压力与故障转移测试'],
+  },
+  {
+    skillName: 'Linux 服务器运维',
+    requiredLevel: '掌握',
+    currentLevel: '了解',
+    gapLevel: '中等差距',
+    gapLevelColor: 'orange',
+    importanceStars: 3,
+    priority: '中',
+    category: 'toImprove',
+    whyNeeded: '线上问题排查、服务部署、环境配置、日志分析都需要 Linux 运维能力，这是后端开发工程师的基本功。',
+    currentEvidence: '候选人掌握常用 Linux 命令（ls/cd/top/ps/grep），能进行简单日志查看与文件操作，但缺乏线上排障经验。',
+    gapDesc: 'Shell 脚本编写能力不足，对系统监控（CPU/内存/磁盘）、网络诊断等高级操作不熟悉。',
+    suggestedContent: [
+      'Shell 脚本编程实战',
+      'Linux 网络诊断工具（tcpdump/netstat/ss）',
+      '系统性能监控（Prometheus + Grafana）',
+    ],
+    practiceProjects: ['编写自动化部署与健康检查脚本', '模拟线上故障场景并完成排查演练'],
+  },
+  {
+    skillName: 'Kubernetes (K8s)',
+    requiredLevel: '掌握',
+    currentLevel: '未掌握',
+    gapLevel: '较大差距',
+    gapLevelColor: 'red',
+    importanceStars: 4,
+    priority: '高',
+    category: 'missing',
+    whyNeeded: 'Kubernetes 是容器化部署的行业标准，岗位需要候选人能独立完成服务的容器化部署与编排管理。',
+    currentEvidence: '候选人尚未接触 K8s 相关知识，对容器编排概念了解较少，需从零开始学习。',
+    gapDesc: '需要系统学习 Docker 容器化基础、K8s 核心架构概念以及常用资源对象的管理与配置。',
+    suggestedContent: [
+      'Docker 容器化基础与最佳实践',
+      'Kubernetes 核心概念与架构设计',
+      'Pod、Service、Deployment、ConfigMap 等核心资源',
+      'Helm Chart 包管理与模板化部署',
+    ],
+    practiceProjects: ['将现有微服务项目容器化并部署到 K8s 集群', '搭建本地 K8s 开发环境（minikube/k3s）'],
+  },
+  {
+    skillName: 'Elasticsearch',
+    requiredLevel: '了解',
+    currentLevel: '未掌握',
+    gapLevel: '较小差距',
+    gapLevelColor: 'orange',
+    importanceStars: 2,
+    priority: '低',
+    category: 'missing',
+    whyNeeded: 'ES 用于日志检索与全文搜索场景，岗位要求了解基本原理即可，不需要深入掌握。',
+    currentEvidence: '候选人尚未接触 Elasticsearch，但具备 SQL 与数据库基础，学习曲线相对平缓。',
+    gapDesc: '需了解 ES 的基本概念（索引/文档/分片/副本）以及基础的 RESTful 查询语法。',
+    suggestedContent: ['Elasticsearch 基础入门', 'Kibana 日志查询与可视化'],
+    practiceProjects: ['搭建 ELK 日志收集与分析系统'],
+  },
+  {
+    skillName: 'Python 数据分析',
+    requiredLevel: '了解',
+    currentLevel: '熟练',
+    gapLevel: '已超出要求',
+    gapLevelColor: 'green',
+    importanceStars: 3,
+    priority: '无需提升',
+    category: 'transferable',
+    whyNeeded: '岗位偶尔需要编写数据统计脚本，Python 可用于此类辅助性任务。',
+    currentEvidence: '候选人具备扎实的 Python 编程基础，曾使用 Pandas/NumPy 进行数据清洗、分析与可视化。',
+    gapDesc: '当前水平已超过岗位要求，该技能可作为迁移优势，用于数据驱动的业务优化与自动化脚本编写。',
+    suggestedContent: ['将 Python 技能应用于后端日志分析与监控告警'],
+    practiceProjects: ['编写自动化数据报表生成与异常检测工具'],
+  },
+  {
+    skillName: '团队管理经验',
+    requiredLevel: '了解',
+    currentLevel: '熟练',
+    gapLevel: '已超出要求',
+    gapLevelColor: 'green',
+    importanceStars: 3,
+    priority: '无需提升',
+    category: 'transferable',
+    whyNeeded: '高级开发工程师需要具备一定的技术领导力，能够指导初级工程师完成任务并进行 Code Review。',
+    currentEvidence: '候选人曾带领 3 人小组完成项目交付，具备任务分解、进度管理与跨部门沟通能力。',
+    gapDesc: '管理能力已超出岗位要求，可在入职后快速承担 Tech Lead 角色，带领小团队完成迭代目标。',
+    suggestedContent: ['敏捷开发方法论（Scrum/Kanban）', '技术方案设计与评审流程规范'],
+    practiceProjects: ['主导一次团队技术分享会', '设计并推动 Code Review 流程优化'],
+  },
+])
+
+const activeCategory = ref('all')
+const drawerVisible = ref(false)
+const currentDetail = ref<GapSkill | null>(null)
+
+// ==================== 计算属性 ====================
+const categories = computed(() => {
+  const total = tableData.length
+  return [
+    {
+      key: 'matched',
+      label: '已满足技能',
+      count: tableData.filter((d) => d.category === 'matched').length,
+      color: '#22c55e',
+      percent: Math.round((tableData.filter((d) => d.category === 'matched').length / total) * 100),
+    },
+    {
+      key: 'toImprove',
+      label: '待提升技能',
+      count: tableData.filter((d) => d.category === 'toImprove').length,
+      color: '#f59e0b',
+      percent: Math.round((tableData.filter((d) => d.category === 'toImprove').length / total) * 100),
+    },
+    {
+      key: 'missing',
+      label: '缺失技能',
+      count: tableData.filter((d) => d.category === 'missing').length,
+      color: '#ef4444',
+      percent: Math.round((tableData.filter((d) => d.category === 'missing').length / total) * 100),
+    },
+    {
+      key: 'transferable',
+      label: '可迁移技能',
+      count: tableData.filter((d) => d.category === 'transferable').length,
+      color: '#165DFF',
+      percent: Math.round((tableData.filter((d) => d.category === 'transferable').length / total) * 100),
+    },
+  ]
+})
+
+const totalGapSkills = computed(
+  () => tableData.filter((d) => d.category === 'toImprove' || d.category === 'missing').length
+)
+
+const filteredTableData = computed(() => {
+  if (activeCategory.value === 'all') return tableData
+  return tableData.filter((d) => d.category === activeCategory.value)
+})
+
+// ==================== 方法 ====================
+function levelTagType(level: string): 'success' | 'primary' | 'warning' | 'info' | 'danger' {
+  const map: Record<string, 'success' | 'primary' | 'warning' | 'info' | 'danger'> = {
+    '精通': 'success',
+    '熟练': 'primary',
+    '掌握': 'warning',
+    '了解': 'info',
+    '未掌握': 'danger',
+  }
+  return map[level] || 'info'
+}
+
+function priorityTagType(priority: string): 'danger' | 'warning' | 'info' | 'success' {
+  const map: Record<string, 'danger' | 'warning' | 'info' | 'success'> = {
+    '高': 'danger',
+    '中': 'warning',
+    '低': 'info',
+    '无需提升': 'success',
+  }
+  return map[priority] || 'info'
+}
+
+function getCategoryLabel(key: string): string {
+  const map: Record<string, string> = {
+    matched: '已满足技能',
+    toImprove: '待提升技能',
+    missing: '缺失技能',
+    transferable: '可迁移技能',
+  }
+  return map[key] || key
+}
+
+function filterByCategory(key: string): void {
+  activeCategory.value = activeCategory.value === key ? 'all' : key
+}
+
+function clearFilter(): void {
+  activeCategory.value = 'all'
+}
+
+function showDetail(row: GapSkill): void {
+  currentDetail.value = row
+  drawerVisible.value = true
+}
+
+function closeDrawer(): void {
+  drawerVisible.value = false
+  currentDetail.value = null
+}
+
+function goBack(): void {
+  router.push('/candidate/jobMatch')
+}
+
+function goToLearningPath(): void {
+  router.push('/candidate/learningPath')
 }
 </script>
 
-<style scoped>
-.gap-diagnosis-page { min-height: 100vh; background: #f4f7fb; }
+<style scoped lang="scss">
+$brand-blue: #165DFF;
+$bg-page: #f4f7fb;
+$bg-card: #ffffff;
+$border-color: #e5edf5;
+$text-primary: #1e293b;
+$text-secondary: #64748b;
+$radius: 8px;
+$shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 
-.gap-diagnosis-page__main {
-  width: min(1400px, calc(100% - 40px));
+.gap-diagnosis-page {
+  min-height: 100vh;
+  background: $bg-page;
+}
+
+// ==================== 顶部信息栏 ====================
+.page-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 32px;
+  background: $bg-card;
+  border-bottom: 1px solid $border-color;
+  box-shadow: $shadow;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  &__left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  &__label {
+    font-size: 14px;
+    color: $text-secondary;
+    font-weight: 500;
+  }
+
+  &__score {
+    font-size: 22px;
+    font-weight: 800;
+    color: $brand-blue;
+  }
+
+  &__divider {
+    color: #cbd5e1;
+    margin: 0 4px;
+  }
+
+  &__right {
+    display: flex;
+    gap: 12px;
+  }
+}
+
+// ==================== 页面主体 ====================
+.page-body {
+  width: min(1400px, calc(100% - 48px));
   margin: 0 auto;
-  padding: 30px 0 48px;
+  padding: 24px 0 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.page-head { margin-bottom: 30px; }
-.page-head__header h1 { margin: 0 0 8px; font-size: 32px; font-weight: 800; color: #132238; }
-.page-head__header p { margin: 0; font-size: 16px; color: #64748b; }
+// ==================== 数据概览卡片 ====================
+.overview-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
 
-.content-layout { display: grid; grid-template-columns: 1fr 360px; gap: 24px; }
-.content-layout__main { display: flex; flex-direction: column; gap: 20px; }
-.content-layout__sidebar { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 90px; height: fit-content; }
-
-.diagnosis-overview {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 24px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
-}
-.diagnosis-overview__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.diagnosis-overview__header h3 { margin: 0; font-size: 18px; font-weight: 700; color: #132238; }
-.diagnosis-overview__target {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; background: #f0fdf4; color: #166534;
-  border-radius: 6px; font-size: 13px; font-weight: 600;
+  @media (max-width: 900px) { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 500px) { grid-template-columns: 1fr; }
 }
 
-.gap-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.gap-stat { text-align: center; padding: 20px; border-radius: 8px; }
-.gap-stat--high { background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%); }
-.gap-stat--medium { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); }
-.gap-stat--low { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); }
-.gap-stat__value { font-size: 36px; font-weight: 900; display: block; }
-.gap-stat--high .gap-stat__value { color: #dc2626; }
-.gap-stat--medium .gap-stat__value { color: #d97706; }
-.gap-stat--low .gap-stat__value { color: #16a34a; }
-.gap-stat__label { font-size: 13px; color: #64748b; }
+.overview-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: $radius;
+  border: 1px solid $border-color;
+  background: $bg-card;
+  box-shadow: $shadow;
+  transition: transform 0.2s, box-shadow 0.2s;
 
-.gap-list {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 24px;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  &__icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+
+    &--brand { background: #eff6ff; color: $brand-blue; }
+    &--blue { background: #eff6ff; color: $brand-blue; }
+    &--warning { background: #fffbeb; color: #f59e0b; }
+    &--success { background: #f0fdf4; color: #22c55e; }
+  }
+
+  &__body { flex: 1; min-width: 0; }
+
+  &__value {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: $text-primary;
+    word-break: break-all;
+  }
+
+  &__label {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: $text-secondary;
+  }
 }
-.gap-list__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.gap-list__header h3 { margin: 0; font-size: 18px; font-weight: 700; color: #132238; }
-.gap-list__filters { display: flex; gap: 8px; }
-.gap-list__filter {
-  padding: 6px 14px; background: #f1f5f9; color: #64748b;
-  border: none; border-radius: 6px; font-size: 13px; font-weight: 500;
+
+// ==================== 分类统计卡片 ====================
+.category-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+
+  @media (max-width: 900px) { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 500px) { grid-template-columns: 1fr; }
+}
+
+.category-card {
+  background: $bg-card;
+  border: 2px solid $border-color;
+  border-radius: $radius;
+  padding: 20px;
   cursor: pointer;
-}
-.gap-list__filter--active { background: #0891b2; color: #ffffff; }
+  transition: all 0.25s ease;
+  box-shadow: $shadow;
 
-.gap-cards { display: flex; flex-direction: column; gap: 16px; }
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
 
-.gap-card { padding: 20px; border-radius: 8px; border-left: 4px solid; }
-.gap-card--high { background: #fff5f5; border-color: #ef4444; }
-.gap-card--medium { background: #fffbeb; border-color: #f59e0b; }
-.gap-card--low { background: #f0fdf4; border-color: #22c55e; }
+  &--active {
+    border-color: $brand-blue;
+    box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
+  }
 
-.gap-card__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.gap-card__priority { display: flex; gap: 8px; }
-.gap-card__priority-badge { padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; }
-.gap-card--high .gap-card__priority-badge { background: #fee2e2; color: #dc2626; }
-.gap-card--medium .gap-card__priority-badge { background: #fef3c7; color: #d97706; }
-.gap-card--low .gap-card__priority-badge { background: #dcfce7; color: #166534; }
-.gap-card__category { padding: 4px 10px; background: rgba(255,255,255,0.8); border-radius: 4px; font-size: 12px; color: #64748b; }
+  &__count {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
 
-.gap-card__progress { text-align: right; }
-.gap-card__progress-value { font-size: 24px; font-weight: 900; display: block; }
-.gap-card--high .gap-card__progress-value { color: #dc2626; }
-.gap-card--medium .gap-card__progress-value { color: #d97706; }
-.gap-card--low .gap-card__progress-value { color: #16a34a; }
-.gap-card__progress-label { font-size: 12px; color: #64748b; }
+  &__label {
+    font-size: 14px;
+    color: $text-secondary;
+    margin-bottom: 12px;
+  }
 
-.gap-card__title { margin: 0 0 8px; font-size: 16px; font-weight: 700; color: #132238; }
-.gap-card__description { margin: 0 0 16px; font-size: 14px; color: #64748b; line-height: 1.5; }
+  &__bar {
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
 
-.gap-card__comparison { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.gap-card__comparison-item { flex: 1; }
-.gap-card__comparison-label { font-size: 12px; color: #64748b; display: block; }
-.gap-card__comparison-value { font-size: 14px; font-weight: 600; color: #334155; }
-.gap-card__comparison-value--current { color: #0891b2; }
-.gap-card__comparison-arrow { color: #cbd5e1; font-size: 16px; }
+  &__bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
 
-.gap-card__bar-wrapper { height: 8px; background: #e2e8f0; border-radius: 4px; margin-bottom: 16px; overflow: hidden; position: relative; }
-.gap-card__bar-bg { position: absolute; left: 0; top: 0; bottom: 0; right: 0; background: #e2e8f0; }
-.gap-card__bar-current { position: absolute; left: 0; top: 0; bottom: 0; background: #0891b2; border-radius: 4px; }
-
-.gap-card__actions { display: flex; gap: 10px; }
-.gap-card__btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 16px; border-radius: 6px;
-  font-size: 13px; font-weight: 600;
-  cursor: pointer; border: none;
-}
-.gap-card__btn--primary { background: #0891b2; color: #ffffff; }
-.gap-card__btn--primary:hover { background: #0e7490; }
-.gap-card__btn--secondary { background: rgba(255,255,255,0.8); color: #64748b; }
-
-.diagnosis-chart {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 24px;
-}
-.diagnosis-chart__header h3 { margin: 0 0 20px; font-size: 18px; font-weight: 700; color: #132238; }
-.chart-container { display: flex; align-items: center; justify-content: center; gap: 40px; }
-.chart-ring { width: 200px; height: 200px; }
-.ring-svg { width: 100%; height: 100%; }
-.ring-center-text { font-size: 14px; fill: #64748b; }
-.ring-center-value { font-size: 28px; font-weight: 900; fill: #0891b2; }
-.chart-legend { display: flex; flex-direction: column; gap: 12px; }
-.chart-legend__item { display: flex; align-items: center; gap: 8px; }
-.chart-legend__color { width: 16px; height: 16px; border-radius: 4px; }
-.chart-legend__color--high { background: #ef4444; }
-.chart-legend__color--medium { background: #f59e0b; }
-.chart-legend__color--low { background: #22c55e; }
-.chart-legend__label { font-size: 13px; color: #64748b; }
-
-.action-card {
-  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
-  border: 1px solid #86efac;
-  border-radius: 8px; padding: 20px;
-}
-.action-card__content { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
-.action-card__content i { font-size: 28px; color: #16a34a; flex-shrink: 0; }
-.action-card__content h4 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #166534; }
-.action-card__content p { margin: 0; font-size: 14px; color: #15803d; }
-.action-card__btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%; padding: 12px 24px; background: #16a34a; color: #ffffff;
-  border-radius: 6px; font-size: 14px; font-weight: 600;
-  text-decoration: none;
-}
-.action-card__btn:hover { background: #15803d; }
-
-.priority-guide {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 20px;
-}
-.priority-guide h3 {
-  margin: 0 0 16px; font-size: 16px; font-weight: 700;
-  color: #334155; display: flex; align-items: center; gap: 8px;
-}
-.priority-guide__item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
-.priority-guide__badge { width: 12px; height: 12px; border-radius: 4px; }
-.priority-guide__badge--high { background: #ef4444; }
-.priority-guide__badge--medium { background: #f59e0b; }
-.priority-guide__badge--low { background: #22c55e; }
-.priority-guide__title { font-size: 14px; font-weight: 600; color: #334155; display: block; }
-.priority-guide__desc { font-size: 12px; color: #64748b; }
-
-.quick-stats {
-  background: linear-gradient(135deg, #ecfeff 0%, #f0fdfa 100%);
-  border: 1px solid #67e8f9;
-  border-radius: 8px; padding: 20px;
-}
-.quick-stats h3 {
-  margin: 0 0 16px; font-size: 16px; font-weight: 700;
-  color: #0e7490; display: flex; align-items: center; gap: 8px;
-}
-.quick-stat { text-align: center; padding: 12px 0; border-bottom: 1px solid #cffafe; }
-.quick-stat:last-child { border-bottom: none; }
-.quick-stat__value { font-size: 28px; font-weight: 900; color: #0f766e; display: block; }
-.quick-stat__label { font-size: 13px; color: #0e7490; }
-
-.tips-card {
-  background: #fefce8; border: 1px solid #fde047;
-  border-radius: 8px; padding: 20px;
-}
-.tips-card h3 {
-  margin: 0 0 12px; font-size: 15px; font-weight: 700;
-  color: #854d0e; display: flex; align-items: center; gap: 8px;
-}
-.tips-card ul { margin: 0; padding: 0; list-style: none; }
-.tips-card li { padding: 6px 0; font-size: 13px; color: #92400e; }
-
-@media (max-width: 1200px) {
-  .content-layout { grid-template-columns: 1fr; }
-  .content-layout__sidebar { position: static; }
-  .gap-stats { grid-template-columns: repeat(3, 1fr); }
-  .chart-container { flex-direction: column; }
+  &__percent {
+    font-size: 12px;
+    color: #94a3b8;
+  }
 }
 
-@media (max-width: 768px) {
-  .page-head__header h1 { font-size: 24px; }
-  .gap-stats { grid-template-columns: 1fr; }
+// ==================== 表格区域 ====================
+.table-section {
+  background: $bg-card;
+  border: 1px solid $border-color;
+  border-radius: $radius;
+  padding: 24px;
+  box-shadow: $shadow;
+
+  &__header {
+    margin-bottom: 16px;
+
+    h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: $text-primary;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+  }
+}
+
+.table-skill-name {
+  font-weight: 600;
+  color: $text-primary;
+}
+
+.gap-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+
+  &--green { background: #22c55e; }
+  &--orange { background: #f59e0b; }
+  &--red { background: #ef4444; }
+}
+
+// ==================== 抽屉样式 ====================
+.drawer-block {
+  margin-bottom: 24px;
+
+  h4 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: $text-primary;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: $text-secondary;
+    line-height: 1.7;
+    padding-left: 24px;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 40px;
+
+    li {
+      font-size: 14px;
+      color: $text-secondary;
+      line-height: 1.7;
+      padding: 2px 0;
+    }
+  }
+}
+
+// ==================== 底部操作 ====================
+.bottom-actions {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 24px;
 }
 </style>
-

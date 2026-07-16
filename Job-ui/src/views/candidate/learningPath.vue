@@ -1,109 +1,146 @@
 <template>
   <div class="learning-path-page">
-    <CandidateNavbar />
+    <!-- 顶部信息栏 -->
+    <header class="page-topbar">
+      <div class="page-topbar__left">
+        <el-tag type="primary" size="large" effect="dark">{{ targetJob }}</el-tag>
+        <span class="page-topbar__meta">
+          当前匹配度 <strong>{{ currentMatch }}%</strong>
+        </span>
+        <span class="page-topbar__meta">
+          目标匹配度 <strong style="color:#22c55e">{{ targetMatch }}%</strong>
+        </span>
+        <span class="page-topbar__meta">
+          总学习周期 <strong>{{ totalPeriod }}</strong>
+        </span>
+        <el-progress
+          :percentage="overallProgress"
+          :stroke-width="10"
+          :color="'#165DFF'"
+          style="width:200px"
+        >
+          <span style="font-size:12px;font-weight:600">总体进度 {{ overallProgress }}%</span>
+        </el-progress>
+      </div>
+      <div class="page-topbar__right">
+        <el-button :icon="Back" @click="goBack" type="default">返回差距诊断</el-button>
+        <el-button type="primary" :icon="RefreshRight" @click="regenerate" :loading="isRegenerating">
+          重新生成路线
+        </el-button>
+      </div>
+    </header>
 
-    <main class="learning-path-page__main">
-      <section class="page-head">
-        <div class="page-head__header">
-          <h1>个性化学习路线</h1>
-          <p>基于差距诊断结果，为你定制专属学习计划</p>
-        </div>
-      </section>
+    <!-- 主内容区：左右分栏 -->
+    <main class="page-body">
+      <!-- 加载状态 -->
+      <div v-if="isRegenerating" class="loading-overlay">
+        <el-icon class="loading-spin" :size="56"><Loading /></el-icon>
+        <p>正在重新生成个性化学习路线...</p>
+      </div>
 
-      <section class="content-layout">
-        <div class="content-layout__main">
-          <div class="path-overview">
-            <div class="path-overview__header">
-              <h3>学习路线概览</h3>
-              <button class="path-overview__btn" @click="regeneratePath">
-                <i class="fas fa-refresh"></i>
-                重新生成
-              </button>
-            </div>
-
-            <div class="path-stats">
-              <div class="path-stat">
-                <span class="path-stat__value">{{ learningPath.duration }}</span>
-                <span class="path-stat__label">预计时长</span>
-              </div>
-              <div class="path-stat">
-                <span class="path-stat__value">{{ learningPath.totalModules }}</span>
-                <span class="path-stat__label">学习模块</span>
-              </div>
-              <div class="path-stat">
-                <span class="path-stat__value">{{ learningPath.totalHours }}</span>
-                <span class="path-stat__label">总学时</span>
-              </div>
-              <div class="path-stat">
-                <span class="path-stat__value">{{ completedModules }}</span>
-                <span class="path-stat__label">已完成</span>
-              </div>
-            </div>
-
-            <div class="progress-bar-wrapper">
-              <div class="progress-bar-bg"></div>
-              <div class="progress-bar-fill" :style="{ width: progressPercentage + '%' }"></div>
-              <span class="progress-bar-text">{{ progressPercentage }}% 完成</span>
-            </div>
+      <!-- 左侧：学习路线时间轴 -->
+      <div class="main-content" v-if="!isRegenerating">
+        <section class="timeline-section">
+          <div class="section-header">
+            <h3><i class="fas fa-road" style="color:#165DFF"></i> 学习路线时间轴</h3>
           </div>
 
-          <div class="learning-phases">
-            <div class="learning-phases__header">
-              <h3>学习阶段</h3>
-            </div>
-
-            <div class="phases-timeline">
-              <div
-                v-for="(phase, phaseIndex) in learningPath.phases"
-                :key="phase.id"
-                class="phase-item"
-                :class="{ 'phase-item--active': currentPhase === phaseIndex, 'phase-item--completed': phase.completed }"
-              >
-                <div class="phase-item__connector">
-                  <div class="phase-item__dot"></div>
-                  <div v-if="phaseIndex < learningPath.phases.length - 1" class="phase-item__line"></div>
+          <div class="timeline">
+            <div
+              v-for="(stage, stageIdx) in learningStages"
+              :key="stage.id"
+              class="timeline-stage"
+              :class="{ 'timeline-stage--active': stage.active }"
+            >
+              <!-- 阶段节点 -->
+              <div class="timeline-stage__node">
+                <div class="timeline-stage__dot" :style="{ background: stage.color }">
+                  <i :class="stage.icon"></i>
                 </div>
-                <div class="phase-item__content">
-                  <div class="phase-item__header">
-                    <span class="phase-item__number">阶段 {{ phaseIndex + 1 }}</span>
-                    <span :class="['phase-item__status', phase.completed ? 'completed' : phaseIndex === currentPhase ? 'active' : 'pending']">
-                      {{ phase.completed ? '已完成' : phaseIndex === currentPhase ? '进行中' : '未开始' }}
-                    </span>
-                  </div>
-                  <h4 class="phase-item__title">{{ phase.title }}</h4>
-                  <p class="phase-item__description">{{ phase.description }}</p>
-                  <div class="phase-item__meta">
-                    <span class="phase-item__meta-item">
-                      <i class="fas fa-clock"></i>
-                      {{ phase.duration }}
-                    </span>
-                    <span class="phase-item__meta-item">
-                      <i class="fas fa-book"></i>
-                      {{ phase.modules }} 个模块
-                    </span>
-                  </div>
+                <div class="timeline-stage__line" v-if="stageIdx < learningStages.length - 1"></div>
+              </div>
 
-                  <div class="phase-item__modules">
-                    <div
-                      v-for="module in phase.modules"
-                      :key="module.id"
-                      class="module-card"
-                      :class="{ 'module-card--completed': module.completed }"
-                    >
-                      <div class="module-card__checkbox" @click="toggleModule(module)">
-                        <i v-if="module.completed" class="fas fa-check"></i>
+              <!-- 阶段内容 -->
+              <div class="timeline-stage__body">
+                <div class="timeline-stage__header">
+                  <div>
+                    <h4>{{ stage.name }}</h4>
+                    <p>{{ stage.desc }}</p>
+                  </div>
+                  <el-tag :type="stageStatusType(stage)" size="small" effect="dark">
+                    {{ stageStatusText(stage) }}
+                  </el-tag>
+                </div>
+
+                <!-- 任务卡片列表 -->
+                <div class="task-cards">
+                  <div
+                    v-for="task in stage.tasks"
+                    :key="task.id"
+                    class="task-card"
+                    :class="`task-card--${task.status}`"
+                  >
+                    <div class="task-card__header">
+                      <div class="task-card__title-row">
+                        <span class="task-card__skill">{{ task.skillName }}</span>
+                        <el-tag
+                          :type="taskStatusTagType(task.status)"
+                          size="small"
+                          effect="plain"
+                        >
+                          {{ taskStatusLabel(task.status) }}
+                        </el-tag>
                       </div>
-                      <div class="module-card__info">
-                        <h5 class="module-card__title">{{ module.title }}</h5>
-                        <div class="module-card__meta">
-                          <span class="module-card__time">{{ module.hours }}小时</span>
-                          <span class="module-card__type">{{ module.type }}</span>
+                      <p class="task-card__goal"><strong>学习目标：</strong>{{ task.goal }}</p>
+                    </div>
+
+                    <div class="task-card__body">
+                      <div class="task-card__info-grid">
+                        <div class="task-card__info-item">
+                          <i class="fas fa-link" style="color:#165DFF"></i>
+                          <label>前置技能</label>
+                          <span>{{ task.prerequisite || '无' }}</span>
+                        </div>
+                        <div class="task-card__info-item">
+                          <i class="fas fa-book" style="color:#22c55e"></i>
+                          <label>推荐课程</label>
+                          <span>{{ task.recommendedCourse }}</span>
+                        </div>
+                        <div class="task-card__info-item">
+                          <i class="fas fa-laptop-code" style="color:#8b5cf6"></i>
+                          <label>实践项目</label>
+                          <span>{{ task.practiceProject }}</span>
+                        </div>
+                        <div class="task-card__info-item">
+                          <i class="fas fa-hourglass-half" style="color:#f59e0b"></i>
+                          <label>预计时间</label>
+                          <span>{{ task.estimatedTime }}</span>
                         </div>
                       </div>
-                      <button class="module-card__btn" @click="startModule(module)">
-                        <i class="fas fa-play"></i>
-                        开始
-                      </button>
+                    </div>
+
+                    <div class="task-card__footer">
+                      <el-button
+                        v-if="task.status === 'not_started'"
+                        type="primary"
+                        size="small"
+                        :icon="Check"
+                        @click="markComplete(stage, task)"
+                      >
+                        标记完成
+                      </el-button>
+                      <el-button
+                        v-if="task.status === 'in_progress'"
+                        type="success"
+                        size="small"
+                        :icon="Check"
+                        @click="markComplete(stage, task)"
+                      >
+                        标记完成
+                      </el-button>
+                      <span v-if="task.status === 'completed'" class="task-card__completed-badge">
+                        <i class="fas fa-check-circle" style="color:#22c55e"></i> 已完成
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -111,445 +148,941 @@
             </div>
           </div>
 
-          <div class="learning-resources">
-            <div class="learning-resources__header">
-              <h3>推荐学习资源</h3>
-            </div>
-            <div class="resources-grid">
-              <div
-                v-for="resource in recommendedResources"
-                :key="resource.id"
-                class="resource-card"
-              >
-                <div class="resource-card__icon">
-                  <i :class="resource.icon"></i>
-                </div>
-                <div class="resource-card__content">
-                  <h4 class="resource-card__title">{{ resource.title }}</h4>
-                  <p class="resource-card__description">{{ resource.description }}</p>
-                  <div class="resource-card__meta">
-                    <span class="resource-card__source">{{ resource.source }}</span>
-                    <span class="resource-card__type">{{ resource.type }}</span>
+          <!-- 底部预测模块 -->
+          <section class="prediction-section">
+            <div class="prediction-card">
+              <div class="prediction-card__icon">
+                <i class="fas fa-chart-line"></i>
+              </div>
+              <div class="prediction-card__body">
+                <h4>全部学习完成后预测匹配度</h4>
+                <div class="prediction-card__compare">
+                  <div class="prediction-card__item">
+                    <span class="prediction-card__label">当前匹配度</span>
+                    <span class="prediction-card__value prediction-card__value--current">{{ currentMatch }}%</span>
+                  </div>
+                  <div class="prediction-card__arrow">
+                    <i class="fas fa-arrow-right"></i>
+                  </div>
+                  <div class="prediction-card__item">
+                    <span class="prediction-card__label">预测匹配度</span>
+                    <span class="prediction-card__value prediction-card__value--target">{{ targetMatch }}%</span>
+                  </div>
+                  <div class="prediction-card__item">
+                    <span class="prediction-card__label">提升幅度</span>
+                    <span class="prediction-card__value prediction-card__value--gain">+{{ targetMatch - currentMatch }}%</span>
                   </div>
                 </div>
-                <button class="resource-card__btn" @click="openResource(resource)">
-                  <i class="fas fa-external-link-alt"></i>
-                </button>
               </div>
+            </div>
+          </section>
+        </section>
+      </div>
+
+      <!-- 右侧侧边栏 -->
+      <aside class="sidebar" v-if="!isRegenerating">
+        <!-- 学习进度环形图 -->
+        <div class="sidebar-card">
+          <div class="sidebar-card__title">学习进度</div>
+          <div ref="donutChartRef" class="donut-chart"></div>
+          <div class="donut-legend">
+            <div class="donut-legend__item">
+              <span class="donut-legend__dot donut-legend__dot--completed"></span>
+              已完成 ({{ completedTaskCount }})
+            </div>
+            <div class="donut-legend__item">
+              <span class="donut-legend__dot donut-legend__dot--progress"></span>
+              进行中 ({{ inProgressTaskCount }})
+            </div>
+            <div class="donut-legend__item">
+              <span class="donut-legend__dot donut-legend__dot--pending"></span>
+              未开始 ({{ notStartedTaskCount }})
             </div>
           </div>
         </div>
 
-        <div class="content-layout__sidebar">
-          <div class="action-card">
-            <div class="action-card__content">
-              <i class="fas fa-rocket"></i>
-              <div>
-                <h4>开始学习</h4>
-                <p>按计划学习，早日达成目标</p>
-              </div>
-            </div>
-            <button class="action-card__btn" @click="startLearning">
-              <i class="fas fa-play"></i>
-              开始今日学习
-            </button>
-          </div>
-
-          <div class="milestone-card">
-            <h3>
-              <i class="fas fa-flag"></i>
-              里程碑
-            </h3>
-            <div class="milestone-card__list">
-              <div
-                v-for="milestone in milestones"
-                :key="milestone.id"
-                class="milestone-card__item"
-                :class="{ 'milestone-card__item--completed': milestone.completed }"
-              >
-                <div class="milestone-card__checkbox">
-                  <i v-if="milestone.completed" class="fas fa-check"></i>
-                </div>
-                <div class="milestone-card__content">
-                  <span class="milestone-card__name">{{ milestone.name }}</span>
-                  <span class="milestone-card__date">{{ milestone.date }}</span>
-                </div>
+        <!-- 学习日历 -->
+        <div class="sidebar-card">
+          <div class="sidebar-card__title">本周学习日历</div>
+          <div class="week-calendar">
+            <div
+              v-for="day in weekDays"
+              :key="day.name"
+              class="week-calendar__day"
+              :class="{ 'week-calendar__day--studied': day.studied, 'week-calendar__day--today': day.isToday }"
+            >
+              <span class="week-calendar__day-name">{{ day.name }}</span>
+              <div class="week-calendar__day-indicator">
+                <i v-if="day.studied" class="fas fa-check" style="color:#22c55e;font-size:11px"></i>
+                <span v-else style="color:#cbd5e1;font-size:11px">—</span>
               </div>
             </div>
           </div>
+          <p class="week-calendar__summary">本周已学习 <strong>{{ studiedDays }}</strong> 天</p>
+        </div>
 
-          <div class="schedule-card">
-            <h3>
-              <i class="fas fa-calendar"></i>
-              学习安排
-            </h3>
-            <div class="schedule-card__list">
-              <div
-                v-for="day in weeklySchedule"
-                :key="day.id"
-                class="schedule-card__item"
-              >
-                <span class="schedule-card__day">{{ day.day }}</span>
-                <span class="schedule-card__hours">{{ day.hours }}小时</span>
-                <span class="schedule-card__content">{{ day.content }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="tips-card">
-            <h3>
-              <i class="fas fa-lightbulb"></i>
-              学习建议
-            </h3>
-            <ul>
-              <li>每天保持1-2小时学习时间</li>
-              <li>理论学习与实践相结合</li>
-              <li>定期回顾复习已学内容</li>
-              <li>通过项目实践巩固技能</li>
-              <li>遇到问题及时记录和解决</li>
-            </ul>
+        <!-- 功能按钮区 -->
+        <div class="sidebar-card">
+          <div class="sidebar-card__title">快捷操作</div>
+          <div class="action-buttons">
+            <el-button type="primary" plain block :icon="RefreshRight" @click="regenerate">
+              重新生成路线
+            </el-button>
+            <el-button type="default" block :icon="Switch" @click="adjustOrder">
+              调整学习顺序
+            </el-button>
+            <el-button type="default" block :icon="View" @click="viewDetail">
+              查看学习详情
+            </el-button>
           </div>
         </div>
-      </section>
+      </aside>
     </main>
   </div>
 </template>
 
-<script setup>
-import { ref, computed, reactive } from 'vue'
+<script setup lang="ts">
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import CandidateNavbar from '@/components/CandidateNavbar.vue'
+import { Back, RefreshRight, Check, Switch, View, Loading } from '@element-plus/icons-vue'
+import * as echarts from 'echarts'
 
-const currentPhase = ref(0)
+const router = useRouter()
 
-const learningPath = reactive({
-  duration: '8周',
-  totalModules: 12,
-  totalHours: 48,
-  phases: [
-    {
-      id: 1,
-      title: '基础巩固',
-      description: '巩固核心技术基础，为后续学习打下坚实基础',
-      duration: '2周',
-      modules: [
-        { id: 1, title: 'Redis高级特性', hours: 8, type: '视频课程', completed: true },
-        { id: 2, title: 'Redis实战案例', hours: 6, type: '实战项目', completed: false },
-        { id: 3, title: 'MySQL性能优化', hours: 6, type: '视频课程', completed: false }
-      ],
-      completed: false
-    },
-    {
-      id: 2,
-      title: '进阶提升',
-      description: '学习微服务架构和容器化技术',
-      duration: '3周',
-      modules: [
-        { id: 4, title: '微服务架构设计', hours: 8, type: '视频课程', completed: false },
-        { id: 5, title: 'Spring Cloud实战', hours: 8, type: '实战项目', completed: false },
-        { id: 6, title: 'Docker容器化', hours: 6, type: '视频课程', completed: false },
-        { id: 7, title: 'Docker实战', hours: 4, type: '实战项目', completed: false }
-      ],
-      completed: false
-    },
-    {
-      id: 3,
-      title: '高级进阶',
-      description: '深入学习Kubernetes和云原生技术',
-      duration: '2周',
-      modules: [
-        { id: 8, title: 'Kubernetes基础', hours: 6, type: '视频课程', completed: false },
-        { id: 9, title: 'K8s实战部署', hours: 6, type: '实战项目', completed: false },
-        { id: 10, title: '消息队列应用', hours: 4, type: '视频课程', completed: false }
-      ],
-      completed: false
-    },
-    {
-      id: 4,
-      title: '综合实战',
-      description: '完成综合项目，提升系统设计能力',
-      duration: '1周',
-      modules: [
-        { id: 11, title: '系统设计实战', hours: 6, type: '实战项目', completed: false },
-        { id: 12, title: '项目答辩', hours: 2, type: '考核', completed: false }
-      ],
-      completed: false
-    }
-  ]
-})
+// ==================== Mock 数据 ====================
+const targetJob = ref('Java高级开发工程师')
+const currentMatch = ref(78)
+const targetMatch = ref(92)
+const totalPeriod = ref('12 周')
+const isRegenerating = ref(false)
 
-const completedModules = computed(() => {
-  return learningPath.phases.reduce((acc, phase) => {
-    return acc + phase.modules.filter(m => m.completed).length
+interface LearningTask {
+  id: number
+  skillName: string
+  goal: string
+  status: 'not_started' | 'in_progress' | 'completed'
+  prerequisite: string
+  recommendedCourse: string
+  practiceProject: string
+  estimatedTime: string
+}
+
+interface LearningStage {
+  id: number
+  name: string
+  desc: string
+  color: string
+  icon: string
+  active: boolean
+  tasks: LearningTask[]
+}
+
+const learningStages: LearningStage[] = reactive([
+  {
+    id: 1,
+    name: '基础技能阶段',
+    desc: '夯实必备的基础知识与工具链，为后续学习打好地基',
+    color: '#165DFF',
+    icon: 'fas fa-layer-group',
+    active: false,
+    tasks: [
+      {
+        id: 101,
+        skillName: 'Linux 运维基础',
+        goal: '掌握常用 Linux 命令、Shell 脚本编写与线上排障能力',
+        status: 'completed',
+        prerequisite: '',
+        recommendedCourse: '《Linux 实战技能 100 讲》- 极客时间',
+        practiceProject: '编写一套自动化部署与日志收集脚本',
+        estimatedTime: '2 周',
+      },
+      {
+        id: 102,
+        skillName: 'Git 高级用法',
+        goal: '熟练使用 Git Flow 工作流，掌握分支管理与代码回滚策略',
+        status: 'completed',
+        prerequisite: 'Git 基础操作',
+        recommendedCourse: '《Git 进阶与团队协作》- Udemy',
+        practiceProject: '模拟多人协作场景，完成一次完整的功能分支合并',
+        estimatedTime: '1 周',
+      },
+      {
+        id: 103,
+        skillName: 'Docker 容器化',
+        goal: '掌握 Dockerfile 编写、镜像构建与 Docker Compose 编排',
+        status: 'in_progress',
+        prerequisite: 'Linux 运维基础',
+        recommendedCourse: '《Docker 从入门到实践》- B站',
+        practiceProject: '将现有 Java 项目容器化并编写 Docker Compose 配置',
+        estimatedTime: '2 周',
+      },
+    ],
+  },
+  {
+    id: 2,
+    name: '核心技能阶段',
+    desc: '深度学习岗位核心要求技能，重点是分布式中间件与微服务治理',
+    color: '#22c55e',
+    icon: 'fas fa-cubes',
+    active: false,
+    tasks: [
+      {
+        id: 201,
+        skillName: 'Redis 深入实战',
+        goal: '掌握 Redis 集群部署、缓存策略与常见问题解决方案',
+        status: 'in_progress',
+        prerequisite: 'Docker 容器化',
+        recommendedCourse: '《Redis 核心技术与实战》- 极客时间',
+        practiceProject: '搭建 Redis Cluster + Sentinel 高可用方案',
+        estimatedTime: '3 周',
+      },
+      {
+        id: 202,
+        skillName: 'Spring Cloud 微服务',
+        goal: '熟练使用 Nacos、Gateway、Feign、Sentinel 等微服务组件',
+        status: 'not_started',
+        prerequisite: 'Spring Boot 熟练',
+        recommendedCourse: '《Spring Cloud Alibaba 实战》',
+        practiceProject: '将单体应用拆分为微服务架构并实现服务治理',
+        estimatedTime: '3 周',
+      },
+      {
+        id: 203,
+        skillName: 'MySQL 性能优化',
+        goal: '掌握索引优化、慢查询分析、分库分表方案设计',
+        status: 'not_started',
+        prerequisite: 'MySQL 基础 CRUD',
+        recommendedCourse: '《MySQL 实战 45 讲》- 极客时间',
+        practiceProject: '对现有慢查询进行优化，设计分库分表方案',
+        estimatedTime: '2 周',
+      },
+    ],
+  },
+  {
+    id: 3,
+    name: '进阶技能阶段',
+    desc: '学习架构设计与容器编排，从高级开发向架构师方向成长',
+    color: '#f59e0b',
+    icon: 'fas fa-rocket',
+    active: false,
+    tasks: [
+      {
+        id: 301,
+        skillName: 'Kubernetes 入门到实战',
+        goal: '理解 K8s 核心架构，掌握 Pod/Service/Deployment 等资源管理',
+        status: 'not_started',
+        prerequisite: 'Docker 容器化',
+        recommendedCourse: '《Kubernetes 权威指南》+ K8s 官方教程',
+        practiceProject: '在 K8s 集群上部署完整的微服务应用',
+        estimatedTime: '4 周',
+      },
+      {
+        id: 302,
+        skillName: '系统设计与架构思维',
+        goal: '掌握高并发系统设计原则、常见架构模式与技术选型方法论',
+        status: 'not_started',
+        prerequisite: 'Spring Cloud 微服务',
+        recommendedCourse: '《系统设计面试》- Alex Xu',
+        practiceProject: '设计一个支持百万 QPS 的短链接服务',
+        estimatedTime: '3 周',
+      },
+    ],
+  },
+  {
+    id: 4,
+    name: '项目实践阶段',
+    desc: '通过真实项目整合所有学习内容，产出可用于求职的作品',
+    color: '#ef4444',
+    icon: 'fas fa-trophy',
+    active: false,
+    tasks: [
+      {
+        id: 401,
+        skillName: '全栈项目实战',
+        goal: '从零搭建一个包含前端、后端、中间件、CI/CD 的完整项目',
+        status: 'not_started',
+        prerequisite: '上述所有阶段技能',
+        recommendedCourse: '《全栈项目实战训练营》- 拉勾教育',
+        practiceProject: '开发一个在线教育平台的微服务版本并部署到 K8s',
+        estimatedTime: '4 周',
+      },
+      {
+        id: 402,
+        skillName: '技术面试准备',
+        goal: '系统梳理常见面试考点，完成算法刷题与模拟面试训练',
+        status: 'not_started',
+        prerequisite: '核心技能阶段',
+        recommendedCourse: '《剑指 Offer》+ LeetCode Hot 100',
+        practiceProject: '完成 5 次模拟面试，整理个人技术文档与项目亮点',
+        estimatedTime: '2 周',
+      },
+    ],
+  },
+])
+
+// 设置第一个阶段为活跃
+if (learningStages.length > 0) {
+  learningStages[0].active = true
+}
+
+const weekDays = reactive([
+  { name: '一', studied: true, isToday: false },
+  { name: '二', studied: true, isToday: false },
+  { name: '三', studied: false, isToday: false },
+  { name: '四', studied: true, isToday: false },
+  { name: '五', studied: false, isToday: true },
+  { name: '六', studied: false, isToday: false },
+  { name: '日', studied: false, isToday: false },
+])
+
+const studiedDays = computed(() => weekDays.filter((d) => d.studied).length)
+
+// ==================== 计算属性 ====================
+const allTasks = computed(() => learningStages.flatMap((s) => s.tasks))
+const completedTaskCount = computed(() => allTasks.value.filter((t) => t.status === 'completed').length)
+const inProgressTaskCount = computed(() => allTasks.value.filter((t) => t.status === 'in_progress').length)
+const notStartedTaskCount = computed(() => allTasks.value.filter((t) => t.status === 'not_started').length)
+const overallProgress = computed(() => {
+  const total = allTasks.value.length
+  if (total === 0) return 0
+  // 完成=100%，进行中=50%，未开始=0%
+  const score = allTasks.value.reduce((acc, t) => {
+    return acc + (t.status === 'completed' ? 1 : t.status === 'in_progress' ? 0.5 : 0)
   }, 0)
+  return Math.round((score / total) * 100)
 })
 
-const progressPercentage = computed(() => {
-  return Math.round((completedModules.value / learningPath.totalModules) * 100)
+// ==================== ECharts 环形图 ====================
+const donutChartRef = ref<HTMLDivElement | null>(null)
+let donutChart: echarts.ECharts | null = null
+
+function initDonutChart(): void {
+  if (!donutChartRef.value) return
+  if (donutChart) donutChart.dispose()
+  donutChart = echarts.init(donutChartRef.value)
+  const option: echarts.EChartsOption = {
+    tooltip: {
+      trigger: 'item',
+      formatter: '{b}: {c} 项 ({d}%)',
+      backgroundColor: '#fff',
+      borderColor: '#e5edf5',
+      textStyle: { color: '#334155' },
+    },
+    legend: { show: false },
+    series: [
+      {
+        name: '学习进度',
+        type: 'pie',
+        radius: ['55%', '78%'],
+        center: ['50%', '50%'],
+        avoidLabelOverlap: false,
+        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 3 },
+        label: {
+          show: true,
+          position: 'center',
+          formatter: () => `{big|${overallProgress.value}%}\n{small|完成率}`,
+          rich: {
+            big: { fontSize: 28, fontWeight: 'bold', color: '#165DFF', lineHeight: 36 },
+            small: { fontSize: 13, color: '#64748b', lineHeight: 20 },
+          },
+        },
+        emphasis: {
+          label: { fontSize: 18, fontWeight: 'bold' },
+          scaleSize: 8,
+        },
+        data: [
+          { value: completedTaskCount.value, name: '已完成', itemStyle: { color: '#22c55e' } },
+          { value: inProgressTaskCount.value, name: '进行中', itemStyle: { color: '#165DFF' } },
+          { value: notStartedTaskCount.value, name: '未开始', itemStyle: { color: '#e2e8f0' } },
+        ],
+      },
+    ],
+  }
+  donutChart.setOption(option)
+}
+
+// ==================== 方法 ====================
+function stageStatusType(stage: LearningStage): string {
+  const allDone = stage.tasks.every((t) => t.status === 'completed')
+  const hasProgress = stage.tasks.some((t) => t.status === 'in_progress' || t.status === 'completed')
+  if (allDone) return 'success'
+  if (hasProgress) return 'primary'
+  return 'info'
+}
+
+function stageStatusText(stage: LearningStage): string {
+  const allDone = stage.tasks.every((t) => t.status === 'completed')
+  const hasProgress = stage.tasks.some((t) => t.status === 'in_progress' || t.status === 'completed')
+  if (allDone) return '已完成'
+  if (hasProgress) return '进行中'
+  return '待开始'
+}
+
+function taskStatusTagType(status: string): string {
+  const map: Record<string, string> = { completed: 'success', in_progress: 'primary', not_started: 'info' }
+  return map[status] || 'info'
+}
+
+function taskStatusLabel(status: string): string {
+  const map: Record<string, string> = { completed: '已完成', in_progress: '进行中', not_started: '未开始' }
+  return map[status] || status
+}
+
+function markComplete(stage: LearningStage, task: LearningTask): void {
+  if (task.status === 'completed') return
+  task.status = 'completed'
+  // 如果该阶段所有任务完成，标记下一阶段为活跃
+  const stageIdx = learningStages.indexOf(stage)
+  if (stage.tasks.every((t) => t.status === 'completed')) {
+    stage.active = false
+    if (stageIdx < learningStages.length - 1) {
+      learningStages[stageIdx + 1].active = true
+    }
+  }
+  nextTick(() => initDonutChart())
+  ElMessage.success(`「${task.skillName}」已标记为完成！`)
+}
+
+function regenerate(): void {
+  isRegenerating.value = true
+  ElMessage.info('正在重新生成学习路线...')
+
+  setTimeout(() => {
+    isRegenerating.value = false
+    // 重置所有阶段和任务
+    learningStages.forEach((s, i) => {
+      s.active = i === 0
+      s.tasks.forEach((t) => { t.status = 'not_started' })
+    })
+    // 保留一些初始完成状态
+    if (learningStages[0]?.tasks[0]) learningStages[0].tasks[0].status = 'completed'
+    if (learningStages[0]?.tasks[1]) learningStages[0].tasks[1].status = 'completed'
+    if (learningStages[0]?.tasks[2]) learningStages[0].tasks[2].status = 'in_progress'
+    if (learningStages[1]?.tasks[0]) learningStages[1].tasks[0].status = 'in_progress'
+
+    nextTick(() => initDonutChart())
+    ElMessage.success('个性化学习路线已重新生成！')
+  }, 2000)
+}
+
+function adjustOrder(): void {
+  ElMessage.info('学习顺序调整功能开发中，敬请期待...')
+}
+
+function viewDetail(): void {
+  ElMessage.info('学习详情报告生成中，请稍候...')
+}
+
+function goBack(): void {
+  router.push('/candidate/gapDiagnosis')
+}
+
+// ==================== 生命周期 ====================
+let resizeObserver: ResizeObserver | null = null
+
+onMounted(() => {
+  nextTick(() => initDonutChart())
+
+  resizeObserver = new ResizeObserver(() => {
+    donutChart?.resize()
+  })
+  if (donutChartRef.value) resizeObserver.observe(donutChartRef.value)
 })
 
-const recommendedResources = [
-  { id: 1, title: 'Redis设计与实现', description: '深入理解Redis内部机制', source: '书籍', type: '理论', icon: 'fas fa-book' },
-  { id: 2, title: 'Spring Cloud微服务实战', description: '微服务架构落地实践', source: '课程', type: '视频', icon: 'fas fa-video' },
-  { id: 3, title: 'Docker从入门到精通', description: '容器化技术全面讲解', source: '课程', type: '视频', icon: 'fas fa-video' },
-  { id: 4, title: 'Kubernetes权威指南', description: 'K8s官方认证学习资料', source: '书籍', type: '理论', icon: 'fas fa-book' }
-]
+onBeforeUnmount(() => {
+  donutChart?.dispose()
+  resizeObserver?.disconnect()
+})
+</script>
 
-const milestones = [
-  { id: 1, name: '完成Redis学习', date: '第2周', completed: false },
-  { id: 2, name: '完成微服务模块', date: '第5周', completed: false },
-  { id: 3, name: '完成K8s学习', date: '第7周', completed: false },
-  { id: 4, name: '完成综合项目', date: '第8周', completed: false }
-]
+<style scoped lang="scss">
+$brand-blue: #165DFF;
+$bg-page: #f4f7fb;
+$bg-card: #ffffff;
+$border-color: #e5edf5;
+$text-primary: #1e293b;
+$text-secondary: #64748b;
+$radius: 8px;
+$shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 
-const weeklySchedule = [
-  { id: 1, day: '周一', hours: 1.5, content: 'Redis学习' },
-  { id: 2, day: '周二', hours: 1.5, content: 'MySQL优化' },
-  { id: 3, day: '周三', hours: 2, content: '微服务架构' },
-  { id: 4, day: '周四', hours: 1.5, content: 'Docker学习' },
-  { id: 5, day: '周五', hours: 1.5, content: '实战项目' },
-  { id: 6, day: '周六', hours: 2, content: '复习总结' },
-  { id: 7, day: '周日', hours: 1, content: '休息' }
-]
+.learning-path-page {
+  min-height: 100vh;
+  background: $bg-page;
+}
 
-const toggleModule = (module) => {
-  module.completed = !module.completed
-  if (module.completed) {
-    ElMessage.success(`已标记「${module.title}」为完成`)
+// ==================== 顶部信息栏 ====================
+.page-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 32px;
+  background: $bg-card;
+  border-bottom: 1px solid $border-color;
+  box-shadow: $shadow;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  &__left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  &__meta {
+    font-size: 13px;
+    color: $text-secondary;
+
+    strong {
+      font-size: 16px;
+      margin-left: 4px;
+    }
+  }
+
+  &__right {
+    display: flex;
+    gap: 12px;
   }
 }
 
-const startModule = (module) => {
-  ElMessage.info(`开始学习「${module.title}」`)
+// ==================== 加载状态 ====================
+.loading-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 100px 20px;
+  gap: 16px;
+  background: $bg-card;
+  border-radius: $radius;
+
+  .loading-spin {
+    color: $brand-blue;
+    animation: spin 1.5s linear infinite;
+  }
+
+  p {
+    font-size: 16px;
+    color: $text-secondary;
+  }
 }
 
-const regeneratePath = () => {
-  ElMessage.info('学习路线已重新生成')
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-const startLearning = () => {
-  ElMessage.success('开始今日学习！加油！')
-}
-
-const openResource = (resource) => {
-  ElMessage.info(`打开资源「${resource.title}」`)
-}
-</script>
-
-<style scoped>
-.learning-path-page { min-height: 100vh; background: #f4f7fb; }
-
-.learning-path-page__main {
-  width: min(1400px, calc(100% - 40px));
+// ==================== 页面主体 ====================
+.page-body {
+  width: min(1400px, calc(100% - 48px));
   margin: 0 auto;
-  padding: 30px 0 48px;
+  padding: 24px 0 48px;
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 24px;
+  align-items: start;
+
+  @media (max-width: 1100px) { grid-template-columns: 1fr; }
 }
 
-.page-head { margin-bottom: 30px; }
-.page-head__header h1 { margin: 0 0 8px; font-size: 32px; font-weight: 800; color: #132238; }
-.page-head__header p { margin: 0; font-size: 16px; color: #64748b; }
+// ==================== 时间轴 ====================
+.main-content { display: flex; flex-direction: column; gap: 20px; }
 
-.content-layout { display: grid; grid-template-columns: 1fr 360px; gap: 24px; }
-.content-layout__main { display: flex; flex-direction: column; gap: 20px; }
-.content-layout__sidebar { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 90px; height: fit-content; }
+.section-header {
+  margin-bottom: 8px;
 
-.path-overview {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 24px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
-}
-.path-overview__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.path-overview__header h3 { margin: 0; font-size: 18px; font-weight: 700; color: #132238; }
-.path-overview__btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 16px; background: #0891b2; color: #ffffff;
-  border: none; border-radius: 6px; font-size: 13px; font-weight: 600;
-  cursor: pointer;
-}
-.path-overview__btn:hover { background: #0e7490; }
-
-.path-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
-.path-stat { text-align: center; padding: 16px; background: #f8fafc; border-radius: 8px; }
-.path-stat__value { font-size: 28px; font-weight: 900; color: #0f766e; display: block; }
-.path-stat__label { font-size: 13px; color: #64748b; }
-
-.progress-bar-wrapper { position: relative; height: 12px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
-.progress-bar-bg { position: absolute; left: 0; top: 0; bottom: 0; right: 0; background: #e2e8f0; }
-.progress-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #0891b2 0%, #22d3ee 100%); border-radius: 6px; }
-.progress-bar-text { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: #0f766e; }
-
-.learning-phases {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 24px;
-}
-.learning-phases__header h3 { margin: 0 0 20px; font-size: 18px; font-weight: 700; color: #132238; }
-
-.phases-timeline { position: relative; }
-
-.phase-item { display: flex; gap: 24px; margin-bottom: 32px; }
-.phase-item:last-child { margin-bottom: 0; }
-.phase-item--active .phase-item__dot { background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%); }
-.phase-item--completed .phase-item__dot { background: #16a34a; }
-.phase-item--completed .phase-item__line { background: #16a34a; }
-
-.phase-item__connector { display: flex; flex-direction: column; align-items: center; width: 24px; flex-shrink: 0; }
-.phase-item__dot {
-  width: 20px; height: 20px; border-radius: 50%;
-  background: #cbd5e1; border: 3px solid #ffffff;
-  box-shadow: 0 0 0 2px #cbd5e1;
-}
-.phase-item__line { flex: 1; width: 2px; background: #e2e8f0; margin-top: 8px; }
-
-.phase-item__content { flex: 1; }
-.phase-item__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.phase-item__number { padding: 4px 10px; background: #f1f5f9; color: #64748b; border-radius: 4px; font-size: 12px; font-weight: 600; }
-.phase-item__status { padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; }
-.phase-item__status.completed { background: #dcfce7; color: #16a34a; }
-.phase-item__status.active { background: #e0f2fe; color: #0284c7; }
-.phase-item__status.pending { background: #f1f5f9; color: #94a3b8; }
-
-.phase-item__title { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: #132238; }
-.phase-item__description { margin: 0 0 12px; font-size: 14px; color: #64748b; }
-.phase-item__meta { display: flex; gap: 16px; margin-bottom: 16px; }
-.phase-item__meta-item { display: flex; align-items: center; gap: 4px; font-size: 13px; color: #64748b; }
-
-.phase-item__modules { display: flex; flex-direction: column; gap: 10px; }
-
-.module-card {
-  display: flex; align-items: center; gap: 12px;
-  padding: 14px; background: #f8fafc; border-radius: 8px;
-  border-left: 3px solid #e2e8f0;
-}
-.module-card--completed { background: #f0fdf4; border-color: #16a34a; }
-
-.module-card__checkbox {
-  width: 22px; height: 22px; border-radius: 4px;
-  border: 2px solid #cbd5e1; background: #ffffff;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-}
-.module-card--completed .module-card__checkbox { background: #16a34a; border-color: #16a34a; }
-.module-card__checkbox i { font-size: 12px; color: #ffffff; }
-
-.module-card__info { flex: 1; }
-.module-card__title { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #334155; }
-.module-card__meta { display: flex; gap: 12px; }
-.module-card__time, .module-card__type { font-size: 12px; color: #64748b; }
-.module-card__type { padding: 2px 6px; background: #e0f2fe; color: #0284c7; border-radius: 4px; }
-
-.module-card__btn {
-  padding: 6px 14px; background: #0891b2; color: #ffffff;
-  border: none; border-radius: 6px; font-size: 12px; font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: $text-primary;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
 }
 
-.learning-resources {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 24px;
-}
-.learning-resources__header h3 { margin: 0 0 20px; font-size: 18px; font-weight: 700; color: #132238; }
-
-.resources-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-
-.resource-card {
-  display: flex; gap: 14px; padding: 16px;
-  background: #f8fafc; border-radius: 8px;
-}
-.resource-card__icon {
-  width: 48px; height: 48px; border-radius: 8px;
-  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 20px; color: #0284c7;
-  flex-shrink: 0;
-}
-.resource-card__content { flex: 1; }
-.resource-card__title { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #334155; }
-.resource-card__description { margin: 0 0 8px; font-size: 13px; color: #64748b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.resource-card__meta { display: flex; gap: 10px; }
-.resource-card__source, .resource-card__type { font-size: 11px; padding: 2px 6px; border-radius: 4px; }
-.resource-card__source { background: #f1f5f9; color: #64748b; }
-.resource-card__type { background: #dbeafe; color: #2563eb; }
-.resource-card__btn {
-  width: 32px; height: 32px; border-radius: 8px;
-  background: #0891b2; color: #ffffff;
-  border: none; display: flex; align-items: center; justify-content: center;
-  cursor: pointer; flex-shrink: 0;
+.timeline {
+  display: flex;
+  flex-direction: column;
 }
 
-.action-card {
-  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
-  border: 1px solid #86efac;
-  border-radius: 8px; padding: 20px;
-}
-.action-card__content { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
-.action-card__content i { font-size: 28px; color: #16a34a; flex-shrink: 0; }
-.action-card__content h4 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #166534; }
-.action-card__content p { margin: 0; font-size: 14px; color: #15803d; }
-.action-card__btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%; padding: 12px 24px; background: #16a34a; color: #ffffff;
-  border: none; border-radius: 6px; font-size: 14px; font-weight: 600;
-  cursor: pointer;
-}
-.action-card__btn:hover { background: #15803d; }
+.timeline-stage {
+  display: flex;
+  gap: 20px;
 
-.milestone-card {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 20px;
-}
-.milestone-card h3 {
-  margin: 0 0 16px; font-size: 16px; font-weight: 700;
-  color: #334155; display: flex; align-items: center; gap: 8px;
-}
-.milestone-card__list { display: flex; flex-direction: column; gap: 10px; }
-.milestone-card__item { display: flex; align-items: center; gap: 12px; }
-.milestone-card__item--completed { opacity: 0.7; }
-.milestone-card__checkbox {
-  width: 18px; height: 18px; border-radius: 4px;
-  border: 2px solid #cbd5e1; background: #ffffff;
-  display: flex; align-items: center; justify-content: center;
-}
-.milestone-card__item--completed .milestone-card__checkbox { background: #16a34a; border-color: #16a34a; }
-.milestone-card__checkbox i { font-size: 10px; color: #ffffff; }
-.milestone-card__content { flex: 1; }
-.milestone-card__name { font-size: 14px; font-weight: 500; color: #334155; display: block; }
-.milestone-card__date { font-size: 12px; color: #64748b; }
+  &--active .timeline-stage__body {
+    border-color: $brand-blue;
+    box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.06);
+  }
 
-.schedule-card {
-  background: #ffffff; border: 1px solid #e5edf5;
-  border-radius: 8px; padding: 20px;
-}
-.schedule-card h3 {
-  margin: 0 0 16px; font-size: 16px; font-weight: 700;
-  color: #334155; display: flex; align-items: center; gap: 8px;
-}
-.schedule-card__list { display: flex; flex-direction: column; gap: 8px; }
-.schedule-card__item { display: flex; align-items: center; gap: 10px; }
-.schedule-card__day { width: 36px; font-size: 13px; font-weight: 600; color: #334155; }
-.schedule-card__hours { width: 50px; font-size: 12px; color: #0891b2; font-weight: 600; }
-.schedule-card__content { font-size: 13px; color: #64748b; }
+  &__node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 48px;
+    flex-shrink: 0;
+  }
 
-.tips-card {
-  background: #fefce8; border: 1px solid #fde047;
-  border-radius: 8px; padding: 20px;
-}
-.tips-card h3 {
-  margin: 0 0 12px; font-size: 15px; font-weight: 700;
-  color: #854d0e; display: flex; align-items: center; gap: 8px;
-}
-.tips-card ul { margin: 0; padding: 0; list-style: none; }
-.tips-card li { padding: 6px 0; font-size: 13px; color: #92400e; }
+  &__dot {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 16px;
+    flex-shrink: 0;
+    z-index: 1;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  }
 
-@media (max-width: 1200px) {
-  .content-layout { grid-template-columns: 1fr; }
-  .content-layout__sidebar { position: static; }
-  .path-stats { grid-template-columns: repeat(2, 1fr); }
-  .resources-grid { grid-template-columns: 1fr; }
+  &__line {
+    width: 3px;
+    flex: 1;
+    min-height: 30px;
+    background: linear-gradient(to bottom, $brand-blue, #e2e8f0);
+    margin: 4px 0;
+  }
+
+  &__body {
+    flex: 1;
+    background: $bg-card;
+    border: 1px solid $border-color;
+    border-radius: $radius;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    box-shadow: $shadow;
+    transition: border-color 0.25s, box-shadow 0.25s;
+  }
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+
+    h4 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      font-weight: 700;
+      color: $text-primary;
+    }
+
+    p {
+      margin: 0;
+      font-size: 13px;
+      color: $text-secondary;
+    }
+  }
 }
 
-@media (max-width: 768px) {
-  .page-head__header h1 { font-size: 24px; }
-  .path-stats { grid-template-columns: 1fr; }
+// ==================== 任务卡片 ====================
+.task-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.task-card {
+  border-radius: $radius;
+  border: 1px solid $border-color;
+  overflow: hidden;
+  transition: all 0.25s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+
+  &--completed {
+    background: #f0fdf4;
+    border-left: 4px solid #22c55e;
+  }
+  &--in_progress {
+    background: #eff6ff;
+    border-left: 4px solid $brand-blue;
+  }
+  &--not_started {
+    background: #f8fafc;
+    border-left: 4px solid #cbd5e1;
+  }
+
+  &__header {
+    padding: 14px 16px 0;
+  }
+
+  &__title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  &__skill {
+    font-size: 15px;
+    font-weight: 600;
+    color: $text-primary;
+  }
+
+  &__goal {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: $text-secondary;
+    line-height: 1.5;
+  }
+
+  &__body {
+    padding: 0 16px;
+  }
+
+  &__info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+
+    @media (max-width: 700px) { grid-template-columns: 1fr; }
+  }
+
+  &__info-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    padding: 6px 8px;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 4px;
+
+    i { flex-shrink: 0; width: 14px; text-align: center; }
+
+    label {
+      color: $text-secondary;
+      flex-shrink: 0;
+      font-weight: 500;
+    }
+
+    span {
+      color: #475569;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 10px 16px;
+    border-top: 1px solid rgba(0, 0, 0, 0.05);
+  }
+
+  &__completed-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #22c55e;
+    font-weight: 600;
+  }
+}
+
+// ==================== 预测模块 ====================
+.prediction-section {
+  margin-top: 8px;
+}
+
+.prediction-card {
+  background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%);
+  border: 2px solid $brand-blue;
+  border-radius: $radius;
+  padding: 24px;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  box-shadow: 0 4px 16px rgba(22, 93, 255, 0.1);
+
+  &__icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: $brand-blue;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    flex-shrink: 0;
+  }
+
+  &__body {
+    flex: 1;
+
+    h4 {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: 700;
+      color: $text-primary;
+    }
+  }
+
+  &__compare {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  &__item {
+    text-align: center;
+  }
+
+  &__label {
+    display: block;
+    font-size: 12px;
+    color: $text-secondary;
+    margin-bottom: 4px;
+  }
+
+  &__value {
+    font-size: 28px;
+    font-weight: 800;
+
+    &--current { color: #475569; }
+    &--target { color: #22c55e; }
+    &--gain { color: $brand-blue; font-size: 22px; }
+  }
+
+  &__arrow {
+    font-size: 20px;
+    color: $brand-blue;
+  }
+}
+
+// ==================== 侧边栏 ====================
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 16px;
+}
+
+.sidebar-card {
+  background: $bg-card;
+  border: 1px solid $border-color;
+  border-radius: $radius;
+  padding: 20px;
+  box-shadow: $shadow;
+
+  &__title {
+    font-size: 15px;
+    font-weight: 700;
+    color: $text-primary;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    &::before {
+      content: '';
+      width: 3px;
+      height: 16px;
+      background: $brand-blue;
+      border-radius: 2px;
+    }
+  }
+}
+
+.donut-chart {
+  width: 100%;
+  height: 220px;
+}
+
+.donut-legend {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: $text-secondary;
+  }
+
+  &__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+
+    &--completed { background: #22c55e; }
+    &--progress { background: $brand-blue; }
+    &--pending { background: #cbd5e1; }
+  }
+}
+
+// ==================== 学习日历 ====================
+.week-calendar {
+  display: flex;
+  gap: 6px;
+
+  &__day {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+
+    &--studied {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
+    &--today {
+      border-color: $brand-blue;
+      box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.12);
+    }
+  }
+
+  &__day-name {
+    font-size: 12px;
+    color: $text-secondary;
+    font-weight: 500;
+  }
+
+  &__day-indicator {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  &__summary {
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: $text-secondary;
+    text-align: center;
+
+    strong { color: $brand-blue; }
+  }
+}
+
+// ==================== 快捷操作 ====================
+.action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 </style>
-
