@@ -495,11 +495,50 @@ onUnmounted(() => {
 }
 
 .btn-admin-primary {
-  @apply bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm cursor-pointer;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}
+
+.btn-admin-primary:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
 }
 
 .btn-admin-outline {
-  @apply border border-gray-200 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg transition-colors font-medium text-sm cursor-pointer;
+  background: #ffffff;
+  color: #64748b;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  outline: none;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-admin-outline:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #475569;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 .stat-card {
@@ -640,23 +679,63 @@ onUnmounted(() => {
 }
 
 .action-btn {
-  @apply w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  background: transparent;
+  transition: all 0.2s ease;
+  padding: 0;
+  box-shadow: none;
 }
 
 .action-btn.edit {
-  @apply bg-blue-50 text-blue-600 hover:bg-blue-100;
+  color: #60a5fa;
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.action-btn.edit:hover {
+  color: #3b82f6;
+  background: rgba(96, 165, 250, 0.25);
+  transform: translateY(-1px);
 }
 
 .action-btn.collect {
-  @apply bg-green-50 text-green-600 hover:bg-green-100;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.action-btn.collect:hover {
+  color: #10b981;
+  background: rgba(52, 211, 153, 0.25);
+  transform: translateY(-1px);
 }
 
 .action-btn.config {
-  @apply bg-gray-50 text-gray-600 hover:bg-gray-100;
+  color: #9ca3af;
+  background: rgba(156, 163, 175, 0.1);
+}
+
+.action-btn.config:hover {
+  color: #6b7280;
+  background: rgba(156, 163, 175, 0.25);
+  transform: translateY(-1px);
 }
 
 .action-btn.delete {
-  @apply bg-red-50 text-red-600 hover:bg-red-100;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.action-btn.delete:hover {
+  color: #ef4444;
+  background: rgba(248, 113, 113, 0.25);
+  transform: translateY(-1px);
 }
 
 .timeline {

@@ -1,7 +1,7 @@
 <template>
   <div class="admin-page-container">
 
-    <div class="grid grid-cols-3 gap-6 mb-6">
+    <div class="grid grid-cols-4 gap-6 mb-6">
       <div class="admin-card">
         <div class="admin-card-body">
           <div class="flex items-center justify-between">
@@ -38,12 +38,28 @@
         <div class="admin-card-body">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-gray-500 text-sm">已归档</p>
-              <p class="text-3xl font-bold text-gray-500 mt-2">{{ archivedJobs }}</p>
+              <p class="text-gray-500 text-sm">已驳回</p>
+              <p class="text-3xl font-bold text-red-500 mt-2">{{ rejectedJobs }}</p>
+            </div>
+            <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+              <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-6 8l6-6m-6 6l6-6"></path>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <div class="admin-card-body">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-gray-500 text-sm">已下架</p>
+              <p class="text-3xl font-bold text-gray-500 mt-2">{{ offlineJobs }}</p>
             </div>
             <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center">
               <svg class="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path>
               </svg>
             </div>
           </div>
@@ -61,8 +77,9 @@
               type="text"
               placeholder="搜索岗位名称或公司..."
               class="admin-input pl-10 w-64"
+              style="padding-left: 40px;"
             >
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" style="left: 12px;">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
               </svg>
@@ -104,10 +121,22 @@
               已发布
             </button>
             <button 
-              :class="['status-btn', activeStatus === 'archived' ? 'active' : '']"
-              @click="activeStatus = 'archived'"
+              :class="['status-btn', activeStatus === 'rejected' ? 'active' : '']"
+              @click="activeStatus = 'rejected'"
             >
-              已归档
+              已驳回
+            </button>
+            <button 
+              :class="['status-btn', activeStatus === 'offline' ? 'active' : '']"
+              @click="activeStatus = 'offline'"
+            >
+              已下架
+            </button>
+            <button 
+              :class="['status-btn', activeStatus === 'expired' ? 'active' : '']"
+              @click="activeStatus = 'expired'"
+            >
+              已过期
             </button>
           </div>
           <div class="relative date-filter-container">
@@ -214,6 +243,7 @@
                 </div>
               </div>
               <div class="flex flex-col gap-2 ml-6">
+                <!-- 查看详情按钮 -->
                 <button 
                   class="btn-admin-outline"
                   @click="viewDetail(job)"
@@ -224,16 +254,18 @@
                   </svg>
                   查看详情
                 </button>
-                <button 
-                  class="btn-admin-primary text-sm px-3 py-1.5"
-                  @click="openEditModal(job)"
-                >
-                  <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-                  </svg>
-                  编辑
-                </button>
-                <div v-if="job.status === 'pending'" class="flex gap-2">
+
+                <!-- 待审核状态按钮 -->
+                <template v-if="job.status === 'pending'">
+                  <button 
+                    class="btn-admin-primary text-sm px-3 py-1.5"
+                    @click="openEditModal(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                    </svg>
+                    编辑
+                  </button>
                   <button 
                     class="btn-admin-success text-sm px-3 py-1.5"
                     @click="approveJob(job)"
@@ -241,19 +273,115 @@
                     <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
-                    审核通过
+                    通过
                   </button>
-                </div>
-                <button 
-                  v-if="job.status !== 'archived'"
-                  class="btn-admin-outline text-sm px-3 py-1.5"
-                  @click="archiveJob(job)"
-                >
-                  <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
-                  </svg>
-                  归档
-                </button>
+                  <button 
+                    class="btn-admin-secondary text-sm px-3 py-1.5"
+                    @click="rejectJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                    驳回
+                  </button>
+                  <button 
+                    class="btn-admin-outline text-sm px-3 py-1.5"
+                    @click="deleteJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                    </svg>
+                    删除
+                  </button>
+                </template>
+
+                <!-- 已发布状态按钮 -->
+                <template v-if="job.status === 'published'">
+                  <button 
+                    class="btn-admin-primary text-sm px-3 py-1.5"
+                    @click="openEditModal(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                    </svg>
+                    编辑
+                  </button>
+                  <button 
+                    class="btn-admin-outline text-sm px-3 py-1.5"
+                    @click="offlineJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path>
+                    </svg>
+                    下架
+                  </button>
+                </template>
+
+                <!-- 已驳回状态按钮 -->
+                <template v-if="job.status === 'rejected'">
+                  <button 
+                    class="btn-admin-primary text-sm px-3 py-1.5"
+                    @click="republishJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    重新提交
+                  </button>
+                  <button 
+                    class="btn-admin-outline text-sm px-3 py-1.5"
+                    @click="deleteJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                    </svg>
+                    删除
+                  </button>
+                </template>
+
+                <!-- 已下架状态按钮 -->
+                <template v-if="job.status === 'offline'">
+                  <button 
+                    class="btn-admin-primary text-sm px-3 py-1.5"
+                    @click="republishJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    重新发布
+                  </button>
+                  <button 
+                    class="btn-admin-outline text-sm px-3 py-1.5"
+                    @click="deleteJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                    </svg>
+                    删除
+                  </button>
+                </template>
+
+                <!-- 已过期状态按钮 -->
+                <template v-if="job.status === 'expired'">
+                  <button 
+                    class="btn-admin-primary text-sm px-3 py-1.5"
+                    @click="republishJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    续期/重发
+                  </button>
+                  <button 
+                    class="btn-admin-outline text-sm px-3 py-1.5"
+                    @click="deleteJob(job)"
+                  >
+                    <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                    </svg>
+                    删除
+                  </button>
+                </template>
               </div>
             </div>
           </div>
@@ -904,13 +1032,19 @@ const visiblePages = computed(() => {
 
 const pendingJobs = computed(() => jobs.value.filter((j) => j.status === "pending").length);
 const publishedJobs = computed(() => jobs.value.filter((j) => j.status === "published").length);
-const archivedJobs = computed(() => jobs.value.filter((j) => j.status === "archived").length);
+const rejectedJobs = computed(() => jobs.value.filter((j) => j.status === "rejected").length);
+const offlineJobs = computed(() => jobs.value.filter((j) => j.status === "offline").length);
+const expiredJobs = computed(() => jobs.value.filter((j) => j.status === "expired").length);
+const deletedJobs = computed(() => jobs.value.filter((j) => j.status === "deleted").length);
 
 const getStatusLabel = (status) => {
   const labels = {
     pending: "待审核",
     published: "已发布",
-    archived: "已归档"
+    rejected: "已驳回",
+    offline: "已下架",
+    expired: "已过期",
+    deleted: "已删除"
   };
   return labels[status] || status;
 };
@@ -919,7 +1053,10 @@ const getStatusClass = (status) => {
   const classes = {
     pending: "bg-orange-100 text-orange-700",
     published: "bg-green-100 text-green-700",
-    archived: "bg-gray-100 text-gray-600"
+    rejected: "bg-red-100 text-red-700",
+    offline: "bg-gray-100 text-gray-600",
+    expired: "bg-yellow-100 text-yellow-700",
+    deleted: "bg-gray-200 text-gray-500"
   };
   return classes[status] || "bg-gray-100 text-gray-600";
 };
@@ -993,9 +1130,34 @@ const approveJob = (job) => {
   ElMessage.success("审核通过");
 };
 
-const archiveJob = (job) => {
-  job.status = "archived";
-  ElMessage.success("已归档");
+const rejectJob = (job) => {
+  job.status = "rejected";
+  ElMessage.warning("已驳回");
+};
+
+const offlineJob = (job) => {
+  job.status = "offline";
+  ElMessage.info("已下架");
+};
+
+const republishJob = (job) => {
+  job.status = "pending";
+  ElMessage.info("已重新提交审核");
+};
+
+const reactivateJob = (job) => {
+  job.status = "pending";
+  ElMessage.info("已重新激活");
+};
+
+const deleteJob = (job) => {
+  job.status = "deleted";
+  ElMessage.success("已删除");
+};
+
+const withdrawJob = (job) => {
+  job.status = "pending";
+  ElMessage.info("已撤回修改");
 };
 
 const handleClickOutside = (event) => {
@@ -1036,15 +1198,97 @@ onUnmounted(() => {
 }
 
 .btn-admin-primary {
-  @apply bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm cursor-pointer;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
+}
+
+.btn-admin-primary:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
 }
 
 .btn-admin-success {
-  @apply bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors font-medium text-sm cursor-pointer;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+}
+
+.btn-admin-success:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
 }
 
 .btn-admin-outline {
-  @apply border border-gray-200 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg transition-colors font-medium text-sm cursor-pointer;
+  background: #ffffff;
+  color: #64748b;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  outline: none;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-admin-outline:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #475569;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.btn-admin-secondary {
+  background: #f1f5f9;
+  color: #64748b;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  outline: none;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-admin-secondary:hover {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #475569;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 .job-card {
@@ -1052,12 +1296,34 @@ onUnmounted(() => {
 }
 
 .status-btn {
-  @apply px-4 py-1.5 text-sm font-medium rounded-lg transition-colors cursor-pointer;
-  @apply bg-gray-100 text-gray-600 hover:bg-gray-200;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: all 0.3s ease;
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.status-btn:hover {
+  background: #e2e8f0;
+  color: #475569;
+  transform: translateY(-0.5px);
 }
 
 .status-btn.active {
-  @apply bg-blue-500 text-white hover:bg-blue-600;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}
+
+.status-btn.active:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
 }
 
 .admin-input {
@@ -1065,15 +1331,42 @@ onUnmounted(() => {
 }
 
 .pagination-btn {
-  @apply w-9 h-9 flex items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-all cursor-pointer;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #475569;
+  transform: translateY(-0.5px);
 }
 
 .pagination-btn.active {
-  @apply bg-blue-500 text-white border-blue-500 hover:bg-blue-600;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+  border-color: #2563eb;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}
+
+.pagination-btn.active:hover {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  transform: translateY(-0.5px);
 }
 
 .pagination-btn:disabled {
-  @apply opacity-40 cursor-not-allowed hover:bg-transparent;
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .date-filter-container {
@@ -1082,34 +1375,64 @@ onUnmounted(() => {
 
 .date-filter-menu {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 8px);
   right: 0;
-  min-width: 220px;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border: 1px solid #e5e7eb;
+  min-width: 200px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  border: none;
   z-index: 100;
   overflow: hidden;
+  padding: 8px;
 }
 
 .menu-section {
-  padding: 4px;
+  padding: 4px 0;
 }
 
 .menu-title {
-  @apply text-xs text-gray-500 px-4 py-2 font-medium;
+  font-size: 11px;
+  color: #94a3b8;
+  padding: 8px 12px 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .menu-item {
-  @apply w-full px-4 py-2 text-sm text-gray-700 flex items-center gap-2 hover:bg-gray-50 cursor-pointer transition-colors;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  font-weight: 500;
+}
+
+.menu-item:hover {
+  background: #f1f5f9;
+  color: #475569;
 }
 
 .menu-item.active {
-  @apply bg-blue-50 text-blue-600;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(37, 99, 235, 0.1) 100%);
+  color: #3b82f6;
+  font-weight: 600;
+}
+
+.menu-item.active:hover {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(37, 99, 235, 0.15) 100%);
 }
 
 .menu-divider {
-  @apply border-t border-gray-100 my-2;
+  border-top: 1px solid #f1f5f9;
+  margin: 4px 0;
 }
 </style>
