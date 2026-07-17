@@ -628,6 +628,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { ElMessage, ElDialog, ElForm, ElFormItem, ElInput, ElDatePicker } from "element-plus";
+import { listPosition, addPosition, updatePosition, delPosition, getPositionStatistics } from "@/api/system/position";
 
 const searchKeyword = ref("");
 const activeStatus = ref("");
@@ -641,6 +642,7 @@ const isEdit = ref(false);
 const selectedJob = ref(null);
 const currentPage = ref(1);
 const pageSize = ref(10);
+const total = ref(0);
 
 const dateRangeLabels = {
   "": "全部时间",
@@ -686,263 +688,66 @@ const formData = ref({
   tagsText: ""
 });
 
-const jobs = ref([
-  {
-    id: 1,
-    title: "AI算法工程师",
-    company: "字节跳动",
-    location: "北京",
-    salary: "35K-60K",
-    status: "pending",
-    discoveryDate: "2024-01-10",
-    publishDate: "2024-01-15",
-    source: "BOSS直聘",
-    introduction: "AI算法工程师是近年来新兴的热门岗位，主要负责研发和优化人工智能算法，涉及机器学习、深度学习、自然语言处理等前沿技术领域。该岗位需要扎实的数学基础和编程能力，是推动人工智能技术落地的核心人才。",
-    jd: "负责AI算法的研发与优化，参与核心算法架构设计，推动技术创新和业务落地。需要扎实的数学基础和编程能力，熟悉深度学习框架。",
-    requirements: [
-      "本科及以上学历，计算机、数学等相关专业",
-      "3年以上AI算法研发经验",
-      "熟悉PyTorch/TensorFlow等深度学习框架",
-      "良好的英文读写能力"
-    ],
-    companyIntro: "字节跳动是一家全球领先的科技公司，旗下产品包括抖音、今日头条等。",
-    tags: ["AI", "机器学习", "NLP", "深度学习"]
-  },
-  {
-    id: 2,
-    title: "前端开发工程师",
-    company: "阿里巴巴",
-    location: "杭州",
-    salary: "25K-45K",
-    status: "published",
-    discoveryDate: "2024-01-08",
-    publishDate: "2024-01-14",
-    source: "智联招聘",
-    introduction: "前端开发工程师负责构建用户界面，是连接用户与后端服务的桥梁。随着Web技术的发展，前端工程师需要掌握多种框架和工具，具备良好的用户体验设计能力。",
-    jd: "负责前端架构设计和开发，优化页面性能，提升用户体验。与产品、设计团队紧密协作，推动项目进展。",
-    requirements: [
-      "本科及以上学历，计算机相关专业",
-      "3年以上前端开发经验",
-      "精通Vue/React等主流框架",
-      "熟悉Node.js开发"
-    ],
-    companyIntro: "阿里巴巴集团是全球知名的电子商务公司，业务涵盖电商、云计算、数字媒体等多个领域。",
-    tags: ["Vue", "React", "TypeScript", "性能优化"]
-  },
-  {
-    id: 3,
-    title: "云计算架构师",
-    company: "腾讯",
-    location: "深圳",
-    salary: "40K-70K",
-    status: "pending",
-    discoveryDate: "2024-01-12",
-    publishDate: "2024-01-15",
-    source: "腾讯招聘官网",
-    introduction: "云计算架构师是云时代的核心技术岗位，负责设计和优化云计算平台架构，保障系统的稳定性、可扩展性和安全性。该岗位需要深入理解云服务原理和分布式系统设计。",
-    jd: "负责云计算平台的架构设计和优化，保障系统稳定性和扩展性。参与技术方案评审，指导团队技术成长。",
-    requirements: [
-      "本科及以上学历，计算机相关专业",
-      "5年以上云计算领域经验",
-      "熟悉AWS/阿里云/腾讯云等主流云平台",
-      "具备大型分布式系统设计经验"
-    ],
-    companyIntro: "腾讯是中国领先的互联网科技公司，提供社交、游戏、金融科技等多元化服务。",
-    tags: ["云计算", "AWS", "分布式系统", "架构设计"]
-  },
-  {
-    id: 4,
-    title: "数据分析师",
-    company: "美团",
-    location: "北京",
-    salary: "20K-35K",
-    status: "published",
-    discoveryDate: "2024-01-05",
-    publishDate: "2024-01-13",
-    source: "拉勾网",
-    introduction: "数据分析师是数据驱动决策的关键角色，负责收集、清洗和分析业务数据，为企业决策提供数据支持。该岗位需要具备统计学知识和数据分析工具的使用能力。",
-    jd: "负责业务数据的收集、清洗和分析，构建数据分析体系，为业务决策提供数据支持。",
-    requirements: [
-      "本科及以上学历，统计学、数学等相关专业",
-      "2年以上数据分析经验",
-      "精通SQL，熟悉Python/R等分析工具",
-      "良好的业务理解能力"
-    ],
-    companyIntro: "美团是中国领先的生活服务电子商务平台，提供外卖、到店、旅游等服务。",
-    tags: ["数据分析", "SQL", "Python", "数据可视化"]
-  },
-  {
-    id: 5,
-    title: "产品经理",
-    company: "小米",
-    location: "北京",
-    salary: "25K-45K",
-    status: "archived",
-    discoveryDate: "2024-01-01",
-    publishDate: "2024-01-10",
-    source: "前程无忧",
-    introduction: "产品经理负责产品的规划和设计，是连接用户需求与技术实现的桥梁。该岗位需要具备良好的沟通能力、市场洞察力和用户体验意识。",
-    jd: "负责智能硬件产品的规划和设计，定义产品路线图，协调研发、设计、运营团队推进产品落地。",
-    requirements: [
-      "本科及以上学历，理工科背景优先",
-      "3年以上产品经理经验，有智能硬件经验优先",
-      "良好的沟通协调能力",
-      "具备数据分析能力"
-    ],
-    companyIntro: "小米是一家以智能手机、智能硬件和IoT平台为核心的互联网公司。",
-    tags: ["产品经理", "智能硬件", "IoT", "用户体验"]
-  },
-  {
-    id: 6,
-    title: "深度学习工程师",
-    company: "百度",
-    location: "北京",
-    salary: "38K-65K",
-    status: "pending",
-    discoveryDate: "2024-01-14",
-    publishDate: "2024-01-16",
-    source: "BOSS直聘",
-    introduction: "深度学习工程师专注于深度学习模型的研发和优化，涉及计算机视觉、自然语言处理等领域，是AI技术落地的核心人才。",
-    jd: "负责深度学习模型的研发与优化，参与AI产品的技术方案设计，推动技术创新。",
-    requirements: [
-      "本科及以上学历，计算机、数学等相关专业",
-      "3年以上深度学习研发经验",
-      "熟悉PyTorch/TensorFlow等框架",
-      "有CV/NLP项目经验者优先"
-    ],
-    companyIntro: "百度是中国领先的AI公司，在搜索引擎、自动驾驶等领域处于领先地位。",
-    tags: ["深度学习", "CV", "NLP", "PyTorch"]
-  },
-  {
-    id: 7,
-    title: "后端开发工程师",
-    company: "京东",
-    location: "北京",
-    salary: "30K-50K",
-    status: "published",
-    discoveryDate: "2024-01-09",
-    publishDate: "2024-01-12",
-    source: "智联招聘",
-    introduction: "后端开发工程师负责构建和维护后端服务，保障系统的稳定性和高性能，是互联网产品的核心技术支撑。",
-    jd: "负责后端系统架构设计和开发，优化系统性能，保障系统稳定运行。",
-    requirements: [
-      "本科及以上学历，计算机相关专业",
-      "3年以上后端开发经验",
-      "精通Java/Python/Golang等至少一种语言",
-      "熟悉分布式系统设计"
-    ],
-    companyIntro: "京东是中国领先的综合电商平台，提供电商、物流等多元化服务。",
-    tags: ["Java", "Golang", "分布式", "微服务"]
-  },
-  {
-    id: 8,
-    title: "测试开发工程师",
-    company: "网易",
-    location: "杭州",
-    salary: "25K-40K",
-    status: "published",
-    discoveryDate: "2024-01-07",
-    publishDate: "2024-01-11",
-    source: "拉勾网",
-    introduction: "测试开发工程师负责设计和开发测试工具，提升测试效率和质量，是保障产品质量的关键角色。",
-    jd: "负责自动化测试框架的设计和开发，制定测试策略，提升测试覆盖率。",
-    requirements: [
-      "本科及以上学历，计算机相关专业",
-      "2年以上测试开发经验",
-      "熟悉Python/Java等编程语言",
-      "有自动化测试框架开发经验"
-    ],
-    companyIntro: "网易是中国领先的互联网公司，涉及游戏、音乐、新闻等多个领域。",
-    tags: ["测试开发", "自动化测试", "Python", "Selenium"]
-  },
-  {
-    id: 9,
-    title: "运维工程师",
-    company: "华为",
-    location: "深圳",
-    salary: "28K-45K",
-    status: "pending",
-    discoveryDate: "2024-01-11",
-    publishDate: "2024-01-15",
-    source: "华为招聘官网",
-    introduction: "运维工程师负责保障系统的稳定运行，处理故障和优化性能，是企业IT基础设施的守护者。",
-    jd: "负责服务器运维和监控，处理系统故障，优化系统性能。",
-    requirements: [
-      "本科及以上学历，计算机相关专业",
-      "3年以上运维经验",
-      "熟悉Linux系统和Shell脚本",
-      "有云平台运维经验优先"
-    ],
-    companyIntro: "华为是全球领先的ICT基础设施和智能终端提供商。",
-    tags: ["运维", "Linux", "Docker", "Kubernetes"]
-  },
-  {
-    id: 10,
-    title: "大数据工程师",
-    company: "滴滴",
-    location: "北京",
-    salary: "32K-55K",
-    status: "published",
-    discoveryDate: "2024-01-06",
-    publishDate: "2024-01-10",
-    source: "BOSS直聘",
-    introduction: "大数据工程师负责处理和分析海量数据，为企业决策提供数据支持，是大数据时代的核心技术人才。",
-    jd: "负责大数据平台的搭建和维护，设计数据处理流程，优化数据处理性能。",
-    requirements: [
-      "本科及以上学历，计算机相关专业",
-      "3年以上大数据经验",
-      "熟悉Hadoop/Spark等大数据技术",
-      "精通SQL"
-    ],
-    companyIntro: "滴滴是中国领先的移动出行平台。",
-    tags: ["大数据", "Spark", "Hadoop", "SQL"]
-  },
-  {
-    id: 11,
-    title: "NLP算法工程师",
-    company: "科大讯飞",
-    location: "合肥",
-    salary: "35K-60K",
-    status: "pending",
-    discoveryDate: "2024-01-13",
-    publishDate: "2024-01-16",
-    source: "智联招聘",
-    introduction: "NLP算法工程师专注于自然语言处理技术的研发，涉及文本分析、语义理解、机器翻译等领域。",
-    jd: "负责NLP算法的研发与优化，参与自然语言处理产品的技术方案设计。",
-    requirements: [
-      "本科及以上学历，计算机、数学等相关专业",
-      "3年以上NLP研发经验",
-      "熟悉Transformer等主流模型",
-      "良好的英文读写能力"
-    ],
-    companyIntro: "科大讯飞是中国领先的智能语音和人工智能公司。",
-    tags: ["NLP", "Transformer", "BERT", "文本挖掘"]
-  },
-  {
-    id: 12,
-    title: "UI/UX设计师",
-    company: "快手",
-    location: "北京",
-    salary: "22K-40K",
-    status: "archived",
-    discoveryDate: "2024-01-02",
-    publishDate: "2024-01-08",
-    source: "拉勾网",
-    introduction: "UI/UX设计师负责产品的用户界面设计和用户体验优化，是连接用户需求与产品设计的桥梁。",
-    jd: "负责产品界面设计和用户体验优化，参与产品设计评审。",
-    requirements: [
-      "本科及以上学历，设计相关专业",
-      "3年以上UI/UX设计经验",
-      "精通Figma/Sketch等设计工具",
-      "良好的沟通能力"
-    ],
-    companyIntro: "快手是中国领先的短视频社交平台。",
-    tags: ["UI设计", "UX设计", "Figma", "用户体验"]
-  },
-]);
+const jobs = ref([]);
+const statistics = ref({
+  pending: 0,
+  published: 0,
+  rejected: 0,
+  offline: 0
+});
+
+const getList = async () => {
+  try {
+    const res = await listPosition({ pageNum: 1, pageSize: 100 });
+    console.log("岗位列表响应:", res);
+    const dataList = res.rows || res.data || [];
+    console.log("原始数据列表:", dataList);
+    console.log("原始数据数量:", dataList.length);
+    
+    jobs.value = dataList.map(job => {
+      console.log("处理岗位:", job.title, "状态:", job.status);
+      let requirements = [];
+      try {
+        requirements = job.requirements ? JSON.parse(job.requirements) : [];
+      } catch (e) {
+        console.warn("解析requirements失败:", job.title, job.requirements, e);
+        requirements = [];
+      }
+      
+      return {
+        ...job,
+        requirements: requirements,
+        tags: job.tags ? job.tags.split(',').map(t => t.trim()) : []
+      };
+    });
+    
+    total.value = res.total || jobs.value.length;
+    console.log("处理后的岗位数据:", jobs.value);
+    console.log("岗位数量:", jobs.value.length);
+    console.log("已下架岗位:", jobs.value.filter(j => j.status === 'offline'));
+  } catch (error) {
+    console.error("获取岗位列表失败:", error);
+  }
+};
+
+const getStatistics = async () => {
+  try {
+    const res = await getPositionStatistics();
+    console.log("统计数据响应:", res);
+    statistics.value = res.data || res;
+  } catch (error) {
+    console.error("获取统计数据失败:", error);
+  }
+};
 
 const filteredJobs = computed(() => {
   let result = [...jobs.value];
+  
+  console.log("过滤前岗位数量:", result.length);
+  console.log("当前搜索关键词:", searchKeyword.value);
+  console.log("当前状态过滤:", activeStatus.value);
+  console.log("当前类别过滤:", activeCategory.value);
+  console.log("当前日期范围:", dateRange.value);
   
   result = result.filter((job) => {
     const matchKeyword = !searchKeyword.value ||
@@ -951,8 +756,13 @@ const filteredJobs = computed(() => {
     const matchStatus = !activeStatus.value || job.status === activeStatus.value;
     const matchCategory = !activeCategory.value || categoryMap[job.title] === activeCategory.value;
     const matchDateRange = checkDateRange(job.discoveryDate);
+    
+    console.log(`岗位 ${job.title} 过滤结果:`, { matchKeyword, matchStatus, matchCategory, matchDateRange, status: job.status });
+    
     return matchKeyword && matchStatus && matchCategory && matchDateRange;
   });
+
+  console.log("过滤后岗位数量:", result.length);
 
   if (sortOrder.value) {
     result.sort((a, b) => {
@@ -1030,12 +840,12 @@ const visiblePages = computed(() => {
   return pages;
 });
 
-const pendingJobs = computed(() => jobs.value.filter((j) => j.status === "pending").length);
-const publishedJobs = computed(() => jobs.value.filter((j) => j.status === "published").length);
-const rejectedJobs = computed(() => jobs.value.filter((j) => j.status === "rejected").length);
-const offlineJobs = computed(() => jobs.value.filter((j) => j.status === "offline").length);
-const expiredJobs = computed(() => jobs.value.filter((j) => j.status === "expired").length);
-const deletedJobs = computed(() => jobs.value.filter((j) => j.status === "deleted").length);
+const pendingJobs = computed(() => statistics.value.pending || 0);
+const publishedJobs = computed(() => statistics.value.published || 0);
+const rejectedJobs = computed(() => statistics.value.rejected || 0);
+const offlineJobs = computed(() => statistics.value.offline || 0);
+const expiredJobs = computed(() => statistics.value.expired || 0);
+const deletedJobs = computed(() => statistics.value.deleted || 0);
 
 const getStatusLabel = (status) => {
   const labels = {
@@ -1099,7 +909,7 @@ const openEditModal = (job) => {
   editModalVisible.value = true;
 };
 
-const saveJob = () => {
+const saveJob = async () => {
   if (!formData.value.title || !formData.value.company || !formData.value.location) {
     ElMessage.warning("请填写必填字段");
     return;
@@ -1107,52 +917,68 @@ const saveJob = () => {
   
   const jobData = {
     ...formData.value,
-    requirements: formData.value.requirementsText.split("\n").filter(r => r.trim()),
-    tags: formData.value.tagsText.split(",").map(t => t.trim()).filter(t => t)
+    requirements: JSON.stringify(formData.value.requirementsText.split("\n").filter(r => r.trim())),
+    tags: formData.value.tagsText.split(",").map(t => t.trim()).filter(t => t).join(",")
   };
   
-  if (isEdit.value) {
-    const index = jobs.value.findIndex(j => j.id === jobData.id);
-    if (index !== -1) {
-      jobs.value[index] = jobData;
+  try {
+    if (isEdit.value) {
+      await updatePosition(jobData);
+      ElMessage.success("岗位信息编辑成功");
+    } else {
+      await addPosition(jobData);
+      ElMessage.success("岗位信息添加成功");
     }
-    ElMessage.success("岗位信息编辑成功");
-  } else {
-    const newId = Math.max(...jobs.value.map(j => j.id)) + 1;
-    jobs.value.push({ ...jobData, id: newId });
-    ElMessage.success("岗位信息添加成功");
+    editModalVisible.value = false;
+    getList();
+    getStatistics();
+  } catch (error) {
+    ElMessage.error(isEdit.value ? "编辑失败" : "添加失败");
   }
-  editModalVisible.value = false;
+};
+
+const updateJobStatus = async (job, newStatus, message) => {
+  try {
+    await updatePosition({ id: job.id, status: newStatus });
+    ElMessage.success(message);
+    getList();
+    getStatistics();
+  } catch (error) {
+    ElMessage.error("操作失败");
+  }
 };
 
 const approveJob = (job) => {
-  job.status = "published";
-  ElMessage.success("审核通过");
+  updateJobStatus(job, "published", "审核通过");
 };
 
 const rejectJob = (job) => {
-  job.status = "rejected";
-  ElMessage.warning("已驳回");
+  updateJobStatus(job, "rejected", "已驳回");
 };
 
 const offlineJob = (job) => {
-  job.status = "offline";
-  ElMessage.info("已下架");
+  updateJobStatus(job, "offline", "已下架");
 };
 
 const republishJob = (job) => {
-  job.status = "pending";
-  ElMessage.info("已重新提交审核");
+  updateJobStatus(job, "pending", "已重新提交审核");
 };
 
 const reactivateJob = (job) => {
-  job.status = "pending";
-  ElMessage.info("已重新激活");
+  updateJobStatus(job, "pending", "已重新激活");
 };
 
-const deleteJob = (job) => {
-  job.status = "deleted";
-  ElMessage.success("已删除");
+const deleteJob = async (job) => {
+  if (confirm(`确定要删除岗位 "${job.title}" 吗？`)) {
+    try {
+      await delPosition(job.id);
+      ElMessage.success("已删除");
+      getList();
+      getStatistics();
+    } catch (error) {
+      ElMessage.error("删除失败");
+    }
+  }
 };
 
 const withdrawJob = (job) => {
@@ -1168,6 +994,8 @@ const handleClickOutside = (event) => {
 };
 
 onMounted(() => {
+  getList();
+  getStatistics();
   document.addEventListener('click', handleClickOutside);
 });
 

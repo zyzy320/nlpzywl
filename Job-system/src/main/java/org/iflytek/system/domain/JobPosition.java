@@ -1,0 +1,209 @@
+package org.iflytek.system.domain;
+
+import java.util.Date;
+import java.util.List;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import org.iflytek.common.annotation.Excel;
+import org.iflytek.common.core.domain.BaseEntity;
+
+/**
+ * 新兴岗位数据对象 job_position
+ * 
+ * @author ruoyi
+ */
+public class JobPosition extends BaseEntity
+{
+    private static final long serialVersionUID = 1L;
+
+    /** 主键ID */
+    private Long id;
+
+    /** 岗位名称 */
+    @Excel(name = "岗位名称")
+    private String title;
+
+    /** 公司名称 */
+    @Excel(name = "公司名称")
+    private String company;
+
+    /** 工作地点 */
+    @Excel(name = "工作地点")
+    private String location;
+
+    /** 薪资范围 */
+    @Excel(name = "薪资范围")
+    private String salary;
+
+    /** 状态 */
+    @Excel(name = "状态")
+    private String status;
+
+    /** 发现日期 */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    @Excel(name = "发现日期", width = 30, dateFormat = "yyyy-MM-dd")
+    private Date discoveryDate;
+
+    /** 发布日期 */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    @Excel(name = "发布日期", width = 30, dateFormat = "yyyy-MM-dd")
+    private Date publishDate;
+
+    /** 数据来源 */
+    @Excel(name = "数据来源")
+    private String source;
+
+    /** 岗位介绍 */
+    private String introduction;
+
+    /** 岗位职责 */
+    private String jd;
+
+    /** 岗位要求(JSON数组) */
+    private String requirements;
+
+    /** 公司简介 */
+    private String companyIntro;
+
+    /** 技能标签(逗号分隔) */
+    private String tags;
+
+    public Long getId()
+    {
+        return id;
+    }
+
+    public void setId(Long id)
+    {
+        this.id = id;
+    }
+
+    public String getTitle()
+    {
+        return title;
+    }
+
+    public void setTitle(String title)
+    {
+        this.title = title;
+    }
+
+    public String getCompany()
+    {
+        return company;
+    }
+
+    public void setCompany(String company)
+    {
+        this.company = company;
+    }
+
+    public String getLocation()
+    {
+        return location;
+    }
+
+    public void setLocation(String location)
+    {
+        this.location = location;
+    }
+
+    public String getSalary()
+    {
+        return salary;
+    }
+
+    public void setSalary(String salary)
+    {
+        this.salary = salary;
+    }
+
+    public String getStatus()
+    {
+        return status;
+    }
+
+    public void setStatus(String status)
+    {
+        this.status = status;
+    }
+
+    public Date getDiscoveryDate()
+    {
+        return discoveryDate;
+    }
+
+    public void setDiscoveryDate(Date discoveryDate)
+    {
+        this.discoveryDate = discoveryDate;
+    }
+
+    public Date getPublishDate()
+    {
+        return publishDate;
+    }
+
+    public void setPublishDate(Date publishDate)
+    {
+        this.publishDate = publishDate;
+    }
+
+    public String getSource()
+    {
+        return source;
+    }
+
+    public void setSource(String source)
+    {
+        this.source = source;
+    }
+
+    public String getIntroduction()
+    {
+        return introduction;
+    }
+
+    public void setIntroduction(String introduction)
+    {
+        this.introduction = introduction;
+    }
+
+    public String getJd()
+    {
+        return jd;
+    }
+
+    public void setJd(String jd)
+    {
+        this.jd = jd;
+    }
+
+    public String getRequirements()
+    {
+        return requirements;
+    }
+
+    public void setRequirements(String requirements)
+    {
+        this.requirements = requirements;
+    }
+
+    public String getCompanyIntro()
+    {
+        return companyIntro;
+    }
+
+    public void setCompanyIntro(String companyIntro)
+    {
+        this.companyIntro = companyIntro;
+    }
+
+    public String getTags()
+    {
+        return tags;
+    }
+
+    public void setTags(String tags)
+    {
+        this.tags = tags;
+    }
+}

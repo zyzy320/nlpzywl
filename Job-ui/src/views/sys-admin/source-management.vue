@@ -254,12 +254,14 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import * as echarts from "echarts";
 import { ElMessage, ElDialog, ElForm, ElFormItem, ElInput, ElSelect, ElOption } from "element-plus";
+import { listDataSource, addDataSource, updateDataSource, delDataSource } from "@/api/system/datasource";
 
 const modalVisible = ref(false);
 const isEdit = ref(false);
 const searchKeyword = ref("");
 const typeFilter = ref("");
 const formData = ref({
+  id: null,
   name: "",
   type: "",
   url: "",
@@ -271,16 +273,16 @@ const pieChartRef = ref(null);
 let trendChart = null;
 let pieChart = null;
 
-const sources = ref([
-  { id: 1, name: "智联招聘", type: "job_site", url: "www.zhaopin.com", status: "normal", lastCollectTime: "2024-01-15 10:30", todayCount: 156 },
-  { id: 2, name: "前程无忧", type: "job_site", url: "www.51job.com", status: "normal", lastCollectTime: "2024-01-15 09:15", todayCount: 142 },
-  { id: 3, name: "BOSS直聘", type: "job_site", url: "www.zhipin.com", status: "collecting", lastCollectTime: "2024-01-15 08:00", todayCount: 86 },
-  { id: 4, name: "阿里巴巴社会招聘", type: "company_site", url: "job.alibaba.com", status: "error", lastCollectTime: "2024-01-14 16:45", todayCount: 12 },
-  { id: 5, name: "腾讯招聘", type: "company_site", url: "careers.tencent.com", status: "normal", lastCollectTime: "2024-01-14 15:30", todayCount: 56 },
-  { id: 6, name: "工信部行业报告", type: "policy_report", url: "www.miit.gov.cn", status: "normal", lastCollectTime: "2024-01-13 14:00", todayCount: 8 },
-  { id: 7, name: "拉勾网", type: "job_site", url: "www.lagou.com", status: "normal", lastCollectTime: "2024-01-15 11:20", todayCount: 98 },
-  { id: 8, name: "字节跳动招聘", type: "company_site", url: "jobs.bytedance.com", status: "error", lastCollectTime: "2024-01-13 09:30", todayCount: 23 },
-]);
+const sources = ref([]);
+
+const getList = async () => {
+  try {
+    const res = await listDataSource({});
+    sources.value = res.rows || res.data || [];
+  } catch (error) {
+    console.error("获取数据源列表失败:", error);
+  }
+};
 
 const accessLogs = ref([
   { time: "16:31", type: "success", message: "从Boss直聘接入19条\"UI设计师\"岗位JD" },
@@ -357,7 +359,7 @@ const getStatusDotClass = (status) => {
 
 const openAddModal = () => {
   isEdit.value = false;
-  formData.value = { name: "", type: "", url: "", description: "" };
+  formData.value = { id: null, name: "", type: "", url: "", description: "" };
   modalVisible.value = true;
 };
 
@@ -367,39 +369,39 @@ const openEditModal = (source) => {
   modalVisible.value = true;
 };
 
-const saveSource = () => {
+const saveSource = async () => {
   if (!formData.value.name || !formData.value.type || !formData.value.url) {
     ElMessage.warning("请填写必填字段");
     return;
   }
-  if (isEdit.value) {
-    const index = sources.value.findIndex(s => s.id === formData.value.id);
-    if (index !== -1) {
-      sources.value[index] = { ...formData.value };
+  try {
+    if (isEdit.value) {
+      await updateDataSource(formData.value);
+      ElMessage.success("数据源编辑成功");
+    } else {
+      await addDataSource(formData.value);
+      ElMessage.success("数据源添加成功");
     }
-    ElMessage.success("数据源编辑成功");
-  } else {
-    const newId = Math.max(...sources.value.map(s => s.id)) + 1;
-    sources.value.push({
-      ...formData.value,
-      id: newId,
-      status: "normal",
-      lastCollectTime: new Date().toLocaleString(),
-      todayCount: 0
-    });
-    ElMessage.success("数据源添加成功");
+    modalVisible.value = false;
+    getList();
+  } catch (error) {
+    ElMessage.error(isEdit.value ? "编辑失败" : "添加失败");
   }
-  modalVisible.value = false;
 };
 
 const collectSource = (source) => {
   ElMessage.info(`正在采集 ${source.name}...`);
 };
 
-const deleteSource = (source) => {
+const deleteSource = async (source) => {
   if (confirm(`确定要删除数据源 "${source.name}" 吗？`)) {
-    sources.value = sources.value.filter(s => s.id !== source.id);
-    ElMessage.success("删除成功");
+    try {
+      await delDataSource(source.id);
+      ElMessage.success("删除成功");
+      getList();
+    } catch (error) {
+      ElMessage.error("删除失败");
+    }
   }
 };
 
@@ -478,6 +480,7 @@ const handleResize = () => {
 };
 
 onMounted(() => {
+  getList();
   initCharts();
   window.addEventListener("resize", handleResize);
 });

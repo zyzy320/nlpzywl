@@ -129,12 +129,6 @@ export const constantRoutes = [
     meta: { roles: ["student"], title: "岗位解析" },
   },
   {
-    path: "/candidate/emergingJobMatch",
-    component: () => import("@/views/candidate/emergingJobMatch.vue"),
-    hidden: true,
-    meta: { roles: ["student"], title: "新型岗位匹配度" },
-  },
-  {
     path: "/candidate/skillProfile",
     component: () => import("@/views/candidate/skillProfile.vue"),
     hidden: true,
@@ -202,30 +196,30 @@ export const constantRoutes = [
     hidden: true,
     meta: { roles: ["student"], title: "能力画像" },
   },
-  {
-    path: "/jobs/apply/:id",
-    alias: "/competition/register/:id",
-    component: () => import("@/views/candidate/job-apply.vue"),
-    hidden: true,
-    meta: { roles: ["student"] },
-  },
-  {path: '/mock-exam',
-    component: () => import('@/views/candidate/mock-exam'),
-    hidden: true,
-    meta: { roles: ['student'], title: '模拟测评' }
-  },
-  {
-    path: '/mock-exam/take/:id',
-    component: () => import('@/views/candidate/mock-exam-take.vue'),
-    hidden: true,
-    meta: { roles: ['student'], title: '模拟测评' }
-  },
-  {
-    path: '/practice',
-    component: () => import('@/views/candidate/practice'),
-    hidden: true,
-    meta: { roles: ['student'], title: '笔试训练' }
-  },
+  // {
+  //   path: "/jobs/apply/:id",
+  //   alias: "/competition/register/:id",
+  //   component: () => import("@/views/candidate/job-apply.vue"),
+  //   hidden: true,
+  //   meta: { roles: ["student"] },
+  // },
+  // {path: '/mock-exam',
+  //   component: () => import('@/views/candidate/mock-exam'),
+  //   hidden: true,
+  //   meta: { roles: ['student'], title: '模拟测评' }
+  // },
+  // {
+  //   path: '/mock-exam/take/:id',
+  //   component: () => import('@/views/candidate/mock-exam-take.vue'),
+  //   hidden: true,
+  //   meta: { roles: ['student'], title: '模拟测评' }
+  // },
+  // {
+  //   path: '/practice',
+  //   component: () => import('@/views/candidate/practice'),
+  //   hidden: true,
+  //   meta: { roles: ['student'], title: '笔试训练' }
+  // },
   {
     path: "/candidate-center/profile",
     alias: "/student-center/profile",
@@ -344,14 +338,14 @@ export const constantRoutes = [
     },
   },
 
-  // 求职者端岗位详情路由
-  {
-    path: "/jobs/detail/:id",
-    alias: "/competition/detail/:id",
-    component: () => import("@/views/candidate/job-detail.vue"),
-    hidden: true,
-    meta: { roles: ["student"] },
-  },
+  // 求职者端岗位详情路由（文件不存在，暂时注释）
+  // {
+  //   path: "/jobs/detail/:id",
+  //   alias: "/competition/detail/:id",
+  //   component: () => import("@/views/candidate/job-detail.vue"),
+  //   hidden: true,
+  //   meta: { roles: ["student"] },
+  // },
 ];
 
 // 动态路由，基于用户权限动态去加载
