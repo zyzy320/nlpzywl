@@ -5,7 +5,7 @@
       <section class="page-head">
         <p>求职者数据入口</p>
         <h1>上传简历与岗位意向</h1>
-        <span>先沉淀简历、意向岗位、城市偏好和技能标签，再生成匹配画像与学习计划。</span>
+        <span>解析简历、生成个人画像，再完成目标岗位匹配。</span>
       </section>
 
       <section class="content-grid">
@@ -61,14 +61,14 @@
               <el-input v-model="intent.note" type="textarea" :rows="4" placeholder="写下你希望系统重点关注的方向" />
             </el-form-item>
           </el-form>
-          <el-button type="primary" class="submit-btn" @click="saveIntent">生成匹配画像</el-button>
+          <el-button type="primary" class="submit-btn" :loading="parsing" @click="parseResume">解析简历并生成画像</el-button>
         </div>
       </section>
 
       <section class="panel result-panel">
         <div>
           <h2>将生成的结果</h2>
-          <p>简历解析、岗位意向、性格测试和题库表现会汇总到求职画像中。</p>
+          <p>简历解析结果会沉淀到个人画像，并用于推荐更适合的目标岗位。</p>
         </div>
         <div class="result-grid">
           <span>人岗匹配画像</span>
@@ -82,11 +82,16 @@
 </template>
 
 <script setup>
-import { reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
-import CandidateNavbar from "@/components/CandidateNavbar.vue";
+import { onMounted, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { useRoute, useRouter } from 'vue-router';
+
+import CandidateNavbar from '@/components/CandidateNavbar.vue';
 
 const resumeFile = ref(null);
+const route = useRoute();
+const router = useRouter();
+const parsing = ref(false);
 const cities = ["北京", "上海", "杭州", "深圳", "广州", "成都", "南京", "武汉"];
 const skills = ["Java", "Vue", "Python", "SQL", "数据分析", "产品设计", "机器学习", "项目管理"];
 
@@ -96,6 +101,15 @@ const intent = reactive({
   skills: [],
   stage: "准备简历",
   note: "",
+});
+
+/**
+ * 使用岗位列表传入的查询参数预填岗位意向。
+ * @returns {void} 更新表单初始值。
+ */
+onMounted(() => {
+  if (route.query.job) intent.job = String(route.query.job);
+  if (route.query.city) intent.city = [String(route.query.city)];
 });
 
 const handleUploadSuccess = (response, file) => {
@@ -110,19 +124,32 @@ const handleUploadError = () => {
   ElMessage.error("上传失败，请检查后端服务是否已启动");
 };
 
-const saveIntent = () => {
-  if (!intent.job) {
-    ElMessage.warning("请先填写目标岗位");
+/**
+ * 解析简历并生成个人画像，随后进入人岗匹配页面。
+ * @returns {Promise<void>} 解析完成后的页面跳转结果。
+ */
+const parseResume = async () => {
+  if (!resumeFile.value) {
+    ElMessage.warning('请先上传简历');
     return;
   }
-  ElMessage.success("岗位意向已保存，画像正在生成");
+
+  if (!intent.job) {
+    ElMessage.warning('请先填写目标岗位');
+    return;
+  }
+  parsing.value = true;
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  parsing.value = false;
+  ElMessage.success('简历解析完成，个人画像已更新');
+  router.push({ path: '/candidate/jobMatch', query: { job: intent.job } });
 };
 </script>
 
 <style scoped>
 .candidate-tool-page {
   min-height: 100vh;
-  background: #f4f7fb;
+  background: linear-gradient(145deg, #eaf7f8 0%, #f3f8fa 48%, #e6f2f5 100%);
 }
 
 .tool-shell {
@@ -143,7 +170,7 @@ const saveIntent = () => {
 
 .page-head h1 {
   margin: 0;
-  color: #132238;
+  color: #164957;
   font-size: 32px;
 }
 
@@ -162,16 +189,17 @@ const saveIntent = () => {
 }
 
 .panel {
-  background: #ffffff;
-  border: 1px solid #e5edf5;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid #c8e3e7;
   border-radius: 8px;
   padding: 24px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 12px 28px rgba(15, 78, 92, 0.1);
+  backdrop-filter: blur(6px);
 }
 
 .panel h2 {
   margin: 0 0 18px;
-  color: #132238;
+  color: #155e6d;
 }
 
 .upload-panel :deep(.el-upload) {
@@ -184,6 +212,8 @@ const saveIntent = () => {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  background: linear-gradient(145deg, #f4fdfe, #e8f7f8);
+  border-color: #91cfd6;
 }
 
 .upload-icon {
@@ -232,7 +262,8 @@ const saveIntent = () => {
 
 .result-grid span {
   border-radius: 8px;
-  background: #f8fafc;
+  background: #e2f5f6;
+  border: 1px solid #c1e5e8;
   padding: 16px;
   color: #0f766e;
   font-weight: 800;

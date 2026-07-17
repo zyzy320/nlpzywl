@@ -4,10 +4,10 @@
 
     <section class="hero">
       <div class="hero__overlay">
-        <p class="hero__eyebrow">AI 求职成长平台</p>
-        <h1>求职者能力画像与岗位匹配中心</h1>
+        <p class="hero__eyebrow">AI 求职成长平台 · 新职业发现中心</p>
+        <h1>发现新型岗位，找到更适合你的职业方向</h1>
         <p class="hero__text">
-          上传简历和岗位意向后，系统将生成匹配画像、学习计划、模拟题库和岗位推荐，帮助你把求职准备变成清晰路线。
+          从简历解析、技能画像到人岗匹配和学习路线，让每一次投递都有清晰依据。
         </p>
         <div class="hero__actions">
           <router-link to="/candidate/resume-intent" class="primary-action">上传简历/意向</router-link>
@@ -17,6 +17,10 @@
     </section>
 
     <main class="workspace">
+      <section class="section-heading">
+        <div><span>CORE FEATURES</span><h2>开始你的智能求职旅程</h2></div>
+        <p>按照求职流程逐步完善数据，系统会持续提升岗位推荐准确度。</p>
+      </section>
       <section class="quick-grid">
         <router-link
           v-for="item in featureCards"
@@ -32,6 +36,21 @@
             <p>{{ item.desc }}</p>
           </div>
         </router-link>
+      </section>
+
+      <section class="news-section">
+        <div class="news-main">
+          <div class="panel__head">
+            <div><span class="section-tag">岗位趋势</span><h2>新型岗位与行业快讯</h2><p>关注技术变革带来的新职业机会和能力要求变化</p></div>
+            <router-link to="/candidate/emergingJobMatch">查看新型岗位匹配度</router-link>
+          </div>
+          <article class="headline-news">
+            <div class="headline-icon"><i class="fas fa-robot"></i></div>
+            <div><span>本周焦点</span><h3>生成式 AI 应用岗位持续扩展，工程落地能力成为关键</h3><p>企业更关注大模型应用开发、知识库构建、智能体编排和业务场景理解等复合能力。</p></div>
+          </article>
+          <div class="news-list"><article v-for="news in newsItems" :key="news.title"><span>{{ news.category }}</span><div><h3>{{ news.title }}</h3><p>{{ news.summary }}</p></div><time>{{ news.date }}</time></article></div>
+        </div>
+        <aside class="trend-card"><span>新职业热度</span><h2>本周增长榜</h2><div v-for="(trend,index) in trends" :key="trend.name" class="trend-row"><b>0{{ index+1 }}</b><div><strong>{{ trend.name }}</strong><small>{{ trend.skills }}</small></div><em>↗ {{ trend.growth }}</em></div><router-link to="/candidate/targetJob">根据画像选择目标岗位</router-link></aside>
       </section>
 
       <section class="layout-grid">
@@ -60,7 +79,7 @@
               <h2>学习计划</h2>
               <p>围绕目标岗位自动拆解能力短板</p>
             </div>
-            <router-link to="/job-matching">查看计划</router-link>
+            <router-link to="/candidate/learningPath">查看计划</router-link>
           </div>
           <div class="plan-list">
             <div v-for="step in learningPlan" :key="step.name" class="plan-step">
@@ -84,10 +103,6 @@
           <p>建议补强技能</p>
         </div>
         <div>
-          <span class="metric">24</span>
-          <p>模拟题库练习</p>
-        </div>
-        <div>
           <span class="metric">7</span>
           <p>本周新增岗位</p>
         </div>
@@ -97,33 +112,45 @@
 </template>
 
 <script setup>
-import CandidateNavbar from "@/components/CandidateNavbar.vue";
+import CandidateNavbar from '@/components/CandidateNavbar.vue';
 
 const featureCards = [
   {
-    title: "上传简历/岗位意向",
-    desc: "沉淀基础信息，生成后续匹配和画像所需的数据入口。",
-    icon: "fa fa-upload",
-    path: "/candidate/resume-intent",
+    title: '上传并解析简历',
+    desc: '提取经历、项目和技能，生成完整的个人能力数据。',
+    icon: 'fa fa-upload',
+    path: '/candidate/resume-intent',
   },
   {
-    title: "人岗匹配/学习计划",
-    desc: "输出匹配画像、技能差距和阶段性学习任务。",
-    icon: "fa fa-project-diagram",
-    path: "/job-matching",
+    title: '个人技能画像',
+    desc: '查看技能结构、熟练度、成长趋势和能力证据。',
+    icon: 'fa fa-chart-pie',
+    path: '/candidate/skillProfile',
   },
   {
-    title: "模拟题库",
-    desc: "按目标岗位练习笔试、面试和综合测评题。",
-    icon: "fa fa-question-circle",
-    path: "/mock-exam",
+    title: '目标岗位推荐',
+    desc: '结合技能画像和职业倾向，筛选更适合的岗位。',
+    icon: 'fa fa-compass',
+    path: '/candidate/targetJob',
   },
   {
-    title: "性格测试/岗位推荐",
-    desc: "结合职业倾向和能力标签推荐更适合的岗位方向。",
-    icon: "fa fa-compass",
-    path: "/candidate/personality",
+    title: '人岗匹配与提升',
+    desc: '查看匹配结果、能力差距和个性化学习路线。',
+    icon: 'fa fa-project-diagram',
+    path: '/candidate/jobMatch',
   },
+];
+
+const newsItems = [
+  { category: '人工智能', title: '智能体开发成为 AI 应用岗位的新增长方向', summary: '岗位更强调工具调用、工作流编排与业务系统集成。', date: '07-17' },
+  { category: '云原生', title: '平台工程岗位关注研发效能和稳定性建设', summary: 'Kubernetes、DevOps 和可观测性仍是核心能力组合。', date: '07-16' },
+  { category: '智能制造', title: '工业数据智能人才需求呈现复合化趋势', summary: '数据分析能力与制造行业知识需要同步积累。', date: '07-15' },
+];
+
+const trends = [
+  { name: 'AI 应用工程师', skills: 'Python · RAG · 智能体', growth: '42%' },
+  { name: '平台工程师', skills: '云原生 · DevOps', growth: '31%' },
+  { name: '工业数据工程师', skills: 'IoT · 时序数据', growth: '28%' },
 ];
 
 const jobs = [
@@ -220,6 +247,35 @@ const learningPlan = [
   padding-bottom: 48px;
 }
 
+.section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+
+.section-heading span,
+.section-tag {
+  color: #0e8297;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.section-heading h2 {
+  margin: 5px 0 0;
+  color: #164957;
+  font-size: 25px;
+}
+
+.section-heading p {
+  max-width: 440px;
+  margin: 0;
+  color: #71858e;
+  line-height: 1.6;
+}
+
 .quick-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -289,6 +345,149 @@ const learningPlan = [
   grid-template-columns: 1.1fr 0.9fr;
   gap: 18px;
   margin-top: 18px;
+}
+
+.news-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.45fr);
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.news-main,
+.trend-card {
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #dcebed;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(20, 73, 87, 0.08);
+}
+
+.headline-news {
+  display: flex;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 12px;
+  background: linear-gradient(120deg, #e3f7f9, #f4fbfc);
+  border-radius: 12px;
+}
+
+.headline-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  color: #fff;
+  font-size: 24px;
+  background: #0e8297;
+  border-radius: 14px;
+}
+
+.headline-news span {
+  color: #e28b25;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.headline-news h3 {
+  margin: 6px 0;
+  color: #164957;
+}
+
+.headline-news p,
+.news-list p {
+  margin: 0;
+  color: #6d828b;
+  line-height: 1.6;
+}
+
+.news-list article {
+  display: grid;
+  grid-template-columns: 72px 1fr 46px;
+  gap: 12px;
+  align-items: start;
+  padding: 14px 5px;
+  border-bottom: 1px solid #edf2f3;
+}
+
+.news-list article > span {
+  padding: 5px 7px;
+  color: #08798c;
+  font-size: 11px;
+  text-align: center;
+  background: #e7f7f8;
+  border-radius: 6px;
+}
+
+.news-list h3 {
+  margin: 0 0 5px;
+  font-size: 15px;
+}
+
+.news-list time {
+  color: #91a0a6;
+  font-size: 11px;
+}
+
+.trend-card {
+  color: #fff;
+  background: linear-gradient(150deg, #17677d, #0f8293);
+}
+
+.trend-card > span {
+  color: #a5f3fc;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.trend-card h2 {
+  margin: 6px 0 18px;
+}
+
+.trend-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.trend-row > b {
+  color: #67e8f9;
+  font-size: 18px;
+}
+
+.trend-row div {
+  flex: 1;
+}
+
+.trend-row strong,
+.trend-row small {
+  display: block;
+}
+
+.trend-row small {
+  margin-top: 4px;
+  color: #cceef2;
+}
+
+.trend-row em {
+  color: #86efac;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.trend-card > a {
+  display: block;
+  padding: 11px;
+  margin-top: 18px;
+  color: #0c6d7d;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  background: #fff;
+  border-radius: 8px;
 }
 
 .panel {
@@ -375,6 +574,10 @@ const learningPlan = [
   }
 
   .layout-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .news-section {
     grid-template-columns: 1fr;
   }
 }

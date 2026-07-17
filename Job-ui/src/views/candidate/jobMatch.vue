@@ -1,5 +1,6 @@
 <template>
   <div class="job-match-page">
+    <CandidateNavbar />
     <!-- 顶部信息栏 -->
     <header class="page-topbar">
       <div class="page-topbar__left">
@@ -218,6 +219,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Switch, Search, Loading, ArrowRight } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
+
+import CandidateNavbar from '@/components/CandidateNavbar.vue'
 
 const router = useRouter()
 

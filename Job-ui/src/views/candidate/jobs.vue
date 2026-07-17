@@ -1,913 +1,701 @@
 <template>
   <div class="jobs-page">
     <CandidateNavbar />
-
-    <!-- 筛选区域 -->
-    <div class="filter-bar">
-      <div class="container">
-        <div class="filter-row">
-          <div class="filter-group">
-            <label class="filter-label">岗位类型：</label>
-            <select v-model="filterType" class="filter-select" @change="applyFilters">
-              <option value="">全部</option>
-              <option v-for="type in jobTypeOptions" :key="type" :value="type">{{ type }}</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label class="filter-label">投递状态：</label>
-            <select v-model="filterStatus" class="filter-select" @change="applyFilters">
-              <option value="">全部</option>
-              <option value="open">投递中</option>
-              <option value="closed">非投递期</option>
-            </select>
-          </div>
-          <button class="btn-reset" @click="resetFilters">
-            <i class="fa fa-refresh"></i>
-            <span>重置筛选</span>
-          </button>
-        </div>
+    <section class="search-area">
+      <div class="search-box">
+        <i class="fas fa-magnifying-glass"></i>
+        <input v-model="keyword" placeholder="搜索职位、公司或技能">
+        <button>搜索</button>
       </div>
-    </div>
+      <div class="hot">
+        热门搜索：
+        <span
+          v-for="tag in ['Java', 'AI应用', '数据分析', '产品经理']"
+          :key="tag"
+          @click="keyword = tag"
+        >
+          {{ tag }}
+        </span>
+      </div>
+    </section>
 
-    <!-- 主体内容区 -->
-    <main class="main-content">
-      <div class="container">
-        <div class="content-wrapper">
-          <!-- 左侧主区域 -->
-          <div class="left-panel">
-            <!-- 统计信息 -->
-            <div class="stats-bar">
-              <span>共计 {{ jobList.length }} 个符合条件的岗位</span>
+    <section class="filter-area">
+      <div v-for="filter in filters" :key="filter.label" class="filter-row">
+        <b>{{ filter.label }}</b>
+        <button
+          v-for="item in filter.items"
+          :key="item"
+          :class="{ active: selected[filter.key] === item }"
+          @click="selected[filter.key] = item"
+        >
+          {{ item }}
+        </button>
+      </div>
+    </section>
+
+    <main class="job-layout">
+      <section class="list-panel">
+        <header>
+          <b>推荐职位</b>
+          <span>共 {{ filteredJobs.length }} 个职位</span>
+          <select v-model="sort">
+            <option>推荐排序</option>
+            <option>最新发布</option>
+            <option>薪资优先</option>
+          </select>
+        </header>
+        <div class="job-list">
+          <article
+            v-for="job in filteredJobs"
+            :key="job.id"
+            :class="{ active: current.id === job.id }"
+            @click="current = job"
+          >
+            <div class="job-title">
+              <h2>{{ job.title }}</h2>
+              <strong>{{ job.salary }}</strong>
             </div>
-
-            <!-- 热门岗位 -->
-            <div class="section">
-              <div class="section-header">
-                <div class="section-title">
-                  <i class="fa fa-fire hot-icon"></i>
-                  <h2>热门岗位</h2>
-                </div>
+            <div class="tags">
+              <span>{{ job.experience }}</span>
+              <span>{{ job.education }}</span>
+              <span v-for="s in job.skills.slice(0, 2)" :key="s">{{ s }}</span>
+            </div>
+            <div class="company">
+              <span class="logo">{{ job.company[0] }}</span>
+              <div>
+                <b>{{ job.company }}</b>
+                <small>{{ job.industry }} · {{ job.size }}</small>
               </div>
+              <em>{{ job.city }} · {{ job.district }}</em>
+            </div>
+            <footer>
+              <span>
+                <i class="fas fa-user-tie"></i>
+                {{ job.recruiter }} · {{ job.position }}
+              </span>
+              <time>{{ job.time }}</time>
+            </footer>
+          </article>
+        </div>
+      </section>
 
-              <div class="job-list">
-                <div
-                  v-for="job in jobList"
-                  :key="job.id"
-                  class="job-card"
-                  @click="viewJobDetail(job)"
-                >
-                  <div class="job-header">
-                    <div class="job-icon">
-                      <i class="fa fa-briefcase"></i>
-                    </div>
-                    <span
-                      class="status-badge"
-                      :class="job.status === 'open' ? 'status-open' : 'status-closed'"
-                    >
-                      {{ job.status === 'open' ? '投递中' : '非投递期' }}
-                    </span>
-                  </div>
+      <aside class="detail-panel">
+        <div class="detail-head">
+          <div>
+            <h1>{{ current.title }}</h1>
+            <strong>{{ current.salary }}</strong>
+            <p>
+              <i class="fas fa-location-dot"></i>
+              {{ current.city }} {{ current.district }}
+              　·　{{ current.experience }}　·　{{ current.education }}
+            </p>
+          </div>
+          <div class="detail-actions">
+            <button class="parse" @click="parseJob">岗位解析</button>
+            <button class="chat" @click="contact">立即沟通</button>
+            <button @click="apply">投递简历</button>
+          </div>
+        </div>
 
-                  <h3 class="job-title">{{ job.title }}</h3>
+        <div class="recruiter">
+          <span>{{ current.recruiter[0] }}</span>
+          <div>
+            <b>{{ current.recruiter }}</b>
+            <p>{{ current.position }} · 今日活跃</p>
+          </div>
+        </div>
 
-                  <div class="job-tags">
-                    <span class="tag tag-type">{{ job.type }}</span>
-                    <span class="tag tag-salary">{{ job.salary }}</span>
-                  </div>
+        <section>
+          <h2>职位描述</h2>
+          <div class="skill-tags">
+            <span v-for="skill in current.skills" :key="skill">{{ skill }}</span>
+          </div>
+          <ol>
+            <li v-for="duty in current.duties" :key="duty">{{ duty }}</li>
+          </ol>
+        </section>
 
-                  <div class="job-info">
-                    <span class="info-item">
-                      <i class="fa fa-building"></i>
-                      {{ job.company }}
-                    </span>
-                    <span class="info-item">
-                      <i class="fa fa-map-marker"></i>
-                      {{ job.city }}
-                    </span>
-                  </div>
-
-                  <div class="job-desc">{{ job.description }}</div>
-
-                  <div class="job-footer">
-                    <span class="deadline">
-                      <i class="fa fa-calendar"></i>
-                      {{ job.deadline }}
-                    </span>
-                    <button
-                      class="btn-apply"
-                      :class="{ disabled: job.status !== 'open' }"
-                      @click.stop="handleApply(job)"
-                    >
-                      {{ job.status === 'open' ? '立即投递' : '已截止' }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 加载更多 -->
-              <div v-if="hasMore" class="load-more">
-                <button class="btn-load-more" @click="loadMore">
-                  <i class="fa fa-chevron-down"></i>
-                  <span>加载更多</span>
-                </button>
-              </div>
-              <div v-else-if="jobList.length > 0" class="no-more">
-                <i class="fa fa-check-circle"></i>
-                <span>已加载全部岗位</span>
-              </div>
-
-              <!-- 空状态 -->
-              <div v-if="jobList.length === 0" class="empty-state">
-                <i class="fa fa-search"></i>
-                <p>暂无符合条件的岗位</p>
-                <button class="btn-primary" @click="resetFilters">重置筛选条件</button>
-              </div>
+        <section>
+          <h2>公司信息</h2>
+          <div class="company-card">
+            <span class="logo large">{{ current.company[0] }}</span>
+            <div>
+              <h3>{{ current.company }}</h3>
+              <p>{{ current.industry }} · {{ current.size }} · {{ current.stage }}</p>
             </div>
           </div>
+          <p class="company-desc">
+            专注于企业数字化与智能化服务，为用户提供稳定、高效的技术产品和行业解决方案。
+          </p>
+        </section>
 
-          <!-- 右侧边栏 -->
-          <aside class="right-sidebar">
-            <!-- 近期投递 -->
-            <div class="sidebar-card">
-              <div class="sidebar-header">
-                <i class="fa fa-history"></i>
-                <h3>近期投递</h3>
-              </div>
-              <div class="recent-list" v-if="recentApplications.length > 0">
-                <div v-for="(item, idx) in recentApplications" :key="idx" class="recent-item">
-                  <div class="recent-dot"></div>
-                  <div class="recent-content">
-                    <p class="recent-title">{{ item.title }}</p>
-                    <p class="recent-time">{{ item.time }}</p>
-                  </div>
-                </div>
-              </div>
-              <div v-else class="empty-recent">
-                <p>暂无投递记录</p>
-              </div>
-            </div>
-
-            <!-- 热门标签 -->
-            <div class="sidebar-card">
-              <div class="sidebar-header">
-                <i class="fa fa-tags"></i>
-                <h3>热门标签</h3>
-              </div>
-              <div class="tag-cloud">
-                <span
-                  v-for="tag in hotTags"
-                  :key="tag"
-                  class="cloud-tag"
-                  @click="filterByTag(tag)"
-                >
-                  {{ tag }}
-                </span>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </div>
+        <section>
+          <h2>工作地点</h2>
+          <div class="map">
+            <i class="fas fa-map-location-dot"></i>
+            <span>{{ current.city }}市{{ current.district }}科技产业园</span>
+          </div>
+        </section>
+      </aside>
     </main>
-
-    <!-- 页脚 -->
-    <footer class="page-footer">
-      <div class="container">
-        <div class="footer-content">
-          <div class="footer-section">
-            <h4>职引未来</h4>
-            <p>专注为就业求职者提供全方位的岗位管理与培训服务，助力求职者在各类编程岗位中取得优异评估结果。</p>
-          </div>
-          <div class="footer-section">
-            <h4>快速链接</h4>
-            <ul>
-              <li><a href="/candidate">首页</a></li>
-              <li><a href="/jobs">岗位列表</a></li>
-            </ul>
-          </div>
-          <div class="footer-section">
-            <h4>关于我们</h4>
-            <div class="social-links">
-              <a href="#"><i class="fa fa-weixin"></i></a>
-              <a href="#"><i class="fa fa-weibo"></i></a>
-              <a href="#"><i class="fa fa-qq"></i></a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </footer>
   </div>
 </template>
 
 <script setup>
-import CandidateNavbar from "@/components/CandidateNavbar.vue";
-import { ref, onMounted } from "vue";
-import { ElMessage } from "element-plus";
+import { computed, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
 
-// 筛选条件
-const filterType = ref("");
-const filterStatus = ref("open");
-const selectedTag = ref("");
+import CandidateNavbar from '@/components/CandidateNavbar.vue';
 
-// 岗位列表
-const jobList = ref([]);
-const pageNum = ref(1);
-const pageSize = ref(10);
-const hasMore = ref(true);
+const router = useRouter();
+const keyword = ref('');
+const sort = ref('推荐排序');
 
-// 岗位类型选项
-const jobTypeOptions = ref(["软件设计", "算法设计", "前端开发", "后端开发", "数据分析", "产品经理"]);
+const selected = reactive({
+  city: '全国',
+  experience: '不限',
+  education: '不限',
+  industry: '不限',
+});
 
-// 热门标签
-const hotTags = ref(["软件设计", "算法设计", "创新创业", "数学建模", "Java开发", "前端技术", "AI算法", "数据结构"]);
-
-// 近期投递
-const recentApplications = ref([
-  { title: "AI产品助理 - 星图智能", time: "2天前" },
-  { title: "数据分析师 - 数策科技", time: "5天前" },
-]);
-
-// 模拟岗位数据
-const mockJobs = [
+const filters = [
   {
-    id: 1,
-    title: "AI 产品助理",
-    company: "星图智能",
-    city: "杭州",
-    salary: "12-18K",
-    type: "产品",
-    status: "open",
-    description: "负责AI产品的需求分析、产品设计和项目管理，推动产品迭代优化。",
-    deadline: "2024-02-28",
+    label: '工作城市',
+    key: 'city',
+    items: ['全国', '北京', '上海', '深圳', '杭州', '成都'],
   },
   {
-    id: 2,
-    title: "数据分析师",
-    company: "数策科技",
-    city: "上海",
-    salary: "14-22K",
-    type: "数据",
-    status: "open",
-    description: "负责业务数据的收集、清洗和分析，提供数据驱动的业务洞察。",
-    deadline: "2024-03-05",
+    label: '工作经验',
+    key: 'experience',
+    items: ['不限', '应届生', '1-3年', '3-5年', '5年以上'],
   },
   {
-    id: 3,
-    title: "前端开发工程师",
-    company: "云启网络",
-    city: "深圳",
-    salary: "15-25K",
-    type: "技术",
-    status: "open",
-    description: "负责公司核心产品的前端开发，使用Vue/React等现代前端技术栈。",
-    deadline: "2024-02-25",
+    label: '学历要求',
+    key: 'education',
+    items: ['不限', '大专', '本科', '硕士'],
   },
   {
-    id: 4,
-    title: "Java后端开发",
-    company: "智联科技",
-    city: "北京",
-    salary: "18-30K",
-    type: "技术",
-    status: "closed",
-    description: "负责后端系统架构设计和开发，保障系统稳定性和性能。",
-    deadline: "2024-01-30",
-  },
-  {
-    id: 5,
-    title: "算法工程师",
-    company: "深思考AI",
-    city: "杭州",
-    salary: "25-40K",
-    type: "算法",
-    status: "open",
-    description: "负责机器学习算法的研究与实现，优化推荐系统和NLP模型。",
-    deadline: "2024-03-10",
+    label: '行业领域',
+    key: 'industry',
+    items: ['不限', '互联网', '人工智能', '企业服务', '智能制造'],
   },
 ];
 
-// 加载岗位列表
-function loadJobs() {
-  // 模拟分页加载
-  const start = (pageNum.value - 1) * pageSize.value;
-  const end = start + pageSize.value;
-  
-  let filtered = [...mockJobs];
-  
-  // 按类型筛选
-  if (filterType.value) {
-    filtered = filtered.filter(job => job.type === filterType.value);
-  }
-  
-  // 按状态筛选
-  if (filterStatus.value) {
-    filtered = filtered.filter(job => job.status === filterStatus.value);
-  }
-  
-  // 按标签筛选
-  if (selectedTag.value) {
-    filtered = filtered.filter(job => job.title.includes(selectedTag.value) || job.type.includes(selectedTag.value));
-  }
-  
-  const pageData = filtered.slice(start, end);
-  jobList.value = [...jobList.value, ...pageData];
-  hasMore.value = end < filtered.length;
-}
+const jobs = [
+  {
+    id: 1,
+    title: 'Java 后端开发工程师',
+    salary: '18-30K·14薪',
+    experience: '3-5年',
+    education: '本科',
+    skills: ['Java', 'Spring Boot', 'MySQL', 'Redis', '微服务'],
+    company: '云启科技',
+    industry: '企业服务',
+    size: '500-999人',
+    stage: 'B轮',
+    city: '杭州',
+    district: '余杭区',
+    recruiter: '陈女士',
+    position: '技术招聘经理',
+    time: '刚刚活跃',
+    duties: [
+      '负责核心业务系统的设计、开发和持续优化',
+      '参与微服务架构建设，保障系统高可用与可扩展',
+      '沉淀技术规范并推动团队工程效率提升',
+    ],
+  },
+  {
+    id: 2,
+    title: '生成式 AI 应用工程师',
+    salary: '22-40K·15薪',
+    experience: '1-3年',
+    education: '本科',
+    skills: ['Python', '大模型', 'RAG', 'Prompt', '向量数据库'],
+    company: '智源未来',
+    industry: '人工智能',
+    size: '100-499人',
+    stage: 'C轮',
+    city: '北京',
+    district: '海淀区',
+    recruiter: '王先生',
+    position: '招聘负责人',
+    time: '今日活跃',
+    duties: [
+      '负责大模型应用和智能体产品研发',
+      '建设知识库、RAG 与模型评估流程',
+      '跟进前沿技术并完成业务场景落地',
+    ],
+  },
+  {
+    id: 3,
+    title: '数据分析师',
+    salary: '15-25K',
+    experience: '1-3年',
+    education: '本科',
+    skills: ['SQL', 'Python', 'Tableau', '业务分析'],
+    company: '数途网络',
+    industry: '互联网',
+    size: '1000-9999人',
+    stage: '已上市',
+    city: '上海',
+    district: '徐汇区',
+    recruiter: '李女士',
+    position: 'HRBP',
+    time: '1小时前活跃',
+    duties: [
+      '搭建业务指标体系和数据看板',
+      '完成专题分析并输出决策建议',
+      '与产品、运营团队共同推进数据驱动增长',
+    ],
+  },
+  {
+    id: 4,
+    title: '前端开发工程师',
+    salary: '16-28K·13薪',
+    experience: '3-5年',
+    education: '本科',
+    skills: ['Vue', 'TypeScript', '工程化', '性能优化'],
+    company: '星河软件',
+    industry: '企业服务',
+    size: '500-999人',
+    stage: 'A轮',
+    city: '深圳',
+    district: '南山区',
+    recruiter: '赵先生',
+    position: '研发经理',
+    time: '今日活跃',
+    duties: [
+      '负责企业级 Web 产品开发',
+      '建设前端组件库与工程体系',
+      '持续优化产品体验和页面性能',
+    ],
+  },
+  {
+    id: 5,
+    title: '工业互联网产品经理',
+    salary: '20-35K',
+    experience: '3-5年',
+    education: '本科',
+    skills: ['产品规划', '需求分析', '智能制造', '数据产品'],
+    company: '工联智造',
+    industry: '智能制造',
+    size: '1000-9999人',
+    stage: 'D轮及以上',
+    city: '成都',
+    district: '高新区',
+    recruiter: '周女士',
+    position: '高级招聘顾问',
+    time: '昨天活跃',
+    duties: [
+      '负责工业互联网产品规划和需求管理',
+      '深入制造场景，抽象标准化产品能力',
+      '协调研发、设计和交付团队推进产品落地',
+    ],
+  },
+];
 
-// 应用筛选
-function applyFilters() {
-  pageNum.value = 1;
-  jobList.value = [];
-  hasMore.value = true;
-  loadJobs();
-}
+const current = ref(jobs[0]);
 
-// 重置筛选
-function resetFilters() {
-  filterType.value = "";
-  filterStatus.value = "";
-  selectedTag.value = "";
-  applyFilters();
-}
+/**
+ * 根据关键字和筛选条件过滤职位列表
+ * @returns {Array} 过滤后的职位数组
+ */
+const filteredJobs = computed(() => {
+  return jobs.filter((j) => {
+    const keywordMatch = (
+      !keyword.value ||
+      [j.title, j.company, ...j.skills]
+        .join('')
+        .toLowerCase()
+        .includes(keyword.value.toLowerCase())
+    );
+    const cityMatch = (
+      selected.city === '全国' || j.city === selected.city
+    );
+    const experienceMatch = (
+      selected.experience === '不限' || j.experience === selected.experience
+    );
+    const educationMatch = (
+      selected.education === '不限' || j.education === selected.education
+    );
+    const industryMatch = (
+      selected.industry === '不限' || j.industry === selected.industry
+    );
 
-// 按标签筛选
-function filterByTag(tag) {
-  selectedTag.value = selectedTag.value === tag ? "" : tag;
-  applyFilters();
-}
-
-// 加载更多
-function loadMore() {
-  pageNum.value++;
-  loadJobs();
-}
-
-// 查看岗位详情
-function viewJobDetail(job) {
-  ElMessage.info(`查看岗位详情: ${job.title}`);
-}
-
-// 投递岗位
-function handleApply(job) {
-  if (job.status !== 'open') {
-    ElMessage.warning('该岗位已截止投递');
-    return;
-  }
-  ElMessage.success(`已投递岗位: ${job.title}`);
-}
-
-onMounted(() => {
-  loadJobs();
+    return keywordMatch && cityMatch && experienceMatch && educationMatch && industryMatch;
+  });
 });
+
+/**
+ * 发起与招聘方的一键沟通
+ */
+const contact = () => {
+  ElMessage.success(`已向 ${current.value.recruiter} 发起沟通`);
+};
+
+/**
+ * 跳转到简历投递页面
+ */
+const apply = () => {
+  router.push({
+    path: '/candidate/resume-intent',
+    query: { job: current.value.title, city: current.value.city },
+  });
+};
+
+/**
+ * 跳转到岗位解析页面
+ */
+const parseJob = () => {
+  router.push({
+    path: '/candidate/jobParse',
+    query: { job: current.value.title, city: current.value.city },
+  });
+};
 </script>
 
 <style scoped>
-/* 全局样式 */
 .jobs-page {
   min-height: 100vh;
-  background: #f8fafc;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f5f7f8;
+  color: #263e49;
 }
 
-/* 筛选栏 */
-.filter-bar {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 16px 0;
+.search-area {
+  background: #fff;
+  padding: 24px max(24px, calc((100% - 1240px) / 2));
+  border-bottom: 1px solid #e8edef;
 }
 
-.container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 24px;
+.search-box {
+  max-width: 780px;
+  height: 48px;
+  border: 2px solid #19a0ae;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.search-box i {
+  margin: 0 14px;
+  color: #7d929a;
+}
+
+.search-box input {
+  border: 0;
+  outline: 0;
+  flex: 1;
+  font-size: 15px;
+}
+
+.search-box button {
+  height: 100%;
+  width: 100px;
+  border: 0;
+  background: #16a0ae;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hot {
+  font-size: 12px;
+  color: #82949c;
+  margin-top: 10px;
+}
+
+.hot span {
+  margin-left: 12px;
+  color: #0b8392;
+  cursor: pointer;
+}
+
+.filter-area {
+  max-width: 1240px;
+  margin: 14px auto 0;
+  background: #fff;
+  border-radius: 10px;
+  padding: 12px 20px;
 }
 
 .filter-row {
   display: flex;
   align-items: center;
-  gap: 24px;
-}
-
-.filter-group {
-  display: flex;
-  align-items: center;
   gap: 8px;
+  padding: 8px 0;
 }
 
-.filter-label {
-  font-size: 14px;
-  color: #64748b;
-  font-weight: 500;
+.filter-row b {
+  width: 78px;
+  font-size: 13px;
 }
 
-.filter-select {
-  padding: 8px 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 14px;
-  color: #334155;
-  background: #ffffff;
+.filter-row button {
+  border: 0;
+  background: none;
+  color: #647984;
+  padding: 6px 10px;
+  border-radius: 6px;
   cursor: pointer;
-  min-width: 140px;
-  outline: none;
-  transition: border-color 0.2s;
 }
 
-.filter-select:focus {
-  border-color: #0891b2;
+.filter-row button.active {
+  background: #e6f7f8;
+  color: #078493;
 }
 
-.btn-reset {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  background: #8b5cf6;
-  color: #ffffff;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  margin-left: auto;
-}
-
-.btn-reset:hover {
-  background: #7c3aed;
-}
-
-/* 主体内容 */
-.main-content {
-  padding: 24px 0;
-}
-
-.content-wrapper {
+.job-layout {
+  max-width: 1240px;
+  margin: 14px auto 50px;
   display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 24px;
+  grid-template-columns: 470px 1fr;
+  gap: 14px;
+  align-items: start;
 }
 
-/* 左侧面板 */
-.left-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
+.list-panel,
+.detail-panel {
+  background: #fff;
+  border-radius: 11px;
+  box-shadow: 0 3px 14px #173e4912;
 }
 
-.stats-bar {
-  font-size: 14px;
-  color: #64748b;
-}
-
-.section {
-  background: #ffffff;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.section-header {
-  margin-bottom: 20px;
-}
-
-.section-title {
+.list-panel > header {
+  height: 50px;
+  padding: 0 18px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  border-bottom: 1px solid #edf1f2;
 }
 
-.section-title h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.hot-icon {
-  color: #f59e0b;
-}
-
-/* 岗位列表 */
-.job-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.job-card {
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 20px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.job-card:hover {
-  border-color: #0891b2;
-  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.1);
-}
-
-.job-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.job-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: #ecfeff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #0891b2;
-  font-size: 18px;
-}
-
-.status-badge {
-  padding: 4px 12px;
-  border-radius: 20px;
+.list-panel > header span {
   font-size: 12px;
-  font-weight: 500;
+  color: #83959c;
+  margin-left: 10px;
 }
 
-.status-open {
-  background: #dcfce7;
-  color: #16a34a;
+.list-panel select {
+  margin-left: auto;
+  border: 0;
+  color: #6e8189;
 }
 
-.status-closed {
-  background: #fef2f2;
-  color: #dc2626;
+.job-list article {
+  padding: 18px;
+  border-bottom: 1px solid #edf1f2;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+
+.job-list article:hover,
+.job-list article.active {
+  background: #f1fafb;
+  border-left-color: #16a0ae;
 }
 
 .job-title {
-  margin: 0 0 12px;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.job-tags {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.tag {
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.tag-type {
-  background: #f1f5f9;
-  color: #64748b;
-}
-
-.tag-salary {
-  background: #fef3c7;
-  color: #d97706;
-}
-
-.job-info {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.info-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: #64748b;
-}
-
-.job-desc {
-  font-size: 14px;
-  color: #64748b;
-  line-height: 1.6;
-  margin-bottom: 12px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.job-footer {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
 }
 
-.deadline {
+.job-title h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.job-title strong,
+.detail-head strong {
+  color: #f06436;
+}
+
+.tags {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: #94a3b8;
-}
-
-.btn-apply {
-  padding: 8px 20px;
-  background: #0891b2;
-  color: #ffffff;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.btn-apply:hover:not(.disabled) {
-  background: #0e7490;
-}
-
-.btn-apply.disabled {
-  background: #cbd5e1;
-  cursor: not-allowed;
-}
-
-/* 加载更多 */
-.load-more,
-.no-more {
-  text-align: center;
-  padding: 20px;
-}
-
-.btn-load-more {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
-  padding: 12px 32px;
-  background: #f1f5f9;
-  color: #64748b;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
+  margin: 12px 0;
 }
 
-.btn-load-more:hover {
-  background: #e2e8f0;
-  color: #334155;
+.tags span,
+.skill-tags span {
+  padding: 5px 8px;
+  background: #f0f4f5;
+  border-radius: 5px;
+  font-size: 11px;
 }
 
-.no-more {
+.company {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: #94a3b8;
-  font-size: 14px;
+  gap: 9px;
 }
 
-.no-more i {
-  color: #10b981;
-}
-
-/* 空状态 */
-.empty-state {
-  text-align: center;
-  padding: 60px 20px;
-}
-
-.empty-state i {
-  font-size: 48px;
-  color: #cbd5e1;
-  margin-bottom: 16px;
-}
-
-.empty-state p {
-  color: #94a3b8;
-  font-size: 14px;
-  margin-bottom: 20px;
-}
-
-.btn-primary {
-  padding: 10px 24px;
-  background: #0891b2;
-  color: #ffffff;
-  border: none;
+.logo {
+  width: 34px;
+  height: 34px;
   border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.btn-primary:hover {
-  background: #0e7490;
-}
-
-/* 右侧边栏 */
-.right-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  position: sticky;
-  top: 90px;
-}
-
-.sidebar-card {
-  background: #ffffff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.sidebar-header h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.sidebar-header i {
-  color: #8b5cf6;
-}
-
-/* 近期投递 */
-.recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.recent-item {
-  display: flex;
-  gap: 10px;
-  padding: 10px;
-  border-radius: 8px;
-  transition: background-color 0.2s;
-}
-
-.recent-item:hover {
-  background: #f8fafc;
-}
-
-.recent-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #0891b2;
-  margin-top: 8px;
-  flex-shrink: 0;
-}
-
-.recent-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.recent-title {
-  margin: 0 0 4px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #334155;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recent-time {
-  margin: 0;
-  font-size: 12px;
-  color: #94a3b8;
-}
-
-.empty-recent {
-  text-align: center;
-  padding: 20px;
-  color: #94a3b8;
-  font-size: 13px;
-}
-
-/* 标签云 */
-.tag-cloud {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.cloud-tag {
-  padding: 6px 12px;
-  background: #f1f5f9;
-  color: #64748b;
-  border-radius: 20px;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.cloud-tag:hover {
-  background: #0891b2;
-  color: #ffffff;
-}
-
-/* 页脚 */
-.page-footer {
-  background: #1e293b;
-  color: #cbd5e1;
-  padding: 40px 0;
-  margin-top: 40px;
-}
-
-.footer-content {
+  background: #dff4f6;
+  color: #078493;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 40px;
+  place-items: center;
+  font-weight: 800;
 }
 
-.footer-section h4 {
-  margin: 0 0 16px;
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 600;
+.company div {
+  flex: 1;
 }
 
-.footer-section p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
+.company small {
+  display: block;
+  color: #81939a;
+  margin-top: 3px;
 }
 
-.footer-section ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.company em {
+  font-style: normal;
+  color: #6d8189;
+  font-size: 12px;
 }
 
-.footer-section li {
-  margin-bottom: 8px;
-}
-
-.footer-section a {
-  color: #cbd5e1;
-  text-decoration: none;
-  font-size: 14px;
-  transition: color 0.2s;
-}
-
-.footer-section a:hover {
-  color: #ffffff;
-}
-
-.social-links {
+.job-list footer {
   display: flex;
-  gap: 12px;
+  justify-content: space-between;
+  margin-top: 13px;
+  font-size: 11px;
+  color: #8a9ba1;
 }
 
-.social-links a {
-  width: 36px;
-  height: 36px;
+.detail-panel {
+  padding: 25px;
+  position: sticky;
+  top: 87px;
+}
+
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #edf1f2;
+  padding-bottom: 20px;
+}
+
+.detail-head h1 {
+  margin: 0 0 8px;
+}
+
+.detail-head p {
+  color: #647a84;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.detail-actions button {
+  padding: 11px 17px;
+  border: 0;
+  border-radius: 7px;
+  background: #16a0ae;
+  color: #fff;
+  cursor: pointer;
+}
+
+.detail-actions .chat {
+  color: #078493;
+  background: #e5f7f8;
+}
+
+.recruiter {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 18px 0;
+  border-bottom: 1px solid #edf1f2;
+}
+
+.recruiter > span {
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
+  display: grid;
+  place-items: center;
+  background: #17677d;
+  color: #fff;
+}
+
+.recruiter p {
+  margin: 4px 0 0;
+  color: #799099;
+  font-size: 12px;
+}
+
+.detail-panel section {
+  padding-top: 14px;
+}
+
+.detail-panel h2 {
+  font-size: 17px;
+}
+
+.detail-panel li {
+  line-height: 1.9;
+  color: #536b75;
+}
+
+.skill-tags {
+  display: flex;
+  gap: 7px;
+}
+
+.company-card {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+
+.logo.large {
+  width: 48px;
+  height: 48px;
+}
+
+.company-card h3,
+.company-card p {
+  margin: 3px;
+}
+
+.company-desc {
+  color: #657b85;
+  line-height: 1.7;
+}
+
+.map {
+  height: 80px;
+  background: #e8f4f5;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  gap: 10px;
+  color: #3f6874;
 }
 
-.social-links a:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-/* 响应式 */
-@media (max-width: 1024px) {
-  .content-wrapper {
+@media (max-width: 900px) {
+  .job-layout {
     grid-template-columns: 1fr;
+    margin: 12px;
   }
-  
-  .right-sidebar {
+
+  .detail-panel {
     position: static;
   }
-}
 
-@media (max-width: 640px) {
+  .filter-area {
+    margin: 12px;
+  }
+
   .filter-row {
-    flex-wrap: wrap;
-  }
-  
-  .btn-reset {
-    margin-left: 0;
-  }
-  
-  .footer-content {
-    grid-template-columns: 1fr;
-    gap: 24px;
+    overflow: auto;
   }
 }
 </style>

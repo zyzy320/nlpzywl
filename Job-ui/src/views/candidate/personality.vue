@@ -41,7 +41,10 @@
             <h2>推荐岗位方向</h2>
             <p>后续可接入真实岗位库和新的对象存储资源，这里先保留前端推荐结构。</p>
           </div>
-          <router-link to="/jobs">查看岗位列表</router-link>
+          <div class="recommend-actions">
+            <router-link to="/jobs">查看岗位列表</router-link>
+            <el-button type="primary" @click="goToMatch">进入人岗匹配，查看可投岗位</el-button>
+          </div>
         </div>
         <div class="recommend-grid">
           <article v-for="job in recommendedJobs" :key="job.name" class="job-card">
@@ -61,9 +64,11 @@
 </template>
 
 <script setup>
-import { reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
-import CandidateNavbar from "@/components/CandidateNavbar.vue";
+import { reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { useRouter } from 'vue-router';
+
+import CandidateNavbar from '@/components/CandidateNavbar.vue';
 
 const questions = [
   { key: "work", title: "你更喜欢怎样的工作方式？", options: ["独立深度", "团队协作", "快速迭代"] },
@@ -76,6 +81,7 @@ const answers = reactive({
   problem: "拆解数据",
   growth: "业务理解",
 });
+const router = useRouter();
 
 const profile = ref({
   name: "分析驱动型求职者",
@@ -105,9 +111,19 @@ const recommendedJobs = ref([
   },
 ]);
 
+/**
+ * 完成性格测试并刷新岗位推荐结果。
+ * @returns {void} 显示测试完成提示。
+ */
 const finishTest = () => {
-  ElMessage.success("测评完成，已刷新岗位推荐");
+  ElMessage.success('测评完成，已刷新岗位推荐');
 };
+
+/**
+ * 进入人岗匹配页面查看适合投递的岗位。
+ * @returns {Promise<void>} 页面跳转结果。
+ */
+const goToMatch = () => router.push('/candidate/jobMatch');
 </script>
 
 <style scoped>
@@ -120,6 +136,12 @@ const finishTest = () => {
   width: min(1160px, calc(100% - 40px));
   margin: 0 auto;
   padding: 34px 0 48px;
+}
+
+.recommend-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .page-head {

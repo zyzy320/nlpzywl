@@ -1,5 +1,6 @@
 <template>
   <div class="gap-diagnosis-page">
+    <CandidateNavbar />
     <!-- 顶部信息栏 -->
     <header class="page-topbar">
       <div class="page-topbar__left">
@@ -181,6 +182,8 @@ import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Back, ArrowRight } from '@element-plus/icons-vue'
+
+import CandidateNavbar from '@/components/CandidateNavbar.vue'
 
 const router = useRouter()
 
