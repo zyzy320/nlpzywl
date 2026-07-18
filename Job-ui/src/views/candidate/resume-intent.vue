@@ -219,7 +219,9 @@ const parseResume = async () => {
 .upload-icon {
   color: #0891b2;
   font-size: 46px;
-  margin-bottom: 14px;
+  margin: 0 auto 14px;
+  display: block;
+  text-align: center;
 }
 
 .file-card {
