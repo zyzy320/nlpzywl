@@ -1,0 +1,87 @@
+// 企业端工作台共享样式
+// 延续深色顶部栏(#1a1a2e)、主色(#409EFF)、青绿强调(#13c2c2)
+// 浅灰背景(#f5f7fa)、白色内容区、8px 圆角、轻阴影
+
+// 颜色变量（通过 CSS 变量暴露，便于页面复用）
+:root {
+  --ent-dark: #1a1a2e;
+  --ent-primary: #409eff;
+  --ent-accent: #13c2c2;
+  --ent-bg: #f5f7fa;
+  --ent-border: #e6ebf2;
+  --ent-text: #1f2d3d;
+  --ent-text-sub: #64748b;
+  --ent-radius: 8px;
+  --ent-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+}
+
+// 白色卡片
+.ent-card {
+  background: #ffffff;
+  border: 1px solid var(--ent-border);
+  border-radius: var(--ent-radius);
+  box-shadow: var(--ent-shadow);
+  padding: 20px;
+}
+
+.ent-card__title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ent-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// 页面容器
+.ent-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// 通用标签
+.ent-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  background: #eef2f7;
+  color: var(--ent-text-sub);
+}
+
+.ent-tag--primary {
+  background: #ecf5ff;
+  color: var(--ent-primary);
+}
+
+.ent-tag--accent {
+  background: #e6fffb;
+  color: var(--ent-accent);
+}
+
+.ent-tag--success {
+  background: #f0f9eb;
+  color: #67c23a;
+}
+
+.ent-tag--danger {
+  background: #fef0f0;
+  color: #f56c6c;
+}
+
+.ent-tag--warning {
+  background: #fdf6ec;
+  color: #e6a23c;
+}
+
+// 空状态/加载区高度
+.ent-state {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

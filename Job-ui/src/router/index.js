@@ -227,13 +227,124 @@ export const constantRoutes = [
     hidden: true,
     meta: { roles: ["student", "sys_admin", "sys admin", "admin"] },
   },
+  // 企业端工作台：以布局组件承载嵌套子路由，全部懒加载
   {
     path: "/enterprise",
     alias: "/teacher",
-    component: () => import("@/views/enterprise/index"),
+    component: () => import("@/views/enterprise/layout.vue"),
     hidden: true,
-    meta: { roles: ["teacher"] },
+    meta: { roles: ["teacher", "enterprise"] },
+    children: [
+      {
+        path: "",
+        component: () => import("@/views/enterprise/dashboard/index.vue"),
+        name: "EnterpriseDashboard",
+        meta: { title: "工作台首页", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "insights",
+        component: () => import("@/views/enterprise/insights/index.vue"),
+        name: "EnterpriseInsights",
+        meta: { title: "岗位洞察", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "ability-standards",
+        component: () => import("@/views/enterprise/ability-standards/index.vue"),
+        name: "EnterpriseAbilityStandards",
+        meta: { title: "岗位能力标准", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "job-optimization",
+        component: () => import("@/views/enterprise/job-optimization/index.vue"),
+        name: "EnterpriseJobOptimization",
+        meta: { title: "岗位智能优化", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "jobs",
+        component: () => import("@/views/enterprise/jobs/index.vue"),
+        name: "EnterpriseJobs",
+        meta: { title: "岗位发布", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "jobs/create",
+        component: () => import("@/views/enterprise/jobs/create.vue"),
+        name: "EnterpriseJobCreate",
+        meta: { title: "创建岗位", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "jobs/:id",
+        component: () => import("@/views/enterprise/jobs/detail.vue"),
+        name: "EnterpriseJobDetail",
+        meta: { title: "岗位详情", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "talent",
+        component: () => import("@/views/enterprise/talent/index.vue"),
+        name: "EnterpriseTalent",
+        meta: { title: "人才管理", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "talent/:id",
+        component: () => import("@/views/enterprise/talent/index.vue"),
+        name: "EnterpriseTalentDetail",
+        meta: { title: "人才管理", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "settings/profile",
+        component: () => import("@/views/enterprise/settings/profile.vue"),
+        name: "EnterpriseSettingsProfile",
+        meta: { title: "企业画像", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "settings/organization",
+        component: () => import("@/views/enterprise/settings/organization.vue"),
+        name: "EnterpriseSettingsOrganization",
+        meta: { title: "组织体系", roles: ["teacher", "enterprise"] },
+      },
+    ],
   },
+  // 企业端兼容路由：旧路径重定向到合并后的新路径
+  {
+    path: "/enterprise/market-trends",
+    redirect: "/enterprise/insights?tab=trends",
+    hidden: true,
+  },
+  {
+    path: "/enterprise/emerging-jobs",
+    redirect: "/enterprise/insights?tab=emerging",
+    hidden: true,
+  },
+  {
+    path: "/enterprise/recruitment-dashboard",
+    redirect: "/enterprise?section=dashboard",
+    hidden: true,
+  },
+  {
+    path: "/enterprise/resumes",
+    redirect: "/enterprise/talent",
+    hidden: true,
+  },
+  {
+    path: "/enterprise/resumes/:id",
+    redirect: (to) => `/enterprise/talent/${to.params.id}`,
+    hidden: true,
+  },
+  {
+    path: "/enterprise/settings/industry",
+    redirect: "/enterprise/settings/profile",
+    hidden: true,
+  },
+  {
+    path: "/enterprise/settings/job-architecture",
+    redirect: "/enterprise/settings/organization",
+    hidden: true,
+  },
+  {
+    path: "/enterprise/settings/level-mapping",
+    redirect: "/enterprise/settings/organization",
+    hidden: true,
+  },
+  // 保留：竞赛评审与个人资料路由
   {
     path: "/enterprise/review/:competitionId/:participationId",
     alias: "/teacher/review/:competitionId/:participationId",
