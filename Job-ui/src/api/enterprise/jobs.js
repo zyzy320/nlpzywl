@@ -1,0 +1,53 @@
+/**
+ * 企业端 - 岗位发布 Mock API
+ */
+import { mockResponse } from "./_mock";
+import { enterpriseJobs, jobStandards } from "@/mock/enterpriseData";
+
+// 获取企业岗位列表
+export function getEnterpriseJobs() {
+  return mockResponse(enterpriseJobs);
+}
+
+// 获取单个企业岗位详情（合并对应的能力标准信息）
+export function getEnterpriseJobDetail(id) {
+  const job = enterpriseJobs.find((item) => item.id === id) || null;
+  const standard = job
+    ? jobStandards.find((s) => s.id === job.standardJobId) || null
+    : null;
+  return mockResponse({ job, standard });
+}
+
+// 获取可用于发布的岗位标准下拉（平台标准 / 企业自定义 / 已优化版本）
+export function getJobOptions() {
+  const list = jobStandards.map((j) => ({
+    id: j.id,
+    name: j.name,
+    scope: j.scope,
+    type: j.type,
+  }));
+  return mockResponse(list);
+}
+
+// 保存草稿
+export function saveJobDraft(data) {
+  return mockResponse({ success: true, id: data.id || `ej-${Date.now()}` });
+}
+
+// 发布 / 暂停 / 关闭岗位（action: publish / pause / close）
+export function updateJobStatus(id, action) {
+  return mockResponse({ success: true, id, action });
+}
+
+// 删除草稿岗位
+export function deleteJob(id) {
+  return mockResponse({ success: true, id });
+}
+
+// 发布预览（mock：模拟推荐候选人数与招聘难度）
+export function getPublishPreview(id) {
+  return mockResponse({
+    recommendCount: Math.floor(Math.random() * 40) + 10,
+    difficulty: ["简单", "中等", "困难"][Math.floor(Math.random() * 3)],
+  });
+}

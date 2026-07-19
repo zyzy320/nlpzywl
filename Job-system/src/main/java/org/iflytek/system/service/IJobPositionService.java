@@ -1,0 +1,68 @@
+package org.iflytek.system.service;
+
+import java.util.List;
+import org.iflytek.system.domain.JobPosition;
+
+/**
+ * 新兴岗位数据Service接口
+ * 
+ * @author ruoyi
+ */
+public interface IJobPositionService
+{
+    /**
+     * 查询岗位列表
+     * 
+     * @param jobPosition 岗位信息
+     * @return 岗位集合
+     */
+    public List<JobPosition> selectJobPositionList(JobPosition jobPosition);
+
+    /**
+     * 根据ID查询岗位
+     * 
+     * @param id 岗位ID
+     * @return 岗位
+     */
+    public JobPosition selectJobPositionById(Long id);
+
+    /**
+     * 新增岗位
+     * 
+     * @param jobPosition 岗位信息
+     * @return 结果
+     */
+    public int insertJobPosition(JobPosition jobPosition);
+
+    /**
+     * 修改岗位
+     * 
+     * @param jobPosition 岗位信息
+     * @return 结果
+     */
+    public int updateJobPosition(JobPosition jobPosition);
+
+    /**
+     * 批量删除岗位
+     * 
+     * @param ids 需要删除的岗位ID
+     * @return 结果
+     */
+    public int deleteJobPositionByIds(Long[] ids);
+
+    /**
+     * 删除岗位信息
+     * 
+     * @param id 岗位ID
+     * @return 结果
+     */
+    public int deleteJobPositionById(Long id);
+
+    /**
+     * 统计各状态岗位数量
+     * 
+     * @param status 状态
+     * @return 数量
+     */
+    public int countJobPositionByStatus(String status);
+}
