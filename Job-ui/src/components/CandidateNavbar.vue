@@ -84,12 +84,30 @@ const avatarSrc = computed(() => userStore.avatar || '');
 
 const navItems = [
   { label: '首页', path: '/candidate', match: ['/candidate'] },
-  { label: '岗位列表', path: '/jobs', match: ['/jobs', '/competition'] },
   {
-    label: '上传简历/意向',
+    label: '生成/上传简历',
     path: '/candidate/resume-intent',
     match: ['/candidate/resume-intent', '/candidate/jobUpload'],
   },
+  {
+    label: '个人画像',
+    match: ['/candidate/skillProfile', '/ability-profile', '/candidate/personality'],
+    children: [
+      {
+        label: '个人技能画像',
+        path: '/candidate/skillProfile',
+        icon: 'fas fa-chart-radar',
+        description: '查看技能结构、熟练度与新型岗位推荐',
+      },
+      {
+        label: '性格测试/岗位推荐',
+        path: '/candidate/personality',
+        icon: 'fas fa-compass',
+        description: '结合职业偏好完善个人画像',
+      },
+    ],
+  },
+  { label: '岗位列表', path: '/jobs', match: ['/jobs', '/competition'] },
   {
     label: '岗位解析与目标岗位',
     match: ['/candidate/jobParse', '/candidate/targetJob'],
@@ -110,49 +128,8 @@ const navItems = [
   },
   {
     label: '人岗匹配/学习计划',
-    match: [
-      '/candidate/jobMatch',
-      '/candidate/gapDiagnosis',
-      '/candidate/learningPath',
-    ],
-    children: [
-      {
-        label: '人岗匹配',
-        path: '/candidate/jobMatch',
-        icon: 'fas fa-scale-balanced',
-        description: '查看个人能力与岗位要求的匹配情况',
-      },
-      {
-        label: '查看能力差距',
-        path: '/candidate/gapDiagnosis',
-        icon: 'fas fa-magnifying-glass-chart',
-        description: '定位缺失技能与需要优先提升的能力',
-      },
-      {
-        label: '个性化学习路线',
-        path: '/candidate/learningPath',
-        icon: 'fas fa-route',
-        description: '根据能力差距生成阶段学习计划',
-      },
-    ],
-  },
-  {
-    label: '求职画像',
-    match: ['/candidate/skillProfile', '/ability-profile', '/candidate/personality'],
-    children: [
-      {
-        label: '个人技能画像',
-        path: '/candidate/skillProfile',
-        icon: 'fas fa-chart-radar',
-        description: '查看技能结构、熟练度与能力证据',
-      },
-      {
-        label: '性格测试/岗位推荐',
-        path: '/candidate/personality',
-        icon: 'fas fa-compass',
-        description: '结合职业偏好生成岗位推荐',
-      },
-    ],
+    path: '/candidate/jobMatch',
+    match: ['/candidate/jobMatch', '/candidate/gapDiagnosis', '/candidate/learningPath'],
   },
 ];
 
@@ -206,6 +183,7 @@ function handleCommand(command) {
   position: sticky;
   top: 0;
   z-index: 100;
+  padding-top: max(6px, env(safe-area-inset-top));
   background: #17677d;
   box-shadow: 0 3px 14px rgba(15, 50, 66, 0.2);
 }
@@ -215,7 +193,7 @@ function handleCommand(command) {
   align-items: center;
   gap: 22px;
   max-width: 1560px;
-  height: 72px;
+  height: 68px;
   margin: auto;
   padding: 0 28px;
 }

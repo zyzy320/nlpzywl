@@ -37,6 +37,62 @@
         </article>
       </section>
 
+      <section class="emerging-recommendations">
+        <div class="section-head">
+          <div>
+            <span>EMERGING JOBS</span>
+            <h2>基于画像推荐的新型岗位</h2>
+            <p>综合技能、项目经历和职业性格，推荐更有发展潜力的岗位方向。</p>
+          </div>
+          <router-link to="/jobs">查看全部岗位</router-link>
+        </div>
+        <div class="recommend-switch" role="tablist">
+          <button type="button" :class="{ active: recommendationType === 'regular' }" @click="recommendationType = 'regular'">
+            普通岗位
+          </button>
+          <button type="button" :class="{ active: recommendationType === 'emerging' }" @click="recommendationType = 'emerging'">
+            <i class="fas fa-star"></i> 新型岗位
+          </button>
+        </div>
+        <h3 v-if="recommendationType === 'regular'" class="recommend-module-title">普通岗位</h3>
+        <div class="emerging-grid">
+          <template v-if="recommendationType === 'regular'">
+            <article v-for="job in regularJobs" :key="job.id">
+            <header>
+              <span>{{ job.tag }}</span>
+              <em :class="job.trend > 0 ? 'rise' : 'fall'">
+                {{ job.trend > 0 ? '↑' : '↓' }} {{ Math.abs(job.trend) }}%
+              </em>
+            </header>
+            <h3>{{ job.name }}</h3>
+            <p>{{ job.reason }}</p>
+            <div class="job-fit"><span>画像适配度</span><b>{{ job.match }}%</b></div>
+              <router-link :to="{ path: '/jobs', query: { jobId: job.id } }">查看岗位详情</router-link>
+            </article>
+          </template>
+        </div>
+        <h3 v-if="recommendationType === 'emerging'" class="recommend-module-title emerging-title">新型岗位</h3>
+        <div class="emerging-grid">
+          <template v-if="recommendationType === 'emerging'">
+            <article v-for="job in emergingJobs" :key="job.id">
+            <header>
+              <span>{{ job.tag }}</span>
+              <em :class="job.trend > 0 ? 'rise' : 'fall'">
+                {{ job.trend > 0 ? '↑' : '↓' }} {{ Math.abs(job.trend) }}%
+              </em>
+            </header>
+            <h3>{{ job.name }}</h3>
+            <p>{{ job.reason }}</p>
+            <div class="job-fit">
+              <span>画像适配度</span>
+              <b>{{ job.match }}%</b>
+            </div>
+              <router-link :to="{ path: '/jobs', query: { jobId: job.id } }">查看岗位详情</router-link>
+            </article>
+          </template>
+        </div>
+      </section>
+
       <section class="visual-grid">
         <article>
           <header>
@@ -165,7 +221,52 @@ const metrics = [
   { label: '平均熟练度', value: '76%', icon: 'fas fa-chart-line', color: '#e69a39' },
   { label: '资料完整度', value: '88%', icon: 'fas fa-circle-check', color: '#1b9b6a' },
 ];
+const emergingJobs = [
+  {
+    id: 2,
+    name: '生成式 AI 应用工程师',
+    tag: '高增长岗位',
+    trend: 42,
+    match: 86,
+    reason: '你的 Python、工程实践与业务分析能力适合大模型应用落地。',
+  },
+  {
+    id: 4,
+    name: '云原生平台工程师',
+    tag: '稳定增长',
+    trend: 28,
+    match: 81,
+    reason: 'Java、微服务和 Docker 能力可平滑迁移到平台工程方向。',
+  },
+  {
+    id: 3,
+    name: '传统报表开发工程师',
+    tag: '谨慎推荐',
+    trend: -8,
+    match: 72,
+    reason: '基础技能匹配，但岗位增长放缓，建议优先考虑数据智能方向。',
+  },
+];
+const regularJobs = [
+  {
+    id: 1,
+    name: 'Java 后端开发工程师',
+    tag: '成熟岗位',
+    trend: 12,
+    match: 91,
+    reason: '你的 Java、Spring Boot 和数据库经验与岗位要求高度匹配。',
+  },
+  {
+    id: 3,
+    name: '数据分析师',
+    tag: '稳定岗位',
+    trend: 8,
+    match: 84,
+    reason: '你的 SQL、Python 和业务分析能力适合数据驱动型团队。',
+  },
+];
 const router = useRouter();
+const recommendationType = ref('regular');
 
 /**
  * 根据当前个人技能画像生成完整简历。
@@ -417,9 +518,26 @@ const initCharts = () => {
   charts.push(graph);
 };
 
-onMounted(() => nextTick(initCharts));
+/**
+ * 调整全部画像图表尺寸，使其在全屏和窗口缩放时保持居中。
+ * @returns {void} 重新计算全部 ECharts 实例尺寸。
+ */
+function resizeCharts() {
+  charts.forEach((chart) => chart.resize());
+}
 
-onBeforeUnmount(() => charts.forEach((c) => c.dispose()));
+onMounted(() => {
+  nextTick(() => {
+    initCharts();
+    resizeCharts();
+    window.addEventListener('resize', resizeCharts);
+  });
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', resizeCharts);
+  charts.forEach((chart) => chart.dispose());
+});
 </script>
 
 <style scoped>
@@ -541,6 +659,134 @@ onBeforeUnmount(() => charts.forEach((c) => c.dispose()));
   font-size: 12px;
 }
 
+.emerging-recommendations {
+  padding: 22px;
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid #d6e8eb;
+  border-radius: 15px;
+  box-shadow: 0 7px 22px rgba(23, 70, 83, 0.06);
+}
+
+.emerging-recommendations .section-head a {
+  color: #0e8297;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.emerging-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.recommend-module-title {
+  padding-left: 10px;
+  margin: 22px 0 0;
+  color: #28515d;
+  font-size: 16px;
+  border-left: 4px solid #6b7bd6;
+}
+
+.recommend-switch {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 5px;
+  width: fit-content;
+  background: #e9f5f6;
+  border-radius: 10px;
+}
+
+.recommend-switch button {
+  padding: 9px 16px;
+  color: #5c747d;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+}
+
+.recommend-switch button.active {
+  color: #fff;
+  background: #0e8297;
+  box-shadow: 0 3px 8px rgba(14, 130, 151, 0.2);
+}
+
+.recommend-module-title.emerging-title {
+  margin-top: 28px;
+  border-left-color: #0e8297;
+}
+
+.emerging-grid article {
+  padding: 18px;
+  background: linear-gradient(145deg, #f5fbfc, #eaf6f7);
+  border: 1px solid #d5e9ec;
+  border-radius: 12px;
+}
+
+.emerging-grid header,
+.job-fit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.emerging-grid header > span {
+  padding: 5px 8px;
+  color: #08798c;
+  font-size: 11px;
+  background: #dff5f7;
+  border-radius: 6px;
+}
+
+.emerging-grid em {
+  font-style: normal;
+  font-weight: 800;
+}
+
+.emerging-grid .rise {
+  color: #159463;
+}
+
+.emerging-grid .fall {
+  color: #d05b55;
+}
+
+.emerging-grid h3 {
+  margin: 16px 0 8px;
+}
+
+.emerging-grid p {
+  min-height: 48px;
+  color: #657b85;
+  line-height: 1.6;
+}
+
+.job-fit {
+  padding: 10px 0;
+  margin: 13px 0;
+  border-top: 1px solid #dcebed;
+}
+
+.job-fit b {
+  color: #0e8297;
+  font-size: 20px;
+}
+
+.emerging-grid article > a {
+  display: block;
+  padding: 9px;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  background: #0e8297;
+  border-radius: 8px;
+}
+
 .visual-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -572,7 +818,10 @@ onBeforeUnmount(() => charts.forEach((c) => c.dispose()));
 }
 
 .chart {
+  width: 100%;
+  max-width: 620px;
   height: 280px;
+  margin: 0 auto;
 }
 
 .graph-panel {
@@ -580,7 +829,10 @@ onBeforeUnmount(() => charts.forEach((c) => c.dispose()));
 }
 
 .graph {
+  width: 100%;
+  max-width: 1050px;
   height: 400px;
+  margin: 0 auto;
 }
 
 .skill-section {
@@ -741,6 +993,10 @@ onBeforeUnmount(() => charts.forEach((c) => c.dispose()));
 
   .profile-hero {
     align-items: flex-start;
+  }
+
+  .emerging-grid {
+    grid-template-columns: 1fr;
   }
 
   .updated {

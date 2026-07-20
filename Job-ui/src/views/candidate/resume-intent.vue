@@ -61,23 +61,66 @@
               <el-input v-model="intent.note" type="textarea" :rows="4" placeholder="写下你希望系统重点关注的方向" />
             </el-form-item>
           </el-form>
-          <el-button type="primary" class="submit-btn" :loading="parsing" @click="parseResume">解析简历并生成画像</el-button>
+          <div class="resume-actions">
+            <el-button class="generate-btn" @click="generateResume">根据资料生成简历</el-button>
+            <el-button type="primary" :loading="parsing" @click="parseResume">
+              解析简历并生成画像
+            </el-button>
+          </div>
         </div>
       </section>
 
-      <section class="panel result-panel">
-        <div>
-          <h2>将生成的结果</h2>
-          <p>简历解析结果会沉淀到个人画像，并用于推荐更适合的目标岗位。</p>
+      <section class="history-section">
+        <div class="history-head">
+          <div>
+            <span>RESUME HISTORY</span>
+            <h2>历史简历</h2>
+            <p>统一管理智能生成和本地上传的简历版本。</p>
+          </div>
+          <em>共 {{ resumeHistory.length }} 份</em>
         </div>
-        <div class="result-grid">
-          <span>人岗匹配画像</span>
-          <span>岗位学习计划</span>
-          <span>知识图谱标签</span>
-          <span>岗位推荐清单</span>
+        <div class="history-list">
+          <article v-for="resume in resumeHistory" :key="resume.id">
+            <div class="resume-icon" :class="resume.type">
+              <i :class="resume.type === 'generated' ? 'fas fa-wand-magic-sparkles' : 'fas fa-file-arrow-up'"></i>
+            </div>
+            <div class="resume-info">
+              <div>
+                <span :class="['type-tag', resume.type]">
+                  {{ resume.type === 'generated' ? '智能生成' : '本地上传' }}
+                </span>
+                <time>{{ resume.createdAt }}</time>
+              </div>
+              <h3>{{ resume.name }}</h3>
+              <p>{{ resume.targetJob }} · {{ resume.city }} · {{ resume.completeness }}% 完整度</p>
+            </div>
+            <div class="resume-actions-list">
+              <button type="button" @click="showResumeDetail(resume)">查看详情</button>
+              <button type="button" @click="downloadResume(resume)">下载到本地</button>
+              <template v-if="resume.type === 'generated'">
+                <button type="button" class="extra" @click="editResume(resume)">继续编辑</button>
+                <button type="button" class="extra" @click="regenerateResume(resume)">重新生成</button>
+              </template>
+            </div>
+          </article>
         </div>
       </section>
     </main>
+
+    <el-dialog v-model="detailVisible" title="完整简历详情" width="820px">
+      <div v-if="selectedResume" class="resume-editor">
+        <header>
+          <div><span>{{ selectedResume.type === 'generated' ? '智能生成简历' : '上传简历' }}</span><h2>{{ selectedResume.name }}</h2></div>
+          <el-switch v-model="detailEditing" active-text="编辑模式" />
+        </header>
+        <section><h3>基本信息</h3><div class="editor-grid"><label>姓名<input v-model="selectedResume.content.name" :disabled="!detailEditing"></label><label>目标岗位<input v-model="selectedResume.targetJob" :disabled="!detailEditing"></label><label>联系电话<input v-model="selectedResume.content.phone" :disabled="!detailEditing"></label><label>电子邮箱<input v-model="selectedResume.content.email" :disabled="!detailEditing"></label><label>期望城市<input v-model="selectedResume.city" :disabled="!detailEditing"></label><label>工作年限<input v-model="selectedResume.content.experience" :disabled="!detailEditing"></label></div></section>
+        <section><h3>个人简介</h3><textarea v-model="selectedResume.content.summary" :disabled="!detailEditing"></textarea></section>
+        <section><div class="editor-title"><h3>教育经历</h3><button v-if="detailEditing" @click="addResumeItem('education')">＋ 添加</button></div><div v-for="(item,index) in selectedResume.content.education" :key="index" class="editable-item"><div><input v-model="item.school" :disabled="!detailEditing" placeholder="学校"><input v-model="item.major" :disabled="!detailEditing" placeholder="专业"><input v-model="item.period" :disabled="!detailEditing" placeholder="时间"></div><button v-if="detailEditing" @click="removeResumeItem('education',index)">删除</button></div></section>
+        <section><div class="editor-title"><h3>项目经历</h3><button v-if="detailEditing" @click="addResumeItem('projects')">＋ 添加</button></div><div v-for="(item,index) in selectedResume.content.projects" :key="index" class="editable-item project-item"><div><input v-model="item.name" :disabled="!detailEditing" placeholder="项目名称"><input v-model="item.role" :disabled="!detailEditing" placeholder="项目角色"><textarea v-model="item.description" :disabled="!detailEditing" placeholder="项目描述"></textarea></div><button v-if="detailEditing" @click="removeResumeItem('projects',index)">删除</button></div></section>
+        <section><div class="editor-title"><h3>技能清单</h3><button v-if="detailEditing" @click="addResumeItem('skills')">＋ 添加技能</button></div><div class="editor-skills"><div v-for="(skill,index) in selectedResume.content.skills" :key="index"><input v-model="selectedResume.content.skills[index]" :disabled="!detailEditing"><button v-if="detailEditing" @click="removeResumeItem('skills',index)">×</button></div></div></section>
+      </div>
+      <template #footer><el-button @click="detailVisible=false">关闭</el-button><el-button v-if="detailEditing" type="primary" @click="saveResumeDetail">保存修改</el-button></template>
+    </el-dialog>
   </div>
 </template>
 
@@ -92,6 +135,9 @@ const resumeFile = ref(null);
 const route = useRoute();
 const router = useRouter();
 const parsing = ref(false);
+const detailVisible = ref(false);
+const selectedResume = ref(null);
+const detailEditing = ref(false);
 const cities = ["北京", "上海", "杭州", "深圳", "广州", "成都", "南京", "武汉"];
 const skills = ["Java", "Vue", "Python", "SQL", "数据分析", "产品设计", "机器学习", "项目管理"];
 
@@ -102,6 +148,40 @@ const intent = reactive({
   stage: "准备简历",
   note: "",
 });
+const resumeHistory = ref([
+  { id: 1, type: 'generated', name: 'Java后端开发_智能简历_v2.pdf', targetJob: 'Java 后端开发工程师', city: '杭州', completeness: 92, createdAt: '2026-07-20 10:35', content: createResumeContent() },
+  { id: 2, type: 'uploaded', name: '林晓_个人简历.pdf', targetJob: 'AI 应用工程师', city: '上海', completeness: 78, createdAt: '2026-07-19 16:20', content: createResumeContent() },
+]);
+
+/**
+ * 创建一份完整的默认简历内容。
+ * @returns {Object} 可编辑的简历内容对象。
+ */
+function createResumeContent() {
+  return { name: '林晓', phone: '138****6688', email: 'linxiao@example.com', experience: '3 年', summary: '具备扎实的 Java 后端开发能力，熟悉微服务、数据库和缓存技术，拥有企业级项目实践经验。', education: [{ school: '信息工程大学', major: '软件工程 · 本科', period: '2019.09 - 2023.06' }], projects: [{ name: '企业智能招聘平台', role: '后端核心开发', description: '负责岗位匹配、用户画像和推荐模块开发，接口响应时间降低 35%。' }], skills: ['Java', 'Spring Boot', 'MySQL', 'Redis', 'Docker'] };
+}
+
+/**
+ * 根据填写的求职资料生成一份可继续编辑的完整简历。
+ * @returns {void} 更新当前简历文件并显示生成结果。
+ */
+function generateResume() {
+  resumeFile.value = {
+    name: `${intent.job || '目标岗位'}_智能生成简历.pdf`,
+    url: '已根据个人资料生成，可继续解析和完善',
+  };
+  resumeHistory.value.unshift({
+    id: Date.now(),
+    type: 'generated',
+    name: resumeFile.value.name,
+    targetJob: intent.job || '待确定',
+    city: intent.city.join('、') || '城市不限',
+    completeness: 90,
+    createdAt: new Date().toLocaleString('zh-CN'),
+    content: createResumeContent(),
+  });
+  ElMessage.success('完整简历已生成');
+}
 
 /**
  * 使用岗位列表传入的查询参数预填岗位意向。
@@ -117,8 +197,98 @@ const handleUploadSuccess = (response, file) => {
     name: response?.originalFilename || file.name,
     url: response?.url || "",
   };
+  resumeHistory.value.unshift({
+    id: Date.now(),
+    type: 'uploaded',
+    name: resumeFile.value.name,
+    targetJob: intent.job || '待确定',
+    city: intent.city.join('、') || '城市不限',
+    completeness: 75,
+    createdAt: new Date().toLocaleString('zh-CN'),
+    content: createResumeContent(),
+  });
   ElMessage.success("简历上传成功");
 };
+
+/**
+ * 打开指定历史简历的详情弹窗。
+ * @param {Object} resume 历史简历数据。
+ * @returns {void} 更新当前详情数据。
+ */
+function showResumeDetail(resume) {
+  if (!resume.content) resume.content = createResumeContent();
+  selectedResume.value = resume;
+  detailEditing.value = false;
+  detailVisible.value = true;
+}
+
+/**
+ * 向指定简历内容中添加一条经历或技能。
+ * @param {string} type 内容类型。
+ * @returns {void} 更新简历编辑数据。
+ */
+function addResumeItem(type) {
+  if (type === 'skills') selectedResume.value.content.skills.push('新技能');
+  if (type === 'education') selectedResume.value.content.education.push({ school: '', major: '', period: '' });
+  if (type === 'projects') selectedResume.value.content.projects.push({ name: '', role: '', description: '' });
+}
+
+/**
+ * 删除指定简历内容中的一条经历或技能。
+ * @param {string} type 内容类型。
+ * @param {number} index 要删除的索引。
+ * @returns {void} 更新简历编辑数据。
+ */
+function removeResumeItem(type, index) {
+  selectedResume.value.content[type].splice(index, 1);
+}
+
+/**
+ * 保存完整简历的编辑结果。
+ * @returns {void} 关闭编辑模式并提示保存成功。
+ */
+function saveResumeDetail() {
+  detailEditing.value = false;
+  ElMessage.success('简历修改已保存');
+}
+
+/**
+ * 将指定历史简历下载到本地。
+ * @param {Object} resume 历史简历数据。
+ * @returns {void} 生成本地文件并触发下载。
+ */
+function downloadResume(resume) {
+  const content = `简历名称：${resume.name}\n目标岗位：${resume.targetJob}\n期望城市：${resume.city}`;
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = resume.name.replace(/\.pdf$/i, '.txt');
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * 将智能生成简历载入当前编辑表单。
+ * @param {Object} resume 智能生成的历史简历。
+ * @returns {void} 恢复目标岗位与城市信息。
+ */
+function editResume(resume) {
+  intent.job = resume.targetJob;
+  intent.city = resume.city === '城市不限' ? [] : resume.city.split('、');
+  ElMessage.success('简历内容已载入编辑区');
+}
+
+/**
+ * 使用历史信息重新生成智能简历。
+ * @param {Object} resume 智能生成的历史简历。
+ * @returns {void} 更新生成时间并显示提示。
+ */
+function regenerateResume(resume) {
+  resume.createdAt = new Date().toLocaleString('zh-CN');
+  resume.completeness = Math.min(100, resume.completeness + 2);
+  ElMessage.success('简历已重新生成');
+}
 
 const handleUploadError = () => {
   ElMessage.error("上传失败，请检查后端服务是否已启动");
@@ -142,7 +312,7 @@ const parseResume = async () => {
   await new Promise((resolve) => setTimeout(resolve, 800));
   parsing.value = false;
   ElMessage.success('简历解析完成，个人画像已更新');
-  router.push({ path: '/candidate/jobMatch', query: { job: intent.job } });
+  router.push({ path: '/candidate/skillProfile', query: { job: intent.job } });
 };
 </script>
 
@@ -244,38 +414,176 @@ const parseResume = async () => {
   word-break: break-all;
 }
 
-.submit-btn {
-  width: 100%;
-}
-
-.result-panel {
-  margin-top: 18px;
+.resume-actions {
   display: grid;
-  grid-template-columns: 0.8fr 1.2fr;
-  gap: 18px;
-  align-items: center;
-}
-
-.result-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
 
-.result-grid span {
-  border-radius: 8px;
-  background: #e2f5f6;
-  border: 1px solid #c1e5e8;
-  padding: 16px;
-  color: #0f766e;
-  font-weight: 800;
-  text-align: center;
+.resume-actions .el-button {
+  width: 100%;
+  margin: 0;
 }
+
+.generate-btn {
+  color: #0e7486;
+  border-color: #7ec7d0;
+  background: #e8f8fa;
+}
+
+.history-section {
+  padding: 24px;
+  margin-top: 18px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid #c8e3e7;
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(15, 78, 92, 0.08);
+}
+
+.history-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.history-head > div > span {
+  color: #0e8297;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.history-head h2 {
+  margin: 5px 0;
+  color: #155e6d;
+}
+
+.history-head p,
+.history-head em {
+  margin: 0;
+  color: #71858e;
+  font-style: normal;
+}
+
+.history-list {
+  display: grid;
+  gap: 10px;
+}
+
+.history-list article {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  background: #f6fbfc;
+  border: 1px solid #dfedef;
+  border-radius: 11px;
+}
+
+.resume-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: #fff;
+  background: #0e8297;
+  border-radius: 11px;
+}
+
+.resume-icon.uploaded {
+  background: #6b7bd6;
+}
+
+.resume-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.resume-info > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.type-tag {
+  padding: 4px 7px;
+  color: #08798c;
+  font-size: 11px;
+  background: #dff5f7;
+  border-radius: 5px;
+}
+
+.type-tag.uploaded {
+  color: #5361b6;
+  background: #eceeff;
+}
+
+.resume-info time {
+  color: #91a0a6;
+  font-size: 11px;
+}
+
+.resume-info h3 {
+  margin: 8px 0 4px;
+  overflow: hidden;
+  color: #294c58;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-info p {
+  margin: 0;
+  color: #71858e;
+  font-size: 12px;
+}
+
+.resume-actions-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.resume-actions-list button {
+  padding: 8px 10px;
+  color: #0e7486;
+  font-size: 12px;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #94cfd6;
+  border-radius: 7px;
+}
+
+.resume-actions-list button.extra {
+  color: #fff;
+  background: #0e8297;
+  border-color: #0e8297;
+}
+
+.resume-editor > header,.editor-title{display:flex;align-items:center;justify-content:space-between}.resume-editor > header span{color:#0e8297;font-size:12px;font-weight:800}.resume-editor > header h2{margin:5px 0}.resume-editor section{padding-top:16px;margin-top:16px;border-top:1px solid #e4edef}.resume-editor section h3{margin:0 0 12px;color:#28515d}.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.editor-grid label{color:#71858e;font-size:12px}.editor-grid input,.editable-item input,.resume-editor textarea,.editor-skills input{width:100%;box-sizing:border-box;margin-top:5px;padding:9px;color:#294c58;background:#fff;border:1px solid #cfe1e4;border-radius:7px}.resume-editor input:disabled,.resume-editor textarea:disabled{background:#f4f8f9;border-color:#e1eaec}.resume-editor textarea{min-height:82px;resize:vertical}.editor-title button,.editable-item>button,.editor-skills button{color:#0e8297;cursor:pointer;background:none;border:0}.editable-item{display:flex;gap:10px;padding:11px;margin-bottom:8px;background:#f5fafb;border-radius:8px}.editable-item>div{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:8px;flex:1}.project-item>div{grid-template-columns:1fr 1fr}.project-item textarea{grid-column:1/-1}.editor-skills{display:flex;flex-wrap:wrap;gap:8px}.editor-skills>div{display:flex;align-items:center;gap:2px}.editor-skills input{width:120px;margin:0}.editor-skills button{font-size:18px}.editor-title h3{margin-bottom:0!important}
 
 @media (max-width: 900px) {
   .content-grid,
-  .result-panel,
-  .result-grid {
+  .resume-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .history-list article {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .resume-actions-list {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 56px;
+  }
+
+  .editor-grid,
+  .editable-item > div,
+  .project-item > div {
     grid-template-columns: 1fr;
   }
 }

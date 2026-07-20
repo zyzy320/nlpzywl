@@ -79,7 +79,7 @@
         </div>
       </section>
 
-      <aside class="detail-panel">
+      <aside ref="detailPanelRef" class="detail-panel">
         <div class="detail-head">
           <div>
             <h1>{{ current.title }}</h1>
@@ -142,13 +142,15 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 
 const router = useRouter();
+const route = useRoute();
+const detailPanelRef = ref(null);
 const keyword = ref('');
 const sort = ref('推荐排序');
 
@@ -296,6 +298,32 @@ const jobs = [
 ];
 
 const current = ref(jobs[0]);
+
+/**
+ * 根据页面查询参数选中对应岗位并展示详情。
+ * @returns {void} 更新当前选中的岗位。
+ */
+/**
+ * 根据路由中的岗位编号选中岗位，并将岗位详情移动到可视区域。
+ * @param {string|string[]|undefined} jobId 路由携带的岗位编号。
+ * @returns {Promise<void>} 岗位选中和页面定位完成后结束。
+ */
+async function selectJobFromRoute(jobId) {
+  const selectedJob = jobs.find((job) => String(job.id) === String(jobId));
+  if (!selectedJob) return;
+
+  current.value = selectedJob;
+  await nextTick();
+  detailPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+watch(
+  () => route.query.jobId,
+  (jobId) => {
+    selectJobFromRoute(jobId);
+  },
+  { immediate: true },
+);
 
 /**
  * 根据关键字和筛选条件过滤职位列表

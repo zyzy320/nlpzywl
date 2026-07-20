@@ -159,6 +159,12 @@ export const constantRoutes = [
     meta: { roles: ["student"], title: "个性化学习路线" },
   },
   {
+    path: "/candidate/emergingJobDetail/:id",
+    component: () => import("@/views/candidate/emergingJobDetail.vue"),
+    hidden: true,
+    meta: { roles: ["student"], title: "新型岗位详情" },
+  },
+  {
     path: "/candidate/personality",
     component: () => import("@/views/candidate/personality.vue"),
     hidden: true,

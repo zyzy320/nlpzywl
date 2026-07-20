@@ -1,877 +1,292 @@
 <template>
-  <div class="job-match-page">
+  <div class="match-page">
     <CandidateNavbar />
-    <!-- 顶部信息栏 -->
-    <header class="page-topbar">
-      <div class="page-topbar__left">
-        <span class="page-topbar__label">当前简历：</span>
-        <el-tag type="info" size="large" effect="plain">张三_Java开发工程师_3年经验</el-tag>
-        <span class="page-topbar__divider">|</span>
-        <span class="page-topbar__label">目标岗位：</span>
-        <el-tag type="primary" size="large" effect="dark">{{ currentJob.name }}</el-tag>
-        <span class="page-topbar__last-match" v-if="lastMatchTime">
-          <i class="fas fa-clock"></i> 最近匹配时间：{{ lastMatchTime }}
-        </span>
-      </div>
-      <div class="page-topbar__right">
-        <el-dropdown trigger="click" @command="handleSwitchJob">
-          <el-button :icon="Switch" type="default" :disabled="isLoading">
-            切换岗位
-          </el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item
-                v-for="job in optionalJobs"
-                :key="job.id"
-                :command="job"
-                :class="{ 'is-active': job.id === currentJob.id }"
-              >
-                {{ job.name }}
-                <el-tag size="small" :type="job.id === currentJob.id ? 'primary' : 'info'" style="margin-left:8px">
-                  {{ job.level }}
-                </el-tag>
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <el-button type="primary" :icon="Search" @click="startMatch" :loading="isLoading" size="large">
-          {{ isLoading ? '匹配中...' : '开始匹配' }}
-        </el-button>
-      </div>
-    </header>
+    <main>
+      <header class="page-hero">
+        <div>
+          <span>PERSON-JOB FIT</span>
+          <h1>人岗匹配与成长计划</h1>
+          <p>一次完成岗位匹配分析、新兴岗位推荐和个性化学习规划。</p>
+        </div>
+        <div class="target-job">
+          <small>当前目标岗位</small>
+          <b>{{ targetJob }}</b>
+          <router-link to="/candidate/targetJob">切换岗位</router-link>
+        </div>
+      </header>
 
-    <!-- 主内容区 -->
-    <main class="page-body">
-      <!-- 匹配结果概览区 -->
-      <section class="overview-section" v-if="matchCompleted">
-        <div class="overview-left">
-          <div class="gauge-card">
-            <div class="gauge-card__title">综合匹配度</div>
-            <div ref="gaugeChartRef" class="gauge-chart"></div>
-            <div class="gauge-card__footer">
-              <el-tag
-                :type="matchLevelTagType"
-                size="large"
-                effect="dark"
-                class="gauge-card__tag"
-              >
-                匹配等级：{{ matchLevel }}
-              </el-tag>
-              <el-tag
-                :type="recommendTagType"
-                size="large"
-                effect="plain"
-                class="gauge-card__tag"
-              >
-                {{ recommendText }}
-              </el-tag>
+      <nav class="section-nav">
+        <a href="#match-result">人岗匹配</a>
+        <a href="#emerging-jobs">推荐新兴岗位</a>
+        <a href="#learning-plan">学习计划</a>
+      </nav>
+
+      <section id="match-result" class="content-section">
+        <div class="section-title">
+          <div><span>01</span><div><h2>人岗匹配</h2><p>结合已完成的学习任务，重新评估个人能力与岗位要求</p></div></div>
+          <button type="button" @click="refreshMatch">根据学习进度重新匹配</button>
+        </div>
+        <div class="match-overview">
+          <article class="score-card">
+            <div class="score-ring"><strong>{{ matchScore }}</strong><small>综合匹配度</small></div>
+            <h3>匹配良好，建议投递</h3>
+            <p>核心技术栈基本满足岗位要求，补齐云原生实践后竞争力会明显提升。</p>
+          </article>
+          <article class="dimension-card">
+            <div v-for="item in dimensions" :key="item.name" class="dimension-row">
+              <div><span>{{ item.name }}</span><b>{{ item.score }}%</b></div>
+              <div class="progress"><i :style="{ width: `${item.score}%` }"></i></div>
             </div>
+          </article>
+          <article class="gap-card">
+            <h3>能力差距摘要</h3>
+            <div class="gap-group"><b>已满足技能</b><span v-for="skill in matchedSkills" :key="skill" class="met">{{ skill }}</span></div>
+            <div class="gap-group"><b>需要补齐</b><span v-for="skill in missingSkills" :key="skill" class="missing">{{ skill }}</span></div>
+            <p><i class="fas fa-lightbulb"></i> 优先学习 Kubernetes 和系统设计，预计可提升 8% 匹配度。</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="emerging-jobs" class="content-section">
+        <div class="section-title"><div><span>02</span><div><h2>推荐新兴岗位</h2><p>结合技能可迁移性和市场趋势推荐的新机会</p></div></div></div>
+        <div class="job-grid">
+          <article v-for="job in emergingJobs" :key="job.id">
+            <header><span>{{ job.tag }}</span><em :class="job.trend > 0 ? 'rise' : 'fall'">{{ job.trend > 0 ? '↑' : '↓' }} {{ Math.abs(job.trend) }}%</em></header>
+            <h3>{{ job.name }}</h3>
+            <p>{{ job.reason }}</p>
+            <div class="job-meta"><span>当前匹配度 <b>{{ job.match }}%</b></span><span>转型难度 <b>{{ job.difficulty }}</b></span></div>
+            <div class="skill-tags"><span v-for="skill in job.skills" :key="skill">{{ skill }}</span></div>
+            <router-link :to="{ path: '/jobs', query: { jobId: job.id } }">查看岗位详情</router-link>
+          </article>
+        </div>
+      </section>
+
+      <section id="learning-plan" class="content-section">
+        <div class="section-title"><div><span>03</span><div><h2>个性化学习计划</h2><p>围绕能力差距安排阶段目标和实践任务</p></div></div><strong>预计周期：8 周</strong></div>
+        <div class="plan-layout">
+          <div class="timeline">
+            <article v-for="(stage, index) in learningPlan" :key="stage.title" :class="{ expanded: expandedStage === index }">
+              <span>{{ index + 1 }}</span>
+              <div>
+                <header @click="toggleStage(index)"><div><small>{{ stage.period }}</small><h3>{{ stage.title }}</h3></div><em>{{ completedCount(index) }}/{{ stage.tasks.length }} 完成 <i class="fas" :class="expandedStage === index ? 'fa-angle-up' : 'fa-angle-down'"></i></em></header>
+                <div v-if="expandedStage === index" class="stage-detail"><p>{{ stage.goal }}</p><label v-for="(task, taskIndex) in stage.tasks" :key="task"><input type="checkbox" :checked="isTaskDone(index, taskIndex)" @change="toggleTask(index, taskIndex)"><span>{{ task }}</span></label></div>
+              </div>
+            </article>
           </div>
-        </div>
-        <div class="overview-right">
-          <div class="recommend-card">
-            <div class="recommend-card__title">
-              <i class="fas fa-star" style="color:#165DFF"></i> 匹配亮点
-            </div>
-            <ul class="recommend-card__list">
-              <li v-for="(item, idx) in matchHighlights" :key="idx">
-                <i class="fas fa-check-circle" style="color:#22c55e"></i>
-                <span>{{ item }}</span>
-              </li>
-            </ul>
-            <el-divider />
-            <div class="recommend-card__desc">
-              <p v-for="(text, idx) in matchDesc" :key="idx">{{ text }}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 加载/空状态 -->
-      <section class="empty-section" v-if="!matchCompleted && !isLoading">
-        <el-empty description="请点击「开始匹配」按钮进行人岗匹配分析" :image-size="160">
-          <el-button type="primary" @click="startMatch">开始匹配</el-button>
-        </el-empty>
-      </section>
-
-      <section class="loading-section" v-if="isLoading">
-        <div class="loading-mask">
-          <el-icon class="loading-icon is-loading" :size="64"><Loading /></el-icon>
-          <p class="loading-text">正在进行人岗匹配分析，请稍候...</p>
-        </div>
-      </section>
-
-      <!-- 多维匹配图表区 -->
-      <section class="radar-section" v-if="matchCompleted">
-        <div class="card-header">
-          <h3><i class="fas fa-chart-pie"></i> 多维匹配雷达图</h3>
-        </div>
-        <div class="radar-wrapper">
-          <div ref="radarChartRef" class="radar-chart"></div>
-          <div class="radar-legend">
-            <div v-for="dim in radarDimensions" :key="dim.name" class="radar-legend__item">
-              <span class="radar-legend__dot" :style="{ background: dim.color }"></span>
-              <span class="radar-legend__name">{{ dim.name }}</span>
-              <span class="radar-legend__value" :style="{ color: dim.color }">{{ dim.score }}%</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 技能匹配列表区 -->
-      <section class="skills-section" v-if="matchCompleted">
-        <div class="card-header">
-          <h3><i class="fas fa-list-check"></i> 技能匹配详情</h3>
-        </div>
-        <el-tabs v-model="activeSkillTab" type="border-card" @tab-change="handleSkillTabChange">
-          <el-tab-pane name="full" label="完全匹配">
-            <template #label>
-              <span>完全匹配 <el-badge :value="skillGroups.full.length" :max="99" type="success" /></span>
-            </template>
-            <div class="skill-cards" v-if="skillGroups.full.length">
-              <div class="skill-card skill-card--full" v-for="sk in skillGroups.full" :key="sk.name">
-                <div class="skill-card__head">
-                  <span class="skill-card__name">{{ sk.name }}</span>
-                  <el-tag type="success" size="small" effect="dark">{{ sk.matchPercent }}% 匹配</el-tag>
-                </div>
-                <p class="skill-card__desc">{{ sk.desc }}</p>
-                <div class="skill-card__meta">
-                  <span>岗位要求：{{ sk.required }}</span>
-                  <span>当前水平：{{ sk.current }}</span>
-                </div>
+          <aside>
+            <h3>学习进度</h3>
+            <div class="progress-ring" :aria-label="`学习计划已完成 ${planProgress}%`">
+              <svg viewBox="0 0 128 128" role="img">
+                <circle class="ring-track" cx="64" cy="64" r="52"></circle>
+                <circle
+                  class="ring-value"
+                  cx="64"
+                  cy="64"
+                  r="52"
+                  :style="{ strokeDashoffset: ringOffset }"
+                ></circle>
+              </svg>
+              <div class="ring-label">
+                <b>{{ planProgress }}%</b>
+                <span>完成率</span>
               </div>
             </div>
-            <el-empty v-else description="暂无完全匹配的技能" />
-          </el-tab-pane>
-          <el-tab-pane name="partial" label="部分匹配">
-            <template #label>
-              <span>部分匹配 <el-badge :value="skillGroups.partial.length" :max="99" type="warning" /></span>
-            </template>
-            <div class="skill-cards" v-if="skillGroups.partial.length">
-              <div class="skill-card skill-card--partial" v-for="sk in skillGroups.partial" :key="sk.name">
-                <div class="skill-card__head">
-                  <span class="skill-card__name">{{ sk.name }}</span>
-                  <el-tag type="warning" size="small" effect="dark">{{ sk.matchPercent }}% 匹配</el-tag>
-                </div>
-                <p class="skill-card__desc">{{ sk.desc }}</p>
-                <div class="skill-card__meta">
-                  <span>岗位要求：{{ sk.required }}</span>
-                  <span>当前水平：{{ sk.current }}</span>
-                </div>
-              </div>
+            <div class="progress-legend">
+              <span><i class="done"></i>已完成 ({{ completedTaskTotal }})</span>
+              <span><i class="todo"></i>未开始 ({{ remainingTaskTotal }})</span>
             </div>
-            <el-empty v-else description="暂无部分匹配的技能" />
-          </el-tab-pane>
-          <el-tab-pane name="none" label="未匹配">
-            <template #label>
-              <span>未匹配 <el-badge :value="skillGroups.none.length" :max="99" type="danger" /></span>
-            </template>
-            <div class="skill-cards" v-if="skillGroups.none.length">
-              <div class="skill-card skill-card--none" v-for="sk in skillGroups.none" :key="sk.name">
-                <div class="skill-card__head">
-                  <span class="skill-card__name">{{ sk.name }}</span>
-                  <el-tag type="danger" size="small" effect="dark">{{ sk.matchPercent }}% 匹配</el-tag>
-                </div>
-                <p class="skill-card__desc">{{ sk.desc }}</p>
-                <div class="skill-card__meta">
-                  <span>岗位要求：{{ sk.required }}</span>
-                  <span>当前水平：{{ sk.current }}</span>
-                </div>
-              </div>
-            </div>
-            <el-empty v-else description="暂无未匹配的技能" />
-          </el-tab-pane>
-          <el-tab-pane name="transferable" label="可迁移技能">
-            <template #label>
-              <span>可迁移技能 <el-badge :value="skillGroups.transferable.length" :max="99" type="primary" /></span>
-            </template>
-            <div class="skill-cards" v-if="skillGroups.transferable.length">
-              <div class="skill-card skill-card--transferable" v-for="sk in skillGroups.transferable" :key="sk.name">
-                <div class="skill-card__head">
-                  <span class="skill-card__name">{{ sk.name }}</span>
-                  <el-tag type="primary" size="small" effect="dark">{{ sk.matchPercent }}% 迁移</el-tag>
-                </div>
-                <p class="skill-card__desc">{{ sk.desc }}</p>
-                <div class="skill-card__meta">
-                  <span>岗位要求：{{ sk.required }}</span>
-                  <span>当前水平：{{ sk.current }}</span>
-                </div>
-              </div>
-            </div>
-            <el-empty v-else description="暂无可迁移的技能" />
-          </el-tab-pane>
-        </el-tabs>
-      </section>
-
-      <!-- 底部跳转按钮 -->
-      <section class="bottom-actions" v-if="matchCompleted">
-        <el-button type="primary" size="large" @click="goToGapDiagnosis">
-          查看能力差距 <el-icon><ArrowRight /></el-icon>
-        </el-button>
+            <p>完成计划后预计匹配度可提升至 92%。</p>
+            <button type="button" @click="startLearning">
+              {{ planProgress ? '继续学习' : '开始学习计划' }}
+            </button>
+          </aside>
+        </div>
       </section>
     </main>
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Switch, Search, Loading, ArrowRight } from '@element-plus/icons-vue'
-import * as echarts from 'echarts'
+<script setup>
+import { computed, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
 
-import CandidateNavbar from '@/components/CandidateNavbar.vue'
+import CandidateNavbar from '@/components/CandidateNavbar.vue';
 
-const router = useRouter()
+const targetJob = ref('Java 高级开发工程师');
+const matchScore = ref(84);
+const dimensions = [
+  { name: '必备技能', score: 90 },
+  { name: '项目经验', score: 82 },
+  { name: '工作经验', score: 86 },
+  { name: '学历要求', score: 100 },
+  { name: '行业场景', score: 72 },
+];
+const matchedSkills = ['Java', 'Spring Boot', 'MySQL', 'Redis', '微服务'];
+const missingSkills = ['Kubernetes', '分布式设计', '消息队列调优'];
+const emergingJobs = [
+  { id: 2, name: 'AI 应用工程师', tag: '高增长', trend: 42, match: 82, difficulty: '中等', reason: '工程能力可迁移到大模型应用开发，补充 RAG 技能即可快速转型。', skills: ['Python', 'RAG', '智能体'] },
+  { id: 4, name: '云原生平台工程师', tag: '强相关', trend: 31, match: 88, difficulty: '较低', reason: 'Java、微服务和 Docker 与平台工程岗位高度相关。', skills: ['Kubernetes', 'DevOps', '可观测性'] },
+  { id: 3, name: '数据智能工程师', tag: '潜力方向', trend: 26, match: 76, difficulty: '中高', reason: '具备数据库与业务系统经验，可逐步迁移到数据智能场景。', skills: ['Python', '数据建模', '机器学习'] },
+];
+const learningPlan = [
+  { period: '第 1-2 周', title: '云原生基础补齐', status: '待开始', goal: '掌握容器编排和服务部署基础。', tasks: ['完成 Kubernetes 核心概念学习', '部署一个 Spring Boot 微服务', '整理部署过程和故障记录'] },
+  { period: '第 3-5 周', title: '分布式系统实践', status: '待开始', goal: '提升系统设计和稳定性建设能力。', tasks: ['学习限流、熔断与降级方案', '完成消息队列异步化改造', '输出一份系统架构设计文档'] },
+  { period: '第 6-8 周', title: '项目证据与面试准备', status: '待开始', goal: '把学习成果转化为简历和面试证据。', tasks: ['完善项目性能指标和业务成果', '更新个人技能画像与完整简历', '完成两轮岗位模拟面试'] },
+];
+const expandedStage = ref(0);
+const taskDone = reactive({ '0-0': true, '0-1': true, '1-0': false, '1-1': false, '1-2': false, '2-0': false, '2-1': false, '2-2': false });
+const totalTasks = learningPlan.reduce((total, stage) => total + stage.tasks.length, 0);
+const completedTaskTotal = computed(() => Object.values(taskDone).filter(Boolean).length);
+const planProgress = computed(() => Math.round(completedTaskTotal.value / totalTasks * 100));
+const remainingTaskTotal = computed(() => totalTasks - completedTaskTotal.value);
+const ringOffset = computed(() => 326.73 * (1 - planProgress.value / 100));
 
-// ==================== Mock 数据 ====================
-interface Job {
-  id: number
-  name: string
-  level: string
-  industry: string
+/**
+ * 展开或收起学习阶段详情。
+ * @param {number} index 学习阶段索引。
+ * @returns {void} 更新当前展开阶段。
+ */
+function toggleStage(index) {
+  expandedStage.value = expandedStage.value === index ? -1 : index;
 }
 
-interface SkillItem {
-  name: string
-  matchPercent: number
-  desc: string
-  required: string
-  current: string
-  category: 'full' | 'partial' | 'none' | 'transferable'
+/**
+ * 切换单项学习任务的完成状态。
+ * @param {number} stageIndex 阶段索引。
+ * @param {number} taskIndex 任务索引。
+ * @returns {void} 更新任务状态。
+ */
+function toggleTask(stageIndex, taskIndex) {
+  const key = `${stageIndex}-${taskIndex}`;
+  taskDone[key] = !taskDone[key];
 }
 
-interface RadarDim {
-  name: string
-  score: number
-  color: string
+/**
+ * 统计某个阶段已完成的任务数量。
+ * @param {number} stageIndex 阶段索引。
+ * @returns {number} 已完成任务数量。
+ */
+function completedCount(stageIndex) {
+  return learningPlan[stageIndex].tasks.filter((_, taskIndex) => isTaskDone(stageIndex, taskIndex)).length;
 }
 
-const optionalJobs: Job[] = [
-  { id: 1, name: 'Java高级开发工程师', level: 'P6', industry: '互联网/电商' },
-  { id: 2, name: 'Python数据开发工程师', level: 'P5', industry: '人工智能' },
-  { id: 3, name: '前端架构师', level: 'P7', industry: '企业服务' },
-]
-
-const currentJob = reactive<Job>({ ...optionalJobs[0] })
-const isLoading = ref(false)
-const matchCompleted = ref(false)
-const lastMatchTime = ref('')
-
-const matchPercent = ref(0)
-const matchLevel = ref('')
-const recommendText = ref('')
-const matchHighlights: string[] = reactive([
-  'Java 基础扎实，精通 Spring Boot / MyBatis 框架',
-  '拥有 3 年企业级后端开发经验，熟悉高并发场景',
-  '计算机科学与技术本科学历，理论基础好',
-  '具备良好的团队协作与项目管理能力',
-])
-const matchDesc: string[] = reactive([
-  '您的综合匹配度达到 78%，属于 B 级匹配水平，建议投递。',
-  '核心技能方面表现优秀，Java 和 Spring 生态掌握程度达到岗位要求的精通水平。',
-  '在分布式系统设计与微服务架构方面仍有提升空间，建议系统学习后可冲击 S 级匹配。',
-])
-
-const radarDimensions: RadarDim[] = reactive([
-  { name: '必备技能匹配度', score: 85, color: '#165DFF' },
-  { name: '加分技能匹配度', score: 62, color: '#22c55e' },
-  { name: '工作经验匹配度', score: 78, color: '#f59e0b' },
-  { name: '项目经历匹配度', score: 70, color: '#8b5cf6' },
-  { name: '学历证书匹配度', score: 90, color: '#06b6d4' },
-  { name: '岗位级别匹配度', score: 72, color: '#ec4899' },
-])
-
-// 技能分组数据
-const skillGroups = reactive<Record<string, SkillItem[]>>({
-  full: [
-    { name: 'Java', matchPercent: 92, desc: '面向对象编程语言，企业级开发核心技术栈', required: '精通', current: '精通', category: 'full' },
-    { name: 'Spring Boot', matchPercent: 88, desc: '主流的 Java 微服务开发框架', required: '熟练', current: '熟练', category: 'full' },
-    { name: 'MySQL', matchPercent: 85, desc: '关系型数据库，数据存储与查询优化', required: '熟练', current: '熟练', category: 'full' },
-    { name: 'Git 版本控制', matchPercent: 90, desc: '代码版本管理与团队协作工具', required: '掌握', current: '精通', category: 'full' },
-  ],
-  partial: [
-    { name: 'Redis', matchPercent: 65, desc: '高性能缓存数据库，用于分布式缓存与消息队列', required: '熟练', current: '掌握', category: 'partial' },
-    { name: 'Linux 服务器运维', matchPercent: 60, desc: '服务器环境部署与运维管理', required: '掌握', current: '了解', category: 'partial' },
-    { name: 'Docker', matchPercent: 55, desc: '容器化部署技术，实现环境一致性', required: '掌握', current: '入门', category: 'partial' },
-  ],
-  none: [
-    { name: 'Kubernetes (K8s)', matchPercent: 10, desc: '容器编排平台，管理大规模微服务集群', required: '掌握', current: '未掌握', category: 'none' },
-    { name: 'Elasticsearch', matchPercent: 15, desc: '分布式搜索引擎，用于日志分析与全文检索', required: '了解', current: '未掌握', category: 'none' },
-  ],
-  transferable: [
-    { name: 'Python 数据分析', matchPercent: 75, desc: 'Python 编程能力可迁移至数据处理与脚本编写', required: '了解', current: '熟练', category: 'transferable' },
-    { name: '团队管理经验', matchPercent: 80, desc: '曾带领 3 人小组完成项目交付', required: '了解', current: '熟练', category: 'transferable' },
-  ],
-})
-
-const activeSkillTab = ref('full')
-
-// ==================== 计算属性 ====================
-const matchLevelTagType = computed(() => {
-  const map: Record<string, string> = { S: 'success', A: 'success', B: 'primary', C: 'warning', D: 'danger' }
-  return map[matchLevel.value] || 'info'
-})
-const recommendTagType = computed(() => {
-  const map: Record<string, string> = { '强烈建议': 'success', '建议': 'primary', '谨慎': 'warning', '不建议': 'danger' }
-  return map[recommendText.value] || 'info'
-})
-
-// ==================== ECharts 实例 ====================
-const gaugeChartRef = ref<HTMLDivElement | null>(null)
-const radarChartRef = ref<HTMLDivElement | null>(null)
-let gaugeChart: echarts.ECharts | null = null
-let radarChart: echarts.ECharts | null = null
-
-function initGaugeChart(): void {
-  if (!gaugeChartRef.value) return
-  if (gaugeChart) gaugeChart.dispose()
-  gaugeChart = echarts.init(gaugeChartRef.value)
-  const option: echarts.EChartsOption = {
-    series: [
-      {
-        type: 'gauge',
-        startAngle: 210,
-        endAngle: -30,
-        center: ['50%', '55%'],
-        radius: '90%',
-        min: 0,
-        max: 100,
-        splitNumber: 10,
-        axisLine: {
-          show: true,
-          lineStyle: {
-            width: 20,
-            color: [
-              [0.3, '#ef4444'],
-              [0.6, '#f59e0b'],
-              [0.8, '#165DFF'],
-              [1, '#22c55e'],
-            ],
-          },
-        },
-        pointer: {
-          icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z',
-          length: '65%',
-          width: 8,
-          offsetCenter: [0, '-10%'],
-          itemStyle: { color: 'auto' },
-        },
-        axisTick: { length: 8, lineStyle: { color: 'auto', width: 2 } },
-        splitLine: { length: 20, lineStyle: { color: 'auto', width: 4 } },
-        axisLabel: {
-          color: '#64748b',
-          fontSize: 12,
-          distance: 20,
-          formatter: (val: number) => `${val}%`,
-        },
-        title: {
-          offsetCenter: [0, '85%'],
-          fontSize: 14,
-          color: '#475569',
-        },
-        detail: {
-          valueAnimation: true,
-          formatter: '{value}%',
-          color: '#165DFF',
-          fontSize: 36,
-          fontWeight: 'bold',
-          offsetCenter: [0, '45%'],
-        },
-        data: [{ value: matchPercent.value, name: '综合匹配度' }],
-      },
-    ],
-  }
-  gaugeChart.setOption(option)
+/**
+ * 查询单项任务是否已完成。
+ * @param {number} stageIndex 阶段索引。
+ * @param {number} taskIndex 任务索引。
+ * @returns {boolean} 任务完成状态。
+ */
+function isTaskDone(stageIndex, taskIndex) {
+  return Boolean(taskDone[`${stageIndex}-${taskIndex}`]);
 }
 
-function initRadarChart(): void {
-  if (!radarChartRef.value) return
-  if (radarChart) radarChart.dispose()
-  radarChart = echarts.init(radarChartRef.value)
-  const option: echarts.EChartsOption = {
-    tooltip: {
-      trigger: 'item',
-      formatter: (params: any) => {
-        return `<strong>${params.name}</strong><br/>匹配度：<span style="color:#165DFF;font-size:18px;font-weight:bold">${params.value}%</span>`
-      },
-      backgroundColor: '#fff',
-      borderColor: '#e5edf5',
-      textStyle: { color: '#334155' },
-    },
-    legend: { show: false },
-    radar: {
-      center: ['50%', '50%'],
-      radius: '70%',
-      indicator: radarDimensions.map((d) => ({ name: d.name, max: 100 })),
-      axisName: { color: '#475569', fontSize: 12, borderRadius: 3, padding: [3, 5] },
-      shape: 'polygon',
-      splitNumber: 4,
-      axisLine: { lineStyle: { color: '#e2e8f0' } },
-      splitLine: { lineStyle: { color: '#e2e8f0' } },
-      splitArea: {
-        areaStyle: { color: ['#fff', '#f8fafc'] },
-      },
-    },
-    series: [
-      {
-        type: 'radar',
-        data: [
-          {
-            value: radarDimensions.map((d) => d.score),
-            name: '匹配度',
-            areaStyle: { color: 'rgba(22, 93, 255, 0.15)' },
-            lineStyle: { color: '#165DFF', width: 2 },
-            itemStyle: { color: '#165DFF' },
-            symbol: 'circle',
-            symbolSize: 6,
-          },
-        ],
-      },
-    ],
-  }
-  radarChart.setOption(option)
+/**
+ * 重新计算当前个人画像与目标岗位的匹配度。
+ * @returns {void} 更新匹配分并显示完成提示。
+ */
+function refreshMatch() {
+  matchScore.value = Math.min(92, 84 + completedTaskTotal.value);
+  ElMessage.success(`已根据学习情况重新匹配，当前匹配度为 ${matchScore.value}%`);
 }
 
-// ==================== 方法 ====================
-function startMatch(): void {
-  if (isLoading.value) return
-  isLoading.value = true
-  matchCompleted.value = false
-  ElMessage.info('正在为您进行人岗匹配分析，请稍候...')
-
-  setTimeout(() => {
-    // 模拟匹配结果
-    matchPercent.value = 78
-    matchLevel.value = 'B'
-    recommendText.value = '建议'
-    lastMatchTime.value = new Date().toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
-    isLoading.value = false
-    matchCompleted.value = true
-    ElMessage.success('人岗匹配分析完成！')
-
-    nextTick(() => {
-      initGaugeChart()
-      initRadarChart()
-    })
-  }, 2000)
+/**
+ * 启动当前个性化学习计划。
+ * @returns {void} 显示计划启动提示。
+ */
+function startLearning() {
+  ElMessage.success('学习计划已启动，第一阶段任务已加入待办');
 }
-
-function handleSwitchJob(job: Job): void {
-  Object.assign(currentJob, job)
-  ElMessage.success(`已切换到「${job.name}」`)
-  // 切换岗位后自动重新匹配
-  startMatch()
-}
-
-function handleSkillTabChange(): void {
-  // tab 切换逻辑
-}
-
-function goToGapDiagnosis(): void {
-  router.push('/candidate/gapDiagnosis')
-}
-
-// ==================== 生命周期 ====================
-let resizeObserver: ResizeObserver | null = null
-
-onMounted(() => {
-  // 自动执行首次匹配
-  startMatch()
-
-  // 监听容器大小变化自适应图表
-  resizeObserver = new ResizeObserver(() => {
-    gaugeChart?.resize()
-    radarChart?.resize()
-  })
-  if (gaugeChartRef.value) resizeObserver.observe(gaugeChartRef.value)
-  if (radarChartRef.value) resizeObserver.observe(radarChartRef.value)
-})
-
-onBeforeUnmount(() => {
-  gaugeChart?.dispose()
-  radarChart?.dispose()
-  resizeObserver?.disconnect()
-})
 </script>
 
-<style scoped lang="scss">
-// ==================== 变量 ====================
-$brand-blue: #165DFF;
-$bg-page: #f4f7fb;
-$bg-card: #ffffff;
-$border-color: #e5edf5;
-$text-primary: #1e293b;
-$text-secondary: #64748b;
-$radius: 8px;
-$shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-
-.job-match-page {
-  min-height: 100vh;
-  background: $bg-page;
+<style scoped>
+.match-page{min-height:100vh;background:#eef6f7;color:#173d49}.match-page main{max-width:1280px;margin:auto;padding:30px 24px 60px}.page-hero{display:flex;align-items:center;justify-content:space-between;padding:28px 32px;color:#fff;background:linear-gradient(120deg,#17677d,#0e8297);border-radius:16px}.page-hero span{color:#a5f3fc;font-size:12px;font-weight:800}.page-hero h1{margin:6px 0}.page-hero p{margin:0;color:#d4f0f3}.target-job{text-align:right}.target-job small,.target-job b{display:block}.target-job b{margin:6px 0;font-size:19px}.target-job a{color:#a5f3fc}.section-nav{display:flex;gap:8px;padding:12px;margin:16px 0;background:#fff;border:1px solid #d9e9eb;border-radius:12px;position:sticky;top:82px;z-index:10}.section-nav a{padding:9px 14px;color:#44636e;text-decoration:none;border-radius:8px}.section-nav a:hover{color:#fff;background:#0e8297}.content-section{padding:24px;margin-top:16px;background:#fff;border:1px solid #d9e9eb;border-radius:15px;box-shadow:0 8px 24px rgba(23,70,83,.06);scroll-margin-top:145px}.section-title,.section-title>div{display:flex;align-items:center;justify-content:space-between}.section-title>div{gap:12px}.section-title>div>span{display:grid;place-items:center;width:38px;height:38px;color:#fff;font-weight:800;background:#0e8297;border-radius:11px}.section-title h2,.section-title p{margin:3px}.section-title p{color:#71858e}.section-title button{padding:9px 14px;color:#fff;background:#0e8297;border:0;border-radius:8px;cursor:pointer}.match-overview{display:grid;grid-template-columns:.7fr 1fr 1fr;gap:14px;margin-top:20px}.match-overview>article{padding:20px;background:#f5fafb;border-radius:12px}.score-ring{display:flex;flex-direction:column;align-items:center;justify-content:center;width:140px;height:140px;margin:auto;border:13px solid #20a2b4;border-radius:50%}.score-ring strong{font-size:42px;color:#0e8297}.score-card{text-align:center}.score-card p,.gap-card p{color:#637a84;line-height:1.6}.dimension-row{margin-bottom:16px}.dimension-row>div:first-child{display:flex;justify-content:space-between}.progress{height:8px;margin-top:7px;overflow:hidden;background:#dfeaec;border-radius:8px}.progress i{display:block;height:100%;background:linear-gradient(90deg,#22c4d6,#0e8297)}.gap-group{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}.gap-group b{width:100%}.gap-group span,.skill-tags span{padding:6px 8px;font-size:11px;border-radius:6px}.met{color:#12825b;background:#e4f8ef}.missing{color:#b25e31;background:#fff0e6}.job-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.job-grid article{padding:18px;background:linear-gradient(145deg,#f5fbfc,#e8f5f6);border:1px solid #d6e9eb;border-radius:12px}.job-grid header,.job-meta{display:flex;justify-content:space-between}.job-grid header span{padding:5px 8px;color:#08798c;background:#d9f2f4;border-radius:6px}.job-grid em{font-style:normal;font-weight:800}.rise{color:#158d60}.fall{color:#cc5a53}.job-grid p{min-height:66px;color:#617781;line-height:1.6}.job-meta{padding:11px 0;border-top:1px solid #d7e8ea}.skill-tags{display:flex;gap:6px;margin:12px 0}.skill-tags span{color:#08798c;background:#fff}.job-grid article>a{display:block;padding:9px;color:#fff;text-align:center;text-decoration:none;background:#0e8297;border-radius:8px}.plan-layout{display:grid;grid-template-columns:1fr 280px;gap:20px;margin-top:20px}.timeline article{display:grid;grid-template-columns:42px 1fr;gap:14px;padding-bottom:20px}.timeline article>span{display:grid;place-items:center;width:38px;height:38px;color:#fff;font-weight:800;background:#0e8297;border-radius:50%}.timeline article>div{padding:17px;background:#f5fafb;border-radius:11px}.timeline header{display:flex;justify-content:space-between}.timeline h3{margin:4px 0}.timeline small{color:#0e8297}.timeline em{color:#bd7629;font-style:normal}.timeline p,.timeline li{color:#617781;line-height:1.7}.plan-layout aside{padding:22px;text-align:center;background:linear-gradient(150deg,#e4f7f9,#f7fcfc);border-radius:12px}.plan-layout aside div{padding:14px;background:#fff;border-radius:9px}.plan-layout aside span,.plan-layout aside b{display:block}.plan-layout aside b{margin-top:5px;color:#0e8297;font-size:28px}.plan-layout aside>i{margin:12px;color:#0e8297}.plan-layout aside p{color:#637a84;line-height:1.7}.plan-layout aside button{width:100%;padding:11px;color:#fff;background:#0e8297;border:0;border-radius:8px;cursor:pointer}@media(max-width:900px){.match-overview,.job-grid,.plan-layout{grid-template-columns:1fr}.page-hero{align-items:flex-start}.target-job{display:none}}
+/* Compact interactive learning plan overrides. */
+.timeline article{grid-template-columns:36px 1fr;gap:10px;padding-bottom:10px}.timeline article>span{width:32px;height:32px}.timeline article>div{padding:12px}.timeline header{align-items:center;cursor:pointer}.timeline h3{font-size:15px}.timeline em{font-size:12px}.stage-detail{padding-top:8px}.stage-detail p{margin:4px 0 8px;font-size:13px}.stage-detail label{display:flex;gap:8px;align-items:center;padding:7px 9px;margin-top:5px;color:#526c76;font-size:13px;background:#fff;border-radius:7px}.stage-detail input{accent-color:#0e8297}.stage-detail input:checked+span{text-decoration:line-through;color:#8aa0a7}.plan-layout aside{padding:18px}.mini-progress{height:14px;overflow:hidden;background:#dcebed;border-radius:8px;box-shadow:inset 0 0 0 1px #c8e0e4}.mini-progress i{display:block;height:100%;background:linear-gradient(90deg,#22c4d6,#0e8297);border-radius:8px;transition:width .35s ease}.plan-layout aside .plan-percent{display:block;margin:10px 0;color:#0e8297;font-size:28px}.plan-layout aside>div:not(.mini-progress){padding:0;background:transparent}.plan-layout aside>i{display:none}
+.mini-progress .progress-fill{
+  display:block;
+  height:100%;
+  min-width:0;
+  background:linear-gradient(90deg,#35c86f,#16a45a);
+  border-radius:8px;
+  box-shadow:0 0 8px rgba(22,164,90,.35);
+  transition:width .35s ease;
 }
-
-// ==================== 顶部信息栏 ====================
-.page-topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 32px;
-  background: $bg-card;
-  border-bottom: 1px solid $border-color;
-  box-shadow: $shadow;
-  flex-wrap: wrap;
-  gap: 12px;
-
-  &__left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  &__label {
-    font-size: 14px;
-    color: $text-secondary;
-    font-weight: 500;
-  }
-
-  &__divider {
-    color: #cbd5e1;
-    margin: 0 4px;
-  }
-
-  &__last-match {
-    font-size: 12px;
-    color: #94a3b8;
-    i { margin-right: 4px; }
-  }
-
-  &__right {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
+.task-progress{
+  display:block;
+  margin-top:-4px;
+  color:#5c7a83;
+  font-size:13px;
 }
-
-// ==================== 页面主体 ====================
-.page-body {
-  width: min(1400px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 24px 0 48px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.plan-layout aside .progress-ring{
+  position:relative;
+  width:150px;
+  height:150px;
+  padding:0;
+  margin:18px auto 12px;
+  background:transparent;
 }
-
-// ==================== 加载/空状态 ====================
-.empty-section,
-.loading-section {
-  background: $bg-card;
-  border-radius: $radius;
-  padding: 80px 20px;
-  text-align: center;
-  border: 1px solid $border-color;
+.progress-ring svg{
+  display:block;
+  width:100%;
+  height:100%;
+  transform:rotate(-90deg);
 }
-
-.loading-mask {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
+.progress-ring circle{
+  fill:none;
+  stroke-width:12;
 }
-
-.loading-icon {
-  color: $brand-blue;
-  animation: rotating 1.5s linear infinite;
+.progress-ring .ring-track{
+  stroke:#dfe7f1;
 }
-
-.loading-text {
-  font-size: 16px;
-  color: $text-secondary;
+.progress-ring .ring-value{
+  stroke:#20bf6b;
+  stroke-linecap:round;
+  stroke-dasharray:326.73;
+  transition:stroke-dashoffset .45s ease;
 }
-
-@keyframes rotating {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+.plan-layout aside .ring-label{
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  background:transparent;
 }
-
-// ==================== 概览区 ====================
-.overview-section {
-  display: grid;
-  grid-template-columns: 380px 1fr;
-  gap: 20px;
-
-  @media (max-width: 1000px) {
-    grid-template-columns: 1fr;
-  }
+.ring-label b{
+  color:#1769ff;
+  font-size:28px;
 }
-
-.overview-left {
-  .gauge-card {
-    background: $bg-card;
-    border: 1px solid $border-color;
-    border-radius: $radius;
-    padding: 24px;
-    box-shadow: $shadow;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-
-    &__title {
-      font-size: 16px;
-      font-weight: 700;
-      color: $text-primary;
-      margin-bottom: 8px;
-    }
-
-    &__footer {
-      display: flex;
-      gap: 12px;
-      margin-top: 8px;
-    }
-
-    &__tag {
-      font-size: 13px;
-    }
-  }
-
-  .gauge-chart {
-    width: 100%;
-    height: 280px;
-  }
+.ring-label span{
+  color:#6d8293;
+  font-size:14px;
 }
-
-.overview-right {
-  .recommend-card {
-    background: $bg-card;
-    border: 1px solid $border-color;
-    border-radius: $radius;
-    padding: 24px;
-    box-shadow: $shadow;
-    height: 100%;
-
-    &__title {
-      font-size: 16px;
-      font-weight: 700;
-      color: $text-primary;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    &__list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-
-      li {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        font-size: 14px;
-        color: #475569;
-        line-height: 1.6;
-
-        i {
-          margin-top: 2px;
-          flex-shrink: 0;
-        }
-      }
-    }
-
-    &__desc {
-      p {
-        margin: 0 0 8px;
-        font-size: 14px;
-        color: $text-secondary;
-        line-height: 1.7;
-      }
-    }
-  }
+.plan-layout aside .progress-legend{
+  display:flex;
+  justify-content:center;
+  gap:18px;
+  padding:0;
+  margin-bottom:18px;
+  color:#617786;
+  font-size:12px;
+  background:transparent;
 }
-
-// ==================== 雷达图区 ====================
-.radar-section {
-  background: $bg-card;
-  border: 1px solid $border-color;
-  border-radius: $radius;
-  padding: 24px;
-  box-shadow: $shadow;
+.progress-legend span{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
 }
-
-.card-header {
-  h3 {
-    margin: 0 0 20px;
-    font-size: 18px;
-    font-weight: 700;
-    color: $text-primary;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    i { color: $brand-blue; }
-  }
+.progress-legend i{
+  width:10px;
+  height:10px;
+  border-radius:50%;
 }
-
-.radar-wrapper {
-  display: grid;
-  grid-template-columns: 1fr 240px;
-  gap: 20px;
-  align-items: center;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
+.progress-legend .done{
+  background:#20bf6b;
 }
-
-.radar-chart {
-  width: 100%;
-  height: 420px;
-}
-
-.radar-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 14px;
-    background: #f8fafc;
-    border-radius: 6px;
-    transition: background 0.2s;
-
-    &:hover { background: #f1f5f9; }
-  }
-
-  &__dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  &__name {
-    flex: 1;
-    font-size: 13px;
-    color: #475569;
-    font-weight: 500;
-  }
-
-  &__value {
-    font-size: 18px;
-    font-weight: 700;
-  }
-}
-
-// ==================== 技能列表区 ====================
-.skills-section {
-  background: $bg-card;
-  border: 1px solid $border-color;
-  border-radius: $radius;
-  padding: 24px;
-  box-shadow: $shadow;
-
-  :deep(.el-tabs--border-card) {
-    border: none;
-    box-shadow: none;
-  }
-
-  :deep(.el-tabs__header) {
-    background: #f8fafc;
-    border-radius: 6px;
-  }
-}
-
-.skill-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 12px;
-  padding: 8px 0;
-}
-
-.skill-card {
-  padding: 16px;
-  border-radius: $radius;
-  border-left: 4px solid;
-  background: #f8fafc;
-  transition: all 0.25s ease;
-
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  }
-
-  &--full {
-    border-color: #22c55e;
-    background: #f0fdf4;
-  }
-  &--partial {
-    border-color: #f59e0b;
-    background: #fffbeb;
-  }
-  &--none {
-    border-color: #ef4444;
-    background: #fef2f2;
-  }
-  &--transferable {
-    border-color: $brand-blue;
-    background: #eff6ff;
-  }
-
-  &__head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-  }
-
-  &__name {
-    font-size: 15px;
-    font-weight: 600;
-    color: $text-primary;
-  }
-
-  &__desc {
-    margin: 0 0 10px;
-    font-size: 13px;
-    color: $text-secondary;
-    line-height: 1.5;
-  }
-
-  &__meta {
-    display: flex;
-    gap: 16px;
-    font-size: 12px;
-    color: #94a3b8;
-
-    span {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-  }
-}
-
-// ==================== 底部操作 ====================
-.bottom-actions {
-  display: flex;
-  justify-content: center;
-  padding: 8px 0 24px;
+.progress-legend .todo{
+  background:#cbd7e4;
 }
 </style>

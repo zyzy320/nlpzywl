@@ -42,7 +42,7 @@
         <div class="news-main">
           <div class="panel__head">
             <div><span class="section-tag">岗位趋势</span><h2>新型岗位与行业快讯</h2><p>关注技术变革带来的新职业机会和能力要求变化</p></div>
-            <router-link to="/candidate/emergingJobMatch">查看新型岗位匹配度</router-link>
+            <router-link to="/candidate/jobMatch">查看新型岗位匹配度</router-link>
           </div>
           <article class="headline-news">
             <div class="headline-icon"><i class="fas fa-robot"></i></div>
@@ -79,7 +79,7 @@
               <h2>学习计划</h2>
               <p>围绕目标岗位自动拆解能力短板</p>
             </div>
-            <router-link to="/candidate/learningPath">查看计划</router-link>
+            <router-link to="/candidate/jobMatch">查看计划</router-link>
           </div>
           <div class="plan-list">
             <div v-for="step in learningPlan" :key="step.name" class="plan-step">
@@ -134,8 +134,8 @@ const featureCards = [
     path: '/candidate/targetJob',
   },
   {
-    title: '人岗匹配与提升',
-    desc: '查看匹配结果、能力差距和个性化学习路线。',
+    title: '人岗匹配',
+    desc: '查看匹配结果、推荐新兴岗位，并在同一页面跟进学习计划。',
     icon: 'fa fa-project-diagram',
     path: '/candidate/jobMatch',
   },
@@ -198,10 +198,11 @@ const learningPlan = [
 
 .hero h1 {
   margin: 0;
-  max-width: 760px;
+  max-width: none;
   font-size: 44px;
   line-height: 1.16;
   letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .hero__text {
@@ -585,6 +586,7 @@ const learningPlan = [
 @media (max-width: 640px) {
   .hero h1 {
     font-size: 32px;
+    white-space: normal;
   }
 
   .quick-grid,
