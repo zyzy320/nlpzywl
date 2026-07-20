@@ -390,6 +390,15 @@ export const constantRoutes = [
         },
       },
       {
+        path: "source-management/type/:type",
+        component: () => import("@/views/sys-admin/source-type-detail"),
+        name: "SysAdminSourceTypeDetail",
+        meta: {
+          title: "来源类型详情",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
         path: "job-data",
         component: () => import("@/views/sys-admin/job-data"),
         name: "SysAdminJobData",

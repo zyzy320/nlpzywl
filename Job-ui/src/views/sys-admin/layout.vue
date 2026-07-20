@@ -34,7 +34,7 @@
             v-for="item in navItems"
             :key="item.path"
             :to="item.path"
-            class="sidebar-item"
+            :class="['sidebar-item', isNavItemActive(item.path) ? 'sidebar-item--active' : '']"
             @click="sidebarOpen = false"
           >
             <i :class="item.icon"></i>
@@ -56,10 +56,12 @@
 
 <script setup>
 import { ref } from "vue";
+import { useRoute } from "vue-router";
 import useUserStore from "@/store/modules/user";
 import "@/assets/styles/admin.scss";
 
 const userStore = useUserStore();
+const route = useRoute();
 const sidebarOpen = ref(false);
 
 const navItems = [
@@ -67,6 +69,8 @@ const navItems = [
   { label: "新兴岗位数据", path: "/sys-admin/job-data", icon: "fa fa-line-chart" },
   { label: "技能图谱", path: "/sys-admin/skill-graph", icon: "fa fa-share-alt" },
 ];
+
+const isNavItemActive = (path) => route.path === path || route.path.startsWith(`${path}/`);
 
 const handleCommand = async (command) => {
   if (command !== "logout") {
@@ -187,7 +191,7 @@ const handleCommand = async (command) => {
 }
 
 .sidebar-item:hover,
-.sidebar-item.router-link-active {
+.sidebar-item--active {
   color: #0e7490;
   background: #ecfeff;
 }

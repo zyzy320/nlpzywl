@@ -208,11 +208,11 @@
           <p class="text-gray-500 mt-4">暂无数据</p>
         </div>
 
-        <div v-else class="grid grid-cols-1 gap-4">
+        <div v-else class="job-list grid grid-cols-1 gap-4">
           <div 
-            v-for="job in paginatedJobs" 
+            v-for="(job, index) in paginatedJobs" 
             :key="job.id" 
-            class="job-card"
+            :class="['job-card', index % 2 === 0 ? 'job-card--odd' : 'job-card--even']"
           >
             <div class="flex items-start justify-between">
               <div class="flex-1">
@@ -1120,7 +1120,24 @@ onUnmounted(() => {
 }
 
 .job-card {
-  @apply p-5 border border-gray-100 rounded-xl bg-white hover:shadow-md transition-shadow;
+  @apply p-5 border rounded-xl transition-all;
+  border-color: #dbe5f1;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(59, 130, 246, 0.05);
+  transform: translateY(0);
+}
+
+.job-card--odd {
+  background: linear-gradient(135deg, #ffffff 0%, #f4f8ff 100%);
+}
+
+.job-card--even {
+  background: linear-gradient(135deg, #fcfeff 0%, #f1f8f6 100%);
+}
+
+.job-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 18px 38px rgba(37, 99, 235, 0.14), 0 8px 18px rgba(15, 23, 42, 0.08);
+  transform: translateY(-4px);
 }
 
 .status-btn {
