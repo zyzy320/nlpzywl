@@ -179,11 +179,12 @@ const loadData = async () => {
   loading.value = true;
   try {
     data.value = await getDashboard();
-    await nextTick();
-    renderCharts();
   } finally {
     loading.value = false;
   }
+  // loading 置为 false 后图表容器才会渲染，须在此之后再 nextTick 初始化图表
+  await nextTick();
+  renderCharts();
 };
 
 const renderCharts = () => {

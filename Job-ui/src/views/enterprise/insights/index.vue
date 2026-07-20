@@ -285,13 +285,14 @@ const loadData = async () => {
     trend.value = t;
     emerging.value = e;
     if (!currentJob.value && e.length) currentJob.value = e[0];
-    await nextTick();
-    if (activeTab.value === "trends") {
-      renderDemandChart();
-      renderSkillChart();
-    }
   } finally {
     loading.value = false;
+  }
+  // loading 置为 false 后图表容器才会渲染，须在此之后再 nextTick 初始化图表
+  await nextTick();
+  if (activeTab.value === "trends") {
+    renderDemandChart();
+    renderSkillChart();
   }
 };
 
@@ -329,16 +330,26 @@ const renderSkillChart = () => {
   const sorted = [...trend.value.skillChanges].sort((a, b) => a.change - b.change);
   skillChart.setOption({
     tooltip: { trigger: "axis", formatter: (p) => `${p[0].name}: ${p[0].value > 0 ? "+" : ""}${p[0].value}%` },
-    grid: { top: 10, bottom: 20, left: 90, right: 30 },
-    xAxis: { type: "value", axisLabel: { formatter: "{value}%" } },
-    yAxis: { type: "category", data: sorted.map((s) => s.name) },
+    grid: { top: 10, bottom: 10, left: 90, right: 50, containLabel: false },
+    xAxis: { type: "value", show: false },
+    yAxis: {
+      type: "category",
+      data: sorted.map((s) => s.name),
+      axisLine: { show: false },
+      axisTick: { show: false },
+    },
     series: [{
       type: "bar",
       data: sorted.map((s) => ({
         value: s.change,
         itemStyle: { color: s.change >= 0 ? "#67c23a" : "#f56c6c", borderRadius: 4 },
       })),
-      label: { show: true, position: "right", formatter: (p) => `${p.value > 0 ? "+" : ""}${p.value}%`, fontSize: 11 },
+      label: {
+        show: true,
+        position: (p) => (p.value >= 0 ? "right" : "left"),
+        formatter: (p) => `${p.value > 0 ? "+" : ""}${p.value}%`,
+        fontSize: 11,
+      },
     }],
   });
 };
