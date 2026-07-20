@@ -1,6 +1,6 @@
 <template>
   <div class="ent-page">
-    <PageHeader title="人才管理" subtitle="简历解析、人岗匹配诊断与培训发展建议" @refresh="loadData" />
+    <PageHeader title="人才管理" subtitle="简历解析与人岗匹配诊断" @refresh="loadData" />
 
     <div class="talent-layout">
       <!-- 左侧：候选人列表 -->
@@ -136,20 +136,6 @@
 
           <div class="diag__note">
             <p><strong>能力差距：</strong>{{ diagnosis.gapNote }}</p>
-            <p><strong>面试建议：</strong>{{ diagnosis.interviewAdvice }}</p>
-          </div>
-
-          <!-- 培训发展 -->
-          <div class="diag__training">
-            <h4><i class="fa fa-graduation-cap" style="color: #13c2c2"></i> 培训发展建议</h4>
-            <p>{{ diagnosis.training.suggestion }}</p>
-            <div ref="ganttRef" class="chart-h"></div>
-            <div class="course-list">
-              <div v-for="c in diagnosis.training.courses" :key="c.name" class="course-card">
-                <strong>{{ c.name }}</strong>
-                <span>{{ c.hours }} 学时 · {{ c.source }}</span>
-              </div>
-            </div>
           </div>
 
           <!-- 人工评价 -->
@@ -199,7 +185,6 @@ const parseStage = ref("");
 const radarRef = ref(null);
 const donutRef = ref(null);
 const barRef = ref(null);
-const ganttRef = ref(null);
 const charts = [];
 
 const jobOptions = computed(() => [...new Set(candidates.value.map((c) => c.applyJob))]);
@@ -314,27 +299,6 @@ const renderCharts = () => {
       series: [
         { name: "候选人", type: "bar", data: d.topSkills.map((s) => s.candidate), itemStyle: { color: "#409eff" } },
         { name: "岗位要求", type: "bar", data: d.topSkills.map((s) => s.requirement), itemStyle: { color: "#13c2c2" } },
-      ],
-    });
-    charts.push(c);
-  }
-  // 学习路径甘特（用堆叠条模拟时间轴）
-  if (ganttRef.value) {
-    const c = echarts.init(ganttRef.value);
-    const path = d.training.path;
-    c.setOption({
-      tooltip: { formatter: (p) => `${path[p.dataIndex].week}<br/>${path[p.dataIndex].task}` },
-      grid: { top: 10, bottom: 20, left: 70, right: 20 },
-      xAxis: { type: "value", max: path.length },
-      yAxis: { type: "category", data: path.map((p) => p.week), inverse: true },
-      series: [
-        { type: "bar", stack: "t", itemStyle: { color: "transparent" }, data: path.map((_, i) => i) },
-        {
-          type: "bar", stack: "t", barWidth: 16,
-          label: { show: true, formatter: (p) => path[p.dataIndex].task, position: "insideLeft", color: "#fff", fontSize: 11 },
-          itemStyle: { color: (p) => ["#409eff", "#13c2c2", "#67c23a"][p.dataIndex % 3], borderRadius: 4 },
-          data: path.map(() => 1),
-        },
       ],
     });
     charts.push(c);
@@ -485,17 +449,12 @@ onBeforeUnmount(() => {
 .diag__note { background: #f6faff; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
 .diag__note p { margin: 4px 0; font-size: 13px; line-height: 1.6; }
 
-.diag__training h4, .diag__remark h4 { margin: 0 0 10px; font-size: 15px; }
-.course-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.course-card { border: 1px solid #e6ebf2; border-radius: 8px; padding: 10px; }
-.course-card strong { display: block; }
-.course-card span { color: #64748b; font-size: 12px; }
-.diag__training { margin-bottom: 18px; }
+.diag__remark h4 { margin: 0 0 10px; font-size: 15px; }
 
 @media (max-width: 1100px) {
   .talent-layout { grid-template-columns: 1fr; }
   .talent-left { position: static; max-height: none; }
-  .diag__charts, .diag__skills, .course-list { grid-template-columns: 1fr; }
+  .diag__charts, .diag__skills { grid-template-columns: 1fr; }
 }
 </style>
 ...[truncated 8737 chars]

@@ -88,7 +88,8 @@
     </el-tabs>
 
     <div v-if="!loading" class="settings-actions">
-      <el-button type="primary" @click="save"><i class="fa fa-save"></i> 保存组织体系</el-button>
+      <el-button @click="save"><i class="fa fa-save"></i> 保存组织体系</el-button>
+      <el-button type="primary" @click="saveAndGoJobs"><i class="fa fa-paper-plane"></i> 保存并去发布岗位</el-button>
     </div>
 
     <!-- 模板导入弹窗 -->
@@ -172,6 +173,12 @@ const confirmImport = () => {
 const save = async () => {
   await saveOrganization(org.value);
   ElMessage.success("组织体系已保存");
+};
+
+const saveAndGoJobs = async () => {
+  await saveOrganization(org.value);
+  ElMessage.success("组织体系已保存，去发布岗位");
+  router.push("/enterprise/jobs");
 };
 
 const goProfile = () => router.push("/enterprise/settings/profile");

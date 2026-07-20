@@ -369,6 +369,31 @@ export const dashboardData = {
 export const trendInsights = {
   weeklySummary: "本周大模型应用与工业数据治理岗位需求显著上升，云原生能力成为跨行业通用要求。",
   updatedAt: "2026-07-16 09:00",
+  // 岗位需求指数近 30 天走势（供趋势折线图，7 天视图取末尾 7 项）
+  demandTrend: {
+    dates: Array.from({ length: 30 }, (_, i) => {
+      const d = new Date(2026, 5, 17 + i); // 06-17 起
+      return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }),
+    // 多条曲线：热门赛道需求指数
+    series: [
+      {
+        name: "AI应用",
+        color: "#409eff",
+        values: [62, 64, 63, 68, 70, 72, 71, 74, 78, 80, 82, 81, 85, 88, 90, 92, 95, 96, 98, 100, 103, 106, 108, 110, 112, 115, 118, 120, 123, 126],
+      },
+      {
+        name: "工业数据",
+        color: "#13c2c2",
+        values: [40, 41, 42, 44, 43, 46, 48, 47, 50, 52, 54, 55, 57, 58, 60, 61, 63, 64, 66, 68, 69, 70, 72, 73, 75, 76, 78, 79, 81, 83],
+      },
+      {
+        name: "云原生架构",
+        color: "#e6a23c",
+        values: [50, 51, 52, 52, 53, 54, 55, 56, 57, 57, 58, 60, 61, 62, 62, 63, 64, 65, 66, 67, 68, 68, 69, 70, 71, 72, 72, 73, 74, 75],
+      },
+    ],
+  },
   headline: {
     title: "大模型应用工程师需求环比激增，成为人工智能行业招聘头号岗位",
     summary:
@@ -428,6 +453,8 @@ export const trendInsights = {
 
 // -------------------------------------------------------------
 // 七、岗位洞察 - 新兴岗位卡片列表
+//     scenarios: 典型应用场景（用于搜索与「典型场景」展示）
+//     recruitingCompanies: 招聘企业（虚构样本，含来源与采集日期）
 // -------------------------------------------------------------
 export const emergingJobs = [
   {
@@ -437,16 +464,25 @@ export const emergingJobs = [
     heatGrowth: 186,
     techs: ["大模型", "RAG", "向量数据库", "智能体", "Python"],
     scenario: "为企业构建知识库问答与智能体，实现业务流程智能化。",
+    scenarios: ["企业知识库问答", "智能客服机器人", "业务流程智能体", "文档智能审查"],
     responsibilities: [
       "设计基于大模型的知识库问答与智能体应用",
-      "构建 RAG 检索增强链路",
-      "对接业务系统完成 AI 能力落地",
+      "构建 RAG 检索增强链路，优化召回与生成质量",
+      "对接业务系统完成 AI 能力工程化落地",
+      "建立效果评估与幻觉防控机制",
     ],
-    requiredSkills: ["Python", "大模型应用", "RAG检索增强"],
-    preferredSkills: ["智能体开发", "LangChain", "模型微调"],
+    requiredSkills: ["Python", "大模型应用", "RAG检索增强", "Prompt工程"],
+    preferredSkills: ["智能体开发", "LangChain", "模型微调", "向量数据库"],
     source: "新兴岗位识别引擎",
     confidence: 92,
     updatedAt: "2026-07-15",
+    recruitingCompanies: {
+      count: 128,
+      samples: [
+        { name: "星云智能科技", city: "杭州", salary: "30-50K", collectedAt: "2026-07-15" },
+        { name: "智造数据有限公司", city: "上海", salary: "28-45K", collectedAt: "2026-07-14" },
+      ],
+    },
   },
   {
     id: "job-industrial-data",
@@ -455,16 +491,25 @@ export const emergingJobs = [
     heatGrowth: 142,
     techs: ["时序数据库", "OPC UA", "边缘计算", "Python"],
     scenario: "采集与治理工业设备数据，支撑预测性维护与生产优化。",
+    scenarios: ["设备预测性维护", "生产工艺优化", "能耗监控分析", "设备健康度评估"],
     responsibilities: [
       "构建工业设备数据采集与实时处理链路",
-      "设计时序数据治理方案",
-      "开发设备健康度模型",
+      "设计时序数据治理方案，保障数据质量",
+      "开发设备健康度与预测性维护模型",
+      "支撑生产优化与运营决策",
     ],
-    requiredSkills: ["Python", "时序数据库", "工业协议(OPC UA)"],
+    requiredSkills: ["Python", "时序数据库", "工业协议(OPC UA)", "边缘计算"],
     preferredSkills: ["机器学习", "Flink实时计算", "数字孪生"],
     source: "新兴岗位识别引擎",
     confidence: 86,
     updatedAt: "2026-07-14",
+    recruitingCompanies: {
+      count: 74,
+      samples: [
+        { name: "智造数据有限公司", city: "苏州", salary: "22-35K", collectedAt: "2026-07-14" },
+        { name: "星云智能科技", city: "宁波", salary: "20-32K", collectedAt: "2026-07-13" },
+      ],
+    },
   },
   {
     id: "job-sys-arch",
@@ -473,18 +518,70 @@ export const emergingJobs = [
     heatGrowth: 98,
     techs: ["云原生", "微服务", "AI集成", "高并发"],
     scenario: "设计融合 AI 与云原生的复杂智能系统架构。",
+    scenarios: ["AI 中台架构", "云原生平台建设", "高并发系统设计", "系统智能化改造"],
     responsibilities: [
-      "主导智能系统整体架构设计",
+      "主导智能系统整体架构设计与技术选型",
       "设计 AI 能力与业务系统融合方案",
-      "制定高可用架构规范",
+      "制定高可用、可观测的架构规范",
+      "指导团队攻克关键技术难点",
     ],
-    requiredSkills: ["系统架构设计", "云原生", "微服务"],
+    requiredSkills: ["系统架构设计", "云原生", "微服务", "高并发设计"],
     preferredSkills: ["领域驱动设计(DDD)", "服务网格", "技术管理"],
     source: "新兴岗位识别引擎",
     confidence: 78,
     updatedAt: "2026-07-13",
+    recruitingCompanies: {
+      count: 52,
+      samples: [
+        { name: "星云智能科技", city: "深圳", salary: "50-80K", collectedAt: "2026-07-13" },
+        { name: "智造数据有限公司", city: "杭州", salary: "45-70K", collectedAt: "2026-07-12" },
+      ],
+    },
   },
 ];
+
+// 依据新兴岗位字段构造知识图谱（岗位 / 行业 / 技术栈 / 技能 / 应用场景）
+// 前端 insights 页面直接调用，避免维护大量重复图数据。
+export function buildEmergingGraph(job) {
+  if (!job) return { categories: [], nodes: [], links: [] };
+  const categories = [
+    { name: "岗位" },
+    { name: "行业" },
+    { name: "技术栈" },
+    { name: "技能" },
+    { name: "应用场景" },
+  ];
+  // ECharts 力导向图的 links 按节点 name 匹配，故以 name 作为连线端点，并去重节点
+  const nodes = [];
+  const links = [];
+  const seen = new Set();
+  const addNode = (name, category, symbolSize, value) => {
+    if (!name || seen.has(name)) return;
+    seen.add(name);
+    nodes.push({ name, category, value, symbolSize });
+  };
+
+  addNode(job.name, 0, 62, 100);
+  // 行业
+  addNode(job.industry, 1, 44, 60);
+  links.push({ source: job.name, target: job.industry });
+  // 技术栈
+  (job.techs || []).forEach((t) => {
+    addNode(t, 2, 34, 40);
+    links.push({ source: job.name, target: t });
+  });
+  // 技能（必备 + 加分）
+  [...(job.requiredSkills || []), ...(job.preferredSkills || [])].forEach((s) => {
+    addNode(s, 3, 32, 38);
+    links.push({ source: job.name, target: s });
+  });
+  // 应用场景
+  (job.scenarios || []).forEach((sc) => {
+    addNode(sc, 4, 30, 34);
+    links.push({ source: job.name, target: sc });
+  });
+  return { categories, nodes, links };
+}
 
 // -------------------------------------------------------------
 // 八、岗位智能优化 - 优化建议（左原岗位 / 右建议，含单条置信度与来源）
@@ -606,6 +703,30 @@ export const optimizationResult = {
   },
 };
 
+// 岗位智能优化 - AI 优化后的完整岗位内容（右侧可在线编辑的扁平结构）
+// name/intro/responsibilities/requirements/requiredSkills/preferredSkills 均可直接编辑
+export const optimizedJobResult = {
+  name: "Java开发工程师（AI增强方向）",
+  intro:
+    "在传统后端开发基础上融合大模型应用能力，负责将知识库与智能体能力集成到企业后端服务中，推动业务系统智能化升级。",
+  responsibilities: [
+    "负责后端微服务模块的设计、开发与维护",
+    "集成大模型能力，开发知识库问答与智能体后端服务",
+    "构建 RAG 检索增强链路并对接向量数据库",
+    "编写单元测试与接口文档，保障代码质量与系统稳定性",
+  ],
+  requirements: [
+    "本科及以上学历，计算机相关专业，3 年以上后端开发经验",
+    "熟练掌握 Java 与 Spring Boot，具备微服务开发经验",
+    "了解大模型应用与 RAG 检索增强，有相关项目经验优先",
+    "具备良好的问题拆解与跨团队协作能力",
+  ],
+  requiredSkills: ["Java", "Spring Boot", "MySQL", "大模型应用(LLM)", "RAG检索增强"],
+  preferredSkills: ["向量数据库", "微服务架构", "Docker", "消息队列"],
+  sources: ["原岗位标准", "AI应用工程师标准", "AI 行业招聘趋势报告 2026"],
+  confidence: 0.88,
+};
+
 // -------------------------------------------------------------
 // 九、岗位发布 - 岗位列表
 // -------------------------------------------------------------
@@ -617,6 +738,7 @@ export const enterpriseJobs = [
     level: "P2",
     status: "recruiting", // draft / recruiting / paused / closed
     scope: "enterprise", // global 平台标准 / enterprise 企业专属
+    sourceType: "manual", // manual 手动创建 / optimization AI优化 / emerging 新兴岗位采用
     applicants: 46,
     avgMatch: 82,
     city: "杭州",
@@ -624,7 +746,9 @@ export const enterpriseJobs = [
     headcount: 3,
     education: "本科",
     experience: "3-5年",
+    skills: ["Java", "Spring Boot", "MySQL", "Redis", "微服务"],
     standardJobId: "job-java",
+    updatedAt: "2026-07-10",
   },
   {
     id: "ej-002",
@@ -633,6 +757,7 @@ export const enterpriseJobs = [
     level: "P3",
     status: "recruiting",
     scope: "enterprise",
+    sourceType: "optimization",
     applicants: 68,
     avgMatch: 79,
     city: "杭州",
@@ -640,7 +765,9 @@ export const enterpriseJobs = [
     headcount: 2,
     education: "硕士",
     experience: "3-5年",
+    skills: ["Python", "大模型应用", "RAG检索增强", "向量数据库", "Prompt工程"],
     standardJobId: "job-ai-app",
+    updatedAt: "2026-07-12",
   },
   {
     id: "ej-003",
@@ -649,6 +776,7 @@ export const enterpriseJobs = [
     level: "P2",
     status: "paused",
     scope: "enterprise",
+    sourceType: "emerging",
     applicants: 22,
     avgMatch: 74,
     city: "苏州",
@@ -656,7 +784,9 @@ export const enterpriseJobs = [
     headcount: 2,
     education: "本科",
     experience: "3-5年",
+    skills: ["Python", "时序数据库", "OPC UA", "边缘计算"],
     standardJobId: "job-industrial-data",
+    updatedAt: "2026-07-08",
   },
   {
     id: "ej-004",
@@ -665,6 +795,7 @@ export const enterpriseJobs = [
     level: "P3",
     status: "draft",
     scope: "global",
+    sourceType: "manual",
     applicants: 0,
     avgMatch: 0,
     city: "杭州",
@@ -672,7 +803,9 @@ export const enterpriseJobs = [
     headcount: 1,
     education: "本科",
     experience: "5-10年",
+    skills: ["数据治理体系", "SQL", "元数据管理", "数据质量"],
     standardJobId: "job-data-gov",
+    updatedAt: "2026-07-05",
   },
   {
     id: "ej-005",
@@ -681,6 +814,7 @@ export const enterpriseJobs = [
     level: "P4",
     status: "closed",
     scope: "enterprise",
+    sourceType: "manual",
     applicants: 15,
     avgMatch: 88,
     city: "杭州",
@@ -688,7 +822,9 @@ export const enterpriseJobs = [
     headcount: 1,
     education: "硕士",
     experience: "10年以上",
+    skills: ["系统架构设计", "云原生", "微服务", "高并发设计"],
     standardJobId: "job-sys-arch",
+    updatedAt: "2026-06-28",
   },
 ];
 

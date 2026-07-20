@@ -248,12 +248,6 @@ export const constantRoutes = [
         meta: { title: "岗位洞察", roles: ["teacher", "enterprise"] },
       },
       {
-        path: "ability-standards",
-        component: () => import("@/views/enterprise/ability-standards/index.vue"),
-        name: "EnterpriseAbilityStandards",
-        meta: { title: "岗位能力标准", roles: ["teacher", "enterprise"] },
-      },
-      {
         path: "job-optimization",
         component: () => import("@/views/enterprise/job-optimization/index.vue"),
         name: "EnterpriseJobOptimization",
@@ -304,6 +298,12 @@ export const constantRoutes = [
     ],
   },
   // 企业端兼容路由：旧路径重定向到合并后的新路径
+  {
+    // 旧「岗位能力标准」已并入「新兴岗位」，重定向保留外部链接可用
+    path: "/enterprise/ability-standards",
+    redirect: "/enterprise/insights?tab=emerging",
+    hidden: true,
+  },
   {
     path: "/enterprise/market-trends",
     redirect: "/enterprise/insights?tab=trends",

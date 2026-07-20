@@ -1,16 +1,55 @@
 /**
  * 企业端 - 岗位发布 Mock API
+ * -------------------------------------------------------------
+ * 岗位列表 = 静态 mock 岗位 + 草稿 Store 中的草稿（单一数据源）。
+ * 草稿的增删改统一走 enterpriseJobDraft Store，本文件仅负责读取聚合。
  */
 import { mockResponse } from "./_mock";
 import { enterpriseJobs, jobStandards } from "@/mock/enterpriseData";
+import useEnterpriseJobDraftStore from "@/store/modules/enterpriseJobDraft";
 
-// 获取企业岗位列表
+// 将草稿 Store 记录转换为岗位卡片结构
+function draftToJobCard(d) {
+  return {
+    id: d.id,
+    name: d.name,
+    department: d.department || "待定",
+    level: d.level || "P2",
+    status: "draft",
+    scope: "enterprise",
+    sourceType: d.sourceType || "manual",
+    applicants: 0,
+    avgMatch: 0,
+    city: d.city || "待定",
+    salary: d.salary || "薪资面议",
+    headcount: d.headcount || 1,
+    education: d.education || "本科",
+    experience: "不限",
+    // 技能可能是字符串或 {name} 对象（来源不同），统一成字符串展示
+    skills: (d.requiredSkills || [])
+      .map((s) => (typeof s === "string" ? s : s?.name))
+      .filter(Boolean)
+      .slice(0, 5),
+    standardJobId: d.sourceId || "",
+    updatedAt: d.updatedAt,
+    isDraft: true, // 标记来源于草稿 Store，供页面区分删除逻辑
+  };
+}
+
+// 获取企业岗位列表（草稿 Store 优先展示在前）
 export function getEnterpriseJobs() {
-  return mockResponse(enterpriseJobs);
+  const draftStore = useEnterpriseJobDraftStore();
+  const drafts = draftStore.drafts.map(draftToJobCard);
+  return mockResponse([...drafts, ...enterpriseJobs]);
 }
 
 // 获取单个企业岗位详情（合并对应的能力标准信息）
 export function getEnterpriseJobDetail(id) {
+  const draftStore = useEnterpriseJobDraftStore();
+  const draft = draftStore.getById(id);
+  if (draft) {
+    return mockResponse({ job: draftToJobCard(draft), standard: null });
+  }
   const job = enterpriseJobs.find((item) => item.id === id) || null;
   const standard = job
     ? jobStandards.find((s) => s.id === job.standardJobId) || null
@@ -29,18 +68,29 @@ export function getJobOptions() {
   return mockResponse(list);
 }
 
-// 保存草稿
+// 保存草稿（写入草稿 Store，返回 draftId）
 export function saveJobDraft(data) {
-  return mockResponse({ success: true, id: data.id || `ej-${Date.now()}` });
+  const draftStore = useEnterpriseJobDraftStore();
+  const id = draftStore.saveDraft(data);
+  return mockResponse({ success: true, id });
 }
 
 // 发布 / 暂停 / 关闭岗位（action: publish / pause / close）
+// 若为草稿 Store 中的草稿，发布后从草稿列表移除（模拟转为正式岗位）
 export function updateJobStatus(id, action) {
+  const draftStore = useEnterpriseJobDraftStore();
+  if (action === "publish" && draftStore.getById(id)) {
+    draftStore.publishDraft(id);
+  }
   return mockResponse({ success: true, id, action });
 }
 
-// 删除草稿岗位
+// 删除草稿岗位（从草稿 Store 移除）
 export function deleteJob(id) {
+  const draftStore = useEnterpriseJobDraftStore();
+  if (draftStore.getById(id)) {
+    draftStore.removeDraft(id);
+  }
   return mockResponse({ success: true, id });
 }
 
