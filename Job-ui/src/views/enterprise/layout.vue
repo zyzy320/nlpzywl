@@ -2,10 +2,10 @@
   <div class="ent-layout">
     <!-- 顶部深色导航栏：品牌 + 横向一级导航 + 搜索 + 用户 -->
     <header class="ent-topbar">
+      <div class="ent-topbar__inner">
       <router-link to="/enterprise" class="ent-brand">
         <el-icon><OfficeBuilding /></el-icon>
         <span class="ent-brand__sys">职引未来 · 企业端</span>
-        <em class="ent-brand__ent">{{ enterpriseName }}</em>
       </router-link>
 
       <!-- 横向一级导航 -->
@@ -19,7 +19,6 @@
             @command="onNavCommand"
           >
             <button class="ent-nav__item" :class="{ active: isGroupActive(item) }">
-              <el-icon><component :is="item.icon" /></el-icon>
               <span>{{ item.label }}</span>
               <el-icon class="ent-nav__caret"><ArrowDown /></el-icon>
             </button>
@@ -44,7 +43,6 @@
             :class="{ active: isGroupActive(item) }"
             @click="router.push(item.path)"
           >
-            <el-icon><component :is="item.icon" /></el-icon>
             <span>{{ item.label }}</span>
           </button>
         </template>
@@ -85,6 +83,7 @@
           </template>
         </el-dropdown>
       </div>
+      </div>
     </header>
 
     <!-- 主内容区（全宽） -->
@@ -116,18 +115,12 @@ import {
   Setting,
 } from "@element-plus/icons-vue";
 import useUserStore from "@/store/modules/user";
-import { enterprises, currentEnterpriseId } from "@/mock/enterpriseData";
 import "@/assets/styles/enterprise.scss";
 
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 
-// 当前企业名称（数据隔离演示：取当前企业）
-const enterpriseName = computed(() => {
-  const ent = enterprises.find((e) => e.id === currentEnterpriseId);
-  return ent ? ent.shortName : "企业工作台";
-});
 const userName = computed(() => userStore.nickName || userStore.name || "企业用户");
 
 const keyword = ref("");
@@ -215,20 +208,24 @@ const handleCommand = async (command) => {
   position: sticky;
   top: 0;
   z-index: 100;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 0 24px;
   background: #1a1a2e;
   color: #fff;
   box-shadow: 0 2px 12px rgba(26, 26, 46, 0.2);
+}
+.ent-topbar__inner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 68px;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 28px;
 }
 
 .ent-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 11px;
   color: #fff;
   text-decoration: none;
   white-space: nowrap;
@@ -236,25 +233,18 @@ const handleCommand = async (command) => {
 }
 .ent-brand .el-icon {
   color: #13c2c2;
-  font-size: 20px;
+  font-size: 25px;
 }
 .ent-brand__sys {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
-}
-.ent-brand__ent {
-  font-style: normal;
-  font-size: 12px;
-  color: #a5f3fc;
-  padding-left: 10px;
-  border-left: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 /* 横向一级导航 */
 .ent-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   overflow-x: auto;
@@ -266,24 +256,21 @@ const handleCommand = async (command) => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 60px;
-  padding: 0 14px;
+  padding: 11px 13px;
   border: 0;
   background: transparent;
-  color: rgba(255, 255, 255, 0.78);
+  color: #fff;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s, border-color 0.15s;
+  border-radius: 9px;
+  transition: background 0.15s;
 }
-.ent-nav__item:hover { color: #fff; }
+.ent-nav__item:hover,
 .ent-nav__item.active {
-  color: #fff;
-  border-bottom-color: #13c2c2;
+  background: rgba(255, 255, 255, 0.17);
 }
-.ent-nav__item .el-icon { font-size: 16px; }
 .ent-nav__caret { font-size: 12px; opacity: 0.7; }
 .ent-nav__soon {
   margin-left: 6px;
@@ -363,20 +350,19 @@ const handleCommand = async (command) => {
   transform: translateY(8px);
 }
 
-/* 平板与窄屏：品牌简化、搜索收窄 */
+/* 平板与窄屏：搜索收窄 */
 @media (max-width: 1024px) {
-  .ent-topbar { gap: 12px; padding: 0 16px; }
-  .ent-brand__ent { display: none; }
+  .ent-topbar__inner { gap: 12px; padding: 0 16px; }
   .ent-search { width: 160px; }
 }
 
 /* 移动端 390px：品牌文字精简、隐藏搜索、导航横向滚动 */
 @media (max-width: 640px) {
-  .ent-topbar { gap: 8px; padding: 0 12px; }
+  .ent-topbar__inner { gap: 8px; padding: 0 12px; }
   .ent-brand__sys { display: none; }
   .ent-search { display: none; }
   .ent-user__name { display: none; }
-  .ent-nav__item { padding: 0 10px; font-size: 13px; }
+  .ent-nav__item { padding: 10px; font-size: 13px; }
   .ent-main { padding: 14px 12px; }
 }
 </style>

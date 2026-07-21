@@ -5,8 +5,7 @@
     <template v-else-if="data">
       <!-- ===== 1. Hero 首屏 ===== -->
       <section class="home-hero reveal">
-        <div class="hero__bg" aria-hidden="true">
-          <span class="hero__grid"></span>
+        <div class="hero__glows" aria-hidden="true">
           <span class="hero__glow hero__glow--a"></span>
           <span class="hero__glow hero__glow--b"></span>
         </div>
@@ -472,26 +471,25 @@ onBeforeUnmount(() => {
   position: relative;
   overflow: hidden;
   border-radius: 18px;
-  background: linear-gradient(120deg, #10162e 0%, #17223f 45%, #0f2f3a 100%);
+  min-height: 460px;
+  display: flex;
+  align-items: center;
   color: #fff;
+  background:
+    linear-gradient(100deg, rgba(16, 22, 46, 0.94) 0%, rgba(23, 34, 63, 0.72) 46%, rgba(15, 47, 58, 0.42) 100%),
+    url("https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1800&q=80");
+  background-size: cover;
+  background-position: center right;
 }
-.hero__bg { position: absolute; inset: 0; }
-.hero__grid {
-  position: absolute; inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(ellipse at 28% 34%, #000 18%, transparent 78%);
-}
-.hero__glow { position: absolute; border-radius: 50%; filter: blur(72px); opacity: 0.5; }
-.hero__glow--a { width: 380px; height: 380px; background: #13c2c2; top: -90px; right: 6%; }
-.hero__glow--b { width: 320px; height: 320px; background: #409eff; bottom: -140px; left: 16%; opacity: 0.38; }
+.hero__glows { position: absolute; inset: 0; pointer-events: none; }
+.hero__glow { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.45; }
+.hero__glow--a { width: 380px; height: 380px; background: #13c2c2; top: -100px; right: 8%; }
+.hero__glow--b { width: 320px; height: 320px; background: #409eff; bottom: -150px; left: 14%; opacity: 0.34; }
 
 .hero__inner {
   position: relative;
-  padding: 72px 56px 60px;
-  max-width: 900px;
+  padding: 72px 56px;
+  max-width: 720px;
 }
 .hero__eyebrow {
   display: inline-flex; align-items: center; gap: 6px;
