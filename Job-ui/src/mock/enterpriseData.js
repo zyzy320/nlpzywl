@@ -361,6 +361,83 @@ export const dashboardData = {
     dates: Array.from({ length: 30 }, (_, i) => `06-${String(i + 1).padStart(2, "0")}`),
     values: [2, 1, 0, 3, 2, 1, 4, 2, 1, 0, 2, 3, 1, 2, 4, 3, 2, 1, 0, 2, 3, 4, 2, 1, 3, 2, 4, 3, 2, 5],
   },
+  // 首屏 Hero：一句主张 + 行业标签 + 一个关键指标 + 一条趋势线
+  hero: {
+    title: "技术变化，正在重新定义岗位能力",
+    summary: "洞察行业趋势与新兴岗位，让每一次招聘都对准未来真正需要的能力。",
+    industries: ["人工智能", "智能制造", "云原生"],
+    keyMetric: { label: "本周岗位需求指数", value: 126, delta: 8.5 },
+    trend: [78, 82, 80, 86, 90, 95, 98, 104, 112, 118, 122, 126],
+  },
+  // 市场趋势（7 / 30 天视图切换）
+  marketTrends: {
+    demandIndex: 126,
+    demandDelta: 8.5,
+    growth: 12.5,
+    newJobs: 34,
+    hotIndustries: ["人工智能", "智能制造", "金融科技", "云计算"],
+    range7: {
+      dates: ["07-15", "07-16", "07-17", "07-18", "07-19", "07-20", "07-21"],
+      values: [110, 113, 116, 118, 121, 124, 126],
+    },
+    range30: {
+      dates: Array.from({ length: 30 }, (_, i) => {
+        const d = new Date(2026, 5, 22 + i);
+        return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }),
+      values: [70, 72, 71, 75, 78, 80, 79, 83, 86, 88, 87, 90, 92, 94, 95, 97, 99, 100, 102, 104, 106, 108, 110, 112, 114, 116, 118, 121, 124, 126],
+    },
+  },
+  // 新兴岗位预览（首页仅展示 2-3 个，跳转看更多）
+  emergingPreview: [
+    {
+      id: "job-ai-app",
+      name: "AI应用工程师",
+      industry: "人工智能",
+      heatGrowth: 186,
+      techs: ["大模型", "RAG", "向量数据库"],
+      scenario: "为企业构建知识库问答与智能体，实现业务流程智能化。",
+    },
+    {
+      id: "job-industrial-data",
+      name: "工业数据工程师",
+      industry: "智能制造",
+      heatGrowth: 142,
+      techs: ["时序数据库", "OPC UA", "边缘计算"],
+      scenario: "采集与治理工业设备数据，支撑预测性维护与生产优化。",
+    },
+    {
+      id: "job-sys-arch",
+      name: "智能系统架构师",
+      industry: "智能系统",
+      heatGrowth: 98,
+      techs: ["云原生", "微服务", "AI集成"],
+      scenario: "设计融合 AI 与云原生的复杂智能系统架构。",
+    },
+  ],
+  // 招聘概览
+  recruitment: {
+    recruitingJobs: 9,
+    pendingResumes: 14,
+    avgMatch: 84,
+    interviewCandidates: 12,
+    funnel: [
+      { stage: "投递", value: 246 },
+      { stage: "筛选", value: 132 },
+      { stage: "面试", value: 58 },
+      { stage: "录用", value: 21 },
+    ],
+  },
+  // 企业设置完善度（非阻塞引导）
+  setup: {
+    overall: 60,
+    items: [
+      { key: "profile", label: "企业资料", done: true, desc: "企业名称、规模、简介" },
+      { key: "organization", label: "组织体系", done: false, desc: "部门架构与职级映射" },
+      { key: "jobs", label: "岗位体系", done: true, desc: "岗位序列与能力标准" },
+      { key: "industry", label: "行业信息", done: false, desc: "所属行业与业务标签" },
+    ],
+  },
 };
 
 // -------------------------------------------------------------
@@ -931,19 +1008,6 @@ export const candidateDiagnosis = {
     noMatch: [{ name: "模型微调", advice: "建议学习 LoRA/PEFT 微调实践" }],
     transferSkills: [{ name: "深度学习", note: "可迁移至模型微调方向" }],
     gapNote: "候选人大模型应用能力突出，向量数据库工程化经验略有欠缺。",
-    interviewAdvice: "建议重点考察向量数据库选型与 RAG 召回优化经验，确认模型微调实际参与度。",
-    training: {
-      suggestion: "围绕向量数据库工程化与模型微调补齐能力，预计 3 周可达岗位要求。",
-      path: [
-        { week: "Week 1", task: "学习向量数据库原理与选型", type: "学习" },
-        { week: "Week 2", task: "实践 RAG 召回优化", type: "实践" },
-        { week: "Week 3", task: "完成模型微调小项目并考核", type: "考核" },
-      ],
-      courses: [
-        { name: "向量数据库工程实战", hours: 12, source: "内部学习平台" },
-        { name: "大模型微调入门", hours: 16, source: "行业公开课" },
-      ],
-    },
     remarks: [
       { author: "招聘负责人", date: "2026-07-16", content: "简历质量高，项目匹配度好，建议进入面试。" },
     ],

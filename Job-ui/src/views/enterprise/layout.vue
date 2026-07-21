@@ -89,13 +89,6 @@
 
     <!-- 主内容区（全宽） -->
     <main class="ent-main">
-      <el-breadcrumb class="ent-breadcrumb" separator="/">
-        <el-breadcrumb-item :to="{ path: '/enterprise' }">首页</el-breadcrumb-item>
-        <el-breadcrumb-item v-for="(bc, idx) in breadcrumbs" :key="idx">
-          {{ bc }}
-        </el-breadcrumb-item>
-      </el-breadcrumb>
-
       <router-view v-slot="{ Component }">
         <transition name="fade-transform" mode="out-in">
           <component :is="Component" />
@@ -141,18 +134,11 @@ const keyword = ref("");
 const hasUnread = ref(true);
 
 // 横向一级导航（图标统一使用 @element-plus/icons-vue）
+// 一级导航：新兴岗位直达 insights?tab=emerging；岗位洞察不再作为一级入口，
+// 仅通过工作台首页的趋势入口进入 insights?tab=trends。
 const navItems = [
   { key: "dashboard", label: "工作台首页", icon: HomeFilled, path: "/enterprise" },
-  {
-    key: "insights",
-    label: "岗位洞察",
-    icon: TrendCharts, // 明显的趋势图图标
-    path: "/enterprise/insights",
-    children: [
-      { label: "趋势洞察", path: "/enterprise/insights?tab=trends" },
-      { label: "新兴岗位", path: "/enterprise/insights?tab=emerging" },
-    ],
-  },
+  { key: "emerging", label: "新兴岗位", icon: TrendCharts, path: "/enterprise/insights?tab=emerging" },
   { key: "optimize", label: "岗位智能优化", icon: MagicStick, path: "/enterprise/job-optimization" },
   { key: "jobs", label: "岗位发布", icon: Briefcase, path: "/enterprise/jobs" },
   { key: "talent", label: "人才管理", icon: UserFilled, path: "/enterprise/talent" },
@@ -172,7 +158,10 @@ const navItems = [
 const matchGroup = () => {
   const path = route.path;
   if (path === "/enterprise") return "dashboard";
-  if (path.startsWith("/enterprise/insights")) return "insights";
+  if (path.startsWith("/enterprise/insights")) {
+    // 趋势洞察经由首页进入，不作为一级导航高亮；新兴岗位高亮「新兴岗位」入口
+    return route.query.tab === "trends" ? "" : "emerging";
+  }
   if (path.startsWith("/enterprise/job-optimization")) return "optimize";
   if (path.startsWith("/enterprise/jobs")) return "jobs";
   if (path.startsWith("/enterprise/talent")) return "talent";
@@ -187,20 +176,6 @@ const onNavCommand = (child) => {
   if (child.disabled) return;
   router.push(child.path);
 };
-
-// 面包屑：一级模块 > 二级操作
-const breadcrumbs = computed(() => {
-  const g = matchGroup();
-  const item = navItems.find((i) => i.key === g);
-  const result = [];
-  if (item && item.key !== "dashboard") {
-    result.push(item.label);
-  }
-  if (route.meta && route.meta.title && route.meta.title !== item?.label) {
-    result.push(route.meta.title);
-  }
-  return result;
-});
 
 const handleSearch = () => {
   const kw = keyword.value.trim();

@@ -1,143 +1,224 @@
 <template>
-  <div class="ent-page">
-    <PageHeader title="工作台首页" subtitle="岗位发布情况与招聘进度总览" @refresh="loadData" />
-
-    <!-- 加载骨架 -->
-    <el-skeleton v-if="loading" :rows="8" animated />
+  <div class="ent-home">
+    <el-skeleton v-if="loading" :rows="10" animated />
 
     <template v-else-if="data">
-      <!-- 顶部数据栏：4 列卡片 -->
-      <div class="metric-grid">
-        <div class="ent-card metric-card">
-          <div class="metric-card__head">
-            <span class="metric-card__label">已发布岗位</span>
-            <i class="fa fa-briefcase" style="color: #409eff"></i>
+      <!-- ===== 1. Hero 首屏 ===== -->
+      <section class="home-hero reveal">
+        <div class="hero__bg" aria-hidden="true">
+          <span class="hero__grid"></span>
+          <span class="hero__glow hero__glow--a"></span>
+          <span class="hero__glow hero__glow--b"></span>
+        </div>
+        <div class="hero__inner">
+          <span class="hero__eyebrow"><el-icon><Cpu /></el-icon> AI 驱动的企业岗位与人才平台</span>
+          <h1 class="hero__title">{{ data.hero.title }}</h1>
+          <p class="hero__summary">{{ data.hero.summary }}</p>
+
+          <div class="hero__actions">
+            <el-button type="primary" size="large" @click="go('/enterprise/insights?tab=trends')">
+              查看岗位洞察
+            </el-button>
+            <el-button size="large" class="hero__ghost" @click="go('/enterprise/insights?tab=emerging')">
+              查看新兴岗位
+            </el-button>
           </div>
-          <div class="metric-card__value">{{ data.metrics.publishedJobs.value }}</div>
-          <div class="metric-card__foot" :class="data.metrics.publishedJobs.chainRatio >= 0 ? 'up' : 'down'">
-            <i class="fa" :class="data.metrics.publishedJobs.chainRatio >= 0 ? 'fa-arrow-up' : 'fa-arrow-down'"></i>
-            环比 {{ Math.abs(data.metrics.publishedJobs.chainRatio) }}%
+
+          <!-- 核心数据指标（动态计数） -->
+          <div class="hero__stats">
+            <div class="hero-stat">
+              <div class="hero-stat__num">{{ counter.demand }}<em>指数</em></div>
+              <div class="hero-stat__label">岗位需求指数</div>
+            </div>
+            <span class="hero-stat__divider"></span>
+            <div class="hero-stat">
+              <div class="hero-stat__num">{{ counter.newJobs }}<em>+</em></div>
+              <div class="hero-stat__label">本周新增岗位</div>
+            </div>
+            <span class="hero-stat__divider"></span>
+            <div class="hero-stat">
+              <div class="hero-stat__num">{{ counter.match }}<em>%</em></div>
+              <div class="hero-stat__label">平均人岗匹配</div>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div class="ent-card metric-card">
-          <div class="metric-card__head">
-            <span class="metric-card__label">招聘中岗位</span>
-            <i class="fa fa-spinner" style="color: #13c2c2"></i>
-          </div>
-          <div class="metric-card__value">{{ data.metrics.recruitingJobs.value }}</div>
-          <el-progress :percentage="data.metrics.recruitingJobs.progress" :stroke-width="8" color="#13c2c2" />
+      <!-- ===== 2. 核心能力 ===== -->
+      <section class="home-section reveal">
+        <header class="section__head section__head--center">
+          <h2 class="section__title">平台核心能力</h2>
+          <p class="section__sub">围绕岗位趋势、能力标准与人才匹配的一体化企业服务</p>
+        </header>
+
+        <div class="cap-grid">
+          <article
+            v-for="(cap, i) in capabilities"
+            :key="cap.title"
+            class="cap-card reveal-item"
+            :style="{ '--i': i }"
+            @click="go(cap.path)"
+          >
+            <span class="cap-card__icon" :class="`cap-card__icon--${cap.tone}`">
+              <el-icon><component :is="cap.icon" /></el-icon>
+            </span>
+            <h3 class="cap-card__title">{{ cap.title }}</h3>
+            <p class="cap-card__desc">{{ cap.desc }}</p>
+            <span class="cap-card__link">进入 <el-icon><ArrowRight /></el-icon></span>
+          </article>
         </div>
+      </section>
 
-        <div class="ent-card metric-card">
-          <div class="metric-card__head">
-            <span class="metric-card__label">待筛选简历</span>
-            <i class="fa fa-file-text-o" style="color: #e6a23c"></i>
+      <!-- ===== 3. 市场趋势 ===== -->
+      <section class="home-section reveal">
+        <header class="section__head">
+          <div>
+            <h2 class="section__title">行业趋势洞察</h2>
+            <p class="section__sub">近期岗位需求指数与热门行业动态</p>
           </div>
-          <div class="metric-card__value" :class="{ urgent: data.metrics.pendingResumes.value > 10 }">
-            {{ data.metrics.pendingResumes.value }}
-          </div>
-          <div v-if="data.metrics.pendingResumes.value > 10" class="metric-card__foot down">
-            <i class="fa fa-exclamation-circle"></i> 待处理量偏高，建议优先筛选
-          </div>
-          <div v-else class="metric-card__foot">处理进度良好</div>
-        </div>
+          <el-radio-group v-model="trendRange" size="default" @change="renderMarketChart">
+            <el-radio-button label="7">近 7 天</el-radio-button>
+            <el-radio-button label="30">近 30 天</el-radio-button>
+          </el-radio-group>
+        </header>
 
-        <div class="ent-card metric-card">
-          <div class="metric-card__head">
-            <span class="metric-card__label">平均人岗匹配度</span>
-            <i class="fa fa-bullseye" style="color: #409eff"></i>
+        <div class="trends__body">
+          <div class="ent-card trends__chart-card">
+            <div ref="marketRef" class="trends__chart"></div>
           </div>
-          <div class="metric-card__value">{{ data.metrics.avgMatch.value }}%</div>
-          <div ref="sparkRef" class="metric-spark"></div>
-        </div>
-      </div>
-
-      <!-- 中部双栏 -->
-      <div class="main-grid">
-        <div class="main-left">
-          <!-- 岗位洞察摘要 -->
-          <div class="ent-card">
-            <h3 class="ent-card__title">
-              <i class="fa fa-lightbulb-o" style="color: #13c2c2"></i> 本周岗位洞察
-              <router-link class="more-link" to="/enterprise/insights?tab=trends">查看更多 →</router-link>
-            </h3>
-            <ul class="insight-list">
-              <li v-for="item in data.insightSummary" :key="item.id">
-                <i class="fa fa-circle"></i> {{ item.title }}
-              </li>
-            </ul>
-          </div>
-
-          <!-- 新兴岗位提醒 -->
-          <div class="ent-card">
-            <h3 class="ent-card__title">
-              <i class="fa fa-fire" style="color: #f56c6c"></i> 新兴岗位提醒
-              <router-link class="more-link" to="/enterprise/insights?tab=emerging">全部 →</router-link>
-            </h3>
-            <div class="emerging-list">
-              <div v-for="job in data.emergingAlerts" :key="job.id" class="emerging-item">
-                <div>
-                  <strong>{{ job.name }}</strong>
-                  <span class="ent-tag ent-tag--accent">{{ job.industry }}</span>
-                  <span class="heat"><i class="fa fa-fire"></i> +{{ job.heat }}%</span>
-                </div>
-                <el-button type="primary" size="small" plain @click="adoptJob(job)">一键采用</el-button>
+          <div class="trends__side">
+            <div class="ent-card stat">
+              <span class="stat__label">岗位需求指数</span>
+              <span class="stat__value">{{ data.marketTrends.demandIndex }}</span>
+              <span class="stat__foot up"><el-icon><Top /></el-icon> 环比 {{ data.marketTrends.demandDelta }}%</span>
+            </div>
+            <div class="ent-card stat">
+              <span class="stat__label">需求同比增长</span>
+              <span class="stat__value">{{ data.marketTrends.growth }}%</span>
+              <span class="stat__foot">较去年同期</span>
+            </div>
+            <div class="ent-card stat stat--tags">
+              <span class="stat__label">热门行业</span>
+              <div class="stat__tags">
+                <span v-for="t in data.marketTrends.hotIndustries" :key="t" class="ent-tag ent-tag--accent">{{ t }}</span>
               </div>
             </div>
           </div>
-
-          <!-- 招聘运营漏斗 -->
-          <div class="ent-card">
-            <h3 class="ent-card__title"><i class="fa fa-filter" style="color: #409eff"></i> 招聘运营漏斗</h3>
-            <div ref="funnelRef" class="chart-md"></div>
-          </div>
         </div>
+      </section>
 
-        <div class="main-right">
-          <!-- 企业资料完善进度 -->
-          <div class="ent-card">
-            <h3 class="ent-card__title"><i class="fa fa-check-circle-o" style="color: #67c23a"></i> 企业资料完善度</h3>
-            <div ref="progressRef" class="chart-sm"></div>
-            <ul class="progress-items">
-              <li v-for="item in data.profileProgress.items" :key="item.label">
-                <i class="fa" :class="item.done ? 'fa-check-circle done' : 'fa-circle-o'"></i>
-                {{ item.label }}
-              </li>
-            </ul>
+      <!-- ===== 4. 新兴岗位 ===== -->
+      <section class="home-section reveal">
+        <header class="section__head">
+          <div>
+            <h2 class="section__title">新兴岗位</h2>
+            <p class="section__sub">技术变化催生的高增长岗位，抢先布局能力标准</p>
           </div>
-
-          <!-- 非阻塞提示 -->
-          <div v-if="showTip" class="ent-card tip-card">
-            <p>完善企业行业和岗位信息，可获得更精准的岗位趋势和人才推荐。</p>
-            <div class="tip-actions">
-              <el-button type="primary" size="small" @click="goSettings">现在完善</el-button>
-              <el-button size="small" @click="dismissTip">稍后处理</el-button>
-            </div>
-          </div>
-
-          <!-- 快捷操作 -->
-          <div class="ent-card">
-            <h3 class="ent-card__title"><i class="fa fa-bolt" style="color: #e6a23c"></i> 快捷操作</h3>
-            <div class="quick-actions">
-              <button @click="$router.push('/enterprise/jobs/create')"><i class="fa fa-plus"></i> 发布岗位</button>
-              <button @click="$router.push('/enterprise/talent')"><i class="fa fa-users"></i> 查看简历</button>
-              <button @click="goSettings"><i class="fa fa-cog"></i> 完善企业信息</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 底部：岗位发布趋势（可折叠） -->
-      <div class="ent-card">
-        <h3 class="ent-card__title">
-          <i class="fa fa-line-chart" style="color: #409eff"></i> 岗位发布趋势（近30天）
-          <el-button link type="primary" style="margin-left: auto" @click="trendOpen = !trendOpen">
-            {{ trendOpen ? "收起" : "展开" }}
+          <el-button link type="primary" @click="go('/enterprise/insights?tab=emerging')">
+            查看更多 <el-icon><ArrowRight /></el-icon>
           </el-button>
-        </h3>
-        <div v-show="trendOpen" ref="trendRef" class="chart-md"></div>
-      </div>
+        </header>
+
+        <div class="emerging__grid">
+          <article
+            v-for="(job, i) in data.emergingPreview.slice(0, 3)"
+            :key="job.id"
+            class="ent-card emerging-card reveal-item"
+            :style="{ '--i': i }"
+            @click="go('/enterprise/insights?tab=emerging')"
+          >
+            <div class="emerging-card__head">
+              <h3 class="emerging-card__name">{{ job.name }}</h3>
+              <span class="emerging-card__heat"><el-icon><TrendCharts /></el-icon> +{{ job.heatGrowth }}%</span>
+            </div>
+            <span class="ent-tag ent-tag--accent">{{ job.industry }}</span>
+            <p class="emerging-card__desc">{{ job.scenario }}</p>
+            <div class="emerging-card__skills">
+              <span v-for="s in job.techs" :key="s" class="ent-tag">{{ s }}</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===== 5. 招聘生态数据 ===== -->
+      <section class="home-data reveal">
+        <div class="data__bg" aria-hidden="true"></div>
+        <header class="section__head section__head--center data__head">
+          <h2 class="section__title">招聘生态数据</h2>
+          <p class="section__sub">实时掌握企业招聘进度与人岗匹配质量</p>
+        </header>
+        <div class="data__grid">
+          <div class="data-cell data-cell--click" @click="go('/enterprise/jobs?status=recruiting')">
+            <div class="data-cell__num">{{ counter.recruiting }}</div>
+            <div class="data-cell__label">招聘中岗位</div>
+          </div>
+          <div class="data-cell data-cell--click" @click="go('/enterprise/talent')">
+            <div class="data-cell__num" :class="{ urgent: data.recruitment.pendingResumes > 10 }">{{ counter.pending }}</div>
+            <div class="data-cell__label">待筛选简历</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-cell__num">{{ counter.avgMatch }}<em>%</em></div>
+            <div class="data-cell__label">平均人岗匹配</div>
+          </div>
+          <div class="data-cell data-cell--click" @click="go('/enterprise/talent')">
+            <div class="data-cell__num">{{ counter.interview }}</div>
+            <div class="data-cell__label">面试候选人</div>
+          </div>
+        </div>
+        <div class="ent-card data__funnel-card">
+          <h3 class="ent-card__title"><el-icon color="#409eff"><Filter /></el-icon> 招聘转化漏斗</h3>
+          <div ref="funnelRef" class="data__funnel"></div>
+        </div>
+      </section>
+
+      <!-- ===== 6. 三步快速接入 ===== -->
+      <section class="home-section reveal">
+        <header class="section__head section__head--center">
+          <h2 class="section__title">三步开启智能招聘</h2>
+          <p class="section__sub">从趋势洞察到岗位发布，快速完成企业招聘闭环</p>
+        </header>
+
+        <div class="steps">
+          <template v-for="(step, i) in steps" :key="step.title">
+            <article class="step-card reveal-item" :style="{ '--i': i }" @click="go(step.path)">
+              <span class="step-card__no">{{ i + 1 }}</span>
+              <span class="step-card__icon"><el-icon><component :is="step.icon" /></el-icon></span>
+              <h3 class="step-card__title">{{ step.title }}</h3>
+              <p class="step-card__desc">{{ step.desc }}</p>
+            </article>
+            <el-icon v-if="i < steps.length - 1" class="step-arrow"><ArrowRight /></el-icon>
+          </template>
+        </div>
+      </section>
+
+      <!-- ===== 7. 企业设置完善度（非阻塞） ===== -->
+      <section class="home-section reveal">
+        <div class="ent-card setup__card">
+          <div class="setup__head">
+            <div>
+              <h2 class="section__title">企业设置完善度</h2>
+              <p class="section__sub">完善企业信息可获得更精准的趋势与人才推荐（非必填）</p>
+            </div>
+            <div class="setup__ring">
+              <el-progress type="circle" :percentage="data.setup.overall" :width="80" color="#13c2c2" />
+            </div>
+          </div>
+          <div class="setup__items">
+            <div v-for="item in data.setup.items" :key="item.key" class="setup__item" :class="{ done: item.done }">
+              <el-icon class="setup__item-icon">
+                <CircleCheckFilled v-if="item.done" />
+                <Warning v-else />
+              </el-icon>
+              <div class="setup__item-text">
+                <span class="setup__item-label">{{ item.label }}</span>
+                <span class="setup__item-desc">{{ item.desc }}</span>
+              </div>
+              <el-button v-if="!item.done" link type="primary" @click="goSetup(item.key)">去完善</el-button>
+              <span v-else class="setup__item-tag">已完成</span>
+            </div>
+          </div>
+        </div>
+      </section>
     </template>
 
     <el-empty v-else description="暂无数据" />
@@ -145,34 +226,97 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { ref, reactive, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import * as echarts from "echarts";
-import { ElMessage } from "element-plus";
-import PageHeader from "@/views/enterprise/components/PageHeader.vue";
+import {
+  Cpu,
+  Top,
+  ArrowRight,
+  TrendCharts,
+  DataAnalysis,
+  MagicStick,
+  Briefcase,
+  UserFilled,
+  OfficeBuilding,
+  Filter,
+  Promotion,
+  Search,
+  CircleCheckFilled,
+  Warning,
+} from "@element-plus/icons-vue";
 import { getDashboard } from "@/api/enterprise/dashboard";
 
 const router = useRouter();
 const loading = ref(true);
 const data = ref(null);
-const trendOpen = ref(true);
-const showTip = ref(true);
+const trendRange = ref("30");
 
-const sparkRef = ref(null);
+const marketRef = ref(null);
 const funnelRef = ref(null);
-const progressRef = ref(null);
-const trendRef = ref(null);
 const charts = [];
+let marketChart = null;
+let observer = null;
 
-// 当天已关闭提示则不再显示
-const TIP_KEY = "ent_dashboard_tip_dismissed";
-const checkTip = () => {
-  const val = localStorage.getItem(TIP_KEY);
-  showTip.value = val !== new Date().toDateString();
+// 首屏 / 数据区动态计数
+const counter = reactive({
+  demand: 0,
+  newJobs: 0,
+  match: 0,
+  recruiting: 0,
+  pending: 0,
+  avgMatch: 0,
+  interview: 0,
+});
+
+// 核心能力卡片
+const capabilities = [
+  { title: "岗位趋势洞察", desc: "追踪行业与技术趋势，解读岗位能力变化方向", icon: TrendCharts, tone: "a", path: "/enterprise/insights?tab=trends" },
+  { title: "新兴岗位识别", desc: "发现技术变化催生的高增长岗位与能力标准", icon: DataAnalysis, tone: "b", path: "/enterprise/insights?tab=emerging" },
+  { title: "岗位智能优化", desc: "结合趋势一键生成更具吸引力的岗位描述", icon: MagicStick, tone: "c", path: "/enterprise/job-optimization" },
+  { title: "岗位发布管理", desc: "统一管理草稿与在招岗位，随时发布与调整", icon: Briefcase, tone: "d", path: "/enterprise/jobs" },
+  { title: "人才匹配诊断", desc: "候选人能力雷达与人岗匹配可视化诊断", icon: UserFilled, tone: "e", path: "/enterprise/talent" },
+  { title: "组织体系管理", desc: "维护部门架构、岗位映射与职级体系", icon: OfficeBuilding, tone: "f", path: "/enterprise/settings/organization" },
+];
+
+// 三步接入
+const steps = [
+  { title: "洞察趋势与新兴岗位", desc: "了解行业需求变化，锁定值得布局的岗位方向", icon: Search, path: "/enterprise/insights?tab=trends" },
+  { title: "智能优化能力标准", desc: "AI 生成岗位职责与能力标准，人工编辑确认", icon: MagicStick, path: "/enterprise/job-optimization" },
+  { title: "发布岗位匹配人才", desc: "一键发布岗位，查看候选人匹配诊断", icon: Promotion, path: "/enterprise/jobs" },
+];
+
+const go = (path) => router.push(path);
+const goSetup = (key) => {
+  if (key === "organization" || key === "jobs") {
+    router.push("/enterprise/settings/organization");
+  } else {
+    router.push("/enterprise/settings/profile");
+  }
 };
-const dismissTip = () => {
-  localStorage.setItem(TIP_KEY, new Date().toDateString());
-  showTip.value = false;
+
+// 数字滚动动画（缓出）
+const animateTo = (field, to, dur = 1200) => {
+  const start = performance.now();
+  const tick = (now) => {
+    const p = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    counter[field] = Math.round(to * eased);
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+const runCounters = () => {
+  const m = data.value.marketTrends;
+  const r = data.value.recruitment;
+  animateTo("demand", m.demandIndex);
+  animateTo("newJobs", m.newJobs);
+  animateTo("match", r.avgMatch);
+  animateTo("avgMatch", r.avgMatch);
+  animateTo("recruiting", r.recruitingJobs);
+  animateTo("pending", r.pendingResumes);
+  animateTo("interview", r.interviewCandidates);
 };
 
 const loadData = async () => {
@@ -182,172 +326,406 @@ const loadData = async () => {
   } finally {
     loading.value = false;
   }
-  // loading 置为 false 后图表容器才会渲染，须在此之后再 nextTick 初始化图表
   await nextTick();
   renderCharts();
+  setupReveal();
+  runCounters();
 };
 
 const renderCharts = () => {
   disposeCharts();
-  // 匹配度迷你折线
-  if (sparkRef.value) {
-    const c = echarts.init(sparkRef.value);
-    c.setOption({
-      grid: { top: 4, bottom: 4, left: 4, right: 4 },
-      xAxis: { type: "category", show: false, data: data.value.metrics.avgMatch.trend.map((_, i) => i) },
-      yAxis: { type: "value", show: false, scale: true },
-      series: [{
-        type: "line", smooth: true, symbol: "none",
-        data: data.value.metrics.avgMatch.trend,
-        lineStyle: { color: "#409eff", width: 2 },
-        areaStyle: { color: "rgba(64,158,255,0.15)" },
-      }],
-    });
-    charts.push(c);
+  if (marketRef.value) {
+    marketChart = echarts.init(marketRef.value);
+    charts.push(marketChart);
+    renderMarketChart();
   }
-  // 招聘漏斗
   if (funnelRef.value) {
     const c = echarts.init(funnelRef.value);
     c.setOption({
       tooltip: { trigger: "item", formatter: "{b}: {c} 人" },
       series: [{
         type: "funnel", orient: "horizontal", funnelAlign: "center",
-        left: 20, right: 20, top: 20, bottom: 20, min: 0,
-        max: data.value.funnel[0].value,
-        label: { formatter: "{b}\n{c}" },
+        left: 16, right: 16, top: 16, bottom: 16, min: 0,
+        max: data.value.recruitment.funnel[0].value,
+        label: { formatter: "{b}\n{c}", fontSize: 13 },
         color: ["#409eff", "#13c2c2", "#67c23a", "#e6a23c"],
-        data: data.value.funnel.map((f) => ({ name: f.stage, value: f.value })),
+        data: data.value.recruitment.funnel.map((f) => ({ name: f.stage, value: f.value })),
       }],
     });
     charts.push(c);
   }
-  // 资料完善环形
-  if (progressRef.value) {
-    const c = echarts.init(progressRef.value);
-    const overall = data.value.profileProgress.overall;
-    c.setOption({
-      series: [{
-        type: "pie", radius: ["62%", "82%"], center: ["50%", "50%"],
-        label: { show: true, position: "center", formatter: `${overall}%`, fontSize: 22, fontWeight: "bold", color: "#1f2d3d" },
-        data: [
-          { value: overall, name: "已完善", itemStyle: { color: "#13c2c2" } },
-          { value: 100 - overall, name: "待完善", itemStyle: { color: "#eef2f7" } },
-        ],
-        labelLine: { show: false },
-      }],
-    });
-    charts.push(c);
-  }
-  // 发布趋势
-  if (trendRef.value) {
-    const c = echarts.init(trendRef.value);
-    c.setOption({
-      tooltip: { trigger: "axis" },
-      grid: { top: 20, bottom: 30, left: 40, right: 20 },
-      xAxis: { type: "category", data: data.value.publishTrend.dates, axisLabel: { interval: 4 } },
-      yAxis: { type: "value" },
-      series: [{
-        type: "line", smooth: true, data: data.value.publishTrend.values,
-        lineStyle: { color: "#409eff" }, areaStyle: { color: "rgba(64,158,255,0.12)" }, symbol: "none",
-      }],
-    });
-    charts.push(c);
-  }
+};
+
+const renderMarketChart = () => {
+  if (!marketChart) return;
+  const src = trendRange.value === "7" ? data.value.marketTrends.range7 : data.value.marketTrends.range30;
+  marketChart.setOption({
+    tooltip: { trigger: "axis" },
+    grid: { top: 24, bottom: 32, left: 44, right: 20 },
+    xAxis: {
+      type: "category", boundaryGap: false, data: src.dates,
+      axisLabel: { interval: trendRange.value === "7" ? 0 : 4, color: "#94a3b8" },
+      axisLine: { lineStyle: { color: "#e6ebf2" } },
+    },
+    yAxis: {
+      type: "value", scale: true,
+      axisLabel: { color: "#94a3b8" },
+      splitLine: { lineStyle: { color: "#eef2f7" } },
+    },
+    series: [{
+      type: "line", smooth: true, symbol: "circle", symbolSize: 6, data: src.values,
+      lineStyle: { color: "#409eff", width: 3 },
+      itemStyle: { color: "#409eff" },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: "rgba(64,158,255,0.22)" },
+          { offset: 1, color: "rgba(64,158,255,0.02)" },
+        ]),
+      },
+    }],
+  });
 };
 
 const disposeCharts = () => {
   charts.forEach((c) => c && c.dispose());
   charts.length = 0;
+  marketChart = null;
 };
 
 const resize = () => charts.forEach((c) => c && c.resize());
 
-const adoptJob = (job) => {
-  router.push({ path: "/enterprise/jobs/create", query: { from: "emerging", jobId: job.id } });
+// 滚动进入视口的淡入上浮（尊重系统减弱动画偏好）
+const setupReveal = () => {
+  const els = document.querySelectorAll(".reveal");
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || !("IntersectionObserver" in window)) {
+    els.forEach((el) => el.classList.add("in-view"));
+    return;
+  }
+  observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12 }
+  );
+  els.forEach((el) => observer.observe(el));
 };
-const goSettings = () => router.push("/enterprise/settings/profile");
 
 onMounted(() => {
-  checkTip();
   loadData();
   window.addEventListener("resize", resize);
 });
 onBeforeUnmount(() => {
   window.removeEventListener("resize", resize);
   disposeCharts();
+  if (observer) observer.disconnect();
 });
 </script>
 
 <style scoped lang="scss">
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-.metric-card__head {
+.ent-home {
   display: flex;
+  flex-direction: column;
+  gap: 72px;
+}
+
+/* 滚动淡入上浮 */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.reveal.in-view { opacity: 1; transform: none; }
+/* 子项在父级进入视口后依次上浮 */
+.reveal-item {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 100ms);
+}
+.reveal.in-view .reveal-item { opacity: 1; transform: none; }
+
+/* 区块标题 */
+.section__head {
+  display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  align-items: center;
-  color: #64748b;
-  font-size: 13px;
-}
-.metric-card__value {
-  font-size: 30px;
-  font-weight: 800;
-  margin: 10px 0;
-  color: #1f2d3d;
-}
-.metric-card__value.urgent { color: #f56c6c; }
-.metric-card__foot { font-size: 12px; color: #94a3b8; }
-.metric-card__foot.up { color: #67c23a; }
-.metric-card__foot.down { color: #f56c6c; }
-.metric-spark { height: 36px; }
-
-.main-grid {
-  display: grid;
-  grid-template-columns: 6fr 4fr;
   gap: 16px;
-  align-items: start;
+  margin-bottom: 28px;
 }
-.main-left, .main-right { display: flex; flex-direction: column; gap: 16px; }
-
-.more-link { margin-left: auto; font-size: 13px; color: #409eff; text-decoration: none; }
-.insight-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.insight-list li { color: #475569; font-size: 14px; }
-.insight-list li i { color: #13c2c2; font-size: 7px; vertical-align: middle; margin-right: 8px; }
-
-.emerging-list { display: grid; gap: 12px; }
-.emerging-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #f8fafc; border-radius: 8px; }
-.emerging-item strong { margin-right: 8px; }
-.heat { color: #f56c6c; font-size: 12px; margin-left: 8px; }
-
-.chart-md { height: 260px; }
-.chart-sm { height: 160px; }
-
-.progress-items { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.progress-items li { font-size: 13px; color: #64748b; }
-.progress-items .done { color: #67c23a; }
-.progress-items i { margin-right: 6px; }
-
-.tip-card { background: #ecf5ff; border-color: #d9ecff; }
-.tip-card p { margin: 0 0 12px; color: #409eff; font-size: 13px; line-height: 1.6; }
-.tip-actions { display: flex; gap: 10px; }
-
-.quick-actions { display: grid; gap: 10px; }
-.quick-actions button {
-  display: flex; align-items: center; gap: 10px;
-  padding: 12px 14px; border: 1px solid #e6ebf2; border-radius: 8px;
-  background: #fff; color: #1f2d3d; font-weight: 600; cursor: pointer; transition: all 0.2s;
+.section__head--center {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
 }
-.quick-actions button:hover { border-color: #409eff; color: #409eff; background: #f5faff; }
-.quick-actions i { color: #409eff; }
+.section__title { margin: 0; font-size: 28px; font-weight: 800; color: #1f2d3d; }
+.section__sub { margin: 0; font-size: 15px; color: #64748b; }
 
-@media (max-width: 1100px) {
-  .metric-grid { grid-template-columns: repeat(2, 1fr); }
-  .main-grid { grid-template-columns: 1fr; }
+/* ===== 1. Hero ===== */
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #10162e 0%, #17223f 45%, #0f2f3a 100%);
+  color: #fff;
 }
-@media (max-width: 600px) {
-  .metric-grid { grid-template-columns: 1fr; }
-  .progress-items { grid-template-columns: 1fr; }
+.hero__bg { position: absolute; inset: 0; }
+.hero__grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(ellipse at 28% 34%, #000 18%, transparent 78%);
+}
+.hero__glow { position: absolute; border-radius: 50%; filter: blur(72px); opacity: 0.5; }
+.hero__glow--a { width: 380px; height: 380px; background: #13c2c2; top: -90px; right: 6%; }
+.hero__glow--b { width: 320px; height: 320px; background: #409eff; bottom: -140px; left: 16%; opacity: 0.38; }
+
+.hero__inner {
+  position: relative;
+  padding: 72px 56px 60px;
+  max-width: 900px;
+}
+.hero__eyebrow {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; letter-spacing: 1px;
+  padding: 5px 14px; border-radius: 999px;
+  color: #a5f3fc; background: rgba(19, 194, 194, 0.12);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  margin-bottom: 22px;
+}
+.hero__title { margin: 0; font-size: 46px; line-height: 1.22; font-weight: 800; }
+.hero__summary {
+  margin: 20px 0 0; font-size: 17px; line-height: 1.75;
+  color: rgba(255, 255, 255, 0.78); max-width: 720px;
+}
+.hero__actions { display: flex; gap: 14px; flex-wrap: wrap; margin: 30px 0 42px; }
+.hero__ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+.hero__ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: #fff; color: #fff; }
+
+.hero__stats { display: flex; align-items: center; gap: 40px; flex-wrap: wrap; }
+.hero-stat__num {
+  font-size: 40px; font-weight: 800; color: #fff; line-height: 1;
+  em { font-style: normal; font-size: 16px; font-weight: 600; color: #5eead4; margin-left: 4px; }
+}
+.hero-stat__label { margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.66); }
+.hero-stat__divider { width: 1px; height: 44px; background: rgba(255, 255, 255, 0.16); }
+
+/* ===== 2. 核心能力 ===== */
+.cap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.cap-card {
+  background: #fff;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  padding: 28px 26px;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+}
+.cap-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 34px rgba(31, 45, 61, 0.12);
+  border-color: transparent;
+}
+.cap-card:hover .cap-card__link { color: #409eff; gap: 8px; }
+.cap-card__icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 54px; height: 54px; border-radius: 14px;
+  font-size: 26px; color: #fff; margin-bottom: 18px;
+}
+.cap-card__icon--a { background: linear-gradient(135deg, #409eff, #13c2c2); }
+.cap-card__icon--b { background: linear-gradient(135deg, #13c2c2, #67c23a); }
+.cap-card__icon--c { background: linear-gradient(135deg, #6366f1, #409eff); }
+.cap-card__icon--d { background: linear-gradient(135deg, #409eff, #6366f1); }
+.cap-card__icon--e { background: linear-gradient(135deg, #13c2c2, #409eff); }
+.cap-card__icon--f { background: linear-gradient(135deg, #22b8cf, #13c2c2); }
+.cap-card__title { margin: 0 0 8px; font-size: 19px; font-weight: 700; color: #1f2d3d; }
+.cap-card__desc { margin: 0 0 16px; font-size: 14px; line-height: 1.7; color: #64748b; }
+.cap-card__link {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 14px; font-weight: 600; color: #94a3b8;
+  transition: color 0.2s, gap 0.2s;
+}
+
+/* ===== 通用统计卡 ===== */
+.stat { display: flex; flex-direction: column; gap: 6px; }
+.stat__label { font-size: 14px; color: #64748b; }
+.stat__value { font-size: 30px; font-weight: 800; color: #1f2d3d; }
+.stat__foot { font-size: 13px; color: #94a3b8; display: inline-flex; align-items: center; gap: 4px; }
+.stat__foot.up { color: #67c23a; }
+.stat--tags { gap: 10px; }
+.stat__tags { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ===== 3. 市场趋势 ===== */
+.trends__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+.trends__chart-card { display: flex; }
+.trends__chart { width: 100%; height: 340px; }
+.trends__side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 16px; }
+
+/* ===== 4. 新兴岗位 ===== */
+.emerging__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.emerging-card {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.emerging-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(31, 45, 61, 0.12); }
+.emerging-card__head { display: flex; align-items: center; justify-content: space-between; }
+.emerging-card__name { margin: 0; font-size: 19px; font-weight: 700; color: #1f2d3d; }
+.emerging-card__heat { display: inline-flex; align-items: center; gap: 4px; color: #f56c6c; font-weight: 600; font-size: 14px; }
+.emerging-card__desc { margin: 0; font-size: 14px; line-height: 1.7; color: #64748b; }
+.emerging-card__skills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+
+/* ===== 5. 招聘生态数据 ===== */
+.home-data {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 52px 40px 40px;
+  background: linear-gradient(135deg, #0f2f3a 0%, #17223f 60%, #10162e 100%);
+  color: #fff;
+}
+.data__bg {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 70% 30%, #000 10%, transparent 72%);
+}
+.data__head { position: relative; margin-bottom: 36px; }
+.data__head .section__title { color: #fff; }
+.data__head .section__sub { color: rgba(255, 255, 255, 0.7); }
+.data__grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-bottom: 28px;
+}
+.data-cell {
+  text-align: center;
+  padding: 24px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: transform 0.2s, background 0.2s;
+}
+.data-cell--click { cursor: pointer; }
+.data-cell--click:hover { transform: translateY(-4px); background: rgba(255, 255, 255, 0.1); }
+.data-cell__num {
+  font-size: 46px; font-weight: 800; line-height: 1; color: #fff;
+  em { font-style: normal; font-size: 20px; color: #5eead4; margin-left: 2px; }
+}
+.data-cell__num.urgent { color: #ffb4b4; }
+.data-cell__label { margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
+.data__funnel-card { position: relative; }
+.data__funnel { height: 280px; }
+
+/* ===== 6. 三步接入 ===== */
+.steps {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.step-card {
+  flex: 1;
+  text-align: center;
+  padding: 30px 22px;
+  background: #fff;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  cursor: pointer;
+  position: relative;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.step-card:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(31, 45, 61, 0.12); }
+.step-card__no {
+  position: absolute; top: 16px; right: 18px;
+  font-size: 34px; font-weight: 800; color: #eef2f7; line-height: 1;
+}
+.step-card__icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; border-radius: 16px;
+  font-size: 26px; color: #fff; margin-bottom: 16px;
+  background: linear-gradient(135deg, #409eff, #13c2c2);
+}
+.step-card__title { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: #1f2d3d; }
+.step-card__desc { margin: 0; font-size: 14px; line-height: 1.7; color: #64748b; }
+.step-arrow { font-size: 22px; color: #c0c4cc; align-self: center; flex-shrink: 0; }
+
+/* ===== 7. 企业设置完善度 ===== */
+.setup__card { padding: 28px; }
+.setup__head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.setup__items { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.setup__item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border: 1px solid #e6ebf2; border-radius: 10px; background: #fafbfc;
+}
+.setup__item.done { background: #f3faf6; border-color: #dcefe4; }
+.setup__item-icon { font-size: 22px; color: #e6a23c; flex-shrink: 0; }
+.setup__item.done .setup__item-icon { color: #67c23a; }
+.setup__item-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.setup__item-label { font-size: 15px; font-weight: 600; color: #1f2d3d; }
+.setup__item-desc { font-size: 12px; color: #94a3b8; }
+.setup__item-tag { font-size: 13px; color: #67c23a; }
+
+/* ===== 响应式 ===== */
+@media (max-width: 1024px) {
+  .ent-home { gap: 56px; }
+  .cap-grid { grid-template-columns: repeat(2, 1fr); }
+  .trends__body { grid-template-columns: 1fr; }
+  .trends__side { grid-template-rows: none; grid-template-columns: repeat(3, 1fr); }
+  .emerging__grid { grid-template-columns: 1fr 1fr; }
+  .data__grid { grid-template-columns: repeat(2, 1fr); }
+  .hero__title { font-size: 36px; }
+  .steps { flex-direction: column; }
+  .step-arrow { transform: rotate(90deg); }
+}
+@media (max-width: 640px) {
+  .ent-home { gap: 44px; }
+  .hero__inner { padding: 48px 24px 40px; }
+  .hero__title { font-size: 28px; }
+  .hero__summary { font-size: 15px; }
+  .hero__stats { gap: 22px; }
+  .hero-stat__num { font-size: 30px; }
+  .hero-stat__divider { display: none; }
+  .cap-grid { grid-template-columns: 1fr; }
+  .trends__side { grid-template-columns: 1fr; }
+  .emerging__grid { grid-template-columns: 1fr; }
+  .data__grid { grid-template-columns: 1fr 1fr; }
+  .data-cell__num { font-size: 34px; }
+  .setup__items { grid-template-columns: 1fr; }
+  .section__title { font-size: 24px; }
+  .section__head { flex-direction: column; align-items: flex-start; }
+  .section__head--center { align-items: center; }
+  .reveal { transform: translateY(12px); transition-duration: 0.4s; }
 }
 </style>

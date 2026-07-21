@@ -3,7 +3,6 @@
   <div class="page-header">
     <div class="page-header__left">
       <h1>{{ title }}</h1>
-      <p v-if="subtitle">{{ subtitle }}</p>
     </div>
     <div class="page-header__actions">
       <slot name="actions"></slot>
@@ -47,14 +46,14 @@ const goBack = () => {
 
 .page-header__left h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 800;
   color: #1f2d3d;
 }
 
 .page-header__left p {
-  margin: 6px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 14px;
   color: #64748b;
 }
 

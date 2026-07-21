@@ -1,10 +1,8 @@
 <template>
-  <div class="ent-page">
-    <PageHeader title="岗位洞察" subtitle="行业趋势解读与新兴岗位发现" @refresh="loadData" />
-
+  <div class="ent-page ins-page">
     <el-tabs v-model="activeTab" class="ins-tabs" @tab-change="onTabChange">
-      <!-- ============ 趋势洞察 ============ -->
-      <el-tab-pane label="趋势洞察" name="trends">
+      <!-- ============ 岗位趋势洞察 ============ -->
+      <el-tab-pane label="岗位趋势洞察" name="trends">
         <el-skeleton v-if="loading" :rows="6" animated />
         <template v-else-if="trend">
           <!-- 精简头部：一句话解读 + 更新时间 -->
@@ -85,126 +83,64 @@
       <!-- ============ 新兴岗位（主从布局） ============ -->
       <el-tab-pane label="新兴岗位" name="emerging">
         <el-skeleton v-if="loading" :rows="6" animated />
-        <div v-else class="emerging-layout">
-          <!-- 左侧：岗位列表 + 搜索 -->
-          <section class="ent-card emerging-list">
+        <div v-else class="emerging-wrap">
+          <!-- 顶部：搜索 + 行业筛选 + 结果数量 -->
+          <div class="emerging-toolbar">
             <el-input
               v-model="emergingKeyword"
-              placeholder="搜索岗位 / 技术 / 应用场景"
+              placeholder="搜索岗位 / 技术 / 行业 / 应用场景"
               clearable
-              size="default"
-              class="emerging-search"
+              class="emerging-toolbar__search"
             >
               <template #prefix><el-icon><Search /></el-icon></template>
             </el-input>
-            <div class="ejob-items">
-              <div
-                v-for="job in filteredEmerging"
-                :key="job.id"
-                class="ejob-item"
-                :class="{ active: currentJob && currentJob.id === job.id }"
-                @click="selectJob(job)"
-              >
-                <div class="ejob-item__top">
-                  <strong>{{ job.name }}</strong>
-                  <span class="ejob-heat"><el-icon><TopRight /></el-icon> +{{ job.heatGrowth }}%</span>
+            <el-select v-model="emergingIndustry" placeholder="全部行业" clearable class="emerging-toolbar__industry">
+              <el-option v-for="ind in emergingIndustries" :key="ind" :label="ind" :value="ind" />
+            </el-select>
+            <span class="emerging-toolbar__count">共 {{ filteredEmerging.length }} 个新兴岗位</span>
+          </div>
+
+          <div class="emerging-layout">
+            <!-- 左侧：岗位列表 -->
+            <section class="ent-card emerging-list">
+              <div class="ejob-items">
+                <div
+                  v-for="job in filteredEmerging"
+                  :key="job.id"
+                  class="ejob-item"
+                  :class="{ active: !isMobile && currentJob && currentJob.id === job.id }"
+                  @click="selectJob(job)"
+                >
+                  <div class="ejob-item__top">
+                    <strong>{{ job.name }}</strong>
+                    <span class="ejob-heat"><el-icon><TopRight /></el-icon> +{{ job.heatGrowth }}%</span>
+                  </div>
+                  <span class="ent-tag ent-tag--primary">{{ job.industry }}</span>
+                  <p class="ejob-item__scenario">{{ job.scenario }}</p>
                 </div>
-                <span class="ent-tag ent-tag--primary">{{ job.industry }}</span>
-                <p class="ejob-item__scenario">{{ job.scenario }}</p>
+                <el-empty v-if="!filteredEmerging.length" description="未找到匹配的新兴岗位" />
               </div>
-              <el-empty v-if="!filteredEmerging.length" description="未找到匹配的新兴岗位" />
+            </section>
+
+            <!-- 右侧：岗位详情（桌面端） -->
+            <section v-if="!isMobile" class="ent-card emerging-detail">
+              <el-empty v-if="!currentJob" description="请选择左侧新兴岗位查看详情" />
+              <EmergingDetail v-else ref="detailRef" :job="currentJob" @adopt="adopt" />
+            </section>
+          </div>
+
+          <!-- 移动端：抽屉展示详情 -->
+          <el-drawer
+            v-model="drawerOpen"
+            direction="btt"
+            size="88%"
+            :with-header="false"
+            class="emerging-drawer"
+          >
+            <div class="emerging-drawer__body">
+              <EmergingDetail v-if="currentJob" ref="drawerDetailRef" :job="currentJob" @adopt="adopt" />
             </div>
-          </section>
-
-          <!-- 右侧：岗位详情（标签页） -->
-          <section class="ent-card emerging-detail">
-            <el-empty v-if="!currentJob" description="请选择左侧新兴岗位查看详情" />
-            <template v-else>
-              <div class="detail-head">
-                <div>
-                  <h2>{{ currentJob.name }}</h2>
-                  <div class="detail-head__tags">
-                    <span class="ent-tag ent-tag--primary">{{ currentJob.industry }}</span>
-                    <span class="ejob-heat"><el-icon><TopRight /></el-icon> 需求增长 +{{ currentJob.heatGrowth }}%</span>
-                    <span class="ent-tag ent-tag--accent">识别可信度 {{ currentJob.confidence }}%</span>
-                  </div>
-                </div>
-                <el-button type="primary" @click="adopt(currentJob)">
-                  <el-icon><Plus /></el-icon> 采用为企业岗位
-                </el-button>
-              </div>
-
-              <el-tabs v-model="detailTab" class="detail-tabs" @tab-change="onDetailTabChange">
-                <!-- 概览 -->
-                <el-tab-pane label="概览" name="overview">
-                  <div class="detail-block">
-                    <h4>岗位描述</h4>
-                    <p>{{ currentJob.scenario }}</p>
-                  </div>
-                  <div class="detail-block">
-                    <h4>典型应用场景</h4>
-                    <div class="scene-tags">
-                      <span v-for="s in currentJob.scenarios" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
-                    </div>
-                  </div>
-                  <div class="detail-block">
-                    <h4>核心技术栈</h4>
-                    <div class="scene-tags">
-                      <span v-for="t in currentJob.techs" :key="t" class="ent-tag">{{ t }}</span>
-                    </div>
-                  </div>
-                  <div class="detail-block detail-src">
-                    <el-icon><Link /></el-icon> 数据来源：{{ currentJob.source }} · 更新于 {{ currentJob.updatedAt }}
-                  </div>
-                </el-tab-pane>
-
-                <!-- 职责与技能 -->
-                <el-tab-pane label="职责与技能" name="skills">
-                  <div class="detail-block">
-                    <h4>核心职责</h4>
-                    <ul class="detail-list">
-                      <li v-for="(r, i) in currentJob.responsibilities" :key="i">{{ r }}</li>
-                    </ul>
-                  </div>
-                  <div class="detail-block">
-                    <h4>必备技能</h4>
-                    <div class="scene-tags">
-                      <span v-for="s in currentJob.requiredSkills" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
-                    </div>
-                  </div>
-                  <div class="detail-block">
-                    <h4>加分技能</h4>
-                    <div class="scene-tags">
-                      <span v-for="s in currentJob.preferredSkills" :key="s" class="ent-tag">{{ s }}</span>
-                    </div>
-                  </div>
-                </el-tab-pane>
-
-                <!-- 知识图谱 -->
-                <el-tab-pane label="知识图谱" name="graph">
-                  <p class="graph-hint">岗位与行业、技术栈、技能、应用场景的关联图谱</p>
-                  <div ref="graphRef" class="chart-graph"></div>
-                </el-tab-pane>
-
-                <!-- 招聘企业 -->
-                <el-tab-pane label="招聘企业" name="companies">
-                  <div class="detail-block">
-                    <p class="company-count">
-                      近 30 天约
-                      <strong>{{ currentJob.recruitingCompanies?.count || 0 }}</strong>
-                      家企业在招此类岗位（样本数据）
-                    </p>
-                    <el-table :data="currentJob.recruitingCompanies?.samples || []" size="default">
-                      <el-table-column prop="name" label="企业" min-width="140" />
-                      <el-table-column prop="city" label="城市" width="90" />
-                      <el-table-column prop="salary" label="薪资范围" width="120" />
-                      <el-table-column prop="collectedAt" label="采集日期" width="120" />
-                    </el-table>
-                  </div>
-                </el-tab-pane>
-              </el-tabs>
-            </template>
-          </section>
+          </el-drawer>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -224,11 +160,10 @@ import {
   Histogram,
   Search,
   TopRight,
-  Plus,
 } from "@element-plus/icons-vue";
-import PageHeader from "@/views/enterprise/components/PageHeader.vue";
-import { getTrendInsights, getEmergingJobs, getEmergingJobGraph } from "@/api/enterprise/insights";
+import { getTrendInsights, getEmergingJobs } from "@/api/enterprise/insights";
 import useEnterpriseJobDraftStore from "@/store/modules/enterpriseJobDraft";
+import EmergingDetail from "./EmergingDetail.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -248,10 +183,15 @@ let skillChart = null;
 
 // 新兴岗位主从状态
 const emergingKeyword = ref("");
+const emergingIndustry = ref("");
 const currentJob = ref(null);
-const detailTab = ref("overview");
-const graphRef = ref(null);
-let graphChart = null;
+const detailRef = ref(null);
+const drawerDetailRef = ref(null);
+
+// 移动端判定 + 抽屉
+const isMobile = ref(false);
+const drawerOpen = ref(false);
+const checkMobile = () => { isMobile.value = window.innerWidth <= 768; };
 
 const trendIndustries = computed(() => (trend.value ? [...new Set(trend.value.newsFlow.map((n) => n.industry))] : []));
 const filteredNews = computed(() => {
@@ -260,11 +200,14 @@ const filteredNews = computed(() => {
   return trend.value.newsFlow.filter((n) => n.industry === industryFilter.value);
 });
 
-// 新兴岗位搜索：匹配名称 / 行业 / 技术 / 应用场景
+const emergingIndustries = computed(() => [...new Set(emerging.value.map((j) => j.industry))]);
+
+// 新兴岗位搜索：匹配名称 / 行业 / 技术 / 应用场景 + 行业筛选
 const filteredEmerging = computed(() => {
   const kw = emergingKeyword.value.trim().toLowerCase();
-  if (!kw) return emerging.value;
   return emerging.value.filter((j) => {
+    if (emergingIndustry.value && j.industry !== emergingIndustry.value) return false;
+    if (!kw) return true;
     const haystack = [
       j.name,
       j.industry,
@@ -284,11 +227,10 @@ const loadData = async () => {
     const [t, e] = await Promise.all([getTrendInsights(), getEmergingJobs()]);
     trend.value = t;
     emerging.value = e;
-    if (!currentJob.value && e.length) currentJob.value = e[0];
+    if (!isMobile.value && !currentJob.value && e.length) currentJob.value = e[0];
   } finally {
     loading.value = false;
   }
-  // loading 置为 false 后图表容器才会渲染，须在此之后再 nextTick 初始化图表
   await nextTick();
   if (activeTab.value === "trends") {
     renderDemandChart();
@@ -354,31 +296,6 @@ const renderSkillChart = () => {
   });
 };
 
-// 知识图谱（力导向图）
-const renderGraph = async () => {
-  if (!graphRef.value || !currentJob.value) return;
-  const data = await getEmergingJobGraph(currentJob.value.id);
-  if (graphChart) graphChart.dispose();
-  graphChart = echarts.init(graphRef.value);
-  graphChart.setOption({
-    tooltip: {},
-    legend: [{ data: data.categories.map((c) => c.name), bottom: 0 }],
-    series: [{
-      type: "graph",
-      layout: "force",
-      roam: true,
-      draggable: true,
-      label: { show: true, position: "right", fontSize: 12 },
-      force: { repulsion: 180, edgeLength: [60, 140] },
-      categories: data.categories,
-      data: data.nodes,
-      links: data.links,
-      lineStyle: { color: "#c0c4cc", curveness: 0.1 },
-      emphasis: { focus: "adjacency", lineStyle: { width: 3 } },
-    }],
-  });
-};
-
 const onTabChange = (name) => {
   router.replace({ path: "/enterprise/insights", query: { tab: name } }).catch(() => {});
   if (name === "trends") {
@@ -386,18 +303,12 @@ const onTabChange = (name) => {
       renderDemandChart();
       renderSkillChart();
     });
-  } else if (name === "emerging" && detailTab.value === "graph") {
-    nextTick(renderGraph);
   }
-};
-
-const onDetailTabChange = (name) => {
-  if (name === "graph") nextTick(renderGraph);
 };
 
 const selectJob = (job) => {
   currentJob.value = job;
-  if (detailTab.value === "graph") nextTick(renderGraph);
+  if (isMobile.value) drawerOpen.value = true;
 };
 
 // 趋势信息流中点击关联岗位：切到新兴岗位并定位
@@ -407,7 +318,7 @@ const viewJob = (jobName) => {
     activeTab.value = "emerging";
     onTabChange("emerging");
     currentJob.value = job;
-    detailTab.value = "overview";
+    if (isMobile.value) drawerOpen.value = true;
   } else {
     ElMessage.info(`「${jobName}」暂无新兴岗位详情`);
   }
@@ -425,13 +336,19 @@ const adopt = (job) => {
     preferredSkills: [...(job.preferredSkills || [])],
   });
   ElMessage.success(`已将「${job.name}」采用为岗位草稿`);
-  router.push({ path: "/enterprise/jobs", query: { focus: draftId } });
+  router.push({ path: "/enterprise/jobs", query: { status: "draft", focus: draftId } });
 };
 
 const resize = () => {
   demandChart && demandChart.resize();
   skillChart && skillChart.resize();
-  graphChart && graphChart.resize();
+  detailRef.value && detailRef.value.resize();
+  drawerDetailRef.value && drawerDetailRef.value.resize();
+};
+
+const onResize = () => {
+  checkMobile();
+  resize();
 };
 
 watch(() => route.query.tab, (t) => {
@@ -439,18 +356,20 @@ watch(() => route.query.tab, (t) => {
 });
 
 onMounted(() => {
+  checkMobile();
   loadData();
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", onResize);
 });
 onBeforeUnmount(() => {
-  window.removeEventListener("resize", resize);
+  window.removeEventListener("resize", onResize);
   demandChart && demandChart.dispose();
   skillChart && skillChart.dispose();
-  graphChart && graphChart.dispose();
 });
 </script>
 
 <style scoped lang="scss">
+.ins-page { padding-top: 4px; }
+
 /* 趋势头部 */
 .trend-head {
   display: flex;
@@ -465,7 +384,7 @@ onBeforeUnmount(() => {
   background: #ecf5ff; color: #409eff;
   padding: 4px 12px; border-radius: 12px; font-size: 12px; white-space: nowrap;
 }
-.trend-head__text { margin: 0; color: #1f2d3d; font-size: 14px; line-height: 1.7; }
+.trend-head__text { margin: 0; color: #1f2d3d; font-size: 15px; line-height: 1.7; }
 .trend-head__time { color: #94a3b8; font-size: 12px; white-space: nowrap; }
 
 .trend-chart__title { justify-content: space-between; }
@@ -478,8 +397,8 @@ onBeforeUnmount(() => {
 .ins-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #64748b; margin-bottom: 2px; }
 
 .news-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.news-card__head h3 { margin: 0; font-size: 16px; }
-.news-card__summary { color: #475569; margin: 8px 0; line-height: 1.7; }
+.news-card__head h3 { margin: 0; font-size: 17px; }
+.news-card__summary { color: #475569; margin: 8px 0; line-height: 1.7; font-size: 14px; }
 .news-card__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 .news-card__facts label { display: block; font-size: 12px; color: #94a3b8; }
 .news-card__facts span { font-size: 13px; color: #1f2d3d; }
@@ -491,10 +410,16 @@ onBeforeUnmount(() => {
 
 .ins-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 84px; }
 
+/* 新兴岗位工具条 */
+.emerging-wrap { display: flex; flex-direction: column; gap: 16px; }
+.emerging-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.emerging-toolbar__search { width: 320px; max-width: 100%; }
+.emerging-toolbar__industry { width: 180px; }
+.emerging-toolbar__count { color: #64748b; font-size: 14px; margin-left: auto; }
+
 /* 新兴岗位主从布局 */
-.emerging-layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
-.emerging-list { position: sticky; top: 76px; max-height: calc(100vh - 100px); overflow-y: auto; }
-.emerging-search { margin-bottom: 12px; }
+.emerging-layout { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+.emerging-list { position: sticky; top: 76px; max-height: calc(100vh - 140px); overflow-y: auto; }
 .ejob-items { display: flex; flex-direction: column; gap: 10px; }
 .ejob-item {
   border: 1px solid #e6ebf2; border-radius: 8px; padding: 12px;
@@ -508,25 +433,16 @@ onBeforeUnmount(() => {
 .ejob-heat { display: inline-flex; align-items: center; gap: 3px; color: #f56c6c; font-weight: 700; font-size: 12px; }
 
 .emerging-detail { min-height: 420px; }
-.detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.detail-head h2 { margin: 0 0 8px; font-size: 20px; }
-.detail-head__tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.detail-tabs { margin-top: 8px; }
-.detail-block { margin-bottom: 18px; }
-.detail-block h4 { margin: 0 0 10px; font-size: 15px; }
-.detail-block p { margin: 0; color: #475569; line-height: 1.8; }
-.detail-list { margin: 0; padding-left: 18px; color: #475569; line-height: 1.9; }
-.scene-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.detail-src { display: flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 12px; }
-.graph-hint { color: #64748b; font-size: 13px; margin: 0 0 8px; }
-.chart-graph { height: 420px; width: 100%; }
-.company-count { color: #475569; font-size: 14px; margin: 0 0 14px; }
-.company-count strong { color: #409eff; font-size: 18px; margin: 0 4px; }
+
+.emerging-drawer__body { padding: 8px 4px 24px; }
 
 @media (max-width: 1100px) {
   .ins-grid { grid-template-columns: 1fr; }
   .ins-side { position: static; }
+}
+@media (max-width: 768px) {
   .emerging-layout { grid-template-columns: 1fr; }
   .emerging-list { position: static; max-height: none; }
+  .emerging-toolbar__count { margin-left: 0; width: 100%; }
 }
 </style>

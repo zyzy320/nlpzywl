@@ -5,14 +5,6 @@
     <div class="talent-layout">
       <!-- 左侧：候选人列表 -->
       <section class="ent-card talent-left">
-        <!-- 上传区 -->
-        <div class="upload-box" @click="mockUpload">
-          <i class="fa fa-cloud-upload"></i>
-          <span>点击上传 PDF/Word 简历</span>
-          <el-progress v-if="parsing" :percentage="parseProgress" :stroke-width="6" />
-          <small v-if="parsing">{{ parseStage }}</small>
-        </div>
-
         <!-- 筛选 -->
         <div class="talent-filter">
           <el-select v-model="jobFilter" placeholder="应聘岗位" clearable size="small">
@@ -64,7 +56,7 @@
 
       <!-- 右侧：诊断详情 -->
       <section class="ent-card talent-right">
-        <el-empty v-if="!diagnosis" description="请选择候选人查看人岗匹配诊断" />
+        <el-empty v-if="!diagnosis" description="请选择候选人查看诊断" />
         <div v-else class="diag">
           <!-- 候选人信息 -->
           <div class="diag__head">
@@ -156,7 +148,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import * as echarts from "echarts";
 import { ElMessage } from "element-plus";
@@ -176,11 +168,6 @@ const remarks = ref([]);
 const jobFilter = ref("");
 const stageFilter = ref("");
 const sortBy = ref("match");
-
-// 简历上传模拟
-const parsing = ref(false);
-const parseProgress = ref(0);
-const parseStage = ref("");
 
 const radarRef = ref(null);
 const donutRef = ref(null);
@@ -311,24 +298,15 @@ const disposeCharts = () => {
 };
 const resize = () => charts.forEach((c) => c && c.resize());
 
-// 模拟简历上传解析进度
-const mockUpload = () => {
-  if (parsing.value) return;
-  parsing.value = true;
-  parseProgress.value = 0;
-  const stages = ["上传中…", "文本提取…", "技能识别…", "人岗匹配计算…"];
-  let step = 0;
-  const timer = setInterval(() => {
-    parseProgress.value = Math.min(100, parseProgress.value + 25);
-    parseStage.value = stages[Math.min(step, stages.length - 1)];
-    step += 1;
-    if (parseProgress.value >= 100) {
-      clearInterval(timer);
-      parsing.value = false;
-      ElMessage.success("简历解析完成（演示数据）");
-    }
-  }, 500);
+// 筛选 / 排序变化时：清空当前候选人与诊断、销毁右侧图表，回到空状态；
+// 仅在用户重新点击候选人时才重新生成诊断。
+const resetSelection = () => {
+  current.value = null;
+  diagnosis.value = null;
+  remarks.value = [];
+  disposeCharts();
 };
+watch([jobFilter, stageFilter, sortBy], resetSelection);
 
 const addRemark = async () => {
   const content = newRemark.value.trim();
@@ -366,19 +344,6 @@ onBeforeUnmount(() => {
   max-height: calc(100vh - 100px);
   overflow-y: auto;
 }
-
-.upload-box {
-  border: 1px dashed #c0c4cc;
-  border-radius: 8px;
-  padding: 18px;
-  text-align: center;
-  color: #64748b;
-  cursor: pointer;
-  transition: border-color 0.2s;
-  i { font-size: 22px; display: block; margin-bottom: 6px; color: #409eff; }
-  small { display: block; margin-top: 6px; }
-}
-.upload-box:hover { border-color: #409eff; }
 
 .talent-filter {
   display: grid;

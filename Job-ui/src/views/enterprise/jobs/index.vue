@@ -45,6 +45,11 @@
           <span v-else class="ent-tag ent-tag--primary">平台标准</span>
         </div>
 
+        <!-- 定位来源提示 -->
+        <div v-if="focusId === job.id" class="job-card__focus-hint">
+          <el-icon><Position /></el-icon> {{ focusHint(job) }}
+        </div>
+
         <!-- 基本信息 -->
         <div class="job-card__meta">
           <span><el-icon><OfficeBuilding /></el-icon> {{ job.department }}</span>
@@ -112,6 +117,7 @@ import {
   EditPen,
   MagicStick,
   TrendCharts,
+  Position,
 } from "@element-plus/icons-vue";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
 import { getEnterpriseJobs, updateJobStatus, deleteJob } from "@/api/enterprise/jobs";
@@ -122,7 +128,7 @@ const router = useRouter();
 const loading = ref(true);
 const jobs = ref([]);
 const keyword = ref(route.query.q || "");
-const statusFilter = ref("");
+const statusFilter = ref(route.query.status || "");
 const deptFilter = ref("");
 const focusId = ref(route.query.focus || "");
 const cardRefs = {};
@@ -153,6 +159,13 @@ const statusTag = (s) =>
 // 岗位来源：手动 / AI优化 / 新兴岗位采用
 const sourceText = (t) => ({ manual: "手动创建", optimization: "AI优化", emerging: "新兴岗位" }[t] || "手动创建");
 const sourceIcon = (t) => ({ manual: EditPen, optimization: MagicStick, emerging: TrendCharts }[t] || EditPen);
+
+// 定位卡片的来源提示（从优化 / 采用页跳转而来）
+const focusHint = (job) =>
+  ({
+    optimization: "该草稿来自「岗位智能优化」，请确认内容后发布",
+    emerging: "该草稿来自「新兴岗位」采用，请确认内容后发布",
+  }[job.sourceType] || "已为你定位到该岗位");
 
 const setCardRef = (id, el) => {
   if (el) cardRefs[id] = el;
@@ -222,9 +235,21 @@ onMounted(loadData);
 
 .jobs-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   min-height: 200px;
+}
+
+.job-card__focus-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: #ecf5ff;
+  border: 1px solid #d9ecff;
+  border-radius: 8px;
+  color: #409eff;
+  font-size: 13px;
 }
 
 .job-card {
@@ -269,6 +294,9 @@ onMounted(loadData);
 
 .job-card__ops { display: flex; flex-wrap: wrap; gap: 4px; }
 
+@media (max-width: 1200px) {
+  .jobs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 640px) {
   .jobs-grid { grid-template-columns: 1fr; }
   .jobs-filter__search, .jobs-filter__dept { width: 100%; }
