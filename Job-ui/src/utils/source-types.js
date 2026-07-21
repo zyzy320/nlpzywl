@@ -201,3 +201,42 @@ export function removeSourceType(type) {
   }
   return defaultMatched
 }
+
+export function updateSourceType(type, payload) {
+  const customTypes = readCustomTypes()
+  const customIndex = customTypes.findIndex((item) => item.type === type)
+  
+  if (customIndex !== -1) {
+    const updated = {
+      ...customTypes[customIndex],
+      label: payload.label || customTypes[customIndex].label,
+      description: payload.description !== undefined ? payload.description : customTypes[customIndex].description,
+      theme: payload.theme || customTypes[customIndex].theme,
+    }
+    customTypes[customIndex] = updated
+    writeCustomTypes(customTypes)
+    return normalizeSourceType(updated)
+  }
+
+  const defaultType = DEFAULT_SOURCE_TYPES.find((item) => item.type === type)
+  if (!defaultType) {
+    throw new Error("未找到可编辑的来源类型")
+  }
+
+  const updated = {
+    ...defaultType,
+    label: payload.label || defaultType.label,
+    description: payload.description !== undefined ? payload.description : defaultType.description,
+    theme: payload.theme || defaultType.theme,
+  }
+  
+  const custom = readCustomTypes()
+  writeCustomTypes([...custom, { ...updated, id: `local_${Date.now()}` }])
+  
+  const hidden = getHiddenTypes()
+  if (!hidden.includes(type)) {
+    writeJson(HIDDEN_KEY, [...hidden, type])
+  }
+  
+  return normalizeSourceType(updated)
+}

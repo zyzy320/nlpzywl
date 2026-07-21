@@ -8,7 +8,7 @@
         <div class="brand">
           <i class="fa fa-database"></i>
           <span>职引未来 · 管理员端</span>
-          <small>新兴岗位数据与用户治理</small>
+
         </div>
         <el-dropdown trigger="hover" @command="handleCommand">
           <div class="admin-user">
