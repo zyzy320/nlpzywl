@@ -1,0 +1,3 @@
+spring:
+  neo4j:
+    enabled: true

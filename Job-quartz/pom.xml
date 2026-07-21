@@ -29,6 +29,12 @@
             <artifactId>job-common</artifactId>
         </dependency>
 
+        <!-- 系统模块（图谱同步任务依赖）-->
+        <dependency>
+            <groupId>org.iflytek</groupId>
+            <artifactId>job-system</artifactId>
+        </dependency>
+
     </dependencies>
 
 </project>

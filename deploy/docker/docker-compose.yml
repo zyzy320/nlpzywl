@@ -21,6 +21,10 @@ services:
       PREVIEW_ALLOWED_HOSTS: ${PREVIEW_ALLOWED_HOSTS:-117.72.79.75:9000}
       ONLYOFFICE_URL: ${ONLYOFFICE_URL}
       ONLYOFFICE_PUBLIC_BASE_URL: ${ONLYOFFICE_PUBLIC_BASE_URL:-}
+      SPRING_NEO4J_ENABLED: ${NEO4J_ENABLED:-false}
+      SPRING_NEO4J_URI: ${NEO4J_URI:-bolt://neo4j:7687}
+      SPRING_NEO4J_AUTHENTICATION_USERNAME: ${NEO4J_USERNAME:-neo4j}
+      SPRING_NEO4J_AUTHENTICATION_PASSWORD: ${NEO4J_PASSWORD:-neo4j123456}
       JAVA_OPTS: "${JAVA_OPTS:--Xms512m -Xmx1024m}"
     volumes:
       - ${BACKEND_UPLOAD_DIR:-/opt/compserve/uploadPath}:${RUOYI_PROFILE:-/data/uploadPath}
@@ -45,6 +49,24 @@ services:
       - compserve-admin
     ports:
       - "${HTTP_PORT:-80}:80"
+    networks:
+      - compserve-net
+
+  neo4j:
+    container_name: ${NEO4J_CONTAINER_NAME:-compserve-neo4j}
+    image: neo4j:5.28-community
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: ${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:-neo4j123456}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512m
+    ports:
+      - "${NEO4J_HTTP_PORT:-7474}:7474"
+      - "${NEO4J_BOLT_PORT:-7687}:7687"
+    volumes:
+      - ${NEO4J_DATA_DIR:-/opt/compserve/neo4j/data}:/data
+      - ${NEO4J_LOG_DIR:-/opt/compserve/neo4j/logs}:/logs
     networks:
       - compserve-net
 

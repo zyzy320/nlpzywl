@@ -57,6 +57,8 @@ spring:
     exclude:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.neo4j.Neo4jRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.neo4j.Neo4jAutoConfiguration
   # 文件上传
   servlet:
     multipart:
@@ -93,6 +95,17 @@ spring:
           max-active: 8
           # #连接池最大阻塞等待时间（使用负值表示没有限制）
           max-wait: -1ms
+  # Neo4j图数据库配置（默认关闭，开启需先部署Neo4j）
+  neo4j:
+    enabled: false
+    uri: bolt://localhost:7687
+    database: neo4j
+    authentication:
+      username: neo4j
+      password: 12345678
+    pool:
+      max-connection-pool-size: 20
+      max-connection-lifetime: 3600s
 
 # token配置
 token:

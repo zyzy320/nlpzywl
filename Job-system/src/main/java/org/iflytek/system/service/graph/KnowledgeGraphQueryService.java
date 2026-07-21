@@ -1,0 +1,302 @@
+package org.iflytek.system.service.graph;
+
+import org.iflytek.system.repository.*;
+import org.neo4j.driver.Driver;
+import org.neo4j.driver.Record;
+import org.neo4j.driver.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+
+/**
+ * 知识图谱查询服务
+ * 封装复杂 Cypher 查询，为三端（管理员/企业/求职者）提供图谱数据
+ *
+ * @author ruoyi
+ */
+@Service
+@ConditionalOnProperty(prefix = "spring.neo4j", name = "enabled", havingValue = "true", matchIfMissing = true)
+public class KnowledgeGraphQueryService {
+
+    private static final Logger log = LoggerFactory.getLogger(KnowledgeGraphQueryService.class);
+
+    @Autowired
+    private Driver neo4jDriver;
+
+    @Autowired
+    private JobNodeRepository jobNodeRepository;
+
+    @Autowired
+    private SkillNodeRepository skillNodeRepository;
+
+    // ==================== 求职者端 ====================
+
+    /**
+     * 根据技能推荐岗位，返回完整的推荐信息
+     */
+    public List<Map<String, Object>> recommendJobs(List<String> skillNames, int limit) {
+        List<Map<String, Object>> results = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            var records = session.run(
+                """
+                MATCH (j:Job)-[:REQUIRES]->(s:Skill)
+                WHERE s.name IN $skillNames
+                WITH j, COUNT(s) AS matchedSkills, COLLECT(s.name) AS matchedSkillNames
+                OPTIONAL MATCH (j)-[:REQUIRES]->(allSkills:Skill)
+                WITH j, matchedSkills, matchedSkillNames, COLLECT(allSkills.name) AS allRequired
+                ORDER BY matchedSkills DESC
+                LIMIT $limit
+                RETURN j.title AS jobTitle, matchedSkills, matchedSkillNames, allRequired
+                """,
+                Map.of("skillNames", skillNames, "limit", limit)
+            ).list();
+            for (var r : records) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("jobTitle", r.get("jobTitle").asString());
+                m.put("matchedSkills", r.get("matchedSkills").asLong());
+                m.put("matchedSkillNames", r.get("matchedSkillNames").asList(Value::asString));
+                m.put("allRequired", r.get("allRequired").asList(Value::asString));
+                results.add(m);
+            }
+        }
+        return results;
+    }
+
+    /**
+     * 技能差距分析
+     */
+    public Map<String, Object> skillGapAnalysis(List<String> mySkills, Long targetJobId) {
+        List<String> allRequired = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            var records = session.run(
+                "MATCH (:Job {id: $jobId})-[:REQUIRES]->(s:Skill) RETURN s.name AS name",
+                Map.of("jobId", targetJobId)
+            ).list();
+            for (var r : records) {
+                allRequired.add(r.get("name").asString());
+            }
+        }
+
+        Set<String> mySkillSet = new HashSet<>(mySkills);
+        List<String> matched = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String name : allRequired) {
+            if (mySkillSet.contains(name)) matched.add(name);
+            else missing.add(name);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("targetJobId", targetJobId);
+        result.put("totalRequired", allRequired.size());
+        result.put("matchedCount", matched.size());
+        result.put("matchedSkills", matched);
+        result.put("missingSkills", missing);
+        result.put("matchRate", allRequired.isEmpty() ? 0 : (double) matched.size() / allRequired.size() * 100);
+        return result;
+    }
+
+    // ==================== 企业端 ====================
+
+    /**
+     * 竞品分析
+     */
+    public List<Map<String, Object>> competitorAnalysis(String companyName, int limit) {
+        List<Map<String, Object>> results = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            var records = session.run(
+                """
+                MATCH (myCompany:Company {name: $companyName})<-[:BELONGS_TO]-(:Job)-[:REQUIRES]->(s:Skill)
+                MATCH (competitor:Company)<-[:BELONGS_TO]-(competitorJob:Job)-[:REQUIRES]->(s)
+                WHERE competitor.name <> $companyName
+                WITH competitor, COUNT(DISTINCT s) AS skillOverlap, COLLECT(DISTINCT competitorJob.title) AS jobTitles
+                ORDER BY skillOverlap DESC
+                LIMIT $limit
+                RETURN competitor.name AS company, skillOverlap, jobTitles
+                """,
+                Map.of("companyName", companyName, "limit", limit)
+            ).list();
+            for (var r : records) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("company", r.get("company").asString());
+                m.put("skillOverlap", r.get("skillOverlap").asLong());
+                m.put("jobTitles", r.get("jobTitles").asList(Value::asString));
+                results.add(m);
+            }
+        }
+        return results;
+    }
+
+    // ==================== 管理员端 ====================
+
+    /**
+     * 热门技能排行
+     */
+    public List<Map<String, Object>> topSkills(int limit) {
+        List<Map<String, Object>> results = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            var records = session.run(
+                """
+                MATCH (:Job)-[:REQUIRES]->(s:Skill)
+                RETURN s.name AS name, s.category AS category, COUNT(*) AS popularity
+                ORDER BY popularity DESC
+                LIMIT $limit
+                """,
+                Map.of("limit", limit)
+            ).list();
+            for (var r : records) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("name", r.get("name").asString());
+                m.put("category", r.get("category").asString());
+                m.put("popularity", r.get("popularity").asLong());
+                results.add(m);
+            }
+        }
+        return results;
+    }
+
+    /**
+     * 城市岗位分布
+     */
+    public List<Map<String, Object>> cityDistribution() {
+        List<Map<String, Object>> results = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            var records = session.run(
+                """
+                MATCH (j:Job)-[:LOCATED_IN]->(c:City)
+                RETURN c.name AS city, COUNT(j) AS jobCount
+                ORDER BY jobCount DESC
+                """,
+                Map.of()
+            ).list();
+            for (var r : records) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("city", r.get("city").asString());
+                m.put("jobCount", r.get("jobCount").asLong());
+                results.add(m);
+            }
+        }
+        return results;
+    }
+
+    /**
+     * 完整图谱数据（ECharts 格式：nodes + links + categories）
+     */
+    public Map<String, Object> fullGraph(List<String> categories) {
+        Set<String> catSet = categories != null && !categories.isEmpty()
+                ? new HashSet<>(categories) : Set.of("position", "skill", "company", "industry");
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        Set<String> seenNames = new HashSet<>();
+        List<Map<String, Object>> nodes = new ArrayList<>();
+
+        if (catSet.contains("position")) {
+            try (var session = neo4jDriver.session()) {
+                for (var r : session.run(
+                        "MATCH (j:Job) RETURN j.title AS name, 'position' AS category, coalesce(j.salary, '') AS description, 40 AS symbolSize LIMIT 200").list()) {
+                    String name = r.get("name").asString();
+                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
+                }
+            }
+        }
+        if (catSet.contains("skill")) {
+            try (var session = neo4jDriver.session()) {
+                for (var r : session.run(
+                        "MATCH (s:Skill) RETURN s.name AS name, 'skill' AS category, coalesce(s.category, '') AS description, 25 AS symbolSize LIMIT 200").list()) {
+                    String name = r.get("name").asString();
+                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
+                }
+            }
+        }
+        if (catSet.contains("company")) {
+            try (var session = neo4jDriver.session()) {
+                for (var r : session.run(
+                        "MATCH (c:Company) RETURN c.name AS name, 'company' AS category, '' AS description, 35 AS symbolSize LIMIT 100").list()) {
+                    String name = r.get("name").asString();
+                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
+                }
+            }
+        }
+        if (catSet.contains("industry")) {
+            try (var session = neo4jDriver.session()) {
+                for (var r : session.run(
+                        "MATCH (c:City) RETURN c.name AS name, 'industry' AS category, '' AS description, 28 AS symbolSize LIMIT 50").list()) {
+                    String name = r.get("name").asString();
+                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
+                }
+            }
+        }
+
+        // 关系
+        List<Map<String, Object>> links = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            for (var r : session.run(
+                    "MATCH (j:Job)-[r]->(t) WHERE t:Skill OR t:Company OR t:City RETURN j.title AS source, t.name AS target, type(r) AS label LIMIT 500").list()) {
+                Map<String, Object> l = new LinkedHashMap<>();
+                l.put("source", r.get("source").asString());
+                l.put("target", r.get("target").asString());
+                l.put("label", r.get("label").asString());
+                links.add(l);
+            }
+        }
+
+        // 分类
+        List<Map<String, Object>> catDefs = new ArrayList<>();
+        catDefs.add(catMap("position", "#3B82F6"));
+        catDefs.add(catMap("skill", "#10B981"));
+        catDefs.add(catMap("company", "#8B5CF6"));
+        catDefs.add(catMap("industry", "#F97316"));
+
+        result.put("nodes", nodes);
+        result.put("links", links);
+        result.put("categories", catDefs);
+        return result;
+    }
+
+    /**
+     * 图谱全局统计
+     */
+    public Map<String, Object> graphStats() {
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("positionCount", jobNodeRepository.count());
+        stats.put("skillCount", skillNodeRepository.count());
+
+        try (var session = neo4jDriver.session()) {
+            var r = session.run("MATCH (c:Company) RETURN count(c) AS cnt").single();
+            stats.put("companyCount", r.get("cnt").asLong());
+        } catch (Exception e) {
+            stats.put("companyCount", 0L);
+        }
+
+        try (var session = neo4jDriver.session()) {
+            var r = session.run("MATCH ()-[r]->() RETURN count(r) AS cnt").single();
+            stats.put("relationCount", r.get("cnt").asLong());
+        } catch (Exception e) {
+            stats.put("relationCount", 0L);
+        }
+
+        stats.put("statsTime", new Date());
+        return stats;
+    }
+
+    // ==================== 工具方法 ====================
+
+    private Map<String, Object> nodeMap(Record r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", r.get("name").asString());
+        m.put("category", r.get("category").asString());
+        m.put("description", r.containsKey("description") ? r.get("description").asString() : "");
+        m.put("symbolSize", r.get("symbolSize").asInt());
+        return m;
+    }
+
+    private Map<String, Object> catMap(String name, String color) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", name);
+        m.put("itemStyleColor", color);
+        return m;
+    }
+}

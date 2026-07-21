@@ -23,6 +23,12 @@
             <artifactId>job-common</artifactId>
         </dependency>
 
+        <!-- Neo4j图数据库 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-neo4j</artifactId>
+        </dependency>
+
     </dependencies>
 
 </project>
