@@ -17,7 +17,7 @@
           <div class="step-nav__line"></div>
           <div class="step-nav__item">
             <span class="step-nav__number">2</span>
-            <span class="step-nav__label">岗位解析</span>
+            <span class="step-nav__label">人岗匹配</span>
           </div>
           <div class="step-nav__line"></div>
           <div class="step-nav__item">
@@ -414,7 +414,7 @@
               </div>
             </div>
             <router-link to="/candidate/jobParse" class="jump-card__btn">
-              去岗位解析
+              去人岗匹配
               <i class="fas fa-arrow-right"></i>
             </router-link>
           </div>

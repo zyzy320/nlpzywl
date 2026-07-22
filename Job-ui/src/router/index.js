@@ -126,7 +126,7 @@ export const constantRoutes = [
     path: "/candidate/jobParse",
     component: () => import("@/views/candidate/jobParse.vue"),
     hidden: true,
-    meta: { roles: ["student"], title: "岗位解析" },
+    meta: { roles: ["student"], title: "人岗匹配" },
   },
   {
     path: "/candidate/skillProfile",

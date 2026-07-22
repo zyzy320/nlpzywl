@@ -17,7 +17,7 @@
           <div class="step-nav__line"></div>
           <div class="step-nav__item">
             <span class="step-nav__number">2</span>
-            <span class="step-nav__label">岗位解析</span>
+            <span class="step-nav__label">人岗匹配</span>
           </div>
           <div class="step-nav__line"></div>
           <div class="step-nav__item step-nav__item--active">

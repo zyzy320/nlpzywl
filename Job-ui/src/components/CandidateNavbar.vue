@@ -109,7 +109,7 @@ const navItems = [
   },
   { label: '岗位列表', path: '/jobs', match: ['/jobs', '/competition'] },
   {
-    label: '岗位解析',
+    label: '人岗匹配',
     path: '/candidate/jobParse',
     match: ['/candidate/jobParse'],
   },

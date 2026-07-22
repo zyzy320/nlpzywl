@@ -91,7 +91,7 @@
             </p>
           </div>
           <div class="detail-actions">
-            <button class="parse" @click="parseJob">岗位解析</button>
+            <button class="parse" @click="parseJob">人岗匹配</button>
             <button class="copy" @click="copyJobDetail"><i class="fas fa-copy"></i>复制详情</button>
             <button class="chat" @click="contact">立即沟通</button>
             <button @click="apply">投递简历</button>
@@ -374,7 +374,7 @@ const apply = () => {
 };
 
 /**
- * 跳转到岗位解析页面
+ * 跳转到人岗匹配页面
  */
 const parseJob = () => {
   router.push({
