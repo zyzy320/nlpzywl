@@ -85,7 +85,7 @@ const avatarSrc = computed(() => userStore.avatar || '');
 const navItems = [
   { label: '首页', path: '/candidate', match: ['/candidate'] },
   {
-    label: '生成/上传简历',
+    label: '生成简历',
     path: '/candidate/resume-intent',
     match: ['/candidate/resume-intent', '/candidate/jobUpload'],
   },
@@ -96,8 +96,8 @@ const navItems = [
       {
         label: '个人技能画像',
         path: '/candidate/skillProfile',
-        icon: 'fas fa-chart-radar',
-        description: '查看技能结构、熟练度与新型岗位推荐',
+        icon: 'fas fa-user',
+        description: '查看技能结构、熟练度与新兴岗位推荐',
       },
       {
         label: '性格测试/岗位推荐',
@@ -109,27 +109,9 @@ const navItems = [
   },
   { label: '岗位列表', path: '/jobs', match: ['/jobs', '/competition'] },
   {
-    label: '岗位解析与目标岗位',
-    match: ['/candidate/jobParse', '/candidate/targetJob'],
-    children: [
-      {
-        label: '岗位解析',
-        path: '/candidate/jobParse',
-        icon: 'fas fa-file-lines',
-        description: '提取岗位职责与技能要求',
-      },
-      {
-        label: '目标岗位选择',
-        path: '/candidate/targetJob',
-        icon: 'fas fa-bullseye',
-        description: '根据画像选择适合的岗位',
-      },
-    ],
-  },
-  {
-    label: '人岗匹配/学习计划',
-    path: '/candidate/jobMatch',
-    match: ['/candidate/jobMatch', '/candidate/gapDiagnosis', '/candidate/learningPath'],
+    label: '岗位解析',
+    path: '/candidate/jobParse',
+    match: ['/candidate/jobParse'],
   },
 ];
 

@@ -29,7 +29,7 @@ import CandidateNavbar from '@/components/CandidateNavbar.vue'
   z-index: 100;
 }
 .nav-container {
-  max-width: 1400px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
@@ -96,7 +96,7 @@ import CandidateNavbar from '@/components/CandidateNavbar.vue'
   box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
 }
 .content-box {
-  max-width: 1400px;
+  max-width: 1280px;
   margin: 24px auto;
   padding: 24px;
   background: #fff;

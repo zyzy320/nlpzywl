@@ -181,3 +181,15 @@ aside {
     margin-bottom: 10px;
   }
 }
+
+/* 候选人端弹窗避开顶部导航栏，避免按钮触发的弹窗遮挡导航。 */
+.el-overlay-dialog,
+.el-message-box__wrapper {
+  box-sizing: border-box;
+  padding-top: 86px;
+}
+
+/* 顶部操作提示也要避开导航栏。 */
+.el-message {
+  top: 86px !important;
+}

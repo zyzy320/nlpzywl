@@ -57,8 +57,8 @@
           <div class="file-card">
             <i class="fas fa-file-lines"></i>
             <div>
-              <b>高级 Java 开发工程师.pdf</b>
-              <span>PDF · 286 KB</span>
+              <b>{{ result.name }}.txt</b>
+              <span>{{ route.query.company ? '岗位列表 · 在线详情' : '本地文件 · 岗位描述' }}</span>
             </div>
           </div>
           <dl class="meta">
@@ -68,7 +68,7 @@
             </div>
             <div>
               <dt>数据来源</dt>
-              <dd>本地文件上传</dd>
+              <dd>{{ route.query.company ? '岗位列表选择' : '本地文件上传' }}</dd>
             </div>
           </dl>
           <textarea v-model="sourceText" :readonly="!sourceEditing"></textarea>
@@ -142,6 +142,7 @@
               {{ editing ? '取消编辑' : '编辑解析结果' }}
             </button>
             <button class="primary" @click="save">保存结果</button>
+            <button class="primary" @click="goToProfile">生成个人画像与人岗匹配</button>
           </div>
         </article>
       </section>
@@ -157,6 +158,7 @@
 <script setup>
 import { reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
+import { useRoute, useRouter } from 'vue-router';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 
@@ -173,6 +175,8 @@ const editing = ref(false);
 const sourceEditing = ref(false);
 const skillDialog = ref(false);
 const selectedSkill = ref('');
+const route = useRoute();
+const router = useRouter();
 
 const sourceText = ref(
   '负责企业级业务系统的架构设计与核心模块开发；' +
@@ -198,6 +202,39 @@ const initial = {
 };
 
 const result = reactive(JSON.parse(JSON.stringify(initial)));
+const originalResult = ref(JSON.parse(JSON.stringify(initial)));
+
+function loadSelectedJob() {
+  const query = route.query;
+  if (!query.job) return;
+  let duties = initial.duties;
+  try {
+    duties = query.duties ? JSON.parse(String(query.duties)) : initial.duties;
+  } catch {
+    duties = initial.duties;
+  }
+  const skills = query.skills ? String(query.skills).split('|').filter(Boolean) : initial.required;
+  result.name = String(query.job);
+  result.level = String(query.job).includes('高级') ? '高级' : '中级';
+  result.experience = String(query.experience || initial.experience);
+  result.education = String(query.education || initial.education);
+  result.industry = String(query.industry || initial.industry);
+  result.scene = `${String(query.company || '目标企业')}业务系统与技术平台`;
+  result.duties = duties;
+  result.required = skills;
+  result.bonus = initial.bonus.filter((skill) => !skills.includes(skill));
+  sourceText.value = [
+    `岗位：${result.name}`,
+    `公司：${query.company || '目标企业'}｜地点：${query.city || '不限'}｜薪资：${query.salary || '面议'}`,
+    `任职要求：${result.experience}，${result.education}。`,
+    `核心技能：${skills.join('、')}。`,
+    '岗位职责：',
+    ...duties.map((duty, index) => `${index + 1}. ${duty}`),
+  ].join('\n');
+}
+
+loadSelectedJob();
+originalResult.value = JSON.parse(JSON.stringify(result));
 
 /**
  * 开始解析岗位内容，模拟异步解析过程
@@ -239,7 +276,7 @@ const showSkill = (skill) => {
  * 恢复解析结果为初始值
  */
 const restore = () => {
-  Object.assign(result, JSON.parse(JSON.stringify(initial)));
+  Object.assign(result, JSON.parse(JSON.stringify(originalResult.value)));
 };
 
 /**
@@ -249,6 +286,15 @@ const save = () => {
   editing.value = false;
   ElMessage.success('解析结果已保存');
 };
+
+/**
+ * 将解析后的岗位要求带入个人画像页面，继续完成人岗匹配与学习计划。
+ * @returns {Promise<import('vue-router').NavigationFailure|void|undefined>} 页面跳转结果。
+ */
+const goToProfile = () => router.push({
+  path: '/candidate/skillProfile',
+  query: { job: result.name },
+});
 </script>
 
 <style scoped>
@@ -259,16 +305,22 @@ const save = () => {
 }
 
 .parse-page main {
-  max-width: 1440px;
+  max-width: 1280px;
   margin: auto;
   padding: 30px 24px 60px;
 }
 
 .page-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  min-height: 142px;
+  padding: 26px 32px;
   margin-bottom: 22px;
+  color: #fff;
+  background: linear-gradient(120deg, #17677d, #0e8297);
+  border-radius: 16px;
+  box-shadow: 0 10px 26px rgba(23, 103, 125, 0.16);
 }
 
 .page-head span,
@@ -277,14 +329,21 @@ const save = () => {
   font-weight: 700;
 }
 
+.page-head > div > span {
+  color: #a5f3fc;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .page-head h1 {
   margin: 6px 0;
-  font-size: 30px;
+  color: #fff;
+  font-size: 32px;
 }
 
 .page-head p {
   margin: 0;
-  color: #718591;
+  color: #d4f0f3;
 }
 
 .status-select {

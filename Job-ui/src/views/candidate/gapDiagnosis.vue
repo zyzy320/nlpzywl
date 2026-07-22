@@ -511,7 +511,7 @@ $shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 
 // ==================== 页面主体 ====================
 .page-body {
-  width: min(1400px, calc(100% - 48px));
+  width: min(1280px, calc(100% - 40px));
   margin: 0 auto;
   padding: 24px 0 48px;
   display: flex;

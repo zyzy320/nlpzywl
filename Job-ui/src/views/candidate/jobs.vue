@@ -92,6 +92,7 @@
           </div>
           <div class="detail-actions">
             <button class="parse" @click="parseJob">岗位解析</button>
+            <button class="copy" @click="copyJobDetail"><i class="fas fa-copy"></i>复制详情</button>
             <button class="chat" @click="contact">立即沟通</button>
             <button @click="apply">投递简历</button>
           </div>
@@ -378,9 +379,51 @@ const apply = () => {
 const parseJob = () => {
   router.push({
     path: '/candidate/jobParse',
-    query: { job: current.value.title, city: current.value.city },
+    query: {
+      job: current.value.title,
+      city: current.value.city,
+      company: current.value.company,
+      salary: current.value.salary,
+      experience: current.value.experience,
+      education: current.value.education,
+      industry: current.value.industry,
+      skills: current.value.skills.join('|'),
+      duties: JSON.stringify(current.value.duties),
+    },
   });
 };
+
+/**
+ * 将当前岗位的核心信息复制到剪贴板，方便转发或保存。
+ * @returns {Promise<void>} 复制完成后结束。
+ */
+async function copyJobDetail() {
+  const job = current.value;
+  const detail = [
+    `${job.title}｜${job.salary}`,
+    `公司：${job.company}（${job.industry}，${job.size}，${job.stage}）`,
+    `地点：${job.city} ${job.district}`,
+    `经验：${job.experience}｜学历：${job.education}`,
+    `技能：${job.skills.join('、')}`,
+    '职位描述：',
+    ...job.duties.map((duty, index) => `${index + 1}. ${duty}`),
+  ].join('\n');
+
+  try {
+    await navigator.clipboard.writeText(detail);
+    ElMessage.success('岗位详情已复制');
+  } catch {
+    const textarea = document.createElement('textarea');
+    textarea.value = detail;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    textarea.remove();
+    ElMessage.success('岗位详情已复制');
+  }
+}
 </script>
 
 <style scoped>
@@ -441,7 +484,7 @@ const parseJob = () => {
 }
 
 .filter-area {
-  max-width: 1240px;
+  max-width: 1280px;
   margin: 14px auto 0;
   background: #fff;
   border-radius: 10px;
@@ -475,7 +518,7 @@ const parseJob = () => {
 }
 
 .job-layout {
-  max-width: 1240px;
+  max-width: 1280px;
   margin: 14px auto 50px;
   display: grid;
   grid-template-columns: 470px 1fr;
@@ -632,6 +675,11 @@ const parseJob = () => {
 .detail-actions .chat {
   color: #078493;
   background: #e5f7f8;
+}
+
+.detail-actions .copy {
+  color: #0e8297;
+  background: #eef8f9;
 }
 
 .recruiter {

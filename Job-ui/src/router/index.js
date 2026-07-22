@@ -135,34 +135,10 @@ export const constantRoutes = [
     meta: { roles: ["student"], title: "个人技能画像" },
   },
   {
-    path: "/candidate/targetJob",
-    component: () => import("@/views/candidate/targetJob.vue"),
-    hidden: true,
-    meta: { roles: ["student"], title: "目标岗位选择" },
-  },
-  {
-    path: "/candidate/jobMatch",
-    component: () => import("@/views/candidate/jobMatch.vue"),
-    hidden: true,
-    meta: { roles: ["student"], title: "人岗匹配" },
-  },
-  {
-    path: "/candidate/gapDiagnosis",
-    component: () => import("@/views/candidate/gapDiagnosis.vue"),
-    hidden: true,
-    meta: { roles: ["student"], title: "差距诊断" },
-  },
-  {
-    path: "/candidate/learningPath",
-    component: () => import("@/views/candidate/learningPath.vue"),
-    hidden: true,
-    meta: { roles: ["student"], title: "个性化学习路线" },
-  },
-  {
     path: "/candidate/emergingJobDetail/:id",
     component: () => import("@/views/candidate/emergingJobDetail.vue"),
     hidden: true,
-    meta: { roles: ["student"], title: "新型岗位详情" },
+    meta: { roles: ["student"], title: "新兴岗位详情" },
   },
   {
     path: "/candidate/personality",
@@ -554,6 +530,9 @@ const router = createRouter({
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
       return savedPosition;
+    }
+    if (to.hash) {
+      return { el: to.hash, top: 86, behavior: "smooth" };
     }
     return { top: 0 };
   },

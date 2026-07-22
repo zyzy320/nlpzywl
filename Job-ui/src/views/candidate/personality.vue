@@ -133,7 +133,7 @@ const goToMatch = () => router.push('/candidate/jobMatch');
 }
 
 .personality-shell {
-  width: min(1160px, calc(100% - 40px));
+  width: min(1280px, calc(100% - 40px));
   margin: 0 auto;
   padding: 34px 0 48px;
 }

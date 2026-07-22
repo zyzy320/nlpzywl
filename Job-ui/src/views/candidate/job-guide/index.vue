@@ -114,7 +114,7 @@ const skills = [
 }
 
 .guide-shell {
-  width: min(1180px, calc(100% - 32px));
+  width: min(1280px, calc(100% - 40px));
   margin: 0 auto;
   padding: 34px 0 56px;
 }

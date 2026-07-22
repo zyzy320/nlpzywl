@@ -5,21 +5,24 @@
     <section class="hero">
       <div class="hero__overlay">
         <p class="hero__eyebrow">AI 求职成长平台 · 新职业发现中心</p>
-        <h1>发现新型岗位，找到更适合你的职业方向</h1>
+        <h1>发现新兴岗位，找到更适合你的职业方向</h1>
         <p class="hero__text">
           从简历解析、技能画像到人岗匹配和学习路线，让每一次投递都有清晰依据。
         </p>
         <div class="hero__actions">
-          <router-link to="/candidate/resume-intent" class="primary-action">上传简历/意向</router-link>
+          <router-link to="/candidate/resume-intent" class="primary-action">生成简历</router-link>
           <router-link to="/jobs" class="secondary-action">查看岗位</router-link>
         </div>
       </div>
     </section>
 
     <main class="workspace">
-      <section class="section-heading">
-        <div><span>CORE FEATURES</span><h2>开始你的智能求职旅程</h2></div>
-        <p>按照求职流程逐步完善数据，系统会持续提升岗位推荐准确度。</p>
+      <section class="section-heading section-heading--center">
+        <div>
+          <span>CORE FEATURES</span>
+          <h2>开始你的智能求职旅程</h2>
+          <p>按照求职流程逐步完善数据，系统会持续提升岗位推荐准确度。</p>
+        </div>
       </section>
       <section class="quick-grid">
         <router-link
@@ -31,26 +34,46 @@
           <div class="quick-card__icon">
             <i :class="item.icon"></i>
           </div>
-          <div>
+          <div class="quick-card__body">
             <h2>{{ item.title }}</h2>
             <p>{{ item.desc }}</p>
+            <span>查看详情 <i class="fas fa-angle-right"></i></span>
           </div>
         </router-link>
       </section>
 
+      <div class="journey-action">
+        <router-link to="/candidate/resume-intent">立即体验 <i class="fas fa-arrow-right"></i></router-link>
+      </div>
+
       <section class="news-section">
-        <div class="news-main">
-          <div class="panel__head">
-            <div><span class="section-tag">岗位趋势</span><h2>新型岗位与行业快讯</h2><p>关注技术变革带来的新职业机会和能力要求变化</p></div>
-            <router-link to="/candidate/jobMatch">查看新型岗位匹配度</router-link>
-          </div>
-          <article class="headline-news">
-            <div class="headline-icon"><i class="fas fa-robot"></i></div>
-            <div><span>本周焦点</span><h3>生成式 AI 应用岗位持续扩展，工程落地能力成为关键</h3><p>企业更关注大模型应用开发、知识库构建、智能体编排和业务场景理解等复合能力。</p></div>
+        <div class="news-showcase-head"><div><span class="section-tag">岗位趋势</span><h2>新兴岗位与行业快讯</h2><p>关注技术变革带来的新职业机会和能力要求变化</p></div><router-link to="/candidate/skillProfile#emerging-jobs">查看新兴岗位匹配度</router-link></div>
+        <div class="news-showcase">
+          <article v-for="(news, index) in newsItems" :key="news.title" class="news-feature" :class="{ reverse: index % 2 === 1 }">
+            <div class="news-visual" :class="`visual-${index + 1}`">
+              <img :src="news.image" :alt="news.title" />
+            </div>
+            <div class="news-feature-content"><span>{{ news.category }} · {{ news.date }}</span><h3>{{ news.title }}</h3><p>{{ news.summary }}</p><div class="news-points"><b v-for="point in news.points" :key="point"><i class="fas fa-check"></i>{{ point }}</b></div><router-link to="/candidate/skillProfile#emerging-jobs">查看岗位方向 <i class="fas fa-arrow-right"></i></router-link></div>
           </article>
-          <div class="news-list"><article v-for="news in newsItems" :key="news.title"><span>{{ news.category }}</span><div><h3>{{ news.title }}</h3><p>{{ news.summary }}</p></div><time>{{ news.date }}</time></article></div>
         </div>
-        <aside class="trend-card"><span>新职业热度</span><h2>本周增长榜</h2><div v-for="(trend,index) in trends" :key="trend.name" class="trend-row"><b>0{{ index+1 }}</b><div><strong>{{ trend.name }}</strong><small>{{ trend.skills }}</small></div><em>↗ {{ trend.growth }}</em></div><router-link to="/candidate/targetJob">根据画像选择目标岗位</router-link></aside>
+        <aside class="trend-card">
+          <div class="trend-head">
+            <h2><i class="fas fa-fire"></i> 新职业热度</h2>
+            <router-link to="/candidate/skillProfile#emerging-jobs"><i class="fas fa-rotate"></i> 换一换</router-link>
+          </div>
+          <p class="trend-topic"><i class="fas fa-arrow-up"></i> 本周增长榜</p>
+          <div class="trend-list">
+            <div v-for="(trend,index) in trends" :key="trend.name" class="trend-row">
+              <b>{{ index + 1 }}</b>
+              <div>
+                <strong>{{ trend.name }}<span v-if="trend.hot">热</span></strong>
+                <small>{{ trend.skills }}</small>
+              </div>
+              <em>↗ {{ trend.growth }}</em>
+            </div>
+          </div>
+          <router-link class="trend-more" to="/candidate/skillProfile#emerging-jobs">查看画像推荐岗位</router-link>
+        </aside>
       </section>
 
       <section class="layout-grid">
@@ -79,7 +102,7 @@
               <h2>学习计划</h2>
               <p>围绕目标岗位自动拆解能力短板</p>
             </div>
-            <router-link to="/candidate/jobMatch">查看计划</router-link>
+            <router-link to="/candidate/skillProfile#learning-plan">查看计划</router-link>
           </div>
           <div class="plan-list">
             <div v-for="step in learningPlan" :key="step.name" class="plan-step">
@@ -93,18 +116,10 @@
         </div>
       </section>
 
-      <section class="insight-band">
-        <div>
-          <span class="metric">86</span>
-          <p>综合匹配分</p>
-        </div>
-        <div>
-          <span class="metric">12</span>
-          <p>建议补强技能</p>
-        </div>
-        <div>
-          <span class="metric">7</span>
-          <p>本周新增岗位</p>
+      <section ref="insightBandRef" class="insight-band">
+        <div v-for="item in insightMetrics" :key="item.label" class="insight-item">
+          <p>{{ item.label }}</p>
+          <span class="metric">{{ item.display }}{{ item.suffix }}</span>
         </div>
       </section>
     </main>
@@ -112,12 +127,69 @@
 </template>
 
 <script setup>
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
+import newsVisual1 from '@/assets/images/home-news/news-visual-1.jpg';
+import newsVisual2 from '@/assets/images/home-news/news-visual-2.jpg';
+import newsVisual3 from '@/assets/images/home-news/news-visual-3.jpg';
+
+let revealObserver;
+let metricObserver;
+let metricFrame;
+const insightBandRef = ref(null);
+
+onMounted(() => {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const elements = document.querySelectorAll(
+    '.workspace > section, .quick-card, .news-feature, .trend-card, .layout-grid > .panel, .job-row, .plan-step, .insight-band > div'
+  );
+
+  elements.forEach((element, index) => {
+    element.classList.add('scroll-reveal');
+    element.style.setProperty('--reveal-delay', `${Math.min(index % 4, 3) * 70}ms`);
+  });
+
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    elements.forEach((element) => element.classList.add('is-visible'));
+    insightMetrics.value.forEach((item) => {
+      item.display = item.target;
+    });
+    return;
+  }
+
+  revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-visible');
+      revealObserver.unobserve(entry.target);
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+
+  elements.forEach((element) => revealObserver.observe(element));
+
+  metricObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      animateInsightMetrics();
+      metricObserver.unobserve(entry.target);
+    });
+  }, { threshold: 0.35 });
+
+  if (insightBandRef.value) {
+    metricObserver.observe(insightBandRef.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  revealObserver?.disconnect();
+  metricObserver?.disconnect();
+  if (metricFrame) cancelAnimationFrame(metricFrame);
+});
 
 const featureCards = [
   {
-    title: '上传并解析简历',
-    desc: '提取经历、项目和技能，生成完整的个人能力数据。',
+    title: '生成简历',
+    desc: '上传素材，快速形成可投递的简历初稿。',
     icon: 'fa fa-upload',
     path: '/candidate/resume-intent',
   },
@@ -128,42 +200,95 @@ const featureCards = [
     path: '/candidate/skillProfile',
   },
   {
-    title: '目标岗位推荐',
-    desc: '结合技能画像和职业倾向，筛选更适合的岗位。',
+    title: '人岗匹配',
+    desc: '结合当前画像，计算与目标岗位的契合度。',
     icon: 'fa fa-compass',
-    path: '/candidate/targetJob',
+    path: '/candidate/skillProfile#profile-match',
   },
   {
-    title: '人岗匹配',
-    desc: '查看匹配结果、推荐新兴岗位，并在同一页面跟进学习计划。',
+    title: '目标岗位推荐',
+    desc: '基于画像筛选更适合你的岗位方向。',
     icon: 'fa fa-project-diagram',
-    path: '/candidate/jobMatch',
+    path: '/candidate/skillProfile#emerging-jobs',
+  },
+  {
+    title: '新兴岗位快讯',
+    desc: '查看趋势更强的新兴岗位和行业变化。',
+    icon: 'fa fa-fire',
+    path: '/candidate/skillProfile#emerging-jobs',
+  },
+  {
+    title: '学习计划',
+    desc: '围绕目标岗位，补齐能力差距与短板。',
+    icon: 'fa fa-book-open',
+    path: '/candidate/skillProfile#learning-plan',
   },
 ];
 
 const newsItems = [
-  { category: '人工智能', title: '智能体开发成为 AI 应用岗位的新增长方向', summary: '岗位更强调工具调用、工作流编排与业务系统集成。', date: '07-17' },
-  { category: '云原生', title: '平台工程岗位关注研发效能和稳定性建设', summary: 'Kubernetes、DevOps 和可观测性仍是核心能力组合。', date: '07-16' },
-  { category: '智能制造', title: '工业数据智能人才需求呈现复合化趋势', summary: '数据分析能力与制造行业知识需要同步积累。', date: '07-15' },
+  { category: '人工智能', title: '智能体开发成为 AI 应用岗位的新增长方向', summary: '岗位更强调工具调用、工作流编排与业务系统集成，工程落地能力正在成为新的竞争门槛。', date: '07-17', image: newsVisual1, points: ['智能体工作流', 'RAG 知识库', '业务系统集成'] },
+  { category: '云原生', title: '平台工程岗位关注研发效能和稳定性建设', summary: 'Kubernetes、DevOps 和可观测性仍是核心能力组合，企业更加关注平台化建设经验。', date: '07-16', image: newsVisual2, points: ['云原生架构', 'DevOps 流程', '可观测性建设'] },
+  { category: '智能制造', title: '工业数据智能人才需求呈现复合化趋势', summary: '数据分析能力与制造行业知识需要同步积累，能够连接业务与技术的人才更受欢迎。', date: '07-15', image: newsVisual3, points: ['工业数据治理', 'IoT 场景', '业务分析能力'] },
 ];
 
 const trends = [
-  { name: 'AI 应用工程师', skills: 'Python · RAG · 智能体', growth: '42%' },
-  { name: '平台工程师', skills: '云原生 · DevOps', growth: '31%' },
-  { name: '工业数据工程师', skills: 'IoT · 时序数据', growth: '28%' },
+  { name: '智能体应用开发工程师', skills: 'Python · RAG · 工作流编排', growth: '42%', hot: true },
+  { name: '云原生平台工程师', skills: 'Kubernetes · DevOps', growth: '31%', hot: true },
+  { name: '工业数据智能工程师', skills: 'IoT · 时序数据 · 数据治理', growth: '28%' },
+  { name: '大模型数据工程师', skills: '向量数据库 · 知识库建设', growth: '25%' },
+  { name: '智能制造解决方案师', skills: '数字孪生 · MES · 数据分析', growth: '22%', hot: true },
+  { name: 'AI 产品运营经理', skills: '数据分析 · 提示词 · 增长', growth: '18%' },
+  { name: '低代码流程架构师', skills: '业务建模 · 自动化流程', growth: '16%' },
+  { name: '安全大模型评测工程师', skills: '模型评估 · 安全测试', growth: '14%', hot: true },
+  { name: '数据资产治理顾问', skills: '数据标准 · 指标体系', growth: '12%' },
+  { name: '企业智能化实施顾问', skills: 'AI 工具链 · 业务落地', growth: '10%' },
 ];
 
 const jobs = [
   { name: "AI 产品助理", company: "星图智能", city: "杭州", salary: "12-18K", score: 94 },
   { name: "数据分析师", company: "数策科技", city: "上海", salary: "14-22K", score: 89 },
   { name: "前端开发工程师", company: "云启网络", city: "深圳", salary: "15-25K", score: 86 },
+  { name: "Java 后端开发工程师", company: "云启科技", city: "杭州", salary: "18-30K", score: 84 },
+  { name: "云原生平台工程师", company: "智源未来", city: "北京", salary: "22-40K", score: 82 },
+  { name: "大模型应用工程师", company: "灵犀智能", city: "上海", salary: "20-35K", score: 80 },
+  { name: "工业数据工程师", company: "数制科技", city: "苏州", salary: "16-28K", score: 78 },
 ];
 
 const learningPlan = [
   { week: "W1", name: "简历关键词补强", detail: "补齐目标岗位 JD 中高频技能词和项目成果表达。" },
   { week: "W2", name: "题库专项训练", detail: "围绕笔试题和结构化面试题完成定向练习。" },
   { week: "W3", name: "项目经历复盘", detail: "整理 STAR 案例，形成可直接用于面试的回答素材。" },
+  { week: "W4", name: "Kubernetes 基础补齐", detail: "完成容器编排、服务部署和故障排查的基础练习。" },
+  { week: "W5", name: "项目亮点重写", detail: "把项目经历改写为业务问题、技术方案和量化结果三段式。" },
+  { week: "W6", name: "模拟面试复盘", detail: "围绕目标岗位完成问答演练，并沉淀高频问题回答。" },
+  { week: "W7", name: "岗位投递策略", detail: "按匹配度和成长空间拆分投递优先级，提升命中率。" },
 ];
+
+const insightMetrics = ref([
+  { label: '综合匹配分', target: 86, display: 0, suffix: '' },
+  { label: '建议补强技能', target: 12, display: 0, suffix: '' },
+  { label: '本周新增岗位', target: 7, display: 0, suffix: '' },
+]);
+
+const animateInsightMetrics = () => {
+  const duration = 1300;
+  const startTime = performance.now();
+
+  const tick = (currentTime) => {
+    const progress = Math.min((currentTime - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+
+    insightMetrics.value.forEach((item) => {
+      item.display = Math.round(item.target * eased);
+    });
+
+    if (progress < 1) {
+      metricFrame = requestAnimationFrame(tick);
+    }
+  };
+
+  metricFrame = requestAnimationFrame(tick);
+};
 </script>
 
 <style scoped>
@@ -185,7 +310,7 @@ const learningPlan = [
 }
 
 .hero__overlay {
-  width: min(1180px, calc(100% - 40px));
+  width: min(1280px, calc(100% - 40px));
   margin: 0 auto;
   color: #ffffff;
 }
@@ -243,7 +368,7 @@ const learningPlan = [
 }
 
 .workspace {
-  width: min(1180px, calc(100% - 40px));
+  width: min(1280px, calc(100% - 40px));
   margin: 30px auto 0;
   padding-bottom: 48px;
 }
@@ -254,6 +379,21 @@ const learningPlan = [
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 18px;
+}
+
+.section-heading--center {
+  justify-content: center;
+  text-align: center;
+  margin-bottom: 26px;
+}
+
+.section-heading--center > div {
+  max-width: 760px;
+}
+
+.section-heading--center p {
+  max-width: 560px;
+  margin: 10px auto 0;
 }
 
 .section-heading span,
@@ -279,13 +419,13 @@ const learningPlan = [
 
 .quick-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  justify-content: center;
 }
 
 .quick-card,
-.panel,
-.insight-band {
+.panel {
   background: #ffffff;
   border: 1px solid #e5edf5;
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.08);
@@ -293,10 +433,12 @@ const learningPlan = [
 
 .quick-card {
   display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 14px;
-  min-height: 144px;
-  padding: 20px;
-  border-radius: 8px;
+  min-height: 238px;
+  padding: 34px 24px 28px;
+  border-radius: 14px;
   color: inherit;
   text-decoration: none;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
@@ -308,16 +450,22 @@ const learningPlan = [
 }
 
 .quick-card__icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  background: #ecfeff;
-  color: #0891b2;
+  width: 72px;
+  height: 72px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ecfeff, #d9f7fb);
+  color: #0e8297;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  font-size: 20px;
+  font-size: 30px;
+  box-shadow: 0 12px 26px rgba(14, 130, 151, 0.14);
+}
+
+.quick-card__body {
+  width: 100%;
+  text-align: center;
 }
 
 .quick-card h2,
@@ -328,7 +476,8 @@ const learningPlan = [
 }
 
 .quick-card h2 {
-  font-size: 17px;
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .quick-card p,
@@ -339,6 +488,35 @@ const learningPlan = [
   margin: 8px 0 0;
   color: #64748b;
   line-height: 1.6;
+}
+
+.quick-card__body span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: #22a6bf;
+  font-weight: 700;
+}
+
+.journey-action {
+  display: flex;
+  justify-content: center;
+  margin: 30px 0 8px;
+}
+
+.journey-action > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 24px;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  background: linear-gradient(135deg, #22b8c7, #1aa0b8);
+  box-shadow: 0 12px 28px rgba(26, 160, 184, 0.22);
 }
 
 .layout-grid {
@@ -448,15 +626,19 @@ const learningPlan = [
 
 .trend-row {
   display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 14px 0;
+  gap: 9px;
+  align-items: flex-start;
+  min-height: 58px;
+  padding: 10px 0;
+  box-sizing: border-box;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .trend-row > b {
+  min-width: 26px;
   color: #67e8f9;
   font-size: 18px;
+  line-height: 22px;
 }
 
 .trend-row div {
@@ -468,15 +650,23 @@ const learningPlan = [
   display: block;
 }
 
+.trend-row strong {
+  line-height: 22px;
+}
+
 .trend-row small {
-  margin-top: 4px;
+  margin-top: 1px;
   color: #cceef2;
+  line-height: 1.35;
 }
 
 .trend-row em {
+  min-width: 54px;
   color: #86efac;
   font-style: normal;
   font-weight: 700;
+  line-height: 22px;
+  text-align: right;
 }
 
 .trend-card > a {
@@ -513,7 +703,45 @@ const learningPlan = [
 .job-list,
 .plan-list {
   display: grid;
+  max-height: 324px;
+  padding-right: 8px;
   gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(14, 130, 151, 0.45) rgba(231, 246, 248, 0.85);
+}
+
+.job-list::-webkit-scrollbar,
+.plan-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.job-list::-webkit-scrollbar-track,
+.plan-list::-webkit-scrollbar-track {
+  background: rgba(231, 246, 248, 0.85);
+  border-radius: 999px;
+}
+
+.job-list::-webkit-scrollbar-thumb,
+.plan-list::-webkit-scrollbar-thumb {
+  background: rgba(14, 130, 151, 0.45);
+  border-radius: 999px;
+}
+
+.panel {
+  position: relative;
+}
+
+.panel::after {
+  content: '';
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 24px;
+  height: 40px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.94));
 }
 
 .job-row {
@@ -555,23 +783,54 @@ const learningPlan = [
 
 .insight-band {
   margin-top: 18px;
-  border-radius: 8px;
-  padding: 22px;
+  padding: 34px 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(3, 1fr);
+  background: #ffffff;
+  border-top: 1px solid #e5edf5;
+  border-bottom: 1px solid #e5edf5;
+}
+
+.insight-item {
+  min-height: 108px;
+  padding: 0 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-right: 1px solid #e5edf5;
+}
+
+.insight-item:last-child {
+  border-right: 0;
+}
+
+.insight-item p {
+  order: 1;
+  margin: 0 0 10px;
+  color: #4b5563;
+  font-size: 20px;
+  line-height: 1.35;
 }
 
 .metric {
-  color: #0e7490;
-  font-size: 34px;
+  order: 2;
+  color: #28c4cf;
+  font-size: 54px;
   font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
 }
 
 @media (max-width: 1040px) {
   .quick-grid,
   .insight-band {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .insight-item:nth-child(2n) {
+    border-right: 0;
   }
 
   .layout-grid {
@@ -592,6 +851,268 @@ const learningPlan = [
   .quick-grid,
   .insight-band {
     grid-template-columns: 1fr;
+  }
+
+  .insight-item {
+    border-right: 0;
+    border-bottom: 1px solid #e5edf5;
+  }
+
+  .insight-item:last-child {
+    border-bottom: 0;
+  }
+
+  .quick-card {
+    min-height: 220px;
+  }
+}
+
+/* 参考品牌官网的分段滚动节奏：进入视口后依次上移渐显。 */
+.news-section {
+  display: block;
+  padding: 58px 44px 44px;
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 78%, #ecfeff 100%);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.news-showcase-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 42px;
+  text-align: center;
+}
+
+.news-showcase-head h2 { margin: 5px 0; }
+.news-showcase-head p { margin: 0; color: #6d828b; }
+.news-showcase-head > a { display: none; }
+.news-showcase { display: grid; gap: 28px; }
+.news-feature { display: grid; grid-template-columns: minmax(320px, .86fr) minmax(0, 1.14fr); gap: 28px; align-items: stretch; min-height: 0; padding: 0; background: transparent; border-radius: 0; }
+.news-feature.reverse .news-visual { order: 2; }
+.news-feature.reverse .news-feature-content { order: 1; }
+.news-visual { position: relative; min-height: 250px; overflow: hidden; background: #eef9fb; border-radius: 10px; box-shadow: 0 18px 42px rgba(20, 184, 166, 0.13); }
+.news-visual.visual-2 { background: linear-gradient(135deg, #4158a6, #41b8c5); }
+.news-visual.visual-3 { background: linear-gradient(135deg, #0f766e, #35b77f); }
+.news-visual > img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center; }
+.news-feature-content { position: relative; padding: 34px 38px; background: rgba(255, 255, 255, 0.86); border-radius: 10px; box-shadow: 0 16px 42px rgba(20, 73, 87, 0.08); overflow: hidden; }
+.news-feature-content > span,
+.news-feature-content h3,
+.news-feature-content > p,
+.news-points,
+.news-feature-content > a { position: relative; z-index: 1; }
+.news-feature-content > span { display: inline-flex; gap: 8px; padding: 6px 11px; color: #0e8297; font-size: 12px; font-weight: 800; background: #edf9fb; border-radius: 6px; }
+.news-feature-content h3 { margin: 18px 0 14px; color: #233642; font-size: 23px; line-height: 1.36; }
+.news-feature-content > p { color: #5f7078; font-size: 15px; line-height: 1.95; }
+.news-feature-content::before { content: "“"; position: absolute; left: 32px; top: 124px; color: #28c4cf; font-size: 40px; line-height: 1; opacity: .18; pointer-events: none; }
+.news-feature-content::after { content: "”"; position: absolute; right: 30px; bottom: 18px; color: #28c4cf; font-size: 50px; line-height: 1; opacity: .28; pointer-events: none; }
+.news-points { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; }
+.news-points b { display: inline-flex; align-items: center; padding: 7px 11px; color: #3f5c67; font-size: 13px; background: #f3fafb; border: 0; border-radius: 6px; }
+.news-points i { margin-right: 7px; color: #22b8c7; }
+.news-feature-content > a { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 0; color: #0e8297; font-weight: 700; text-decoration: none; background: transparent; border-radius: 0; }
+.news-section > .trend-card { margin-top: 30px; }
+.news-section .trend-list {
+  display: grid;
+  max-height: 282px;
+  padding-right: 8px;
+  gap: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(14, 130, 151, 0.45) rgba(231, 246, 248, 0.85);
+}
+
+.news-section .trend-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.news-section .trend-list::-webkit-scrollbar-track {
+  background: rgba(231, 246, 248, 0.85);
+  border-radius: 999px;
+}
+
+.news-section .trend-list::-webkit-scrollbar-thumb {
+  background: rgba(14, 130, 151, 0.45);
+  border-radius: 999px;
+}
+
+.news-section .trend-card {
+  position: relative;
+}
+
+.news-section .trend-card::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 62px;
+  height: 42px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.92));
+}
+
+.news-section .trend-card {
+  color: #274653;
+  padding: 22px 24px 20px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(208, 232, 236, 0.95);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(13, 70, 84, 0.06);
+}
+
+.trend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.trend-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: #173443;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.trend-head h2 i {
+  color: #f97316;
+}
+
+.trend-head > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #8aa0a7;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.trend-topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 10px;
+  color: #0e8297;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.trend-topic i {
+  color: #0e8297;
+}
+
+.news-section .trend-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 72px;
+  align-items: start;
+  gap: 10px;
+  min-height: auto;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(228, 240, 242, 0.9);
+}
+
+.news-section .trend-row:last-child {
+  border-bottom: 0;
+}
+
+.news-section .trend-row b {
+  color: #98a8ae;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.news-section .trend-row:nth-child(1) b,
+.news-section .trend-row:nth-child(2) b,
+.news-section .trend-row:nth-child(3) b {
+  color: #0e8297;
+}
+
+.news-section .trend-row strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #173443;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+
+.news-section .trend-row strong span {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  color: #0e8297;
+  font-size: 11px;
+  font-weight: 800;
+  background: #e4f7f9;
+  border-radius: 999px;
+}
+
+.news-section .trend-row small {
+  display: block;
+  margin-top: 2px;
+  color: #6d828b;
+  line-height: 1.45;
+}
+
+.news-section .trend-row em {
+  justify-self: end;
+  color: #16a34a;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 26px;
+}
+
+.trend-more {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 16px;
+  color: #0e8297;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  background: #f8fcfd;
+  border: 1px solid #d8edf0;
+  border-radius: 12px;
+}
+
+@media (max-width: 900px) {
+  .news-feature { grid-template-columns: 1fr; gap: 22px; }
+  .news-feature.reverse .news-visual, .news-feature.reverse .news-feature-content { order: initial; }
+  .news-section > .trend-card { grid-template-columns: 1fr; }
+  .news-section .trend-row { grid-template-columns: 30px minmax(0, 1fr); }
+  .news-section .trend-row em { grid-column: 2; justify-self: start; line-height: 1.2; }
+}
+
+.scroll-reveal {
+  opacity: 0;
+  filter: blur(2px);
+  transform: translate3d(0, 32px, 0) scale(0.992);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    filter 560ms ease var(--reveal-delay, 0ms);
+  will-change: opacity, transform, filter;
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
   }
 }
 </style>

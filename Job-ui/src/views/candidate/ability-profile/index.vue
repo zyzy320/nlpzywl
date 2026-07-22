@@ -726,7 +726,7 @@ const initGrowthChart = () => {
 }
 
 .nav-container {
-  max-width: 1400px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
@@ -886,7 +886,7 @@ const initGrowthChart = () => {
 }
 
 .content-box {
-  max-width: 1400px;
+  max-width: 1280px;
   margin: 0 auto;
 }
 

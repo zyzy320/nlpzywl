@@ -953,7 +953,7 @@ function handleCommand(command) {
 }
 
 .nav-container {
-  max-width: 1400px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
@@ -1064,7 +1064,7 @@ function handleCommand(command) {
 }
 
 .content-box {
-  max-width: 1400px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 24px;
 }

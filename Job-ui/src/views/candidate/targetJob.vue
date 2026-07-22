@@ -659,7 +659,7 @@ onMounted(() => {
 .target-job-page { min-height: 100vh; background: #f4f7fb; }
 
 .target-job-page__main {
-  width: min(1400px, calc(100% - 40px));
+  width: min(1280px, calc(100% - 40px));
   margin: 0 auto;
   padding: 30px 0 48px;
 }
