@@ -38,10 +38,13 @@ public class JobPosition extends BaseEntity
     @Excel(name = "状态")
     private String status;
 
-    /** 发现日期 */
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    @Excel(name = "发现日期", width = 30, dateFormat = "yyyy-MM-dd")
-    private Date discoveryDate;
+    /** 新兴度分数 */
+    @Excel(name = "新兴度分数")
+    private Integer emergingScore;
+
+    /** 质量分数 */
+    @Excel(name = "质量分数")
+    private Integer qualityScore;
 
     /** 发布日期 */
     @JsonFormat(pattern = "yyyy-MM-dd")
@@ -66,6 +69,16 @@ public class JobPosition extends BaseEntity
 
     /** 技能标签(逗号分隔) */
     private String tags;
+
+    /** 发现日期 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date discoveryDate;
+
+    /** 来源类型 */
+    private String sourceType;
+
+    /** 来源ID */
+    private Long sourceId;
 
     public Long getId()
     {
@@ -127,14 +140,24 @@ public class JobPosition extends BaseEntity
         this.status = status;
     }
 
-    public Date getDiscoveryDate()
+    public Integer getEmergingScore()
     {
-        return discoveryDate;
+        return emergingScore;
     }
 
-    public void setDiscoveryDate(Date discoveryDate)
+    public void setEmergingScore(Integer emergingScore)
     {
-        this.discoveryDate = discoveryDate;
+        this.emergingScore = emergingScore;
+    }
+
+    public Integer getQualityScore()
+    {
+        return qualityScore;
+    }
+
+    public void setQualityScore(Integer qualityScore)
+    {
+        this.qualityScore = qualityScore;
     }
 
     public Date getPublishDate()
@@ -205,5 +228,55 @@ public class JobPosition extends BaseEntity
     public void setTags(String tags)
     {
         this.tags = tags;
+    }
+
+    public Date getCreatedAt()
+    {
+        return getCreateTime();
+    }
+
+    public void setCreatedAt(Date createdAt)
+    {
+        setCreateTime(createdAt);
+    }
+
+    public Date getUpdatedAt()
+    {
+        return getUpdateTime();
+    }
+
+    public void setUpdatedAt(Date updatedAt)
+    {
+        setUpdateTime(updatedAt);
+    }
+
+    public Date getDiscoveryDate()
+    {
+        return discoveryDate;
+    }
+
+    public void setDiscoveryDate(Date discoveryDate)
+    {
+        this.discoveryDate = discoveryDate;
+    }
+
+    public String getSourceType()
+    {
+        return sourceType;
+    }
+
+    public void setSourceType(String sourceType)
+    {
+        this.sourceType = sourceType;
+    }
+
+    public Long getSourceId()
+    {
+        return sourceId;
+    }
+
+    public void setSourceId(Long sourceId)
+    {
+        this.sourceId = sourceId;
     }
 }

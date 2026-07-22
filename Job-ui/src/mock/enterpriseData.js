@@ -354,7 +354,7 @@ export const dashboardData = {
       { label: "行业领域", done: true },
       { label: "组织架构", done: false },
       { label: "岗位体系", done: true },
-      { label: "职级映射", done: false },
+      { label: "职级体系", done: false },
     ],
   },
   publishTrend: {
@@ -430,12 +430,12 @@ export const dashboardData = {
   },
   // 企业设置完善度（非阻塞引导）
   setup: {
-    overall: 60,
+    overall: 75,
     items: [
       { key: "profile", label: "企业资料", done: true, desc: "企业名称、规模、简介" },
-      { key: "organization", label: "组织体系", done: false, desc: "部门架构与职级映射" },
-      { key: "jobs", label: "岗位体系", done: true, desc: "岗位序列与能力标准" },
-      { key: "industry", label: "行业信息", done: false, desc: "所属行业与业务标签" },
+      { key: "discovery", label: "发现偏好", done: true, desc: "关注行业、业务场景与技术方向" },
+      { key: "organization", label: "组织与职级", done: false, desc: "部门架构、负责人和职级规则" },
+      { key: "recruitment", label: "招聘默认项", done: true, desc: "岗位采用后的部门与发布默认值" },
     ],
   },
 };
@@ -1036,12 +1036,6 @@ export const organizationData = {
       children: [{ id: "d2-1", label: "数据平台部", owner: "孙丽" }],
     },
   ],
-  jobMapping: [
-    { enterpriseJob: "Java开发工程师", standardJob: "Java开发工程师", mapped: true },
-    { enterpriseJob: "AI应用工程师", standardJob: "AI应用工程师", mapped: true },
-    { enterpriseJob: "工业数据工程师", standardJob: "工业数据工程师", mapped: true },
-    { enterpriseJob: "数据平台负责人", standardJob: "", mapped: false },
-  ],
   levels: [
     { level: "P1", requirement: "初级，能在指导下完成开发任务", standardLevel: "初级" },
     { level: "P2", requirement: "中级，能独立负责子模块", standardLevel: "中级" },
@@ -1049,13 +1043,3 @@ export const organizationData = {
     { level: "P4", requirement: "资深，能主导系统架构", standardLevel: "专家" },
   ],
 };
-
-// -------------------------------------------------------------
-// 平台岗位模板（组织体系中一键导入用）
-// -------------------------------------------------------------
-export const platformJobTemplates = jobStandards.map((j) => ({
-  id: j.id,
-  name: j.name,
-  industry: j.industry,
-  level: j.level,
-}));

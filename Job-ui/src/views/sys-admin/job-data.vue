@@ -256,7 +256,7 @@
                 </button>
 
                 <!-- 待审核状态按钮 -->
-                <template v-if="job.status === 'pending'">
+                <template v-if="['pending', 'pending_review', 'review_pending'].includes(job.status)">
                   <button 
                     class="btn-admin-primary text-sm px-3 py-1.5"
                     @click="openEditModal(job)"
@@ -296,7 +296,7 @@
                 </template>
 
                 <!-- 已发布状态按钮 -->
-                <template v-if="job.status === 'published'">
+                <template v-if="['published', 'approved', 'online', 'active'].includes(job.status)">
                   <button 
                     class="btn-admin-primary text-sm px-3 py-1.5"
                     @click="openEditModal(job)"
@@ -696,6 +696,107 @@ const statistics = ref({
   offline: 0
 });
 
+const statusAliasMap = {
+  pending_review: "pending",
+  review_pending: "pending",
+  approved: "published",
+  online: "published",
+  active: "published"
+};
+
+const normalizeStatus = (status) => statusAliasMap[status] || status || "pending";
+
+const formatDateValue = (value, withTime = false) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  const pad = (num) => String(num).padStart(2, "0");
+  const datePart = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  if (!withTime) {
+    return datePart;
+  }
+  return `${datePart} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
+
+const parseRequirements = (requirements) => {
+  if (!requirements) return [];
+  if (Array.isArray(requirements)) return requirements.filter(Boolean);
+  if (typeof requirements === "string") {
+    try {
+      const parsed = JSON.parse(requirements);
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    } catch (error) {
+      return requirements
+        .split(/\r?\n|;/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+  }
+  return [];
+};
+
+const parseTags = (tags, job) => {
+  if (Array.isArray(tags)) {
+    return tags.filter(Boolean);
+  }
+  if (typeof tags === "string" && tags.trim()) {
+    return tags.split(",").map((item) => item.trim()).filter(Boolean);
+  }
+  return [job.department, job.sourceType].filter(Boolean);
+};
+
+const buildSalary = (job) => {
+  if (job.salary) return job.salary;
+  if (job.salaryMin || job.salaryMax) {
+    const unit = job.salaryUnit || "";
+    if (job.salaryMin && job.salaryMax) {
+      return `${job.salaryMin}-${job.salaryMax}${unit}`;
+    }
+    return `${job.salaryMin || job.salaryMax}${unit}`;
+  }
+  return "面议";
+};
+
+const normalizeJob = (job) => {
+  const discoverySource = job.discoveryDate || job.createTime || job.createdAt || job.publishDate;
+  const publishSource = job.publishDate || job.createdAt || job.createTime || "";
+
+  return {
+    ...job,
+    title: job.title || job.titleNormalized || "-",
+    company: job.company || job.companyNormalized || "-",
+    location: job.location || job.locationNormalized || "-",
+    salary: buildSalary(job),
+    status: normalizeStatus(job.status),
+    source: job.source || job.sourceType || job.sourceUrl || "",
+    introduction: job.introduction || job.jd || "",
+    companyIntro: job.companyIntro || "",
+    requirements: parseRequirements(job.requirements),
+    tags: parseTags(job.tags, job),
+    discoveryDate: formatDateValue(discoverySource),
+    publishDate: formatDateValue(publishSource),
+    createTime: formatDateValue(job.createTime || job.createdAt, true),
+    updateTime: formatDateValue(job.updateTime || job.updatedAt, true)
+  };
+};
+
+const summarizeJobs = (list) => list.reduce((summary, job) => {
+  const status = normalizeStatus(job.status);
+  if (summary[status] !== undefined) {
+    summary[status] += 1;
+  }
+  return summary;
+}, {
+  pending: 0,
+  published: 0,
+  rejected: 0,
+  offline: 0,
+  expired: 0,
+  deleted: 0
+});
+
 const getList = async () => {
   try {
     const res = await listPosition({ pageNum: 1, pageSize: 100 });
@@ -753,7 +854,7 @@ const filteredJobs = computed(() => {
     const matchKeyword = !searchKeyword.value ||
       job.title.toLowerCase().includes(searchKeyword.value.toLowerCase()) ||
       job.company.toLowerCase().includes(searchKeyword.value.toLowerCase());
-    const matchStatus = !activeStatus.value || job.status === activeStatus.value;
+    const matchStatus = !activeStatus.value || normalizeStatus(job.status) === activeStatus.value;
     const matchCategory = !activeCategory.value || categoryMap[job.title] === activeCategory.value;
     const matchDateRange = checkDateRange(job.discoveryDate);
     
@@ -856,7 +957,7 @@ const getStatusLabel = (status) => {
     expired: "已过期",
     deleted: "已删除"
   };
-  return labels[status] || status;
+  return labels[normalizeStatus(status)] || status;
 };
 
 const getStatusClass = (status) => {
@@ -868,7 +969,7 @@ const getStatusClass = (status) => {
     expired: "bg-yellow-100 text-yellow-700",
     deleted: "bg-gray-200 text-gray-500"
   };
-  return classes[status] || "bg-gray-100 text-gray-600";
+  return classes[normalizeStatus(status)] || "bg-gray-100 text-gray-600";
 };
 
 const setSortOrder = (order) => {

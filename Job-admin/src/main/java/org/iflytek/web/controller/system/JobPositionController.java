@@ -93,8 +93,13 @@ public class JobPositionController extends BaseController
     public AjaxResult getStatistics()
     {
         Map<String, Object> statistics = new HashMap<>();
-        statistics.put("pending", jobPositionService.countJobPositionByStatus("pending"));
-        statistics.put("published", jobPositionService.countJobPositionByStatus("published"));
+        statistics.put("pending", jobPositionService.countJobPositionByStatus("pending")
+                + jobPositionService.countJobPositionByStatus("pending_review")
+                + jobPositionService.countJobPositionByStatus("review_pending"));
+        statistics.put("published", jobPositionService.countJobPositionByStatus("published")
+                + jobPositionService.countJobPositionByStatus("approved")
+                + jobPositionService.countJobPositionByStatus("online")
+                + jobPositionService.countJobPositionByStatus("active"));
         statistics.put("rejected", jobPositionService.countJobPositionByStatus("rejected"));
         statistics.put("offline", jobPositionService.countJobPositionByStatus("offline"));
         statistics.put("expired", jobPositionService.countJobPositionByStatus("expired"));

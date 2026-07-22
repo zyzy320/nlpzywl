@@ -139,10 +139,10 @@ const navItems = [
     key: "settings",
     label: "企业设置",
     icon: Setting,
-    path: "/enterprise/settings/organization",
+    path: "/enterprise/settings/profile",
     children: [
-      { label: "组织体系", path: "/enterprise/settings/organization" },
-      { label: "企业画像", path: "/enterprise/settings/profile" },
+      { label: "企业管理设置", path: "/enterprise/settings/profile" },
+      { label: "组织与职级", path: "/enterprise/settings/organization" },
     ],
   },
 ];
@@ -185,7 +185,7 @@ const handleCommand = async (command) => {
   if (command === "profile") {
     router.push("/enterprise/profile");
   } else if (command === "settings") {
-    router.push("/enterprise/settings/organization");
+    router.push("/enterprise/settings/profile");
   } else if (command === "switch") {
     ElMessage.info("当前账号仅具备企业端权限");
   } else if (command === "logout") {

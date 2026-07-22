@@ -1,6 +1,7 @@
 package org.iflytek.system.service.impl;
 
 import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.iflytek.system.domain.JobPosition;
@@ -15,6 +16,11 @@ import org.iflytek.system.service.IJobPositionService;
 @Service
 public class JobPositionServiceImpl implements IJobPositionService
 {
+    private static final int REVIEW_THRESHOLD = 50;
+    private static final String REVIEW_STATUS = "pending_review";
+    private static final String LOW_SCORE_STATUS = "rejected";
+    private static final Set<String> REVIEW_FLOW_STATUSES = Set.of("pending", "pending_review", "review_pending");
+
     @Autowired
     private JobPositionMapper jobPositionMapper;
 
@@ -51,6 +57,7 @@ public class JobPositionServiceImpl implements IJobPositionService
     @Override
     public int insertJobPosition(JobPosition jobPosition)
     {
+        applyReviewThreshold(jobPosition, null);
         return jobPositionMapper.insertJobPosition(jobPosition);
     }
 
@@ -63,6 +70,8 @@ public class JobPositionServiceImpl implements IJobPositionService
     @Override
     public int updateJobPosition(JobPosition jobPosition)
     {
+        JobPosition current = jobPosition.getId() == null ? null : jobPositionMapper.selectJobPositionById(jobPosition.getId());
+        applyReviewThreshold(jobPosition, current);
         return jobPositionMapper.updateJobPosition(jobPosition);
     }
 
@@ -100,5 +109,35 @@ public class JobPositionServiceImpl implements IJobPositionService
     public int countJobPositionByStatus(String status)
     {
         return jobPositionMapper.countJobPositionByStatus(status);
+    }
+
+    private void applyReviewThreshold(JobPosition incoming, JobPosition current)
+    {
+        String status = incoming.getStatus();
+        if (status == null || status.isBlank())
+        {
+            status = current != null ? current.getStatus() : null;
+        }
+
+        boolean shouldCheckReviewFlow = status == null || status.isBlank() || REVIEW_FLOW_STATUSES.contains(status);
+        if (!shouldCheckReviewFlow)
+        {
+            return;
+        }
+
+        Integer qualityScore = incoming.getQualityScore() != null ? incoming.getQualityScore()
+                : current != null ? current.getQualityScore() : null;
+        Integer emergingScore = incoming.getEmergingScore() != null ? incoming.getEmergingScore()
+                : current != null ? current.getEmergingScore() : null;
+
+        if (qualityScore != null && emergingScore != null
+                && qualityScore >= REVIEW_THRESHOLD && emergingScore >= REVIEW_THRESHOLD)
+        {
+            incoming.setStatus(REVIEW_STATUS);
+        }
+        else
+        {
+            incoming.setStatus(LOW_SCORE_STATUS);
+        }
     }
 }

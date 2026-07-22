@@ -28,11 +28,20 @@
 
           <div class="form-row">
             <el-form-item label="所属部门">
-              <el-input v-model="form.department" placeholder="研发中心" />
+              <el-select
+                v-model="form.department"
+                filterable
+                allow-create
+                default-first-option
+                placeholder="选择所属部门"
+                style="width: 100%"
+              >
+                <el-option v-for="item in departmentOptions" :key="item" :label="item" :value="item" />
+              </el-select>
             </el-form-item>
             <el-form-item label="职级">
               <el-select v-model="form.level" style="width: 100%">
-                <el-option v-for="lv in ['P1', 'P2', 'P3', 'P4']" :key="lv" :label="lv" :value="lv" />
+                <el-option v-for="lv in levelOptions" :key="lv" :label="lv" :value="lv" />
               </el-select>
             </el-form-item>
           </div>
@@ -123,20 +132,22 @@ import { ElMessage } from "element-plus";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
 import { getJobOptions, saveJobDraft, updateJobStatus, getPublishPreview } from "@/api/enterprise/jobs";
 import { getJobStandardDetail } from "@/api/enterprise/abilityStandards";
+import { getManagementSettings, getOrganization } from "@/api/enterprise/settings";
 
 const route = useRoute();
 const router = useRouter();
 
 const jobOptions = ref([]);
+const organization = ref({ departments: [], levels: [] });
 const preview = ref({ recommendCount: 0, difficulty: "-" });
 
 const form = ref({
   source: "standard",
   standardJobId: "",
   name: "",
-  department: "研发中心",
-  level: "P2",
-  city: "杭州",
+  department: "",
+  level: "",
+  city: "",
   headcount: 1,
   salary: "",
   education: "本科",
@@ -151,6 +162,20 @@ const sourceHint = computed(() => {
 });
 
 const validSkills = computed(() => form.value.requiredSkills.filter((s) => s.name.trim()));
+
+const flattenDepartments = (list, result = []) => {
+  list.forEach((item) => {
+    if (item.label?.trim()) result.push(item.label.trim());
+    if (item.children?.length) flattenDepartments(item.children, result);
+  });
+  return result;
+};
+
+const departmentOptions = computed(() => flattenDepartments(organization.value.departments || []));
+const levelOptions = computed(() => {
+  const levels = (organization.value.levels || []).map((item) => item.level?.trim()).filter(Boolean);
+  return levels.length ? levels : ["P1", "P2", "P3", "P4"];
+});
 
 const applyStandard = async (id) => {
   const detail = await getJobStandardDetail(id);
@@ -190,7 +215,24 @@ const publish = async () => {
 };
 
 onMounted(async () => {
-  jobOptions.value = await getJobOptions();
+  const [options, organizationData, managementSettings] = await Promise.all([
+    getJobOptions(),
+    getOrganization(),
+    getManagementSettings(),
+  ]);
+  jobOptions.value = options;
+  organization.value = organizationData;
+
+  const defaults = managementSettings.recruitment;
+  Object.assign(form.value, {
+    department: defaults.defaultDepartment || departmentOptions.value[0] || "",
+    level: defaults.defaultLevel || levelOptions.value[0] || "P1",
+    city: defaults.defaultCity || "",
+    headcount: defaults.defaultHeadcount || 1,
+    salary: defaults.defaultSalary || "",
+    education: defaults.defaultEducation || "本科",
+  });
+
   // 依据来源预选岗位
   const jobId = route.query.jobId;
   if (jobId && jobOptions.value.find((o) => o.id === jobId)) {

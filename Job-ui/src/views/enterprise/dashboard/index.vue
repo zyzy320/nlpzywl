@@ -275,7 +275,7 @@ const capabilities = [
   { title: "岗位智能优化", desc: "结合趋势一键生成更具吸引力的岗位描述", icon: MagicStick, tone: "c", path: "/enterprise/job-optimization" },
   { title: "岗位发布管理", desc: "统一管理草稿与在招岗位，随时发布与调整", icon: Briefcase, tone: "d", path: "/enterprise/jobs" },
   { title: "人才匹配诊断", desc: "候选人能力雷达与人岗匹配可视化诊断", icon: UserFilled, tone: "e", path: "/enterprise/talent" },
-  { title: "组织体系管理", desc: "维护部门架构、岗位映射与职级体系", icon: OfficeBuilding, tone: "f", path: "/enterprise/settings/organization" },
+  { title: "企业管理设置", desc: "配置企业画像、发现偏好与组织职级", icon: OfficeBuilding, tone: "f", path: "/enterprise/settings/profile" },
 ];
 
 // 三步接入
@@ -287,8 +287,12 @@ const steps = [
 
 const go = (path) => router.push(path);
 const goSetup = (key) => {
-  if (key === "organization" || key === "jobs") {
+  if (key === "organization") {
     router.push("/enterprise/settings/organization");
+  } else if (key === "discovery") {
+    router.push("/enterprise/settings/profile?tab=discovery");
+  } else if (key === "recruitment" || key === "jobs") {
+    router.push("/enterprise/settings/profile?tab=recruitment");
   } else {
     router.push("/enterprise/settings/profile");
   }
