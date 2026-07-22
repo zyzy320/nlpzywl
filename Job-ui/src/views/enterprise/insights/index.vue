@@ -225,8 +225,8 @@ const loadData = async () => {
   loading.value = true;
   try {
     const [t, e] = await Promise.all([getTrendInsights(), getEmergingJobs()]);
-    trend.value = t;
-    emerging.value = e;
+    trend.value = t.data || t;
+    emerging.value = e.data || e;
     if (!isMobile.value && !currentJob.value && e.length) currentJob.value = e[0];
   } finally {
     loading.value = false;

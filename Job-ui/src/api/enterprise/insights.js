@@ -1,37 +1,29 @@
 /**
- * 企业端 - 岗位洞察 Mock API（趋势洞察 + 新兴岗位）
+ * 企业端 - 岗位洞察 API（真实后端）
  */
-import { mockResponse } from "./_mock";
-import {
-  trendInsights,
-  emergingJobs,
-  industryCategories,
-  buildEmergingGraph,
-} from "@/mock/enterpriseData";
+import request from '@/utils/request'
 
 // 获取行业分类标签
 export function getIndustryCategories() {
-  return mockResponse(industryCategories);
+  return request({ url: '/enterprise/insights/industries', method: 'get' })
 }
 
-// 获取趋势洞察数据（可按行业过滤，此处返回全量由前端过滤）
+// 获取趋势洞察数据
 export function getTrendInsights() {
-  return mockResponse(trendInsights);
+  return request({ url: '/enterprise/insights/trends', method: 'get' })
 }
 
 // 获取新兴岗位卡片列表
 export function getEmergingJobs() {
-  return mockResponse(emergingJobs);
+  return request({ url: '/enterprise/insights/emerging', method: 'get' })
 }
 
 // 获取单个新兴岗位详情
 export function getEmergingJobDetail(id) {
-  const job = emergingJobs.find((item) => item.id === id) || null;
-  return mockResponse(job);
+  return request({ url: '/enterprise/insights/emerging/' + id, method: 'get' })
 }
 
-// 获取单个新兴岗位的知识图谱数据（岗位/行业/技术栈/技能/应用场景）
+// 获取单个新兴岗位的知识图谱数据
 export function getEmergingJobGraph(id) {
-  const job = emergingJobs.find((item) => item.id === id) || null;
-  return mockResponse(buildEmergingGraph(job));
+  return request({ url: '/enterprise/insights/emerging/' + id + '/graph', method: 'get' })
 }

@@ -3,7 +3,7 @@
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.iflytek.system.mapper.JobPositionMapper">
-	
+
 	<resultMap type="org.iflytek.system.domain.JobPosition" id="JobPositionResult">
 		<id     property="id"              column="id"              />
 		<result property="title"           column="title"           />
@@ -11,24 +11,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="location"        column="location"        />
 		<result property="salary"          column="salary"          />
 		<result property="status"          column="status"          />
-		<result property="discoveryDate"   column="discovery_date"  />
 		<result property="publishDate"     column="publish_date"    />
 		<result property="source"          column="source"          />
-		<result property="introduction"    column="introduction"    />
 		<result property="jd"              column="jd"              />
 		<result property="requirements"    column="requirements"    />
-		<result property="companyIntro"    column="company_intro"   />
 		<result property="tags"            column="tags"            />
-		<result property="createBy"        column="create_by"       />
-		<result property="createTime"      column="create_time"     />
-		<result property="updateBy"        column="update_by"       />
-		<result property="updateTime"      column="update_time"     />
-		<result property="remark"          column="remark"          />
+		<result property="discoveryDate"   column="created_at"      />
+		<result property="createTime"      column="created_at"      />
+		<result property="updateTime"      column="updated_at"      />
 	</resultMap>
-	
+
 	<sql id="selectJobPositionVo">
-        select id, title, company, location, salary, status, discovery_date, publish_date, source, 
-               introduction, jd, requirements, company_intro, tags, create_by, create_time, update_by, update_time, remark 
+        select id, title, company, location, salary, status, publish_date, source,
+               jd, requirements, tags, created_at, updated_at
 		from job_position
     </sql>
 
@@ -51,29 +46,29 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 				AND source like concat('%', #{source}, '%')
 			</if>
 		</where>
-		order by discovery_date desc, id desc
+		order by created_at desc, id desc
 	</select>
-	
+
 	<select id="selectJobPositionById" parameterType="Long" resultMap="JobPositionResult">
 		<include refid="selectJobPositionVo"/>
 		where id = #{id}
 	</select>
-	
+
 	<select id="countJobPositionByStatus" parameterType="String" resultType="int">
 		select count(*) from job_position where status = #{status}
 	</select>
-	
+
 	<delete id="deleteJobPositionById" parameterType="Long">
  		delete from job_position where id = #{id}
  	</delete>
- 	
+
  	<delete id="deleteJobPositionByIds" parameterType="Long">
  		delete from job_position where id in
  		<foreach collection="array" item="id" open="(" separator="," close=")">
  			#{id}
-        </foreach> 
+        </foreach>
  	</delete>
-	
+
 	<update id="updateJobPosition" parameterType="org.iflytek.system.domain.JobPosition">
  		update job_position
  		<set>
@@ -82,21 +77,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  			<if test="location != null and location != ''">location = #{location},</if>
  			<if test="salary != null and salary != ''">salary = #{salary},</if>
  			<if test="status != null and status != ''">status = #{status},</if>
- 			<if test="discoveryDate != null">discovery_date = #{discoveryDate},</if>
  			<if test="publishDate != null">publish_date = #{publishDate},</if>
  			<if test="source != null and source != ''">source = #{source},</if>
- 			<if test="introduction != null">introduction = #{introduction},</if>
  			<if test="jd != null">jd = #{jd},</if>
  			<if test="requirements != null">requirements = #{requirements},</if>
- 			<if test="companyIntro != null">company_intro = #{companyIntro},</if>
  			<if test="tags != null">tags = #{tags},</if>
- 			<if test="remark != null">remark = #{remark},</if>
- 			<if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
- 			update_time = sysdate()
+ 			updated_at = CURRENT_TIMESTAMP
  		</set>
  		where id = #{id}
 	</update>
- 	
+
  	<insert id="insertJobPosition" parameterType="org.iflytek.system.domain.JobPosition" useGeneratedKeys="true" keyProperty="id">
  		insert into job_position(
  			<if test="title != null and title != ''">title,</if>
@@ -104,35 +94,27 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  			<if test="location != null and location != ''">location,</if>
  			<if test="salary != null and salary != ''">salary,</if>
  			<if test="status != null and status != ''">status,</if>
- 			<if test="discoveryDate != null">discovery_date,</if>
  			<if test="publishDate != null">publish_date,</if>
  			<if test="source != null and source != ''">source,</if>
- 			<if test="introduction != null">introduction,</if>
  			<if test="jd != null">jd,</if>
  			<if test="requirements != null">requirements,</if>
- 			<if test="companyIntro != null">company_intro,</if>
  			<if test="tags != null">tags,</if>
- 			<if test="remark != null and remark != ''">remark,</if>
- 			<if test="createBy != null and createBy != ''">create_by,</if>
- 			create_time
+ 			<if test="discoveryDate != null">created_at,</if>
+ 			source_type, source_id
  		)values(
  		    <if test="title != null and title != ''">#{title},</if>
  			<if test="company != null and company != ''">#{company},</if>
  			<if test="location != null and location != ''">#{location},</if>
  			<if test="salary != null and salary != ''">#{salary},</if>
  			<if test="status != null and status != ''">#{status},</if>
- 			<if test="discoveryDate != null">#{discoveryDate},</if>
  			<if test="publishDate != null">#{publishDate},</if>
  			<if test="source != null and source != ''">#{source},</if>
- 			<if test="introduction != null">#{introduction},</if>
  			<if test="jd != null">#{jd},</if>
  			<if test="requirements != null">#{requirements},</if>
- 			<if test="companyIntro != null">#{companyIntro},</if>
  			<if test="tags != null">#{tags},</if>
- 			<if test="remark != null and remark != ''">#{remark},</if>
- 			<if test="createBy != null and createBy != ''">#{createBy},</if>
- 			sysdate()
+ 			<if test="discoveryDate != null">#{discoveryDate},</if>
+ 			'platform', 0
  		)
 	</insert>
-	
+
 </mapper>
