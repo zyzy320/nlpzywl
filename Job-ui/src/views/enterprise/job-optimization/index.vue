@@ -36,36 +36,24 @@
           </div>
         </template>
 
-        <!-- 新建岗位：企业 / 名称 / 描述 / 部门 / 地点 -->
+        <!-- 新建岗位：仅需岗位描述 + 业务需求 -->
         <template v-else>
-          <div class="opt-grid">
-            <div class="opt-field">
-              <label class="opt-field__label">企业名称</label>
-              <el-input v-model="newJob.company" placeholder="如：星云智能科技" />
-            </div>
-            <div class="opt-field">
-              <label class="opt-field__label">岗位名称</label>
-              <el-input v-model="newJob.name" placeholder="如：AI增强的后端工程师" />
-            </div>
-            <div class="opt-field">
-              <label class="opt-field__label">所属部门</label>
-              <el-input v-model="newJob.dept" placeholder="如：AI创新部" />
-            </div>
-            <div class="opt-field">
-              <label class="opt-field__label">工作地点</label>
-              <el-input v-model="newJob.location" placeholder="如：杭州" />
-            </div>
-          </div>
           <div class="opt-field">
             <label class="opt-field__label">岗位描述</label>
-            <el-input v-model="newJob.desc" type="textarea" :rows="3" placeholder="简要描述该岗位的定位与目标。" />
+            <el-input
+              v-model="newJob.desc"
+              type="textarea"
+              :autosize="{ minRows: 4, maxRows: 8 }"
+              placeholder="简要描述该岗位的定位、核心目标与业务场景。例如：面向企业后端团队，负责将大模型能力集成到业务系统。"
+            />
+            <p class="opt-edit-tip">岗位名称将由 AI 根据描述自动生成，生成后可在右侧编辑修改</p>
           </div>
           <div class="opt-field">
             <label class="opt-field__label">业务需求</label>
             <el-input
               v-model="requirement"
               type="textarea"
-              :rows="3"
+              :autosize="{ minRows: 4, maxRows: 8 }"
               placeholder="例如：希望岗位覆盖知识库与智能体开发能力。"
             />
           </div>
@@ -123,15 +111,13 @@
           <div class="opt-block">
             <label class="opt-label">岗位职责</label>
             <template v-if="editMode">
-              <div v-for="(r, i) in result.responsibilities" :key="i" class="opt-listedit">
-                <el-input v-model="result.responsibilities[i]" size="default" />
-                <el-button link type="danger" @click="result.responsibilities.splice(i, 1)">
-                  <el-icon><Delete /></el-icon>
-                </el-button>
-              </div>
-              <el-button size="small" @click="result.responsibilities.push('')">
-                <el-icon><Plus /></el-icon> 添加职责
-              </el-button>
+              <el-input
+                v-model="responsibilitiesText"
+                type="textarea"
+                :autosize="{ minRows: 4, maxRows: 12 }"
+                placeholder="每行一条职责"
+              />
+              <p class="opt-edit-tip">每行一条，自动生成列表</p>
             </template>
             <ul v-else class="opt-ul">
               <li v-for="(r, i) in result.responsibilities" :key="i">{{ r }}</li>
@@ -142,15 +128,13 @@
           <div class="opt-block">
             <label class="opt-label">任职要求</label>
             <template v-if="editMode">
-              <div v-for="(r, i) in result.requirements" :key="i" class="opt-listedit">
-                <el-input v-model="result.requirements[i]" size="default" />
-                <el-button link type="danger" @click="result.requirements.splice(i, 1)">
-                  <el-icon><Delete /></el-icon>
-                </el-button>
-              </div>
-              <el-button size="small" @click="result.requirements.push('')">
-                <el-icon><Plus /></el-icon> 添加要求
-              </el-button>
+              <el-input
+                v-model="requirementsText"
+                type="textarea"
+                :autosize="{ minRows: 4, maxRows: 12 }"
+                placeholder="每行一条要求"
+              />
+              <p class="opt-edit-tip">每行一条，自动生成列表</p>
             </template>
             <ul v-else class="opt-ul">
               <li v-for="(r, i) in result.requirements" :key="i">{{ r }}</li>
@@ -230,8 +214,6 @@ import {
   Link,
   EditPen,
   CopyDocument,
-  Delete,
-  Plus,
   Refresh,
   Promotion,
   Document,
@@ -250,7 +232,9 @@ const modeOptions = [
 ];
 const inputMode = ref("existing");
 const selectedJobId = ref("");
-const newJob = ref({ company: "", name: "", dept: "", location: "", desc: "" });
+const newJob = ref({
+  desc: "面向企业后端团队，负责将大模型能力集成到业务系统，构建知识库问答与智能体应用，推动业务智能化升级。",
+});
 const requirement = ref("我们正在增加大模型应用能力，希望岗位可以覆盖知识库和智能体开发。");
 const generating = ref(false);
 const editMode = ref(false);
@@ -261,6 +245,20 @@ const newRequiredSkill = ref("");
 const newPreferredSkill = ref("");
 
 const currentJob = computed(() => jobOptions.value.find((j) => j.id === selectedJobId.value) || null);
+
+// 岗位职责 / 任职要求：编辑态用整块文本域，按行 <-> 数组互转
+const responsibilitiesText = computed({
+  get: () => (result.value?.responsibilities || []).join("\n"),
+  set: (val) => {
+    if (result.value) result.value.responsibilities = val.split("\n").map((s) => s.trim()).filter(Boolean);
+  },
+});
+const requirementsText = computed({
+  get: () => (result.value?.requirements || []).join("\n"),
+  set: (val) => {
+    if (result.value) result.value.requirements = val.split("\n").map((s) => s.trim()).filter(Boolean);
+  },
+});
 
 // 切换「已有岗位 / 新建岗位」时，清空右侧 AI 优化结果，避免跨模式残留
 watch(inputMode, () => {
@@ -280,8 +278,8 @@ const generate = async () => {
     ElMessage.warning("请先选择要优化的岗位");
     return;
   }
-  if (inputMode.value === "new" && !newJob.value.name.trim()) {
-    ElMessage.warning("请输入新岗位名称");
+  if (inputMode.value === "new" && !newJob.value.desc.trim()) {
+    ElMessage.warning("请输入岗位描述");
     return;
   }
   if (!requirement.value.trim()) {
@@ -294,6 +292,8 @@ const generate = async () => {
     result.value = await generateOptimizedJob({
       mode: inputMode.value,
       jobId: selectedJobId.value,
+      // 关联左侧信息：已有岗位带上原岗位内容，新建岗位带上描述
+      originJob: inputMode.value === "existing" ? currentJob.value : null,
       requirement: requirement.value,
       newJob: { ...newJob.value },
     });
@@ -337,8 +337,8 @@ const copyResult = async () => {
   }
 };
 
-// 组装草稿数据
-const buildDraft = () => {
+// 组装草稿数据（status 默认草稿，「保存并发布」时传 recruiting）
+const buildDraft = (status = "draft") => {
   const r = result.value;
   return {
     sourceType: "optimization",
@@ -350,22 +350,24 @@ const buildDraft = () => {
     requiredSkills: [...r.requiredSkills],
     preferredSkills: [...r.preferredSkills],
     businessRequirement: requirement.value,
+    status,
   };
 };
 
-// 仅保存草稿，不跳转
+// 保存为草稿并跳转到「岗位发布」的草稿列表，定位高亮
 const saveDraft = () => {
-  draftStore.saveDraft(buildDraft());
+  const draftId = draftStore.saveDraft(buildDraft("draft"));
   saveOptimizedVersion({ name: result.value.name });
-  ElMessage.success("已保存为岗位草稿");
+  ElMessage.success("已保存为岗位草稿，正在前往岗位发布");
+  router.push({ path: "/enterprise/jobs", query: { status: "draft", focus: draftId } });
 };
 
-// 保存为岗位草稿并跳转发布页定位高亮
+// 直接发布：写入招聘中岗位并跳转到「岗位发布」招聘中列表定位高亮
 const saveAndPublish = () => {
-  const draftId = draftStore.saveDraft(buildDraft());
+  const jobId = draftStore.saveDraft(buildDraft("recruiting"));
   saveOptimizedVersion({ name: result.value.name });
-  ElMessage.success("已保存为岗位草稿，正在前往发布页");
-  router.push({ path: "/enterprise/jobs", query: { status: "draft", focus: draftId } });
+  ElMessage.success("岗位已发布，正在前往岗位发布");
+  router.push({ path: "/enterprise/jobs", query: { status: "recruiting", focus: jobId } });
 };
 </script>
 
@@ -385,8 +387,6 @@ const saveAndPublish = () => {
 .opt-field { margin-bottom: 16px; }
 .opt-field__label { display: block; font-size: 14px; font-weight: 600; color: #1f2d3d; margin-bottom: 8px; }
 .opt-full { width: 100%; }
-.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.opt-grid .opt-field { margin-bottom: 8px; }
 
 .opt-origin {
   padding: 14px 16px;
@@ -426,7 +426,7 @@ const saveAndPublish = () => {
 .opt-text { margin: 0; color: #475569; line-height: 1.8; font-size: 14px; }
 .opt-text--title { font-size: 17px; font-weight: 700; color: #1f2d3d; }
 .opt-ul { margin: 0; padding-left: 18px; color: #475569; line-height: 1.9; font-size: 14px; }
-.opt-listedit { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.opt-edit-tip { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
 .opt-tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opt-tag-input { width: 100px; }
 
@@ -438,8 +438,5 @@ const saveAndPublish = () => {
 @media (max-width: 1024px) {
   .opt-layout { grid-template-columns: 1fr; }
   .opt-input { position: static; }
-}
-@media (max-width: 640px) {
-  .opt-grid { grid-template-columns: 1fr; }
 }
 </style>

@@ -10,16 +10,18 @@ import useEnterpriseJobDraftStore from "@/store/modules/enterpriseJobDraft";
 
 // 将草稿 Store 记录转换为岗位卡片结构
 function draftToJobCard(d) {
+  const status = d.status || "draft";
+  const published = status !== "draft";
   return {
     id: d.id,
     name: d.name,
     department: d.department || "待定",
     level: d.level || "P2",
-    status: "draft",
+    status,
     scope: "enterprise",
     sourceType: d.sourceType || "manual",
-    applicants: 0,
-    avgMatch: 0,
+    applicants: published ? d.applicants || 0 : 0,
+    avgMatch: published ? d.avgMatch || 0 : 0,
     city: d.city || "待定",
     salary: d.salary || "薪资面议",
     headcount: d.headcount || 1,
@@ -32,7 +34,7 @@ function draftToJobCard(d) {
       .slice(0, 5),
     standardJobId: d.sourceId || "",
     updatedAt: d.updatedAt,
-    isDraft: true, // 标记来源于草稿 Store，供页面区分删除逻辑
+    isDraft: !published, // 仅草稿标记来源于草稿 Store（供删除逻辑），已发布视为正式岗位
   };
 }
 
@@ -76,11 +78,13 @@ export function saveJobDraft(data) {
 }
 
 // 发布 / 暂停 / 关闭岗位（action: publish / pause / close）
-// 若为草稿 Store 中的草稿，发布后从草稿列表移除（模拟转为正式岗位）
+// 草稿 Store 中的记录：直接更新其状态并持久化（发布→招聘中 / 暂停 / 关闭）
 export function updateJobStatus(id, action) {
   const draftStore = useEnterpriseJobDraftStore();
-  if (action === "publish" && draftStore.getById(id)) {
-    draftStore.publishDraft(id);
+  const draft = draftStore.getById(id);
+  if (draft) {
+    const nextStatus = action === "publish" ? "recruiting" : action === "pause" ? "paused" : "closed";
+    draftStore.saveDraft({ ...draft, status: nextStatus });
   }
   return mockResponse({ success: true, id, action });
 }

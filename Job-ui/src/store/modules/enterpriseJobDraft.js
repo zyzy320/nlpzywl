@@ -68,8 +68,8 @@ const useEnterpriseJobDraftStore = defineStore("enterpriseJobDraft", {
         education: draft.education || "本科",
         // 业务需求（优化来源保留原始输入）
         businessRequirement: draft.businessRequirement || "",
-        // 状态与时间
-        status: "draft",
+        // 状态与时间（默认草稿；「保存并发布」传入 recruiting 直接发布）
+        status: draft.status || "draft",
         updatedAt: now,
       };
       const idx = this.drafts.findIndex((d) => d.id === id);
