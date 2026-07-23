@@ -6,8 +6,13 @@
         v-for="item in navItems"
         :key="item.id"
         :class="{ active: activeSection === item.id }"
+        :style="{ '--nav-tone': item.tone, '--nav-soft': item.soft }"
         @click="scrollToSection(item.id)"
-      >{{ item.label }}</a>
+      >
+        <span class="side-nav__icon"><i :class="item.icon"></i></span>
+        <span class="side-nav__label">{{ item.label }}</span>
+        <span class="side-nav__index">{{ item.index }}</span>
+      </a>
     </nav>
     <main>
       <header class="page-head">
@@ -244,10 +249,10 @@ import useResumeStore from '@/store/modules/resume';
 const resumeStore = useResumeStore();
 
 const navItems = [
-  { id: 'job-content', label: '岗位内容' },
-  { id: 'match-results', label: '总体评分' },
-  { id: 'ability-analysis', label: '能力分析' },
-  { id: 'learning-plan', label: '学习计划' },
+  { id: 'job-content', label: '岗位内容', index: '01', icon: 'fas fa-file-lines', tone: '#0e8fa8', soft: '#e7f8fb' },
+  { id: 'match-results', label: '总体评分', index: '02', icon: 'fas fa-gauge-high', tone: '#6c5ce7', soft: '#f0edff' },
+  { id: 'ability-analysis', label: '能力分析', index: '03', icon: 'fas fa-chart-simple', tone: '#20a66a', soft: '#e9f9f1' },
+  { id: 'learning-plan', label: '学习计划', index: '04', icon: 'fas fa-route', tone: '#f08a24', soft: '#fff3e7' },
 ];
 const activeSection = ref('job-content');
 let sectionObserver = null;
@@ -554,40 +559,164 @@ function startLearning() {
 
 .side-nav {
   position: fixed;
-  left: calc(50% - 730px);
+  left: calc(50% - 850px);
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  width: 166px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(210, 229, 236, 0.86);
+  border-radius: 18px;
+  box-shadow: 0 18px 42px rgba(23, 70, 83, 0.12);
+  backdrop-filter: blur(14px);
   z-index: 50;
 }
 
 .side-nav a {
-  padding: 9px 16px;
-  font-size: 15px;
-  color: #81939b;
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 10px;
+  overflow: hidden;
+  color: #66818d;
   cursor: pointer;
-  border-left: 2px solid #e2edf0;
-  transition: all 0.2s;
+  background: rgba(247, 251, 252, 0.72);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, color 0.22s ease, border-color 0.22s ease;
   user-select: none;
 }
 
+.side-nav a::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+  background: linear-gradient(135deg, var(--nav-soft), rgba(255, 255, 255, 0.9));
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.side-nav a::after {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  content: '';
+  background: var(--nav-tone);
+  border-radius: 0 999px 999px 0;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.side-nav__icon,
+.side-nav__label,
+.side-nav__index {
+  position: relative;
+  z-index: 1;
+}
+
+.side-nav__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--nav-tone);
+  background: var(--nav-soft);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+}
+
+.side-nav__label {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.side-nav__index {
+  color: #a9bac2;
+  font-size: 11px;
+  font-weight: 800;
+}
+
 .side-nav a:hover {
-  color: #0e8297;
-  border-left-color: #b3dfe6;
+  color: #214957;
+  border-color: rgba(14, 143, 168, 0.14);
+  box-shadow: 0 10px 22px rgba(23, 70, 83, 0.1);
+  transform: translateX(4px);
+}
+
+.side-nav a:hover::before {
+  opacity: 0.72;
 }
 
 .side-nav a.active {
-  color: #0e8297;
+  color: #173443;
   font-weight: 700;
-  border-left: 3px solid #0e8297;
+  background: #fff;
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 12px 26px rgba(23, 70, 83, 0.14);
+  transform: translateX(6px);
+}
+
+.side-nav a.active::before,
+.side-nav a.active::after {
+  opacity: 1;
+}
+
+.side-nav a.active .side-nav__icon {
+  color: #fff;
+  background: var(--nav-tone);
+  box-shadow: 0 8px 16px rgba(23, 70, 83, 0.16);
+}
+
+.side-nav a.active .side-nav__index {
+  color: var(--nav-tone);
 }
 
 .parse-page main {
   max-width: 1280px;
   margin: auto;
   padding: 30px 24px 60px;
+}
+
+@media (max-width: 1700px) {
+  .side-nav {
+    left: 18px;
+  }
+
+  .parse-page main {
+    padding-left: 220px;
+  }
+}
+
+@media (max-width: 900px) {
+  .side-nav {
+    position: sticky;
+    top: 72px;
+    left: auto;
+    width: auto;
+    flex-direction: row;
+    margin: 0 14px;
+    overflow-x: auto;
+    transform: none;
+  }
+
+  .side-nav a {
+    min-width: 138px;
+  }
+
+  .parse-page main {
+    padding: 18px 14px 48px;
+  }
 }
 
 .page-head {

@@ -1033,18 +1033,27 @@ onBeforeUnmount(() => {
 
 .job-match-btn {
   display: block;
-  padding: 9px;
+  padding: 10px;
   color: #fff;
   font-weight: 700;
+  font-size: 14px;
   text-align: center;
   text-decoration: none;
-  background: #0e8297;
+  background: rgba(14, 130, 151, 0.85);
   border-radius: 8px;
-  transition: background 0.2s;
+  box-shadow: 0 2px 6px rgba(14, 130, 151, 0.12);
+  transition: background 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .job-match-btn:hover {
-  background: #0a6d7e;
+  background: #3db8ca;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(14, 130, 151, 0.25);
+}
+
+.job-match-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
 }
 
 /* 两个页签共用两组网格，隐藏未激活的空网格，避免标题位置被空容器撑开。 */
