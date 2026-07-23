@@ -1,21 +1,131 @@
 <template>
   <div class="ent-page">
-    <PageHeader title="岗位发布" subtitle="管理企业岗位的发布、招聘状态与候选人">
-      <template #actions>
-        <el-button type="primary" @click="$router.push('/enterprise/jobs/create')">
-          <el-icon><Plus /></el-icon> 发布岗位
-        </el-button>
-      </template>
-    </PageHeader>
+    <!-- Hero Banner（全屏宽，参考北森官网） -->
+    <section class="jobs-hero">
+      <!-- 背景视觉层 -->
+      <div class="jobs-hero__bg">
+        <div class="hero-grid"></div>
+        <span class="hero-bubble hero-bubble--1"></span>
+        <span class="hero-bubble hero-bubble--2"></span>
+        <span class="hero-bubble hero-bubble--3"></span>
+        <!-- SVG 折线图 -->
+        <svg class="hero-deco hero-deco--line" viewBox="0 0 240 100" fill="none">
+          <polyline points="20,72 60,42 100,55 140,22 180,35 222,12" stroke="rgba(19,194,194,0.35)" stroke-width="2"/>
+          <polyline points="20,88 60,68 100,74 140,48 180,56 222,38" stroke="rgba(64,158,255,0.22)" stroke-width="2"/>
+          <circle cx="140" cy="22" r="3" fill="rgba(19,194,194,0.5)"/>
+          <circle cx="222" cy="12" r="3" fill="rgba(19,194,194,0.5)"/>
+        </svg>
+        <!-- SVG 柱图 -->
+        <svg class="hero-deco hero-deco--bars" viewBox="0 0 200 80">
+          <rect x="6"  y="42" width="13" height="38" fill="rgba(64,158,255,0.16)" rx="2"/>
+          <rect x="28" y="22" width="13" height="58" fill="rgba(19,194,194,0.16)" rx="2"/>
+          <rect x="50" y="36" width="13" height="44" fill="rgba(64,158,255,0.13)" rx="2"/>
+          <rect x="72" y="14" width="13" height="66" fill="rgba(19,194,194,0.16)" rx="2"/>
+          <rect x="94" y="30" width="13" height="50" fill="rgba(64,158,255,0.12)" rx="2"/>
+          <rect x="116" y="20" width="13" height="60" fill="rgba(19,194,194,0.16)" rx="2"/>
+          <rect x="138" y="38" width="13" height="42" fill="rgba(64,158,255,0.1)"  rx="2"/>
+          <rect x="160" y="28" width="13" height="52" fill="rgba(19,194,194,0.13)" rx="2"/>
+        </svg>
+        <!-- SVG 雷达图 -->
+        <svg class="hero-deco hero-deco--radar" viewBox="0 0 140 140">
+          <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(255,255,255,0.07)"/>
+          <circle cx="70" cy="70" r="42" fill="none" stroke="rgba(255,255,255,0.05)"/>
+          <circle cx="70" cy="70" r="24" fill="none" stroke="rgba(255,255,255,0.04)"/>
+          <line x1="10" y1="70" x2="130" y2="70" stroke="rgba(255,255,255,0.04)"/>
+          <line x1="70" y1="10" x2="70" y2="130" stroke="rgba(255,255,255,0.04)"/>
+          <polygon points="70,16 118,70 92,122 34,102 22,48" fill="rgba(19,194,194,0.09)" stroke="rgba(19,194,194,0.3)"/>
+        </svg>
+        <!-- 浮动数据 -->
+        <div class="hero-deco hero-deco--numbers">
+          <span style="top:14%;right:5%">10,212</span>
+          <span style="top:46%;right:22%">12,202</span>
+          <span style="top:26%;right:36%">21,324</span>
+          <span style="top:66%;right:8%">45,012</span>
+        </div>
+      </div>
+      <!-- 内容层 -->
+      <div class="jobs-hero__inner">
+        <div class="jobs-hero__text">
+          <h2 class="jobs-hero__title">岗位发布中心</h2>
+          <p class="jobs-hero__desc">从岗位创建、智能优化到候选人筛选，一站式管控企业招聘全流程，AI 赋能精准人岗匹配</p>
+          <el-button class="hero-cta" @click="router.push('/enterprise/jobs/create')">
+            <el-icon><Plus /></el-icon> 立即发布岗位
+          </el-button>
+        </div>
+        <div class="jobs-hero__stats">
+          <div class="hero-stat">
+            <strong>{{ jobs.length }}</strong>
+            <span>在管岗位</span>
+          </div>
+          <div class="hero-stat-sep"></div>
+          <div class="hero-stat">
+            <strong>{{ recruitingCount }}</strong>
+            <span>招聘中</span>
+          </div>
+          <div class="hero-stat-sep"></div>
+          <div class="hero-stat">
+            <strong>{{ totalApplicants }}</strong>
+            <span>累计应聘</span>
+          </div>
+        </div>
+        <div class="jobs-hero__partners">
+          <span class="partners-label">合作企业</span>
+          <div class="partners-row">
+            <span class="partner-item">字节跳动</span>
+            <span class="partner-item">腾讯</span>
+            <span class="partner-item">美团</span>
+            <span class="partner-item">百度</span>
+            <span class="partner-item">京东</span>
+            <span class="partner-item">网易</span>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    <!-- 筛选栏：状态分段 + 搜索 + 部门 -->
-    <div class="ent-card jobs-filter">
-      <el-segmented v-model="statusFilter" :options="statusOptions" />
-      <div class="jobs-filter__right">
-        <el-input v-model="keyword" placeholder="搜索岗位名称" clearable class="jobs-filter__search">
+    <!-- 顶栏：标题 + 发布岗位按钮（sticky 吸顶） -->
+    <div class="jobs-topbar">
+      <div class="jobs-topbar__info">
+        <h1>岗位发布</h1>
+        <span class="jobs-topbar__count">共 {{ jobs.length }} 个岗位</span>
+      </div>
+      <el-button
+        type="primary"
+        class="publish-btn"
+        @click="router.push('/enterprise/jobs/create')"
+      >
+        <el-icon><Plus /></el-icon> 发布岗位
+      </el-button>
+    </div>
+
+    <!-- 筛选标签 + 搜索栏 -->
+    <div class="ent-card jobs-toolbar">
+      <div class="jobs-filters">
+        <button
+          v-for="opt in statusOptions"
+          :key="opt.value"
+          class="filter-tag"
+          :class="{ 'filter-tag--active': statusFilter === opt.value }"
+          @click="statusFilter = opt.value"
+        >
+          {{ opt.label }}
+          <span class="filter-count">{{ countByStatus(opt.value) }}</span>
+        </button>
+      </div>
+      <div class="jobs-search">
+        <el-input
+          v-model="keyword"
+          placeholder="搜索岗位名称"
+          clearable
+          class="jobs-search__input"
+        >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-select v-model="deptFilter" placeholder="全部部门" clearable class="jobs-filter__dept">
+        <el-select
+          v-model="deptFilter"
+          placeholder="全部部门"
+          clearable
+          class="jobs-search__dept"
+        >
           <el-option v-for="d in departments" :key="d" :label="d" :value="d" />
         </el-select>
       </div>
@@ -23,82 +133,22 @@
 
     <!-- 岗位卡片网格 -->
     <div v-loading="loading" class="jobs-grid">
-      <div
+      <JobCard
         v-for="job in filteredJobs"
         :key="job.id"
         :ref="(el) => setCardRef(job.id, el)"
-        class="ent-card job-card"
-        :class="{ 'job-card--focus': focusId === job.id }"
-      >
-        <div class="job-card__head">
-          <router-link class="job-card__name" :to="`/enterprise/jobs/${job.id}`">{{ job.name }}</router-link>
-          <span class="ent-tag" :class="statusTag(job.status)">{{ statusText(job.status) }}</span>
-        </div>
-
-        <!-- 来源标签 -->
-        <div class="job-card__badges">
-          <span class="src-badge" :class="`src-${job.sourceType}`">
-            <el-icon><component :is="sourceIcon(job.sourceType)" /></el-icon>
-            {{ sourceText(job.sourceType) }}
-          </span>
-          <span v-if="job.scope === 'enterprise'" class="ent-tag ent-tag--accent">企业版</span>
-          <span v-else class="ent-tag ent-tag--primary">平台标准</span>
-        </div>
-
-        <!-- 定位来源提示 -->
-        <div v-if="focusId === job.id" class="job-card__focus-hint">
-          <el-icon><Position /></el-icon> {{ focusHint(job) }}
-        </div>
-
-        <!-- 基本信息 -->
-        <div class="job-card__meta">
-          <span><el-icon><OfficeBuilding /></el-icon> {{ job.department }}</span>
-          <span><el-icon><Medal /></el-icon> {{ job.level }}</span>
-          <span><el-icon><Location /></el-icon> {{ job.city }}</span>
-          <span><el-icon><Money /></el-icon> {{ job.salary }}</span>
-        </div>
-
-        <!-- 技能标签 -->
-        <div class="job-card__skills">
-          <span v-for="s in job.skills" :key="s" class="ent-tag">{{ s }}</span>
-        </div>
-
-        <!-- 应聘与匹配 -->
-        <div class="job-card__stat">
-          <template v-if="job.status !== 'draft'">
-            <div class="job-card__stat-item"><strong>{{ job.applicants }}</strong><label>应聘人数</label></div>
-            <div class="job-card__stat-item"><strong>{{ job.avgMatch }}%</strong><label>平均匹配</label></div>
-          </template>
-          <span v-else class="job-card__draft-hint">草稿未发布 · 更新于 {{ job.updatedAt }}</span>
-        </div>
-
-        <!-- 操作栏 -->
-        <div class="job-card__ops">
-          <el-button link type="primary" size="small" @click="$router.push(`/enterprise/jobs/${job.id}`)">详情</el-button>
-          <el-button
-            v-if="job.status === 'draft' || job.status === 'paused'"
-            link type="success" size="small" @click="changeStatus(job, 'publish')"
-          >发布</el-button>
-          <el-button
-            v-if="job.status === 'recruiting'"
-            link type="warning" size="small" @click="changeStatus(job, 'pause')"
-          >暂停</el-button>
-          <el-button
-            v-if="job.status === 'recruiting' || job.status === 'paused'"
-            link type="info" size="small" @click="changeStatus(job, 'close')"
-          >关闭</el-button>
-          <el-button
-            v-if="job.status !== 'draft'"
-            link type="primary" size="small" @click="viewCandidates(job)"
-          >候选人</el-button>
-          <el-button
-            v-if="job.status === 'draft'"
-            link type="danger" size="small" @click="removeJob(job)"
-          >删除</el-button>
-        </div>
+        :job="job"
+        :focus="focusId === job.id"
+        @detail="(j) => router.push(`/enterprise/jobs/${j.id}`)"
+        @publish="(j) => changeStatus(j, 'publish')"
+        @pause="(j) => changeStatus(j, 'pause')"
+        @close="(j) => changeStatus(j, 'close')"
+        @candidates="viewCandidates"
+        @delete="removeJob"
+      />
+      <div v-if="!loading && !filteredJobs.length" class="jobs-empty">
+        <el-empty description="暂无符合条件的岗位" />
       </div>
-
-      <el-empty v-if="!loading && !filteredJobs.length" description="暂无符合条件的岗位" />
     </div>
   </div>
 </template>
@@ -107,19 +157,8 @@
 import { ref, computed, onMounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
-import {
-  Plus,
-  Search,
-  OfficeBuilding,
-  Medal,
-  Location,
-  Money,
-  EditPen,
-  MagicStick,
-  TrendCharts,
-  Position,
-} from "@element-plus/icons-vue";
-import PageHeader from "@/views/enterprise/components/PageHeader.vue";
+import { Plus, Search } from "@element-plus/icons-vue";
+import JobCard from "@/views/enterprise/components/JobCard.vue";
 import { getEnterpriseJobs, updateJobStatus, deleteJob } from "@/api/enterprise/jobs";
 
 const route = useRoute();
@@ -152,35 +191,32 @@ const filteredJobs = computed(() =>
   })
 );
 
-const statusText = (s) => ({ draft: "草稿", recruiting: "招聘中", paused: "已暂停", closed: "已关闭" }[s] || s);
-const statusTag = (s) =>
-  ({ draft: "", recruiting: "ent-tag--success", paused: "ent-tag--warning", closed: "ent-tag--danger" }[s] || "");
+const countByStatus = (status) =>
+  status
+    ? jobs.value.filter((j) => j.status === status).length
+    : jobs.value.length;
 
-// 岗位来源：手动 / AI优化 / 新兴岗位采用
-const sourceText = (t) => ({ manual: "手动创建", optimization: "AI优化", emerging: "新兴岗位" }[t] || "手动创建");
-const sourceIcon = (t) => ({ manual: EditPen, optimization: MagicStick, emerging: TrendCharts }[t] || EditPen);
+// Hero Banner 实时数据
+const recruitingCount = computed(
+  () => jobs.value.filter((j) => j.status === "recruiting").length
+);
+const totalApplicants = computed(() =>
+  jobs.value.reduce((sum, j) => sum + (j.applicants || 0), 0)
+);
 
-// 定位卡片的来源提示（从优化 / 采用页跳转而来）
-const focusHint = (job) =>
-  ({
-    optimization: "该草稿来自「岗位智能优化」，请确认内容后发布",
-    emerging: "该草稿来自「新兴岗位」采用，请确认内容后发布",
-  }[job.sourceType] || "已为你定位到该岗位");
-
+// JobCard 是组件，function ref 拿到的是组件实例，$el 指向根 DOM
 const setCardRef = (id, el) => {
-  if (el) cardRefs[id] = el;
+  if (el) cardRefs[id] = el.$el || el;
 };
 
 const loadData = async () => {
   loading.value = true;
   try {
     jobs.value = await getEnterpriseJobs();
-    // 从优化 / 采用页跳转而来：高亮并滚动定位
     if (focusId.value) {
       await nextTick();
       const el = cardRefs[focusId.value];
       if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      // 3 秒后取消高亮
       setTimeout(() => (focusId.value = ""), 3000);
     }
   } finally {
@@ -191,14 +227,15 @@ const loadData = async () => {
 const changeStatus = async (row, action) => {
   const labels = { publish: "发布", pause: "暂停", close: "关闭" };
   if (action === "close") {
-    const ok = await ElMessageBox.confirm(`确认关闭岗位「${row.name}」？关闭后将停止接收简历。`, "提示", {
-      type: "warning",
-    }).catch(() => false);
+    const ok = await ElMessageBox.confirm(
+      `确认关闭岗位「${row.name}」？关闭后将停止接收简历。`,
+      "提示",
+      { type: "warning" }
+    ).catch(() => false);
     if (!ok) return;
   }
   await updateJobStatus(row.id, action);
   if (action === "publish" && row.isDraft) {
-    // 草稿发布后转为正式岗位，重新拉取列表
     await loadData();
   } else {
     row.status = action === "publish" ? "recruiting" : action === "pause" ? "paused" : "closed";
@@ -207,7 +244,9 @@ const changeStatus = async (row, action) => {
 };
 
 const removeJob = async (row) => {
-  const ok = await ElMessageBox.confirm(`确认删除草稿岗位「${row.name}」？`, "提示", { type: "warning" }).catch(() => false);
+  const ok = await ElMessageBox.confirm(`确认删除草稿岗位「${row.name}」？`, "提示", {
+    type: "warning",
+  }).catch(() => false);
   if (!ok) return;
   await deleteJob(row.id);
   jobs.value = jobs.value.filter((j) => j.id !== row.id);
@@ -222,83 +261,351 @@ onMounted(loadData);
 </script>
 
 <style scoped lang="scss">
-.jobs-filter {
+/* ── Hero Banner（全屏宽，负边距撑满 ent-main） ── */
+.jobs-hero {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 35%, #0e6d7e 72%, #13c2c2 100%);
+  min-height: 420px;
+}
+
+/* 背景视觉层 */
+.jobs-hero__bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* 网格底纹 */
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* 光斑 */
+.hero-bubble {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(50px);
+}
+.hero-bubble--1 {
+  width: 280px;
+  height: 280px;
+  background: rgba(64, 158, 255, 0.22);
+  top: -60px;
+  right: 5%;
+}
+.hero-bubble--2 {
+  width: 200px;
+  height: 200px;
+  background: rgba(19, 194, 194, 0.18);
+  bottom: -50px;
+  right: 22%;
+}
+.hero-bubble--3 {
+  width: 140px;
+  height: 140px;
+  background: rgba(102, 177, 255, 0.14);
+  top: 32%;
+  right: 40%;
+}
+
+/* SVG 数据装饰 */
+.hero-deco {
+  position: absolute;
+  pointer-events: none;
+}
+.hero-deco--line {
+  width: 240px;
+  top: 15%;
+  right: 4%;
+}
+.hero-deco--bars {
+  width: 200px;
+  bottom: 16%;
+  right: 8%;
+}
+.hero-deco--radar {
+  width: 130px;
+  top: 18%;
+  right: 28%;
+}
+.hero-deco--numbers {
+  inset: 0;
+}
+.hero-deco--numbers span {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(19, 194, 194, 0.22);
+  font-family: "Courier New", monospace;
+}
+
+/* 内容层 */
+.jobs-hero__inner {
+  position: relative;
+  z-index: 1;
+  padding: 48px 48px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 640px;
+  min-height: 420px;
+}
+
+.jobs-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.jobs-hero__title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 2px;
+  line-height: 1.2;
+}
+.jobs-hero__desc {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.55);
+  max-width: 520px;
+}
+
+.hero-cta {
+  align-self: flex-start;
+  margin-top: 6px;
+  height: 46px;
+  padding: 0 28px;
+  font-weight: 600;
+  font-size: 16px;
+  border: none;
+  background: #13c2c2;
+  color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(19, 194, 194, 0.3);
+  transition: all 0.25s ease;
+}
+.hero-cta:hover {
+  transform: translateY(-2px);
+  background: #0e8297;
+  box-shadow: 0 8px 24px rgba(19, 194, 194, 0.4);
+  color: #fff;
+}
+.hero-cta:active {
+  transform: translateY(0);
+}
+
+.jobs-hero__stats {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.hero-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hero-stat strong {
+  font-size: 28px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1;
+}
+.hero-stat span {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+}
+.hero-stat-sep {
+  width: 1px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* 合作企业 */
+.jobs-hero__partners {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: auto;
+}
+.partners-label {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.3);
+  white-space: nowrap;
+}
+.partners-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+.partner-item {
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.35);
+  transition: color 0.2s;
+  cursor: default;
+}
+.partner-item:hover {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* ── 顶栏（sticky 吸顶） ── */
+.jobs-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  padding: 12px 4px;
+  background: rgba(245, 247, 250, 0.88);
+  backdrop-filter: blur(10px);
+}
+.jobs-topbar__info {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.jobs-topbar__info h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #1f2d3d;
+}
+.jobs-topbar__count {
+  font-size: 14px;
+  color: #94a3b8;
+}
+
+/* ── 发布按钮（渐变主色） ── */
+.publish-btn {
+  font-weight: 600;
+  height: 40px;
+  padding: 0 20px;
+  border: none;
+  background: linear-gradient(135deg, #409eff 0%, #13c2c2 100%);
+  box-shadow: 0 4px 12px rgba(19, 194, 194, 0.25);
+  transition: all 0.25s ease;
+}
+.publish-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(19, 194, 194, 0.35);
+  background: linear-gradient(135deg, #66b1ff 0%, #2ddbdb 100%);
+}
+.publish-btn:active {
+  transform: translateY(0);
+}
+
+/* ── 工具栏 ── */
+.jobs-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── 筛选标签 ── */
+.jobs-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 14px;
+  border: 1px solid #e6ebf2;
+  background: #fff;
+  color: #64748b;
+  border-radius: 18px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.filter-tag:hover {
+  border-color: #409eff;
+  color: #409eff;
+}
+.filter-tag--active {
+  background: #409eff;
+  border-color: #409eff;
+  color: #fff;
+}
+.filter-tag--active:hover {
+  background: #337ecc;
+  color: #fff;
+}
+.filter-count {
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #f0f2f5;
+  color: #64748b;
+  font-weight: 600;
+  transition: all 0.25s ease;
+}
+.filter-tag--active .filter-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
+/* ── 搜索栏 ── */
+.jobs-search {
+  display: flex;
   gap: 12px;
   flex-wrap: wrap;
 }
-.jobs-filter__right { display: flex; gap: 12px; flex-wrap: wrap; }
-.jobs-filter__search { width: 220px; }
-.jobs-filter__dept { width: 160px; }
+.jobs-search__input { width: 240px; }
+.jobs-search__dept { width: 180px; }
 
+/* ── 卡片网格 ── */
 .jobs-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
   min-height: 200px;
 }
-
-.job-card__focus-hint {
+.jobs-empty {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  background: #ecf5ff;
-  border: 1px solid #d9ecff;
-  border-radius: 8px;
-  color: #409eff;
-  font-size: 13px;
+  justify-content: center;
 }
 
-.job-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition: box-shadow 0.25s, transform 0.25s;
-}
-.job-card--focus {
-  box-shadow: 0 0 0 2px #409eff, 0 8px 24px rgba(64, 158, 255, 0.25);
-  transform: translateY(-2px);
-}
-
-.job-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.job-card__name { font-size: 17px; font-weight: 700; color: #1f2d3d; text-decoration: none; }
-.job-card__name:hover { color: #409eff; }
-
-.job-card__badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.src-badge {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600;
-}
-.src-manual { background: #f0f2f5; color: #64748b; }
-.src-optimization { background: #f9f0ff; color: #722ed1; }
-.src-emerging { background: #fff7e6; color: #fa8c16; }
-
-.job-card__meta {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-  font-size: 13px; color: #64748b;
-}
-.job-card__meta span { display: inline-flex; align-items: center; gap: 6px; }
-
-.job-card__skills { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
-
-.job-card__stat {
-  display: flex; gap: 24px; align-items: center;
-  padding: 10px 0; border-top: 1px solid #eef2f7; border-bottom: 1px solid #eef2f7;
-}
-.job-card__stat-item strong { font-size: 20px; font-weight: 800; color: #1f2d3d; }
-.job-card__stat-item label { display: block; font-size: 12px; color: #94a3b8; margin-top: 2px; }
-.job-card__draft-hint { font-size: 13px; color: #94a3b8; }
-
-.job-card__ops { display: flex; flex-wrap: wrap; gap: 4px; }
-
+/* ── 响应式 ── */
 @media (max-width: 1200px) {
   .jobs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-deco--radar { display: none; }
+}
+@media (max-width: 768px) {
+  .hero-deco--line,
+  .hero-deco--bars,
+  .hero-deco--numbers { display: none; }
+  .jobs-hero__inner { padding: 32px 24px 28px; max-width: 100%; }
+  .jobs-hero__title { font-size: 28px; }
+  .jobs-hero__desc { font-size: 14px; }
 }
 @media (max-width: 640px) {
   .jobs-grid { grid-template-columns: 1fr; }
-  .jobs-filter__search, .jobs-filter__dept { width: 100%; }
+  .jobs-search__input,
+  .jobs-search__dept { width: 100%; }
+  .jobs-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .jobs-hero__inner { padding: 24px 16px; min-height: 360px; }
+  .jobs-hero__title { font-size: 22px; letter-spacing: 1px; }
+  .jobs-hero__stats { flex-wrap: wrap; gap: 16px; }
+  .hero-stat-sep { display: none; }
+  .jobs-hero__partners { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
 </style>
