@@ -4,64 +4,78 @@
 
     <div class="opt-layout">
       <!-- ============ 左侧：输入区 ============ -->
-      <div class="ent-card opt-input">
-        <el-segmented v-model="inputMode" :options="modeOptions" block class="opt-seg" />
+      <div class="opt-panel opt-panel--input">
+        <div class="opt-panel__bar opt-panel__bar--input">
+          <span class="opt-panel__bar-title"><el-icon><EditPen /></el-icon> 岗位信息输入</span>
+          <span class="opt-panel__bar-tip">选择或新建，AI 为你生成能力标准</span>
+        </div>
 
-        <!-- 已有岗位：选择 + 原岗位信息预览 -->
-        <template v-if="inputMode === 'existing'">
-          <div class="opt-field">
-            <label class="opt-field__label">选择岗位</label>
-            <el-select v-model="selectedJobId" placeholder="请选择要优化的企业岗位" class="opt-full">
-              <el-option v-for="j in jobOptions" :key="j.id" :label="`${j.name}（${j.version}）`" :value="j.id" />
-            </el-select>
-          </div>
+        <div class="opt-panel__body">
+          <el-segmented v-model="inputMode" :options="modeOptions" block class="opt-seg">
+            <template #default="{ item }">
+              <span class="opt-seg__item">
+                <el-icon><component :is="item.icon" /></el-icon>
+                {{ item.label }}
+              </span>
+            </template>
+          </el-segmented>
 
-          <div v-if="currentJob" class="opt-origin">
-            <div class="opt-origin__title">当前岗位信息</div>
-            <p class="opt-origin__intro">{{ currentJob.intro }}</p>
-            <div class="opt-origin__skills">
-              <span v-for="s in currentJob.requiredSkills" :key="s" class="ent-tag ent-tag--primary">{{ s }}</span>
-              <span v-for="s in currentJob.preferredSkills" :key="s" class="ent-tag">{{ s }}</span>
+          <!-- 已有岗位：选择 + 原岗位信息预览 -->
+          <template v-if="inputMode === 'existing'">
+            <div class="opt-field">
+              <label class="opt-field__label"><el-icon class="c-blue"><Briefcase /></el-icon> 选择岗位</label>
+              <el-select v-model="selectedJobId" placeholder="请选择要优化的企业岗位" class="opt-full" size="large">
+                <el-option v-for="j in jobOptions" :key="j.id" :label="`${j.name}（${j.version}）`" :value="j.id" />
+              </el-select>
             </div>
-          </div>
 
-          <div class="opt-field">
-            <label class="opt-field__label">业务变化 / 优化需求</label>
-            <el-input
-              v-model="requirement"
-              type="textarea"
-              :rows="4"
-              placeholder="例如：我们正在增加大模型应用能力，希望岗位覆盖知识库和智能体开发。"
-            />
-          </div>
-        </template>
+            <div v-if="currentJob" class="opt-origin">
+              <div class="opt-origin__title"><el-icon><Document /></el-icon> 当前岗位信息</div>
+              <p class="opt-origin__intro">{{ currentJob.intro }}</p>
+              <div class="opt-origin__skills">
+                <span v-for="s in currentJob.requiredSkills" :key="s" class="ent-tag ent-tag--primary">{{ s }}</span>
+                <span v-for="s in currentJob.preferredSkills" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
+              </div>
+            </div>
 
-        <!-- 新建岗位：仅需岗位描述 + 业务需求 -->
-        <template v-else>
-          <div class="opt-field">
-            <label class="opt-field__label">岗位描述</label>
-            <el-input
-              v-model="newJob.desc"
-              type="textarea"
-              :autosize="{ minRows: 4, maxRows: 8 }"
-              placeholder="简要描述该岗位的定位、核心目标与业务场景。例如：面向企业后端团队，负责将大模型能力集成到业务系统。"
-            />
-            <p class="opt-edit-tip">岗位名称将由 AI 根据描述自动生成，生成后可在右侧编辑修改</p>
-          </div>
-          <div class="opt-field">
-            <label class="opt-field__label">业务需求</label>
-            <el-input
-              v-model="requirement"
-              type="textarea"
-              :autosize="{ minRows: 4, maxRows: 8 }"
-              placeholder="例如：希望岗位覆盖知识库与智能体开发能力。"
-            />
-          </div>
-        </template>
+            <div class="opt-field">
+              <label class="opt-field__label"><el-icon class="c-teal"><MagicStick /></el-icon> 业务变化 / 优化需求</label>
+              <el-input
+                v-model="requirement"
+                type="textarea"
+                :autosize="{ minRows: 4, maxRows: 8 }"
+                placeholder="例如：我们正在增加大模型应用能力，希望岗位覆盖知识库和智能体开发。"
+              />
+            </div>
+          </template>
 
-        <div class="opt-input__foot">
+          <!-- 新建岗位：仅需岗位描述 + 业务需求 -->
+          <template v-else>
+            <div class="opt-field">
+              <label class="opt-field__label"><el-icon class="c-purple"><Document /></el-icon> 岗位描述</label>
+              <el-input
+                v-model="newJob.desc"
+                type="textarea"
+                :autosize="{ minRows: 4, maxRows: 8 }"
+                placeholder="简要描述该岗位的定位、核心目标与业务场景。例如：面向企业后端团队，负责将大模型能力集成到业务系统。"
+              />
+              <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 岗位名称将由 AI 根据描述自动生成，生成后可在右侧编辑修改</p>
+            </div>
+            <div class="opt-field">
+              <label class="opt-field__label"><el-icon class="c-teal"><MagicStick /></el-icon> 业务需求</label>
+              <el-input
+                v-model="requirement"
+                type="textarea"
+                :autosize="{ minRows: 4, maxRows: 8 }"
+                placeholder="例如：希望岗位覆盖知识库与智能体开发能力。"
+              />
+            </div>
+          </template>
+        </div>
+
+        <div class="opt-panel__foot">
           <span class="opt-hint"><el-icon><InfoFilled /></el-icon> AI 结果仅供参考，请编辑后使用</span>
-          <el-button type="primary" :loading="generating" @click="generate">
+          <el-button type="primary" size="large" round :loading="generating" @click="generate">
             <el-icon v-if="!generating"><MagicStick /></el-icon>
             {{ generating ? "AI 分析中..." : "生成优化方案" }}
           </el-button>
@@ -69,135 +83,137 @@
       </div>
 
       <!-- ============ 右侧：优化结果 ============ -->
-      <div class="opt-output">
-        <el-skeleton v-if="generating" :rows="10" animated />
-
-        <div v-else-if="result" class="ent-card opt-result">
-          <div class="opt-result__head">
-            <div>
-              <h3>AI 优化结果</h3>
-              <div class="opt-result__meta">
-                <ConfidenceTag :value="result.confidence" />
-                <span class="opt-src"><el-icon><Link /></el-icon> 参考：{{ result.sources.join(" · ") }}</span>
-              </div>
-            </div>
-            <div class="opt-result__ops">
-              <el-tooltip content="在线编辑生成结果" placement="top">
-                <el-button :type="editMode ? 'primary' : 'default'" @click="editMode = !editMode">
-                  <el-icon><EditPen /></el-icon> {{ editMode ? "完成编辑" : "编辑" }}
-                </el-button>
-              </el-tooltip>
-              <el-tooltip content="复制为可直接粘贴到招聘平台的格式" placement="top">
-                <el-button @click="copyResult"><el-icon><CopyDocument /></el-icon> 复制内容</el-button>
-              </el-tooltip>
-            </div>
-          </div>
-
-          <!-- 岗位名称 -->
-          <div class="opt-block">
-            <label class="opt-label">岗位名称</label>
-            <el-input v-if="editMode" v-model="result.name" />
-            <p v-else class="opt-text opt-text--title">{{ result.name }}</p>
-          </div>
-
-          <!-- 岗位介绍 -->
-          <div class="opt-block">
-            <label class="opt-label">岗位介绍</label>
-            <el-input v-if="editMode" v-model="result.intro" type="textarea" :rows="3" />
-            <p v-else class="opt-text">{{ result.intro }}</p>
-          </div>
-
-          <!-- 岗位职责 -->
-          <div class="opt-block">
-            <label class="opt-label">岗位职责</label>
-            <template v-if="editMode">
-              <el-input
-                v-model="responsibilitiesText"
-                type="textarea"
-                :autosize="{ minRows: 4, maxRows: 12 }"
-                placeholder="每行一条职责"
-              />
-              <p class="opt-edit-tip">每行一条，自动生成列表</p>
-            </template>
-            <ul v-else class="opt-ul">
-              <li v-for="(r, i) in result.responsibilities" :key="i">{{ r }}</li>
-            </ul>
-          </div>
-
-          <!-- 任职要求 -->
-          <div class="opt-block">
-            <label class="opt-label">任职要求</label>
-            <template v-if="editMode">
-              <el-input
-                v-model="requirementsText"
-                type="textarea"
-                :autosize="{ minRows: 4, maxRows: 12 }"
-                placeholder="每行一条要求"
-              />
-              <p class="opt-edit-tip">每行一条，自动生成列表</p>
-            </template>
-            <ul v-else class="opt-ul">
-              <li v-for="(r, i) in result.requirements" :key="i">{{ r }}</li>
-            </ul>
-          </div>
-
-          <!-- 必备技能 -->
-          <div class="opt-block">
-            <label class="opt-label">必备技能</label>
-            <div class="opt-tags">
-              <el-tag
-                v-for="(s, i) in result.requiredSkills"
-                :key="s"
-                :closable="editMode"
-                type="primary"
-                @close="result.requiredSkills.splice(i, 1)"
-              >{{ s }}</el-tag>
-              <el-input
-                v-if="editMode"
-                v-model="newRequiredSkill"
-                size="small"
-                class="opt-tag-input"
-                placeholder="+ 技能"
-                @keyup.enter="addSkill('requiredSkills', 'newRequiredSkill')"
-                @blur="addSkill('requiredSkills', 'newRequiredSkill')"
-              />
-            </div>
-          </div>
-
-          <!-- 加分技能 -->
-          <div class="opt-block">
-            <label class="opt-label">加分技能</label>
-            <div class="opt-tags">
-              <el-tag
-                v-for="(s, i) in result.preferredSkills"
-                :key="s"
-                :closable="editMode"
-                @close="result.preferredSkills.splice(i, 1)"
-              >{{ s }}</el-tag>
-              <el-input
-                v-if="editMode"
-                v-model="newPreferredSkill"
-                size="small"
-                class="opt-tag-input"
-                placeholder="+ 技能"
-                @keyup.enter="addSkill('preferredSkills', 'newPreferredSkill')"
-                @blur="addSkill('preferredSkills', 'newPreferredSkill')"
-              />
-            </div>
-          </div>
-
-          <!-- 底部操作 -->
-          <div class="opt-actions">
-            <el-button @click="generate"><el-icon><Refresh /></el-icon> 重新生成</el-button>
-            <el-button @click="saveDraft"><el-icon><Document /></el-icon> 保存草稿</el-button>
-            <el-button type="primary" @click="saveAndPublish">
-              <el-icon><Promotion /></el-icon> 保存并去发布
+      <div class="opt-panel opt-panel--output">
+        <div class="opt-panel__bar opt-panel__bar--output">
+          <span class="opt-panel__bar-title"><el-icon><MagicStick /></el-icon> AI 优化结果</span>
+          <div v-if="result" class="opt-panel__bar-ops">
+            <el-button size="small" :type="editMode ? 'primary' : 'default'" round @click="editMode = !editMode">
+              <el-icon><EditPen /></el-icon> {{ editMode ? "完成编辑" : "编辑" }}
             </el-button>
+            <el-button size="small" round @click="copyResult"><el-icon><CopyDocument /></el-icon> 复制内容</el-button>
           </div>
         </div>
 
-        <div v-else class="ent-card opt-empty">
-          <el-empty description="填写左侧信息并生成优化方案" />
+        <div class="opt-panel__body">
+          <el-skeleton v-if="generating" :rows="10" animated />
+
+          <div v-else-if="result" class="opt-result">
+            <div class="opt-result__meta">
+              <ConfidenceTag :value="result.confidence" />
+              <span class="opt-src"><el-icon><Link /></el-icon> 参考：{{ result.sources.join(" · ") }}</span>
+            </div>
+
+            <!-- 岗位名称 -->
+            <div class="opt-block">
+              <label class="opt-label opt-label--blue"><el-icon><Briefcase /></el-icon> 岗位名称</label>
+              <el-input v-if="editMode" v-model="result.name" size="large" />
+              <p v-else class="opt-text opt-text--title">{{ result.name }}</p>
+            </div>
+
+            <!-- 岗位介绍 -->
+            <div class="opt-block">
+              <label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位介绍</label>
+              <el-input v-if="editMode" v-model="result.intro" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" />
+              <p v-else class="opt-text">{{ result.intro }}</p>
+            </div>
+
+            <!-- 岗位职责 -->
+            <div class="opt-block">
+              <label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责</label>
+              <template v-if="editMode">
+                <el-input
+                  v-model="responsibilitiesText"
+                  type="textarea"
+                  :autosize="{ minRows: 4, maxRows: 12 }"
+                  placeholder="每行一条职责"
+                />
+                <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
+              </template>
+              <ul v-else class="opt-ul opt-ul--purple">
+                <li v-for="(r, i) in result.responsibilities" :key="i">{{ r }}</li>
+              </ul>
+            </div>
+
+            <!-- 任职要求 -->
+            <div class="opt-block">
+              <label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求</label>
+              <template v-if="editMode">
+                <el-input
+                  v-model="requirementsText"
+                  type="textarea"
+                  :autosize="{ minRows: 4, maxRows: 12 }"
+                  placeholder="每行一条要求"
+                />
+                <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
+              </template>
+              <ul v-else class="opt-ul opt-ul--orange">
+                <li v-for="(r, i) in result.requirements" :key="i">{{ r }}</li>
+              </ul>
+            </div>
+
+            <!-- 必备技能 -->
+            <div class="opt-block">
+              <label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能</label>
+              <div class="opt-tags">
+                <el-tag
+                  v-for="(s, i) in result.requiredSkills"
+                  :key="s"
+                  :closable="editMode"
+                  type="primary"
+                  effect="light"
+                  round
+                  @close="result.requiredSkills.splice(i, 1)"
+                >{{ s }}</el-tag>
+                <el-input
+                  v-if="editMode"
+                  v-model="newRequiredSkill"
+                  size="small"
+                  class="opt-tag-input"
+                  placeholder="+ 技能"
+                  @keyup.enter="addSkill('requiredSkills', 'newRequiredSkill')"
+                  @blur="addSkill('requiredSkills', 'newRequiredSkill')"
+                />
+              </div>
+            </div>
+
+            <!-- 加分技能 -->
+            <div class="opt-block">
+              <label class="opt-label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能</label>
+              <div class="opt-tags">
+                <el-tag
+                  v-for="(s, i) in result.preferredSkills"
+                  :key="s"
+                  :closable="editMode"
+                  type="success"
+                  effect="light"
+                  round
+                  @close="result.preferredSkills.splice(i, 1)"
+                >{{ s }}</el-tag>
+                <el-input
+                  v-if="editMode"
+                  v-model="newPreferredSkill"
+                  size="small"
+                  class="opt-tag-input"
+                  placeholder="+ 技能"
+                  @keyup.enter="addSkill('preferredSkills', 'newPreferredSkill')"
+                  @blur="addSkill('preferredSkills', 'newPreferredSkill')"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="opt-empty">
+            <el-empty description="填写左侧信息并生成优化方案" />
+          </div>
+        </div>
+
+        <!-- 底部操作 -->
+        <div v-if="result && !generating" class="opt-panel__foot opt-panel__foot--actions">
+          <el-button round @click="generate"><el-icon><Refresh /></el-icon> 重新生成</el-button>
+          <el-button round @click="saveDraft"><el-icon><Document /></el-icon> 保存草稿</el-button>
+          <el-button type="primary" round @click="saveAndPublish">
+            <el-icon><Promotion /></el-icon> 保存并去发布
+          </el-button>
         </div>
       </div>
     </div>
@@ -217,6 +233,11 @@ import {
   Refresh,
   Promotion,
   Document,
+  Briefcase,
+  List,
+  Checked,
+  Star,
+  CirclePlus,
 } from "@element-plus/icons-vue";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
 import ConfidenceTag from "@/views/enterprise/components/ConfidenceTag.vue";
@@ -227,8 +248,8 @@ const router = useRouter();
 const draftStore = useEnterpriseJobDraftStore();
 
 const modeOptions = [
-  { label: "已有岗位", value: "existing" },
-  { label: "新建岗位", value: "new" },
+  { label: "已有岗位", value: "existing", icon: Briefcase },
+  { label: "新建岗位", value: "new", icon: CirclePlus },
 ];
 const inputMode = ref("existing");
 const selectedJobId = ref("");
@@ -374,69 +395,208 @@ const saveAndPublish = () => {
 <style scoped lang="scss">
 .opt-page { padding-bottom: 24px; }
 
+/* ============ 双栏布局：左右等高，各自内部滚动 ============ */
 .opt-layout {
   display: grid;
-  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  height: calc(100vh - 188px);
+  min-height: 560px;
 }
 
-/* 左侧输入区 */
-.opt-input { position: sticky; top: 76px; }
-.opt-seg { margin-bottom: 18px; }
-.opt-field { margin-bottom: 16px; }
-.opt-field__label { display: block; font-size: 14px; font-weight: 600; color: #1f2d3d; margin-bottom: 8px; }
-.opt-full { width: 100%; }
+/* 通用面板：头部固定 + 主体滚动 + 底部固定 */
+.opt-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #ffffff;
+  border: 1px solid #e6ebf2;
+  border-radius: 20px;
+  box-shadow: 0 8px 28px rgba(64, 120, 220, 0.08);
+  overflow: hidden;
+}
 
-.opt-origin {
-  padding: 14px 16px;
-  background: #f6faff;
-  border: 1px solid #e0ecfb;
+/* 顶部彩色条 */
+.opt-panel__bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 22px;
+  color: #fff;
+}
+.opt-panel__bar--input {
+  background: linear-gradient(115deg, #1a2340 0%, #163a4e 55%, #12a3a8 100%);
+}
+.opt-panel__bar--output {
+  background: linear-gradient(115deg, #17213f 0%, #1c4a55 55%, #13c2c2 100%);
+}
+.opt-panel__bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.opt-panel__bar-title .el-icon { font-size: 20px; }
+.opt-panel__bar-tip { font-size: 12px; opacity: 0.9; }
+.opt-panel__bar-ops { display: flex; gap: 8px; }
+.opt-panel__bar-ops :deep(.el-button) { border: 0; }
+
+/* 可滚动主体 */
+.opt-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px;
+  scrollbar-width: thin;
+}
+.opt-panel__body::-webkit-scrollbar { width: 8px; }
+.opt-panel__body::-webkit-scrollbar-thumb {
+  background: #d7e0ee;
   border-radius: 8px;
-  margin-bottom: 16px;
 }
-.opt-origin__title { font-size: 13px; font-weight: 600; color: #409eff; margin-bottom: 8px; }
-.opt-origin__intro { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: #475569; }
-.opt-origin__skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt-panel__body::-webkit-scrollbar-thumb:hover { background: #c2cede; }
 
-.opt-input__foot {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap; margin-top: 8px;
+/* 底部操作栏 */
+.opt-panel__foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 22px;
+  border-top: 1px solid #eef2f7;
+  background: #fbfcfe;
 }
+.opt-panel__foot--actions { justify-content: flex-end; }
 .opt-hint { display: inline-flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 12px; }
 
-/* 右侧结果区 */
-.opt-output { min-width: 0; }
-.opt-empty { display: flex; align-items: center; justify-content: center; min-height: 420px; }
-
-.opt-result__head {
-  display: flex; justify-content: space-between; align-items: flex-start;
-  gap: 16px; flex-wrap: wrap; margin-bottom: 8px;
+/* ============ 左侧输入 ============ */
+.opt-seg { margin-bottom: 20px; border-radius: 14px; }
+.opt-seg :deep(.el-segmented) { border-radius: 14px; }
+.opt-seg :deep(.el-segmented__item) { border-radius: 12px; }
+.opt-seg :deep(.el-segmented__item-selected) { border-radius: 12px; }
+.opt-seg__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
 }
-.opt-result__head h3 { margin: 0 0 8px; font-size: 20px; }
-.opt-result__meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.opt-seg__item .el-icon { font-size: 16px; }
+
+.opt-field { margin-bottom: 18px; }
+.opt-field__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f2d3d;
+  margin-bottom: 9px;
+}
+.opt-full { width: 100%; }
+.c-blue { color: #409eff; }
+.c-teal { color: #13c2c2; }
+.c-purple { color: #7c5cff; }
+.c-orange { color: #ff8f3f; }
+
+:deep(.el-textarea__inner),
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper) {
+  border-radius: 12px;
+}
+
+.opt-origin {
+  padding: 16px 18px;
+  background: linear-gradient(135deg, #f0f7ff 0%, #eefcfb 100%);
+  border: 1px solid #d9ecff;
+  border-radius: 16px;
+  margin-bottom: 18px;
+}
+.opt-origin__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #409eff;
+  margin-bottom: 10px;
+}
+.opt-origin__intro { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: #475569; }
+.opt-origin__skills { display: flex; flex-wrap: wrap; gap: 7px; }
+
+/* ============ 右侧结果 ============ */
+.opt-empty { display: flex; align-items: center; justify-content: center; min-height: 380px; }
+.opt-result__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed #e6ebf2;
+}
 .opt-src { display: inline-flex; align-items: center; gap: 4px; color: #94a3b8; font-size: 12px; }
-.opt-result__ops { display: flex; gap: 8px; }
 
-.opt-block { margin: 18px 0; }
+.opt-block {
+  margin: 18px 0;
+  padding: 16px 18px;
+  background: #fbfcfe;
+  border: 1px solid #eef2f7;
+  border-radius: 16px;
+}
 .opt-label {
-  display: block; font-size: 14px; font-weight: 700; color: #1f2d3d;
-  margin-bottom: 8px; padding-left: 8px; border-left: 3px solid #409eff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1f2d3d;
+  margin-bottom: 10px;
+  padding-left: 10px;
+  border-left: 4px solid #409eff;
+  border-radius: 2px;
 }
-.opt-text { margin: 0; color: #475569; line-height: 1.8; font-size: 14px; }
-.opt-text--title { font-size: 17px; font-weight: 700; color: #1f2d3d; }
-.opt-ul { margin: 0; padding-left: 18px; color: #475569; line-height: 1.9; font-size: 14px; }
-.opt-edit-tip { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
+.opt-label--blue { border-left-color: #409eff; }
+.opt-label--blue .el-icon { color: #409eff; }
+.opt-label--teal { border-left-color: #13c2c2; }
+.opt-label--teal .el-icon { color: #13c2c2; }
+.opt-label--purple { border-left-color: #7c5cff; }
+.opt-label--purple .el-icon { color: #7c5cff; }
+.opt-label--orange { border-left-color: #ff8f3f; }
+.opt-label--orange .el-icon { color: #ff8f3f; }
+
+.opt-text { margin: 0; color: #475569; line-height: 1.85; font-size: 14px; }
+.opt-text--title { font-size: 19px; font-weight: 800; color: #1f2d3d; }
+.opt-ul { margin: 0; padding-left: 20px; color: #475569; line-height: 1.95; font-size: 14px; }
+.opt-ul--purple li::marker { color: #7c5cff; }
+.opt-ul--orange li::marker { color: #ff8f3f; }
+.opt-edit-tip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
 .opt-tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.opt-tag-input { width: 100px; }
+.opt-tag-input { width: 110px; }
 
-.opt-actions {
-  display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap;
-  margin-top: 24px; padding-top: 16px; border-top: 1px solid #eef2f7;
-}
-
+/* 窄屏：回归单列、放开高度 */
 @media (max-width: 1024px) {
-  .opt-layout { grid-template-columns: 1fr; }
-  .opt-input { position: static; }
+  .opt-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+  .opt-panel { max-height: none; }
+  .opt-panel__body { overflow-y: visible; }
 }
 </style>
