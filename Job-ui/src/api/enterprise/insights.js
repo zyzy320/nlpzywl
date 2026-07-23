@@ -12,7 +12,8 @@ export function getIndustryCategories() {
 
 // 获取趋势洞察数据
 export function getTrendInsights() {
-  return request({ url: "/enterprise/insights/trends", method: "get" });
+  return request({ url: "/enterprise/insights/trends", method: "get" })
+    .then(res => res.data); // 解包 AjaxResult，提取实际数据
 }
 
 // 获取企业个性化的新兴岗位列表
@@ -83,7 +84,8 @@ export function getEmergingJobs(preferences = {}) {
 
 // 获取单个新兴岗位详情
 export function getEmergingJobDetail(id) {
-  return request({ url: "/enterprise/insights/emerging/" + id, method: "get" });
+  return request({ url: "/enterprise/insights/emerging/" + id, method: "get" })
+    .then(res => res.data); // 解包 AjaxResult
 }
 
 // 获取单个新兴岗位的知识图谱数据
@@ -91,5 +93,5 @@ export function getEmergingJobGraph(id) {
   return request({
     url: "/enterprise/insights/emerging/" + id + "/graph",
     method: "get",
-  });
+  }).then(res => res.data); // 解包 AjaxResult
 }

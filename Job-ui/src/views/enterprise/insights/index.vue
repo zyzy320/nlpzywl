@@ -330,6 +330,9 @@ const loadData = async () => {
     managementSettings.value = enterpriseSettings;
     currentJob.value =
       e.find((item) => item.id === currentJob.value?.id) || e[0] || null;
+  } catch (err) {
+    console.error("加载洞察数据失败：", err);
+    ElMessage.error("趋势洞察数据加载失败，请检查后端服务是否启动");
   } finally {
     loading.value = false;
   }
