@@ -5,18 +5,19 @@
     <div class="talent-layout">
       <!-- 左侧：候选人列表 -->
       <section class="ent-card talent-left">
-        <!-- 筛选 -->
+        <!-- 筛选栏（已增强视觉与紧凑度） -->
         <div class="talent-filter">
-          <el-select v-model="jobFilter" placeholder="应聘岗位" clearable size="small">
-            <el-option v-for="j in jobOptions" :key="j" :label="j" :value="j" />
-          </el-select>
-          <el-select v-model="stageFilter" placeholder="招聘阶段" clearable size="small">
+          <el-select v-model="stageFilter" placeholder="招聘阶段" size="large" clearable>
             <el-option label="待筛选" value="screening" />
             <el-option label="面试中" value="interview" />
             <el-option label="备选" value="candidate" />
             <el-option label="淘汰" value="rejected" />
           </el-select>
-          <el-select v-model="sortBy" size="small">
+          <el-select v-model="jobFilter" placeholder="应聘岗位" size="large" clearable>
+            <el-option label="全部岗位" value="" />
+            <el-option v-for="j in jobOptions" :key="j" :label="j" :value="j" />
+          </el-select>
+          <el-select v-model="sortBy" size="large">
             <el-option label="按匹配度" value="match" />
             <el-option label="按投递时间" value="time" />
           </el-select>
@@ -202,7 +203,6 @@ const loadData = async () => {
   loading.value = true;
   try {
     candidates.value = await getCandidates();
-    // 优先加载路由指定候选人，否则取第一个可诊断的
     const routeId = route.params.id;
     const target =
       candidates.value.find((c) => c.id === routeId) ||
@@ -298,8 +298,6 @@ const disposeCharts = () => {
 };
 const resize = () => charts.forEach((c) => c && c.resize());
 
-// 筛选 / 排序变化时：清空当前候选人与诊断、销毁右侧图表，回到空状态；
-// 仅在用户重新点击候选人时才重新生成诊断。
 const resetSelection = () => {
   current.value = null;
   diagnosis.value = null;
@@ -333,7 +331,7 @@ onBeforeUnmount(() => {
 <style scoped lang="scss">
 .talent-layout {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 380px 1fr;
   gap: 16px;
   align-items: start;
 }
@@ -343,17 +341,46 @@ onBeforeUnmount(() => {
   top: 80px;
   max-height: calc(100vh - 100px);
   overflow-y: auto;
+  padding: 0 !important; /* 清除默认卡片边距，实现顶部吸顶 */
+  display: flex;
+  flex-direction: column;
 }
 
+/* 筛选栏容器改造：增加背景色、上移并拉大控件尺寸 */
 .talent-filter {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 8px;
-  margin: 14px 0;
-  .el-select:last-child { grid-column: 1 / -1; }
+  padding: 12px;
+  margin: 0;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+
+  .el-select {
+    flex: 1;
+    min-width: 0;
+
+    :deep(.el-input__wrapper) {
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    :deep(.el-input__inner) {
+      font-size: 14px;
+      font-weight: 500;
+    }
+  }
 }
 
-.cand-list { display: flex; flex-direction: column; gap: 10px; }
+.cand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
 .cand-item {
   display: flex;
   gap: 12px;
@@ -422,4 +449,3 @@ onBeforeUnmount(() => {
   .diag__charts, .diag__skills { grid-template-columns: 1fr; }
 }
 </style>
-...[truncated 8737 chars]
