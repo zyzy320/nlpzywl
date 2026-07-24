@@ -110,7 +110,6 @@
           <el-icon><User /></el-icon><span>候选人</span>
         </button>
         <button
-          v-if="job.status === 'draft'"
           class="act-btn act-btn--danger"
           @click="$emit('delete', job)"
         >

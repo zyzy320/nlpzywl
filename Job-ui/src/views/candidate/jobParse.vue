@@ -559,14 +559,14 @@ function startLearning() {
 
 .side-nav {
   position: fixed;
-  left: calc(50% - 850px);
+  left: calc(50% - 810px);
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: 166px;
-  padding: 12px;
+  gap: 8px;
+  width: 142px;
+  padding: 10px;
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(210, 229, 236, 0.86);
   border-radius: 18px;
@@ -578,11 +578,11 @@ function startLearning() {
 .side-nav a {
   position: relative;
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 28px 1fr auto;
   align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 8px 10px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 7px;
   overflow: hidden;
   color: #66818d;
   cursor: pointer;
@@ -626,8 +626,8 @@ function startLearning() {
 .side-nav__icon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   color: var(--nav-tone);
   background: var(--nav-soft);
   border-radius: 10px;
@@ -636,7 +636,7 @@ function startLearning() {
 
 .side-nav__label {
   min-width: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -685,7 +685,7 @@ function startLearning() {
 .parse-page main {
   max-width: 1280px;
   margin: auto;
-  padding: 30px 24px 60px;
+  padding: 30px 0 60px;
 }
 
 @media (max-width: 1700px) {
@@ -694,7 +694,10 @@ function startLearning() {
   }
 
   .parse-page main {
-    padding-left: 220px;
+    max-width: 1280px;
+    margin-left: 185px;
+    margin-right: auto;
+    padding: 30px 0 60px;
   }
 }
 
@@ -715,6 +718,7 @@ function startLearning() {
   }
 
   .parse-page main {
+    margin-left: auto;
     padding: 18px 14px 48px;
   }
 }
