@@ -4,6 +4,20 @@
 import { mockResponse } from "./_mock";
 import { optimizedJobResult, jobStandards } from "@/mock/enterpriseData";
 
+// 由岗位自身数据合成一份基线「任职要求」，保证每个岗位都有非空、且各不相同的原始要求
+function buildBaselineRequirements(j) {
+  const eduByLevel = { 初级: "大专及以上", 中级: "本科及以上", 高级: "本科及以上" };
+  const expByLevel = { 初级: "1 年以上", 中级: "3 年以上", 高级: "5 年以上" };
+  const top = (j.requiredSkills || []).slice(0, 3).map((s) => s.name);
+  const reqs = [
+    `${eduByLevel[j.level] || "本科及以上"}学历，计算机相关专业，${expByLevel[j.level] || "3 年以上"}相关工作经验`,
+  ];
+  if (top.length) reqs.push(`熟练掌握 ${top.join("、")} 等核心技能，具备实际项目经验`);
+  if (j.softSkills?.length) reqs.push(`具备${j.softSkills.join("、")}等综合素质`);
+  if (j.certificates?.length) reqs.push(`持有${j.certificates.map((c) => c.name).join("、")}者优先`);
+  return reqs;
+}
+
 // 获取可选的企业已有岗位（用于「已有岗位」模式选择）
 export function getOptimizableJobs() {
   const list = jobStandards.map((j) => ({
@@ -12,6 +26,7 @@ export function getOptimizableJobs() {
     version: j.versions?.[j.versions.length - 1]?.version || "-",
     intro: j.description,
     responsibilities: j.responsibilities || [],
+    requirements: buildBaselineRequirements(j),
     requiredSkills: (j.requiredSkills || []).map((s) => s.name),
     preferredSkills: (j.preferredSkills || []).map((s) => s.name),
   }));
@@ -42,13 +57,10 @@ export function generateOptimizedJob(payload) {
       "结合大模型能力优化现有业务流程，落地知识库与智能体应用场景",
     ];
 
-    // 任职要求：由原岗位必备技能与层级合成，保证每个岗位的要求各不相同
-    const top = (o.requiredSkills || []).slice(0, 3);
+    // 任职要求：保留原岗位全部要求，仅追加与业务需求相关的 AI 增强项，确保词条不减少
     base.requirements = [
-      "本科及以上学历，相关专业，具备扎实的专业基础与工程实践能力",
-      top.length ? `熟练掌握 ${top.join("、")} 等核心技能，具备实际项目经验` : "熟练掌握岗位核心技能，具备实际项目经验",
+      ...(o.requirements || []),
       "了解大模型应用与 RAG 检索增强，有相关落地经验者优先",
-      "具备良好的问题拆解、跨团队协作与沟通表达能力",
     ];
 
     // 技能：保留原岗位技能，补充优化建议技能（去重）

@@ -10,7 +10,7 @@
           <span class="opt-panel__bar-tip">选择或新建，AI 为你生成能力标准</span>
         </div>
 
-        <div class="opt-panel__body">
+        <div class="opt-panel__body" :class="{ 'opt-panel__body--flex': inputMode === 'existing' }">
           <el-segmented v-model="inputMode" :options="modeOptions" block class="opt-seg">
             <template #default="{ item }">
               <span class="opt-seg__item">
@@ -20,36 +20,41 @@
             </template>
           </el-segmented>
 
-          <!-- 已有岗位：选择 + 原岗位信息预览 -->
+          <!-- 已有岗位：竖排岗位卡片 + 可滚动 -->
           <template v-if="inputMode === 'existing'">
-            <div class="opt-field">
-              <label class="opt-field__label"><el-icon class="c-blue"><Briefcase /></el-icon> 选择岗位</label>
-              <el-select v-model="selectedJobId" placeholder="请选择要优化的企业岗位" class="opt-full" size="large">
-                <el-option v-for="j in jobOptions" :key="j.id" :label="`${j.name}（${j.version}）`" :value="j.id" />
-              </el-select>
-            </div>
+            <label class="opt-field__label opt-field__label--list">
+              <el-icon class="c-blue"><Briefcase /></el-icon> 选择要优化的岗位
+              <span class="opt-list-count">{{ filteredJobs.length }} / {{ jobOptions.length }} 个</span>
+            </label>
 
-            <div v-if="currentJob" class="opt-origin">
-              <div class="opt-origin__title"><el-icon><Document /></el-icon> 当前岗位信息</div>
-              <p class="opt-origin__intro">{{ currentJob.intro }}</p>
-              <div class="opt-origin__skills">
-                <span v-for="s in currentJob.requiredSkills" :key="s" class="ent-tag ent-tag--primary">{{ s }}</span>
-                <span v-for="s in currentJob.preferredSkills" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
+            <el-input v-model="jobKeyword" placeholder="搜索岗位名称 / 技能 / 关键词" clearable class="opt-search">
+              <template #prefix><el-icon><Search /></el-icon></template>
+            </el-input>
+
+            <div class="opt-joblist">
+              <div
+                v-for="j in filteredJobs"
+                :key="j.id"
+                class="opt-jobcard"
+                :class="{ 'is-active': selectedJobId === j.id }"
+                @click="selectedJobId = j.id"
+              >
+                <div class="opt-jobcard__top">
+                  <strong class="opt-jobcard__name">{{ j.name }}</strong>
+                  <span class="opt-jobcard__ver">{{ j.version }}</span>
+                </div>
+                <p class="opt-jobcard__intro">{{ j.intro }}</p>
+                <div class="opt-jobcard__skills">
+                  <span v-for="s in j.requiredSkills" :key="'r-' + s" class="opt-chip opt-chip--blue">{{ s }}</span>
+                  <span v-for="s in j.preferredSkills" :key="'p-' + s" class="opt-chip opt-chip--teal">{{ s }}</span>
+                </div>
+                <el-icon v-if="selectedJobId === j.id" class="opt-jobcard__check"><CircleCheckFilled /></el-icon>
               </div>
-            </div>
-
-            <div class="opt-field">
-              <label class="opt-field__label"><el-icon class="c-teal"><MagicStick /></el-icon> 业务变化 / 优化需求</label>
-              <el-input
-                v-model="requirement"
-                type="textarea"
-                :autosize="{ minRows: 4, maxRows: 8 }"
-                placeholder="例如：我们正在增加大模型应用能力，希望岗位覆盖知识库和智能体开发。"
-              />
+              <el-empty v-if="!filteredJobs.length" :description="jobKeyword ? '未找到匹配岗位' : '暂无可优化岗位'" :image-size="80" />
             </div>
           </template>
 
-          <!-- 新建岗位：仅需岗位描述 + 业务需求 -->
+          <!-- 新建岗位：岗位描述 + 业务需求 -->
           <template v-else>
             <div class="opt-field">
               <label class="opt-field__label"><el-icon class="c-purple"><Document /></el-icon> 岗位描述</label>
@@ -82,7 +87,7 @@
         </div>
       </div>
 
-      <!-- ============ 右侧：优化结果 ============ -->
+      <!-- ============ 右侧：需求输入 + 优化结果 ============ -->
       <div class="opt-panel opt-panel--output">
         <div class="opt-panel__bar opt-panel__bar--output">
           <span class="opt-panel__bar-title"><el-icon><MagicStick /></el-icon> AI 优化结果</span>
@@ -95,38 +100,207 @@
         </div>
 
         <div class="opt-panel__body">
+          <!-- 业务变化 / 优化需求（已有岗位模式）：置于结果之上 -->
+          <div v-if="inputMode === 'existing'" class="opt-reqbox">
+            <label class="opt-field__label"><el-icon class="c-teal"><MagicStick /></el-icon> 业务变化 / 优化需求</label>
+            <el-input
+              v-model="requirement"
+              type="textarea"
+              :autosize="{ minRows: 3, maxRows: 6 }"
+              placeholder="例如：我们正在增加大模型应用能力，希望岗位覆盖知识库和智能体开发。"
+            />
+          </div>
+
           <el-skeleton v-if="generating" :rows="10" animated />
 
+          <!-- ==== 已有岗位：优化前 / 优化后 对比 ==== -->
+          <div v-else-if="result && compareMode" class="opt-result">
+            <div class="opt-result__meta">
+              <ConfidenceTag :value="result.confidence" />
+              <span class="opt-src"><el-icon><Link /></el-icon> 参考：{{ result.sources.join(" · ") }}</span>
+            </div>
+
+            <div class="opt-cmp">
+              <div class="opt-cmp__head">
+                <div class="opt-cmp__head-cell opt-cmp__head-cell--before">优化前</div>
+                <div class="opt-cmp__head-cell opt-cmp__head-cell--after">
+                  优化后 <span class="opt-cmp__legend"><i></i>为新增/优化内容</span>
+                </div>
+              </div>
+
+              <!-- 岗位名称 -->
+              <div class="opt-cmp__row">
+                <div class="opt-cmp__grid">
+                  <div class="opt-cmp__cell opt-cmp__cell--before">
+                    <label class="opt-cmp__label opt-label--blue"><el-icon><Briefcase /></el-icon> 岗位名称</label>
+                    <p class="opt-text opt-text--title-sm">{{ before.name }}</p>
+                  </div>
+                  <div class="opt-cmp__cell opt-cmp__cell--after">
+                    <label class="opt-cmp__label opt-label--blue"><el-icon><Briefcase /></el-icon> 岗位名称</label>
+                    <el-input v-if="editMode" v-model="result.name" size="large" />
+                    <p v-else class="opt-text opt-text--title-sm" :class="{ 'is-new': result.name !== before.name }">{{ result.name }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 岗位介绍 -->
+              <div class="opt-cmp__row">
+                <div class="opt-cmp__grid">
+                  <div class="opt-cmp__cell opt-cmp__cell--before">
+                    <label class="opt-cmp__label opt-label--teal"><el-icon><Document /></el-icon> 岗位介绍</label>
+                    <p class="opt-text">{{ before.intro || "—" }}</p>
+                  </div>
+                  <div class="opt-cmp__cell opt-cmp__cell--after">
+                    <label class="opt-cmp__label opt-label--teal"><el-icon><Document /></el-icon> 岗位介绍</label>
+                    <el-input v-if="editMode" v-model="result.intro" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" />
+                    <p v-else class="opt-text" :class="{ 'is-new': result.intro !== before.intro }">{{ result.intro }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 岗位职责 -->
+              <div class="opt-cmp__row">
+                <div class="opt-cmp__grid">
+                  <div class="opt-cmp__cell opt-cmp__cell--before">
+                    <label class="opt-cmp__label opt-label--purple"><el-icon><List /></el-icon> 岗位职责</label>
+                    <ul class="opt-ul">
+                      <li v-for="(r, i) in before.responsibilities" :key="i">{{ r }}</li>
+                      <li v-if="!before.responsibilities.length" class="opt-none">—</li>
+                    </ul>
+                  </div>
+                  <div class="opt-cmp__cell opt-cmp__cell--after">
+                    <label class="opt-cmp__label opt-label--purple"><el-icon><List /></el-icon> 岗位职责</label>
+                    <template v-if="editMode">
+                      <el-input v-model="responsibilitiesText" type="textarea" :autosize="{ minRows: 4, maxRows: 12 }" placeholder="每行一条职责" />
+                      <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
+                    </template>
+                    <ul v-else class="opt-ul opt-ul--purple">
+                      <li v-for="(r, i) in result.responsibilities" :key="i" :class="{ 'is-new': isNew(r, before.responsibilities) }">{{ r }}</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 任职要求 -->
+              <div class="opt-cmp__row">
+                <div class="opt-cmp__grid">
+                  <div class="opt-cmp__cell opt-cmp__cell--before">
+                    <label class="opt-cmp__label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求</label>
+                    <ul class="opt-ul">
+                      <li v-for="(r, i) in before.requirements" :key="i">{{ r }}</li>
+                      <li v-if="!before.requirements.length" class="opt-none">原岗位未设置任职要求</li>
+                    </ul>
+                  </div>
+                  <div class="opt-cmp__cell opt-cmp__cell--after">
+                    <label class="opt-cmp__label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求</label>
+                    <template v-if="editMode">
+                      <el-input v-model="requirementsText" type="textarea" :autosize="{ minRows: 4, maxRows: 12 }" placeholder="每行一条要求" />
+                      <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
+                    </template>
+                    <ul v-else class="opt-ul opt-ul--orange">
+                      <li v-for="(r, i) in result.requirements" :key="i" :class="{ 'is-new': isNew(r, before.requirements) }">{{ r }}</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 必备技能 -->
+              <div class="opt-cmp__row">
+                <div class="opt-cmp__grid">
+                  <div class="opt-cmp__cell opt-cmp__cell--before">
+                    <label class="opt-cmp__label opt-label--blue"><el-icon><Star /></el-icon> 必备技能</label>
+                    <div class="opt-tags">
+                      <span v-for="s in before.requiredSkills" :key="s" class="opt-chip opt-chip--gray">{{ s }}</span>
+                      <span v-if="!before.requiredSkills.length" class="opt-none">—</span>
+                    </div>
+                  </div>
+                  <div class="opt-cmp__cell opt-cmp__cell--after">
+                    <label class="opt-cmp__label opt-label--blue"><el-icon><Star /></el-icon> 必备技能</label>
+                    <div class="opt-tags">
+                      <el-tag
+                        v-for="(s, i) in result.requiredSkills"
+                        :key="s"
+                        :closable="editMode"
+                        :type="isNew(s, before.requiredSkills) ? 'success' : 'info'"
+                        :effect="isNew(s, before.requiredSkills) ? 'dark' : 'light'"
+                        round
+                        @close="result.requiredSkills.splice(i, 1)"
+                      >{{ s }}</el-tag>
+                      <el-input
+                        v-if="editMode"
+                        v-model="newRequiredSkill"
+                        size="small"
+                        class="opt-tag-input"
+                        placeholder="+ 技能"
+                        @keyup.enter="addSkill('requiredSkills', 'newRequiredSkill')"
+                        @blur="addSkill('requiredSkills', 'newRequiredSkill')"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 加分技能 -->
+              <div class="opt-cmp__row">
+                <div class="opt-cmp__grid">
+                  <div class="opt-cmp__cell opt-cmp__cell--before">
+                    <label class="opt-cmp__label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能</label>
+                    <div class="opt-tags">
+                      <span v-for="s in before.preferredSkills" :key="s" class="opt-chip opt-chip--gray">{{ s }}</span>
+                      <span v-if="!before.preferredSkills.length" class="opt-none">—</span>
+                    </div>
+                  </div>
+                  <div class="opt-cmp__cell opt-cmp__cell--after">
+                    <label class="opt-cmp__label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能</label>
+                    <div class="opt-tags">
+                      <el-tag
+                        v-for="(s, i) in result.preferredSkills"
+                        :key="s"
+                        :closable="editMode"
+                        :type="isNew(s, before.preferredSkills) ? 'success' : 'info'"
+                        :effect="isNew(s, before.preferredSkills) ? 'dark' : 'light'"
+                        round
+                        @close="result.preferredSkills.splice(i, 1)"
+                      >{{ s }}</el-tag>
+                      <el-input
+                        v-if="editMode"
+                        v-model="newPreferredSkill"
+                        size="small"
+                        class="opt-tag-input"
+                        placeholder="+ 技能"
+                        @keyup.enter="addSkill('preferredSkills', 'newPreferredSkill')"
+                        @blur="addSkill('preferredSkills', 'newPreferredSkill')"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==== 新建岗位：单栏结果 ==== -->
           <div v-else-if="result" class="opt-result">
             <div class="opt-result__meta">
               <ConfidenceTag :value="result.confidence" />
               <span class="opt-src"><el-icon><Link /></el-icon> 参考：{{ result.sources.join(" · ") }}</span>
             </div>
 
-            <!-- 岗位名称 -->
             <div class="opt-block">
               <label class="opt-label opt-label--blue"><el-icon><Briefcase /></el-icon> 岗位名称</label>
               <el-input v-if="editMode" v-model="result.name" size="large" />
               <p v-else class="opt-text opt-text--title">{{ result.name }}</p>
             </div>
 
-            <!-- 岗位介绍 -->
             <div class="opt-block">
               <label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位介绍</label>
               <el-input v-if="editMode" v-model="result.intro" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" />
               <p v-else class="opt-text">{{ result.intro }}</p>
             </div>
 
-            <!-- 岗位职责 -->
             <div class="opt-block">
               <label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责</label>
               <template v-if="editMode">
-                <el-input
-                  v-model="responsibilitiesText"
-                  type="textarea"
-                  :autosize="{ minRows: 4, maxRows: 12 }"
-                  placeholder="每行一条职责"
-                />
+                <el-input v-model="responsibilitiesText" type="textarea" :autosize="{ minRows: 4, maxRows: 12 }" placeholder="每行一条职责" />
                 <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
               </template>
               <ul v-else class="opt-ul opt-ul--purple">
@@ -134,16 +308,10 @@
               </ul>
             </div>
 
-            <!-- 任职要求 -->
             <div class="opt-block">
               <label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求</label>
               <template v-if="editMode">
-                <el-input
-                  v-model="requirementsText"
-                  type="textarea"
-                  :autosize="{ minRows: 4, maxRows: 12 }"
-                  placeholder="每行一条要求"
-                />
+                <el-input v-model="requirementsText" type="textarea" :autosize="{ minRows: 4, maxRows: 12 }" placeholder="每行一条要求" />
                 <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
               </template>
               <ul v-else class="opt-ul opt-ul--orange">
@@ -151,7 +319,6 @@
               </ul>
             </div>
 
-            <!-- 必备技能 -->
             <div class="opt-block">
               <label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能</label>
               <div class="opt-tags">
@@ -176,7 +343,6 @@
               </div>
             </div>
 
-            <!-- 加分技能 -->
             <div class="opt-block">
               <label class="opt-label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能</label>
               <div class="opt-tags">
@@ -238,6 +404,8 @@ import {
   Checked,
   Star,
   CirclePlus,
+  CircleCheckFilled,
+  Search,
 } from "@element-plus/icons-vue";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
 import ConfidenceTag from "@/views/enterprise/components/ConfidenceTag.vue";
@@ -253,6 +421,7 @@ const modeOptions = [
 ];
 const inputMode = ref("existing");
 const selectedJobId = ref("");
+const jobKeyword = ref("");
 const newJob = ref({
   desc: "面向企业后端团队，负责将大模型能力集成到业务系统，构建知识库问答与智能体应用，推动业务智能化升级。",
 });
@@ -261,11 +430,31 @@ const generating = ref(false);
 const editMode = ref(false);
 const jobOptions = ref([]);
 const result = ref(null);
+// 生成时对「原岗位」的快照，作为优化前对比基准
+const before = ref(null);
 
 const newRequiredSkill = ref("");
 const newPreferredSkill = ref("");
 
 const currentJob = computed(() => jobOptions.value.find((j) => j.id === selectedJobId.value) || null);
+
+// 岗位搜索：匹配名称 / 简介 / 必备 / 加分技能
+const filteredJobs = computed(() => {
+  const kw = jobKeyword.value.trim().toLowerCase();
+  if (!kw) return jobOptions.value;
+  return jobOptions.value.filter((j) =>
+    [j.name, j.intro, ...(j.requiredSkills || []), ...(j.preferredSkills || [])]
+      .join(" ")
+      .toLowerCase()
+      .includes(kw),
+  );
+});
+
+// 已有岗位且已有快照时，显示「优化前/优化后」对比视图
+const compareMode = computed(() => !!before.value);
+
+// 某条内容是否为优化后新增（原列表中不存在）
+const isNew = (item, beforeList = []) => !beforeList.includes(item);
 
 // 岗位职责 / 任职要求：编辑态用整块文本域，按行 <-> 数组互转
 const responsibilitiesText = computed({
@@ -284,6 +473,7 @@ const requirementsText = computed({
 // 切换「已有岗位 / 新建岗位」时，清空右侧 AI 优化结果，避免跨模式残留
 watch(inputMode, () => {
   result.value = null;
+  before.value = null;
   editMode.value = false;
 });
 
@@ -307,6 +497,7 @@ const generate = async () => {
     ElMessage.warning("请输入业务需求");
     return;
   }
+  const origin = inputMode.value === "existing" ? currentJob.value : null;
   generating.value = true;
   editMode.value = false;
   try {
@@ -314,10 +505,21 @@ const generate = async () => {
       mode: inputMode.value,
       jobId: selectedJobId.value,
       // 关联左侧信息：已有岗位带上原岗位内容，新建岗位带上描述
-      originJob: inputMode.value === "existing" ? currentJob.value : null,
+      originJob: origin,
       requirement: requirement.value,
       newJob: { ...newJob.value },
     });
+    // 已有岗位：固化优化前快照用于对比（深拷贝，避免编辑联动）
+    before.value = origin
+      ? {
+          name: origin.name || "",
+          intro: origin.intro || "",
+          responsibilities: [...(origin.responsibilities || [])],
+          requirements: [...(origin.requirements || [])],
+          requiredSkills: [...(origin.requiredSkills || [])],
+          preferredSkills: [...(origin.preferredSkills || [])],
+        }
+      : null;
   } finally {
     generating.value = false;
   }
@@ -455,6 +657,12 @@ const saveAndPublish = () => {
   padding: 22px;
   scrollbar-width: thin;
 }
+/* 已有岗位左侧：让岗位列表自身占满并滚动 */
+.opt-panel__body--flex {
+  display: flex;
+  flex-direction: column;
+  overflow-y: hidden;
+}
 .opt-panel__body::-webkit-scrollbar { width: 8px; }
 .opt-panel__body::-webkit-scrollbar-thumb {
   background: #d7e0ee;
@@ -478,7 +686,7 @@ const saveAndPublish = () => {
 .opt-hint { display: inline-flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 12px; }
 
 /* ============ 左侧输入 ============ */
-.opt-seg { margin-bottom: 20px; border-radius: 14px; }
+.opt-seg { margin-bottom: 18px; border-radius: 14px; flex-shrink: 0; }
 .opt-seg :deep(.el-segmented) { border-radius: 14px; }
 .opt-seg :deep(.el-segmented__item) { border-radius: 12px; }
 .opt-seg :deep(.el-segmented__item-selected) { border-radius: 12px; }
@@ -501,6 +709,16 @@ const saveAndPublish = () => {
   color: #1f2d3d;
   margin-bottom: 9px;
 }
+.opt-field__label--list { flex-shrink: 0; }
+.opt-list-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: #f0f3f9;
+  padding: 2px 10px;
+  border-radius: 10px;
+}
 .opt-full { width: 100%; }
 .c-blue { color: #409eff; }
 .c-teal { color: #13c2c2; }
@@ -513,27 +731,102 @@ const saveAndPublish = () => {
   border-radius: 12px;
 }
 
-.opt-origin {
+/* 竖排岗位卡片 + 可滚动 */
+.opt-search { margin-bottom: 12px; flex-shrink: 0; }
+.opt-joblist {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 6px 2px 2px;
+  scrollbar-width: thin;
+}
+.opt-joblist::-webkit-scrollbar { width: 8px; }
+.opt-joblist::-webkit-scrollbar-thumb { background: #d7e0ee; border-radius: 8px; }
+.opt-joblist::-webkit-scrollbar-thumb:hover { background: #c2cede; }
+
+.opt-jobcard {
+  position: relative;
+  padding: 15px 16px;
+  border: 1.5px solid #e6ebf2;
+  border-radius: 16px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.opt-jobcard:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 18px rgba(64, 120, 220, 0.1);
+  transform: translateY(-1px);
+}
+.opt-jobcard.is-active {
+  border-color: #409eff;
+  background: linear-gradient(135deg, #f2f8ff 0%, #eefcfb 100%);
+  box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.14);
+}
+.opt-jobcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.opt-jobcard__name { font-size: 15px; font-weight: 800; color: #1f2d3d; }
+.opt-jobcard__ver {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #12a3a8;
+  background: #e6fffb;
+  padding: 2px 9px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.opt-jobcard__intro {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #64748b;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.opt-jobcard__skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt-jobcard__check {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  font-size: 18px;
+  color: #409eff;
+}
+.opt-jobcard.is-active .opt-jobcard__ver { display: none; }
+
+.opt-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.opt-chip--blue { background: #ecf5ff; color: #409eff; }
+.opt-chip--teal { background: #e6fffb; color: #13c2c2; }
+.opt-chip--gray { background: #f0f3f9; color: #64748b; }
+.opt-chip--more { background: #f0f3f9; color: #94a3b8; }
+
+/* ============ 右侧结果 ============ */
+.opt-reqbox {
   padding: 16px 18px;
   background: linear-gradient(135deg, #f0f7ff 0%, #eefcfb 100%);
   border: 1px solid #d9ecff;
   border-radius: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
-.opt-origin__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 800;
-  color: #409eff;
-  margin-bottom: 10px;
-}
-.opt-origin__intro { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: #475569; }
-.opt-origin__skills { display: flex; flex-wrap: wrap; gap: 7px; }
+.opt-reqbox .opt-field__label { margin-bottom: 9px; }
 
-/* ============ 右侧结果 ============ */
-.opt-empty { display: flex; align-items: center; justify-content: center; min-height: 380px; }
+.opt-empty { display: flex; align-items: center; justify-content: center; min-height: 320px; }
 .opt-result__meta {
   display: flex;
   align-items: center;
@@ -545,6 +838,7 @@ const saveAndPublish = () => {
 }
 .opt-src { display: inline-flex; align-items: center; gap: 4px; color: #94a3b8; font-size: 12px; }
 
+/* 单栏结果块（新建岗位） */
 .opt-block {
   margin: 18px 0;
   padding: 16px 18px;
@@ -575,9 +869,11 @@ const saveAndPublish = () => {
 
 .opt-text { margin: 0; color: #475569; line-height: 1.85; font-size: 14px; }
 .opt-text--title { font-size: 19px; font-weight: 800; color: #1f2d3d; }
+.opt-text--title-sm { font-size: 16px; font-weight: 800; color: #1f2d3d; }
 .opt-ul { margin: 0; padding-left: 20px; color: #475569; line-height: 1.95; font-size: 14px; }
 .opt-ul--purple li::marker { color: #7c5cff; }
 .opt-ul--orange li::marker { color: #ff8f3f; }
+.opt-none { color: #b6c0cf; list-style: none; margin-left: -20px; font-size: 13px; }
 .opt-edit-tip {
   display: flex;
   align-items: center;
@@ -589,6 +885,93 @@ const saveAndPublish = () => {
 .opt-tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opt-tag-input { width: 110px; }
 
+/* ============ 优化前 / 优化后 对比 ============ */
+.opt-cmp {
+  margin-top: 16px;
+  border: 1px solid #eef2f7;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.opt-cmp__head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.opt-cmp__head-cell {
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.opt-cmp__head-cell--before { background: #8a97a8; }
+.opt-cmp__head-cell--after { background: linear-gradient(115deg, #12a3a8 0%, #13c2c2 100%); }
+.opt-cmp__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.95;
+}
+.opt-cmp__legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #12b76a;
+  display: inline-block;
+}
+
+.opt-cmp__row {
+  padding: 14px 16px;
+  border-top: 1px solid #eef2f7;
+  background: #fff;
+}
+.opt-cmp__row:nth-child(even) { background: #fbfcfe; }
+.opt-cmp__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1f2d3d;
+  margin-bottom: 12px;
+  padding-left: 10px;
+  border-left: 4px solid #409eff;
+  border-radius: 2px;
+}
+.opt-cmp__label.opt-label--blue .el-icon { color: #409eff; }
+.opt-cmp__label.opt-label--teal .el-icon { color: #13c2c2; }
+.opt-cmp__label.opt-label--purple .el-icon { color: #7c5cff; }
+.opt-cmp__label.opt-label--orange .el-icon { color: #ff8f3f; }
+
+.opt-cmp__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+.opt-cmp__cell { padding: 4px 16px; }
+.opt-cmp__cell--before {
+  border-right: 2px dashed #e6ebf2;
+  opacity: 0.92;
+}
+.opt-cmp__cell--before .opt-ul li::marker { color: #b6c0cf; }
+.opt-cmp__cell--before .opt-text,
+.opt-cmp__cell--before .opt-ul { color: #6b7789; }
+.opt-cmp__cell--after { padding-left: 18px; }
+
+/* 新增/优化内容高亮 */
+.is-new {
+  color: #0f9d58 !important;
+  font-weight: 700;
+}
+.opt-ul li.is-new {
+  color: #0f9d58 !important;
+  font-weight: 700;
+}
+.opt-ul li.is-new::marker { color: #12b76a; }
+
 /* 窄屏：回归单列、放开高度 */
 @media (max-width: 1024px) {
   .opt-layout {
@@ -598,5 +981,7 @@ const saveAndPublish = () => {
   }
   .opt-panel { max-height: none; }
   .opt-panel__body { overflow-y: visible; }
+  .opt-panel__body--flex { overflow-y: visible; }
+  .opt-joblist { max-height: 420px; }
 }
 </style>
