@@ -1,31 +1,73 @@
 // 企业端工作台共享样式
-// 延续深色顶部栏(#1a1a2e)、主色(#409EFF)、青绿强调(#13c2c2)
-// 浅灰背景(#f5f7fa)、白色内容区、8px 圆角、轻阴影
+// 参考求职者端统一青绿色系设计语言
+// 主色(#0e8297)、强调(#22b8c7)、深标题(#164957)、浅背景(#f4f7fb)
+// 卡片圆角(14px)、图标渐变(#ecfeff → #d9f7fb)
 
-// 颜色变量（通过 CSS 变量暴露，便于页面复用）
 :root {
-  --ent-dark: #1a1a2e;
-  --ent-primary: #409eff;
-  --ent-accent: #13c2c2;
-  --ent-bg: #f5f7fa;
-  --ent-border: #e6ebf2;
-  --ent-text: #1f2d3d;
-  --ent-text-sub: #64748b;
+  /* 核心色系 - 青绿色系（与求职者端一致） */
+  --ent-primary: #0e8297;
+  --ent-primary-2: #22b8c7;
+  --ent-primary-3: #1aa0b8;
+  --ent-primary-light: #22d3ee;
+  --ent-primary-pale: #ecfeff;
+  --ent-primary-pale-2: #d9f7fb;
+
+  /* 语义色 */
+  --ent-accent: #0891b2;
+  --ent-success: #0f766e;
+  --ent-success-light: #86efac;
+  --ent-warning: #e28b25;
+  --ent-danger: #ef4444;
+
+  /* 文本层次 */
+  --ent-text: #164957;
+  --ent-text-2: #132238;
+  --ent-text-sub: #71858e;
+  --ent-text-3: #64748b;
+  --ent-text-muted: #91a0a6;
+
+  /* 背景与边框 */
+  --ent-bg: #f4f7fb;
+  --ent-card: #ffffff;
+  --ent-border: #e5edf5;
+  --ent-border-strong: #dcebed;
+  --ent-row-bg: #f8fafc;
+
+  /* 装饰浅青绿辅助色 */
+  --ent-highlight: #a5f3fc;
+  --ent-highlight-text: #083344;
+
+  /* 尺寸规范（与求职者端对齐）*/
   --ent-radius: 8px;
-  --ent-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+  --ent-radius-sm: 8px;
+  --ent-radius-md: 10px;
+  --ent-radius-card: 14px;
+  --ent-radius-icon: 22px;
+  --ent-radius-pill: 999px;
+
+  /* 阴影规范 */
+  --ent-shadow: 0 14px 34px rgba(20, 73, 87, 0.08);
+  --ent-shadow-hover: 0 18px 42px rgba(15, 23, 42, 0.12);
+  --ent-shadow-icon: 0 12px 26px rgba(14, 130, 151, 0.14);
+  --ent-shadow-primary: 0 12px 28px rgba(26, 160, 184, 0.22);
 }
 
-// 白色卡片
+// 白色卡片（与求职者端 quick-card / panel 一致）
 .ent-card {
-  background: #ffffff;
+  background: var(--ent-card);
   border: 1px solid var(--ent-border);
-  border-radius: var(--ent-radius);
+  border-radius: var(--ent-radius-card);
   box-shadow: var(--ent-shadow);
-  padding: 20px;
+  padding: 24px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.ent-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ent-shadow-hover);
 }
 
 .ent-card__title {
-  margin: 0 0 16px;
+  margin: 0 0 18px;
   font-size: 18px;
   font-weight: 700;
   color: var(--ent-text);
@@ -41,41 +83,71 @@
   gap: 20px;
 }
 
-// 通用标签
+// 通用标签（青绿为主）
 .ent-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 3px 11px;
-  border-radius: 12px;
+  border-radius: var(--ent-radius-pill);
   font-size: 13px;
+  font-weight: 600;
   background: #eef2f7;
-  color: var(--ent-text-sub);
+  color: var(--ent-text-3);
 }
-
 .ent-tag--primary {
-  background: #ecf5ff;
+  background: var(--ent-primary-pale);
+  color: var(--ent-primary);
+  border: 1px solid rgba(14, 130, 151, 0.18);
+}
+.ent-tag--accent {
+  background: linear-gradient(180deg, var(--ent-primary-pale), var(--ent-primary-pale-2));
   color: var(--ent-primary);
 }
-
-.ent-tag--accent {
-  background: #e6fffb;
-  color: var(--ent-accent);
-}
-
 .ent-tag--success {
-  background: #f0f9eb;
-  color: #67c23a;
+  background: #f0fdf4;
+  color: var(--ent-success);
 }
-
 .ent-tag--danger {
-  background: #fef0f0;
-  color: #f56c6c;
+  background: #fef2f2;
+  color: var(--ent-danger);
+}
+.ent-tag--warning {
+  background: #fff7ed;
+  color: var(--ent-warning);
 }
 
-.ent-tag--warning {
-  background: #fdf6ec;
-  color: #e6a23c;
+/* 章节眉标（与求职者端 section-tag 一致）*/
+.ent-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ent-primary);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* 通用主按钮（胶囊渐变，与求职者端 journey-action 一致）*/
+.ent-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: var(--ent-radius-pill);
+  border: 0;
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+  background: linear-gradient(135deg, var(--ent-primary-2), var(--ent-primary-3));
+  box-shadow: var(--ent-shadow-primary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.ent-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(26, 160, 184, 0.3);
 }
 
 // 空状态/加载区高度

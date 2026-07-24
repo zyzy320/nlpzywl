@@ -37,12 +37,35 @@ const defaultManagementSettings = {
     defaultSalary: "20-35K",
     requireApproval: true,
   },
+  jobStandard: {
+    baseDimensions: ["专业技能", "业务理解", "项目经验", "工具平台", "沟通协作"],
+    skillTags: ["大模型", "RAG", "Python", "工业数据治理", "边缘计算"],
+    levelRequirementMode: "enterprise",
+    responsibilityTemplate:
+      "结合企业业务场景拆解岗位职责，明确必备技能、加分技能、交付目标与协作边界。",
+    versionReviewRequired: true,
+  },
+  matching: {
+    minMatchScore: 75,
+    resumePriority: "match",
+    hardRules: ["核心技能至少命中 2 项", "具备相关项目经历"],
+    prioritySkills: ["RAG", "工业数据治理", "Python"],
+    weights: {
+      skill: 40,
+      experience: 20,
+      project: 20,
+      education: 10,
+      level: 10,
+    },
+  },
   notifications: {
     enabled: true,
     frequency: "weekly",
     channels: ["inApp"],
     notifyHighGrowth: true,
     notifyNewMatch: true,
+    notifyHighMatchCandidate: true,
+    notifyResumeBacklog: true,
   },
 };
 
@@ -65,6 +88,15 @@ const mergeManagementSettings = (saved = {}) => ({
   profile: { ...defaultManagementSettings.profile, ...(saved.profile || {}) },
   discovery: { ...defaultManagementSettings.discovery, ...(saved.discovery || {}) },
   recruitment: { ...defaultManagementSettings.recruitment, ...(saved.recruitment || {}) },
+  jobStandard: { ...defaultManagementSettings.jobStandard, ...(saved.jobStandard || {}) },
+  matching: {
+    ...defaultManagementSettings.matching,
+    ...(saved.matching || {}),
+    weights: {
+      ...defaultManagementSettings.matching.weights,
+      ...((saved.matching && saved.matching.weights) || {}),
+    },
+  },
   notifications: { ...defaultManagementSettings.notifications, ...(saved.notifications || {}) },
 });
 
