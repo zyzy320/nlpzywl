@@ -31,9 +31,16 @@
             <span class="detail-block__dot" style="background: linear-gradient(135deg, #409eff, #13c2c2);"></span>
             岗位说明
           </h4>
-          <p class="job-description">
-            {{ job.scenario || "该岗位的详细说明正在完善中。" }}
-          </p>
+          <div class="job-description-lines">
+            <p
+              v-for="(line, index) in scenarioLines"
+              :key="`${job.id || 'scenario'}-${index}`"
+              class="job-description-line"
+              :class="{ 'job-description-line--heading': isScenarioHeading(line) }"
+            >
+              {{ line }}
+            </p>
+          </div>
         </div>
         <div v-if="job.scenarios?.length" class="detail-block ent-card">
           <h4 class="detail-block__title">
@@ -67,13 +74,19 @@
         class="detail-section"
       >
         <h3 class="detail-section__heading"><el-icon><Medal /></el-icon>能力标准</h3>
-        <div v-if="job.responsibilities?.length" class="detail-block ent-card">
+        <div v-if="responsibilityItems.length" class="detail-block ent-card">
           <h4 class="detail-block__title">
             <span class="detail-block__dot" style="background: linear-gradient(135deg, #6366f1, #409eff);"></span>
             核心职责
           </h4>
-          <ul class="detail-list">
-            <li v-for="(r, i) in job.responsibilities" :key="i">{{ r }}</li>
+          <ul class="responsibility-list">
+            <li v-for="(item, index) in responsibilityItems" :key="`${job.id || 'responsibility'}-${index}`">
+              <span class="responsibility-index">{{ String(index + 1).padStart(2, "0") }}</span>
+              <div class="responsibility-content">
+                <span v-if="item.keyword" class="responsibility-keyword">{{ item.keyword }}</span>
+                <span class="responsibility-sentence">{{ item.sentence }}</span>
+              </div>
+            </li>
           </ul>
         </div>
         <div v-if="job.requiredSkills?.length" class="detail-block ent-card">
@@ -200,6 +213,98 @@ const props = defineProps({
   job: { type: Object, default: null },
 });
 defineEmits(["adopt"]);
+
+const normalizeContentText = (value) => {
+  const text = Array.isArray(value)
+    ? value.map((item) => String(item || "").trim()).filter(Boolean).join("\n")
+    : String(value || "");
+
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\\/g, "")
+    .replace(/\u3000/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+};
+
+const stripTrailingMetadata = (value) => {
+  const boundary = value.search(/(?:其他信息|行业要求|公司简介\s*[-—]*\s*公司简介|公司简介|公司介绍|关于我们)[：:]?/u);
+  return boundary >= 0 ? value.slice(0, boundary).trim() : value;
+};
+
+const isDecorationOnly = (value) => /^[\[\]【】（）(){}<>《》「」『』"'“”‘’、,，:：;；.．·•\-—–]+$/u.test(value);
+const isEmptyNumberedLine = (value) => /^(?:(?:[1-9]|1\d|20)[、.．]|[一二三四五六七八九十]+、)$/u.test(value);
+
+const splitNumberedContent = (value) => value
+  .replace(
+    /(^|[\s。；;！？!?])((?:(?:[1-9]|1\d|20)[、．]|(?:[1-9]|1\d|20)\.(?!\d)|[一二三四五六七八九十]+、)\s*)/gu,
+    (_, boundary, marker) => `${boundary.trim()}\n${marker}`,
+  )
+  .split(/\n+/)
+  .map((line) => line.replace(/\s+/g, " ").trim())
+  .filter((line) => line && !isDecorationOnly(line) && !isEmptyNumberedLine(line));
+
+const splitTextLines = (value) => {
+  let normalized = stripTrailingMetadata(normalizeContentText(value))
+    .replace(/^岗位说明[：:]\s*/u, "")
+    .trim();
+
+  if (!normalized) return [];
+
+  normalized = normalized.replace(
+    /[\[【]?\s*(工作职责|岗位职责|核心职责|职责描述|任职要求|岗位要求|职位要求|任职资格|能力要求|优先条件\s*[（(]?加分项[）)]?|加分项)\s*[\]】]?[：:]?/gu,
+    "\n$1\n",
+  );
+  return splitNumberedContent(normalized);
+};
+
+const isScenarioHeading = (line) => /^(?:工作职责|岗位职责|核心职责|职责描述|任职要求|岗位要求|职位要求|任职资格|能力要求|优先条件\s*[（(]?加分项[）)]?|加分项)$/u.test(line);
+
+const scenarioLines = computed(() => {
+  const lines = splitTextLines(props.job?.scenario);
+  if (lines.length) return lines;
+  return ["该岗位的详细说明正在完善中。"];
+});
+
+const responsibilityItems = computed(() => {
+  const source = props.job?.responsibilities;
+  if (!source) return [];
+
+  const sourceLines = (Array.isArray(source) ? source : [source])
+    .map((item) => normalizeContentText(item))
+    .filter(Boolean);
+  const sourceText = sourceLines.join("\n");
+  let normalized = stripTrailingMetadata(sourceText);
+  const metadataStripped = normalized.length < sourceText.length;
+
+  if (!normalized) return [];
+
+  const responsibilityHeading = normalized.match(/[\[【]?\s*(?:工作职责|岗位职责|核心职责|职责描述)\s*[\]】]?[：:]?/u);
+  if (responsibilityHeading) {
+    normalized = normalized.slice(responsibilityHeading.index + responsibilityHeading[0].length).trim();
+  }
+
+  const stopAt = normalized.search(/[\[【]?\s*(?:任职要求|岗位要求|职位要求|任职资格|能力要求|优先条件\s*[（(]?加分项[）)]?|加分项)\s*[\]】]?[：:]?/u);
+  if (stopAt >= 0) normalized = normalized.slice(0, stopAt).trim();
+
+  const numberedLines = splitNumberedContent(normalized);
+  const lines = numberedLines.length > 1 || responsibilityHeading || stopAt >= 0 || metadataStripped
+    ? numberedLines
+    : sourceLines;
+
+  return lines.map((line) => {
+    const cleaned = line
+      .replace(/^(工作职责|核心职责|职责描述)[：:]\s*/u, "")
+      .replace(/^(?:(?:[1-9]|1\d|20)[、.．]|[一二三四五六七八九十]+、)\s*/u, "")
+      .trim();
+    const matched = cleaned.match(/^([^：:]{2,24})[：:]\s*(.+)$/u);
+
+    return matched
+      ? { keyword: matched[1].trim(), sentence: matched[2].trim() }
+      : { keyword: "", sentence: cleaned };
+  }).filter((item) => item.sentence && !isDecorationOnly(item.sentence));
+});
 
 const router = useRouter();
 const detailScrollRef = ref(null);
@@ -495,7 +600,29 @@ onBeforeUnmount(() => {
   box-shadow: 0 4px 10px rgba(0,0,0,0.15);
 }
 .detail-block p { margin: 0; color: #475569; line-height: 1.8; font-size: 14px; }
-.job-description { white-space: pre-line; }
+.job-description-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.job-description-line {
+  margin: 0;
+  color: #475569;
+  line-height: 1.9;
+  font-size: 14px;
+  word-break: break-word;
+}
+.job-description-line--heading {
+  width: fit-content;
+  margin-top: 6px;
+  padding: 2px 10px;
+  color: #087f9b;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 24px;
+  background: #e6f9fb;
+  border-radius: 6px;
+}
 .detail-list {
   margin: 0;
   padding-left: 0;
@@ -518,6 +645,56 @@ onBeforeUnmount(() => {
   width: 10px; height: 2px;
   background: linear-gradient(90deg, #409eff, #13c2c2);
   border-radius: 2px;
+}
+.responsibility-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.responsibility-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #f8fbff 0%, #f7fcfc 100%);
+  border: 1px solid #e6f0f7;
+  border-radius: 10px;
+}
+.responsibility-index {
+  flex: 0 0 auto;
+  color: #409eff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0.04em;
+}
+.responsibility-content {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  min-width: 0;
+}
+.responsibility-keyword {
+  flex: 0 0 auto;
+  padding: 2px 9px;
+  color: #087f9b;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  background: #e6f9fb;
+  border-radius: 6px;
+}
+.responsibility-sentence {
+  flex: 1 1 360px;
+  min-width: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 26px;
+  word-break: break-word;
 }
 .scene-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 

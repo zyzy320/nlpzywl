@@ -19,6 +19,18 @@ const parseList = (value) => {
   return value.split(/[,，;；\r\n]+/).map((item) => item.trim()).filter(Boolean);
 };
 
+const parseContentList = (value) => {
+  if (Array.isArray(value)) return value.filter(Boolean);
+  if (!value || typeof value !== "string") return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.filter(Boolean);
+  } catch (error) {
+    // 职责正文保留句内逗号，仅按真实换行交给详情页继续分段。
+  }
+  return value.split(/[\r\n]+/).map((item) => item.trim()).filter(Boolean);
+};
+
 const inferIndustry = (job, tags) => {
   const text = [job.title, ...tags].join(" ");
   if (/AI|人工智能|算法|大模型|机器学习/i.test(text)) return "人工智能";
@@ -49,7 +61,7 @@ const normalizePublishedPosition = (job, index) => {
     techs: tags.length ? tags : [industry, "数字化", "复合能力"],
     scenario: job.introduction || job.jd || `${company}发布的${job.title || "新兴岗位"}，面向企业数字化业务场景。`,
     scenarios: [],
-    responsibilities: parseList(job.jd),
+    responsibilities: parseContentList(job.jd),
     requiredSkills: tags,
     preferredSkills: [],
     source: job.source || "管理端发布",
