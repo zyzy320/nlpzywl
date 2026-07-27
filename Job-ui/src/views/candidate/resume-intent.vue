@@ -44,7 +44,13 @@
             <em>已加入我的简历</em>
           </div>
 
-          <el-form label-position="top" class="profile-form">
+          <el-form
+            ref="profileFormRef"
+            :model="profile"
+            :rules="profileRules"
+            label-position="top"
+            class="profile-form"
+          >
             <el-form-item label="个人照片">
               <el-upload
                 class="photo-uploader"
@@ -64,22 +70,22 @@
               </el-upload>
             </el-form-item>
 
-            <el-form-item label="姓名">
+            <el-form-item label="姓名" prop="name">
               <el-input v-model="profile.name" placeholder="例如：张三" />
             </el-form-item>
-            <el-form-item label="求职意向">
+            <el-form-item label="求职意向" prop="jobIntent">
               <el-input v-model="profile.jobIntent" placeholder="例如：前端开发工程师" />
             </el-form-item>
-            <el-form-item label="电子邮箱">
+            <el-form-item label="电子邮箱" prop="email">
               <el-input v-model="profile.email" placeholder="例如：example@email.com" />
             </el-form-item>
-            <el-form-item label="联系电话">
+            <el-form-item label="联系电话" prop="phone">
               <el-input v-model="profile.phone" placeholder="例如：13800138000" />
             </el-form-item>
             <el-form-item label="所在城市">
               <el-input v-model="profile.city" placeholder="例如：河南郑州" />
             </el-form-item>
-            <el-form-item label="教育背景">
+            <el-form-item label="教育背景" prop="education">
               <el-input
                 v-model="profile.education"
                 type="textarea"
@@ -95,7 +101,7 @@
                 placeholder="例如：腾讯 · 前端开发工程师 (2020-至今)&#10;- 负责公司产品的前端开发&#10;- 优化网站性能，提升用户体验"
               />
             </el-form-item>
-            <el-form-item label="专业技能">
+            <el-form-item label="专业技能" prop="skills">
               <el-input
                 v-model="profile.skills"
                 type="textarea"
@@ -277,6 +283,7 @@ const detailVisible = ref(false);
 const selectedResume = ref(null);
 const detailEditing = ref(false);
 const currentResumeId = computed(() => resumeStore.currentResumeId);
+const profileFormRef = ref(null);
 
 const profile = reactive({
   photo: '',
@@ -290,6 +297,18 @@ const profile = reactive({
   skills: '',
   certificates: [],
 });
+
+const profileRules = {
+  name: [{ required: true, whitespace: true, message: '请输入姓名', trigger: 'blur' }],
+  jobIntent: [{ required: true, whitespace: true, message: '请输入求职意向', trigger: 'blur' }],
+  email: [
+    { required: true, whitespace: true, message: '请输入电子邮箱', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的电子邮箱', trigger: ['blur', 'change'] },
+  ],
+  phone: [{ required: true, whitespace: true, message: '请输入联系电话', trigger: 'blur' }],
+  education: [{ required: true, whitespace: true, message: '请填写教育背景', trigger: 'blur' }],
+  skills: [{ required: true, whitespace: true, message: '请填写专业技能', trigger: 'blur' }],
+};
 
 const resumeHistory = ref([
   {
@@ -335,7 +354,14 @@ function createResumeContent() {
   };
 }
 
-function generateResume() {
+async function generateResume() {
+  try {
+    await profileFormRef.value?.validate();
+  } catch {
+    ElMessage.warning('请先填写带星号的必填信息');
+    return;
+  }
+
   resumeFile.value = {
     name: `${profile.jobIntent || '求职意向'}_${profile.name || '个人'}_智能生成简历.pdf`,
     url: '已根据个人资料生成',
@@ -365,6 +391,7 @@ function resetProfile() {
     work: '',
     skills: '',
   });
+  profileFormRef.value?.clearValidate();
 }
 
 function calculateCompleteness() {

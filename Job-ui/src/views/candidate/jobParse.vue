@@ -28,7 +28,27 @@
           <i class="fas fa-briefcase"></i>
           <div>
             <small>当前岗位</small>
-            <b>{{ currentJobName }}</b>
+            <el-select
+              v-model="currentJobName"
+              class="job-select"
+              size="small"
+              filterable
+              placeholder="请选择或搜索岗位"
+              no-match-text="未找到匹配岗位"
+              @change="onJobChange"
+            >
+              <el-option
+                v-for="job in jobOptions"
+                :key="job.id"
+                :label="job.name"
+                :value="job.name"
+              >
+                <div class="job-option">
+                  <span>{{ job.name }}</span>
+                  <small>{{ job.company }} · {{ job.city }}</small>
+                </div>
+              </el-option>
+            </el-select>
           </div>
         </div>
         <div class="ctx-item">
@@ -160,16 +180,34 @@
           <div><span>01</span><div><h2>总体评分</h2><p>岗位与简历的综合匹配评估</p></div></div>
         </div>
         <div class="overall-score">
-          <div class="score-ring-big">
-            <svg viewBox="0 0 140 140">
-              <circle class="ring-track-big" cx="70" cy="70" r="60"/>
-              <circle class="ring-value-big" cx="70" cy="70" r="60" :style="{ strokeDashoffset: 376.99 * (1 - profileMatch / 100) }"/>
+          <div class="score-radar-card">
+            <div class="radar-heading">
+              <h3>岗位能力图谱</h3>
+              <span>综合匹配度 <b>{{ profileMatch }}%</b></span>
+            </div>
+            <svg class="score-radar" viewBox="0 0 320 280" aria-label="岗位能力雷达图">
+              <g class="radar-grid">
+                <polygon v-for="ratio in [1, .75, .5, .25]" :key="ratio" :points="radarGridPoints(ratio)" />
+                <line v-for="(_, index) in matchDimensions" :key="index" x1="160" y1="138" :x2="radarAxisPoint(index).x" :y2="radarAxisPoint(index).y" />
+              </g>
+              <polygon class="radar-value-shape" :points="radarScorePoints" />
+              <circle v-for="(point, index) in radarScoreDots" :key="index" :cx="point.x" :cy="point.y" r="4" />
+              <g v-for="(item, index) in matchDimensions" :key="item.name" class="radar-label">
+                <text :x="radarLabelPoint(index).x" :y="radarLabelPoint(index).y" text-anchor="middle">{{ item.name }}</text>
+                <text :x="radarLabelPoint(index).x" :y="radarLabelPoint(index).y + 16" text-anchor="middle">{{ item.score }}%</text>
+              </g>
             </svg>
-            <div class="ring-label-big"><strong>{{ profileMatch }}%</strong><small>综合匹配度</small></div>
           </div>
-          <div class="score-summary">
+          <div class="score-summary score-module-card">
+            <small class="module-kicker">MATCH OVERVIEW</small>
             <h3>{{ matchVerdict }}</h3>
             <p>{{ matchSummary }}</p>
+            <div class="score-module-list">
+              <div v-for="item in matchDimensions" :key="item.name">
+                <span><b>{{ item.name }}</b><em>{{ item.score }}%</em></span>
+                <i><u :style="{ width: `${item.score}%` }"></u></i>
+              </div>
+            </div>
             <button type="button" class="rematch-btn" @click="refreshProfileMatch">
               <i class="fas fa-rotate"></i> 重新匹配
             </button>
@@ -203,30 +241,41 @@
           <div><span>03</span><div><h2>学习计划</h2><p>围绕能力差距安排阶段目标，完成后可适配更多岗位</p></div></div>
           <strong>预计周期：8 周</strong>
         </div>
-        <div class="plan-layout">
-          <div class="timeline">
-            <article v-for="(stage, index) in learningPlan" :key="stage.title">
-              <span>{{ index + 1 }}</span>
-              <div>
-                <header @click="toggleStage(index)"><div><small>{{ stage.period }}</small><h3>{{ stage.title }}</h3></div><em>{{ completedCount(index) }}/{{ stage.tasks.length }} 完成 <i class="fas" :class="expandedStage === index ? 'fa-angle-up' : 'fa-angle-down'"></i></em></header>
-                <div v-if="expandedStage === index" class="stage-detail">
+        <div class="learning-roadmap">
+          <article v-for="(stage, index) in learningPlan" :key="stage.title" class="roadmap-stage">
+            <div class="stage-axis">
+              <span><b>{{ String(index + 1).padStart(2, '0') }}</b></span>
+            </div>
+            <div class="stage-content">
+              <header>
+                <div>
+                  <small>{{ stage.period }}</small>
+                  <h3>{{ stage.title }}</h3>
                   <p>{{ stage.goal }}</p>
-                  <label v-for="(task, taskIndex) in stage.tasks" :key="task"><input type="checkbox" :checked="isTaskDone(index, taskIndex)" @change="toggleTask(index, taskIndex)"><span>{{ task }}</span></label>
-                  <div class="stage-recommendation" v-if="stage.recommendation">
-                    <div class="rec-head"><i class="fas fa-arrow-trend-up"></i> 完成本阶段后可适配</div>
-                    <div class="rec-job"><b>{{ stage.recommendation.job }}</b><span>预计匹配度 {{ stage.recommendation.match }}%</span></div>
-                    <p>{{ stage.recommendation.reason }}</p>
+                </div>
+                <div class="stage-stats">
+                  <span><i class="fas fa-display"></i> {{ stage.resources.filter(item => item.type === '课程').length }} 个课程</span>
+                  <span><i class="fas fa-layer-group"></i> {{ stage.resources.filter(item => item.type === '专题').length }} 个专题</span>
+                  <span><i class="fas fa-laptop-code"></i> {{ stage.resources.filter(item => item.type === '实战').length }} 个实战</span>
+                </div>
+              </header>
+              <div class="resource-list">
+                <div v-for="(resource, resourceIndex) in stage.resources" :key="resource.title" class="resource-item">
+                  <div class="resource-cover" :class="`cover-${(index + resourceIndex) % 4}`">
+                    <i :class="resource.icon"></i>
+                    <small>岗位能力学习资源</small>
                   </div>
+                  <div class="resource-copy">
+                    <div><h4>{{ resource.title }}</h4><span :class="`type-${resource.type}`">{{ resource.type }}</span></div>
+                    <p>{{ resource.description }}</p>
+                  </div>
+                  <button type="button" :class="{ joined: isTaskDone(index, resourceIndex) }" @click="toggleTask(index, resourceIndex)">
+                    {{ isTaskDone(index, resourceIndex) ? '已加入' : '加入学习' }}
+                  </button>
                 </div>
               </div>
-            </article>
-          </div>
-          <aside>
-            <h3>学习进度</h3>
-            <div class="progress-ring"><svg viewBox="0 0 128 128"><circle class="ring-track" cx="64" cy="64" r="52"/><circle class="ring-value" cx="64" cy="64" r="52" :style="{ strokeDashoffset: ringOffset }"/></svg><div class="ring-label"><b>{{ profileLearningProgress }}%</b><span>完成率</span></div></div>
-            <div class="progress-legend"><span>已完成 ({{ completedTaskTotal }})</span><span>未开始 ({{ remainingTaskTotal }})</span></div>
-            <p>完成计划后预计匹配度可提升至 {{ finalMatchPrediction }}%。</p><button type="button" @click="startLearning">继续学习</button>
-          </aside>
+            </div>
+          </article>
         </div>
       </section>
     </main>
@@ -247,6 +296,8 @@ import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import useResumeStore from '@/store/modules/resume';
 
 const resumeStore = useResumeStore();
+const route = useRoute();
+const router = useRouter();
 
 const navItems = [
   { id: 'job-content', label: '岗位内容', index: '01', icon: 'fas fa-file-lines', tone: '#0e8fa8', soft: '#e7f8fb' },
@@ -296,10 +347,34 @@ const currentResumeType = computed(() => {
   const map = { generated: '智能生成', uploaded: '上传简历', original: '原始简历' };
   return map[r.type] || r.type;
 });
-const currentJobName = computed(() => route.query.job || result.name);
+const jobOptions = [
+  { id: 1, name: '高级 Java 开发工程师', company: '智云科技', city: '郑州' },
+  { id: 2, name: 'Java 后端开发工程师', company: '数创软件', city: '北京' },
+  { id: 3, name: '生成式 AI 应用工程师', company: '未来智能', city: '杭州' },
+  { id: 4, name: '前端开发工程师', company: '星河网络', city: '深圳' },
+  { id: 5, name: '数据分析师', company: '云数科技', city: '上海' },
+  { id: 6, name: '微服务架构师', company: '中原信息', city: '郑州' },
+  { id: 7, name: '云原生平台工程师', company: '启航科技', city: '南京' },
+  { id: 8, name: '工业互联网产品经理', company: '智造互联', city: '苏州' },
+];
+const currentJobName = ref(String(route.query.job || '高级 Java 开发工程师'));
+if (route.query.job && !jobOptions.some((job) => job.name === String(route.query.job))) {
+  jobOptions.unshift({
+    id: `route-${String(route.query.job)}`,
+    name: String(route.query.job),
+    company: String(route.query.company || '目标企业'),
+    city: String(route.query.city || '地点不限'),
+  });
+}
 
 function onResumeChange(val) {
   ElMessage.success(`已切换至「${resumeStore.resumeList.find((r) => r.id === val)?.name || ''}」`);
+}
+
+function onJobChange(jobName) {
+  if (!jobName) return;
+  result.name = jobName;
+  ElMessage.success(`已切换至「${jobName}」`);
 }
 
 const vReveal = {
@@ -333,8 +408,6 @@ const editing = ref(false);
 const sourceEditing = ref(false);
 const skillDialog = ref(false);
 const selectedSkill = ref('');
-const route = useRoute();
-const router = useRouter();
 
 const sourceText = ref(
   '负责企业级业务系统的架构设计与核心模块开发；' +
@@ -475,6 +548,38 @@ const matchDimensions = [
 ];
 const matchedSkills = ['Java', 'Spring Boot', 'MySQL', 'Redis', '微服务'];
 const missingSkills = ['Kubernetes', '分布式设计', '消息队列调优'];
+const radarCenter = { x: 160, y: 138 };
+const radarRadius = 92;
+
+function radarPoint(index, ratio = 1, radius = radarRadius) {
+  const angle = -Math.PI / 2 + (Math.PI * 2 * index) / matchDimensions.length;
+  return {
+    x: radarCenter.x + Math.cos(angle) * radius * ratio,
+    y: radarCenter.y + Math.sin(angle) * radius * ratio,
+  };
+}
+
+function radarAxisPoint(index) {
+  return radarPoint(index);
+}
+
+function radarLabelPoint(index) {
+  return radarPoint(index, 1, radarRadius + 34);
+}
+
+function radarGridPoints(ratio) {
+  return matchDimensions.map((_, index) => {
+    const point = radarPoint(index, ratio);
+    return `${point.x},${point.y}`;
+  }).join(' ');
+}
+
+const radarScoreDots = computed(() =>
+  matchDimensions.map((item, index) => radarPoint(index, item.score / 100))
+);
+const radarScorePoints = computed(() =>
+  radarScoreDots.value.map((point) => `${point.x},${point.y}`).join(' ')
+);
 
 const matchVerdict = computed(() => {
   if (profileMatch.value >= 85) return '匹配良好，建议投递';
@@ -502,6 +607,11 @@ const learningPlan = [
     title: '云原生基础补齐',
     goal: '掌握容器编排和服务部署基础。',
     tasks: ['完成 Kubernetes 核心概念学习', '部署一个 Spring Boot 微服务', '整理部署过程和故障记录'],
+    resources: [
+      { title: 'Kubernetes 核心概念与实操', type: '课程', description: '从 Pod、Deployment 到 Service，建立容器编排基础。', icon: 'fas fa-cubes' },
+      { title: 'Spring Boot 微服务部署专题', type: '专题', description: '完成镜像构建、配置管理与集群发布。', icon: 'fas fa-layer-group' },
+      { title: '云原生服务上线实战', type: '实战', description: '独立部署服务，并整理故障排查与复盘记录。', icon: 'fas fa-cloud-arrow-up' },
+    ],
     recommendation: { job: '云原生平台工程师', match: 88, reason: '掌握 Kubernetes 后可胜任云原生平台的运维与开发工作。' },
   },
   {
@@ -509,6 +619,11 @@ const learningPlan = [
     title: '分布式系统实践',
     goal: '提升系统设计和稳定性建设能力。',
     tasks: ['学习限流、熔断与降级方案', '完成消息队列异步化改造', '输出一份系统架构设计文档'],
+    resources: [
+      { title: '高可用系统设计基础', type: '课程', description: '掌握限流、熔断、降级与容错设计方法。', icon: 'fas fa-shield-halved' },
+      { title: '消息队列性能调优', type: '专题', description: '围绕异步化、削峰和消息可靠性完成专项学习。', icon: 'fas fa-envelope-open-text' },
+      { title: '电商核心链路架构改造', type: '实战', description: '输出一份可讲解、可落地的系统架构设计文档。', icon: 'fas fa-diagram-project' },
+    ],
     recommendation: { job: '分布式架构师', match: 91, reason: '分布式设计能力补齐后可胜任高级架构岗位。' },
   },
   {
@@ -516,6 +631,11 @@ const learningPlan = [
     title: '项目证据与面试准备',
     goal: '把学习成果转化为简历和面试证据。',
     tasks: ['完善项目性能指标和业务成果', '更新个人技能画像与完整简历', '完成两轮岗位模拟面试'],
+    resources: [
+      { title: '项目成果量化表达', type: '专题', description: '将性能指标、业务价值和个人贡献转化为简历证据。', icon: 'fas fa-chart-line' },
+      { title: '高级 Java 岗位模拟面试', type: '实战', description: '围绕项目深挖、系统设计与技术决策进行训练。', icon: 'fas fa-comments' },
+      { title: '技能画像与简历优化', type: '课程', description: '同步学习成果，形成更有竞争力的岗位材料。', icon: 'fas fa-file-pen' },
+    ],
     recommendation: { job: '资深 Java 架构师', match: 94, reason: '技能完整度与项目证据齐备，可冲击资深架构岗位。' },
   },
 ];
@@ -559,14 +679,14 @@ function startLearning() {
 
 .side-nav {
   position: fixed;
-  left: calc(50% - 850px);
+  left: calc(50% - 810px);
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: 166px;
-  padding: 12px;
+  gap: 8px;
+  width: 142px;
+  padding: 10px;
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(210, 229, 236, 0.86);
   border-radius: 18px;
@@ -578,11 +698,11 @@ function startLearning() {
 .side-nav a {
   position: relative;
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 28px 1fr auto;
   align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 8px 10px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 7px;
   overflow: hidden;
   color: #66818d;
   cursor: pointer;
@@ -626,8 +746,8 @@ function startLearning() {
 .side-nav__icon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   color: var(--nav-tone);
   background: var(--nav-soft);
   border-radius: 10px;
@@ -636,7 +756,7 @@ function startLearning() {
 
 .side-nav__label {
   min-width: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -685,7 +805,7 @@ function startLearning() {
 .parse-page main {
   max-width: 1280px;
   margin: auto;
-  padding: 30px 24px 60px;
+  padding: 30px 0 60px;
 }
 
 @media (max-width: 1700px) {
@@ -694,7 +814,10 @@ function startLearning() {
   }
 
   .parse-page main {
-    padding-left: 220px;
+    max-width: 1280px;
+    margin-left: 185px;
+    margin-right: auto;
+    padding: 30px 0 60px;
   }
 }
 
@@ -715,6 +838,7 @@ function startLearning() {
   }
 
   .parse-page main {
+    margin-left: auto;
     padding: 18px 14px 48px;
   }
 }
@@ -795,6 +919,29 @@ function startLearning() {
 .resume-select {
   width: 400px;
   max-width: 100%;
+}
+
+.job-select {
+  width: 360px;
+  max-width: 100%;
+}
+
+.job-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+}
+
+.job-option > span {
+  color: #173443;
+  font-weight: 700;
+}
+
+.job-option > small {
+  color: #8a9aa1;
+  font-size: 11px;
 }
 
 .resume-block {
@@ -1378,12 +1525,348 @@ function startLearning() {
 .plan-layout aside p { color: #637a84; line-height: 1.7; }
 .plan-layout aside button { width: 100%; padding: 11px; color: #fff; background: #0e8297; border: 0; border-radius: 8px; cursor: pointer; }
 
+.overall-score {
+  display: grid;
+  grid-template-columns: minmax(360px, 0.9fr) minmax(420px, 1.1fr);
+  gap: 26px;
+  padding: 24px;
+  background: linear-gradient(135deg, #f4fbfc, #edf8f9);
+  border: 1px solid #d9ecef;
+}
+
+.score-radar-card,
+.score-module-card {
+  min-width: 0;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #dcebed;
+  border-radius: 13px;
+}
+
+.radar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.radar-heading h3 {
+  margin: 0;
+  color: #17485b;
+  font-size: 18px;
+}
+
+.radar-heading span {
+  color: #71858e;
+  font-size: 13px;
+}
+
+.radar-heading b {
+  margin-left: 4px;
+  color: #0e8297;
+  font-size: 18px;
+}
+
+.score-radar {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: 280px;
+  margin: 2px auto -8px;
+  overflow: visible;
+}
+
+.radar-grid polygon,
+.radar-grid line {
+  fill: rgba(14, 130, 151, 0.018);
+  stroke: #d5e4e7;
+  stroke-width: 1;
+}
+
+.radar-value-shape {
+  fill: rgba(48, 192, 164, 0.22);
+  stroke: #21ad91;
+  stroke-width: 2.5;
+  transition: all 0.45s ease;
+}
+
+.score-radar > circle {
+  fill: #fff;
+  stroke: #21ad91;
+  stroke-width: 2.5;
+}
+
+.radar-label text:first-child {
+  fill: #365c68;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.radar-label text:last-child {
+  fill: #0e8297;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.score-module-card {
+  align-self: stretch;
+}
+
+.module-kicker {
+  color: #0e8297;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.score-module-list {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.score-module-list span {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  color: #4f6973;
+  font-size: 12px;
+}
+
+.score-module-list em {
+  color: #0e8297;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.score-module-list i {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  background: #e3eff1;
+  border-radius: 10px;
+}
+
+.score-module-list u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #31c9ad, #0e8297);
+  border-radius: inherit;
+  text-decoration: none;
+}
+
+.learning-roadmap {
+  position: relative;
+  margin-top: 28px;
+  padding-left: 46px;
+}
+
+.learning-roadmap::before {
+  position: absolute;
+  top: 34px;
+  bottom: 34px;
+  left: 28px;
+  width: 2px;
+  content: '';
+  background: #cce7ea;
+}
+
+.roadmap-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  margin-bottom: 34px;
+}
+
+.roadmap-stage:last-child {
+  margin-bottom: 0;
+}
+
+.stage-axis {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12px;
+}
+
+.stage-axis span {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  background: linear-gradient(145deg, #38bdc8, #0e8297);
+  border: 6px solid #fff;
+  box-shadow: 0 5px 16px rgba(14, 130, 151, 0.2);
+  place-items: center;
+  transform: rotate(45deg);
+}
+
+.stage-axis span b {
+  line-height: 1;
+  transform: rotate(-45deg);
+}
+
+.stage-content {
+  min-width: 0;
+}
+
+.stage-content > header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 76px;
+  padding: 4px 4px 16px;
+  border-bottom: 3px solid #58bdc9;
+}
+
+.stage-content header small {
+  color: #0e8297;
+  font-weight: 700;
+}
+
+.stage-content header h3 {
+  margin: 4px 0;
+  color: #173f4c;
+  font-size: 21px;
+}
+
+.stage-content header p {
+  margin: 0;
+  color: #71858e;
+  font-size: 13px;
+}
+
+.stage-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 13px;
+  padding-bottom: 4px;
+  color: #526d77;
+  font-size: 12px;
+}
+
+.stage-stats i {
+  margin-right: 4px;
+  color: #7c9ba4;
+}
+
+.resource-item {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  min-height: 112px;
+  padding: 14px 6px;
+  border-bottom: 1px solid #e5edef;
+}
+
+.resource-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 76px;
+  padding: 12px;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(135deg, #24aebd, #60ced4);
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+
+.resource-cover::after {
+  position: absolute;
+  right: -24px;
+  bottom: -42px;
+  width: 100px;
+  height: 100px;
+  content: '';
+  border: 14px solid rgba(255, 255, 255, 0.13);
+  border-radius: 50%;
+}
+
+.resource-cover i {
+  position: relative;
+  z-index: 1;
+  font-size: 31px;
+}
+
+.resource-cover small {
+  position: absolute;
+  bottom: 8px;
+  left: 9px;
+  font-size: 9px;
+}
+
+.resource-cover.cover-1 { background: linear-gradient(135deg, #168ea4, #43c2bd); }
+.resource-cover.cover-2 { background: linear-gradient(135deg, #4ba9b8, #0e8297); }
+.resource-cover.cover-3 { background: linear-gradient(135deg, #38b59c, #72d1ba); }
+
+.resource-copy {
+  min-width: 0;
+}
+
+.resource-copy > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.resource-copy h4 {
+  margin: 0;
+  color: #183d49;
+  font-size: 16px;
+}
+
+.resource-copy span {
+  padding: 3px 7px;
+  font-size: 11px;
+  border: 1px solid;
+  border-radius: 3px;
+}
+
+.resource-copy .type-课程 { color: #bd711d; background: #fff9ef; border-color: #efbd74; }
+.resource-copy .type-专题 { color: #087f96; background: #eefafd; border-color: #8cd4df; }
+.resource-copy .type-实战 { color: #247854; background: #effaf5; border-color: #87cfad; }
+
+.resource-copy p {
+  margin: 10px 0 0;
+  overflow: hidden;
+  color: #71858e;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-item > button {
+  min-width: 86px;
+  padding: 9px 14px;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  background: #0e8297;
+  border: 1px solid #0e8297;
+  border-radius: 18px;
+}
+
+.resource-item > button.joined {
+  color: #0e8297;
+  background: #edf8f9;
+}
+
 @media (max-width: 900px) {
   .form-grid {
     grid-template-columns: 1fr;
   }
 
   .overall-score {
+    grid-template-columns: 1fr;
     flex-direction: column;
     text-align: center;
   }
@@ -1399,6 +1882,41 @@ function startLearning() {
 
   .plan-layout {
     grid-template-columns: 1fr;
+  }
+
+  .learning-roadmap {
+    padding-left: 0;
+  }
+
+  .learning-roadmap::before {
+    display: none;
+  }
+
+  .roadmap-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-axis {
+    justify-content: flex-start;
+    margin-bottom: 16px;
+  }
+
+  .stage-content > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .stage-stats {
+    justify-content: flex-start;
+  }
+
+  .resource-item {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+
+  .resource-item > button {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 

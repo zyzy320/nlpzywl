@@ -107,11 +107,22 @@
               <span class="section-num">03</span> 岗位描述
             </h4>
             <el-form-item label="岗位职责与要求">
+              <div class="desc-toolbar">
+                <el-button
+                  size="small"
+                  type="primary"
+                  plain
+                  :loading="aiEditing"
+                  @click="aiEditDescription"
+                >
+                  <el-icon><MagicStick /></el-icon> AI 编辑
+                </el-button>
+              </div>
               <el-input
                 v-model="form.description"
                 type="textarea"
                 :rows="5"
-                placeholder="详细描述岗位职责、任职要求、工作内容等"
+                placeholder="详细描述岗位职责、任职要求、工作内容等，或点击「AI 编辑」智能生成"
               />
             </el-form-item>
           </div>
@@ -249,6 +260,7 @@ import {
   Plus,
   Delete,
   Refresh,
+  MagicStick,
 } from "@element-plus/icons-vue";
 import {
   getJobOptions,
@@ -261,6 +273,7 @@ import {
   saveJobTemplate,
   deleteJobTemplate,
 } from "@/api/enterprise/jobTemplates";
+import { generateOptimizedJob } from "@/api/enterprise/jobOptimization";
 import { getJobStandardDetail } from "@/api/enterprise/abilityStandards";
 import { getManagementSettings, getOrganization } from "@/api/enterprise/settings";
 
@@ -271,6 +284,7 @@ const jobOptions = ref([]);
 const organization = ref({ departments: [], levels: [] });
 const preview = ref({ recommendCount: 0, difficulty: "-" });
 const templates = ref([]);
+const aiEditing = ref(false);
 
 const form = ref({
   source: "standard",
@@ -403,6 +417,45 @@ const removeTemplate = async (tpl) => {
   ElMessage.success("模板已删除");
 };
 
+// ── AI 编辑岗位描述 ──
+const aiEditDescription = async () => {
+  if (!form.value.name.trim()) {
+    ElMessage.warning("请先填写岗位名称，AI 才能更精准地生成描述");
+    return;
+  }
+  aiEditing.value = true;
+  try {
+    const skillNames = validSkills.value.map((s) => s.name).join("、");
+    const result = await generateOptimizedJob({
+      mode: "new",
+      newJob: {
+        desc: form.value.name,
+        department: form.value.department,
+        skills: skillNames,
+      },
+      requirement: `岗位：${form.value.name}，部门：${form.value.department}，职级：${form.value.level}，学历：${form.value.education}`,
+    });
+    // 将 AI 结果拼装为描述文本
+    const parts = [];
+    if (result.intro) parts.push(result.intro);
+    if (result.responsibilities?.length) {
+      parts.push("【岗位职责】\n" + result.responsibilities.map((r) => `• ${r}`).join("\n"));
+    }
+    if (result.requirements?.length) {
+      parts.push("【任职要求】\n" + result.requirements.map((r) => `• ${r}`).join("\n"));
+    }
+    if (result.preferredSkills?.length) {
+      parts.push("【加分技能】" + result.preferredSkills.join("、"));
+    }
+    form.value.description = parts.join("\n\n");
+    ElMessage.success("AI 已生成岗位描述，请检查并调整");
+  } catch (e) {
+    ElMessage.error("AI 生成失败，请稍后重试");
+  } finally {
+    aiEditing.value = false;
+  }
+};
+
 const goBack = () => {
   if (window.history.length > 1) {
     router.back();
@@ -450,10 +503,11 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 24px 28px;
-  background: linear-gradient(135deg, #eef5ff 0%, #e6fffb 100%);
-  border: 1px solid #d6eaf8;
-  border-radius: 12px;
+  padding: 28px 32px;
+  background: linear-gradient(135deg, #0e8297 0%, #22b8c7 40%, #0f766e 100%);
+  border: 1px solid rgba(34, 184, 199, 0.3);
+  border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(14, 130, 151, 0.1);
 }
 .create-header__left {
   flex: 1;
@@ -467,26 +521,28 @@ onMounted(async () => {
   margin: 0;
   font-size: 24px;
   font-weight: 800;
-  color: #1f2d3d;
+  color: #fff;
+  letter-spacing: 0.5px;
 }
 .create-header__badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  background: #13c2c2;
+  padding: 3px 12px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   color: #fff;
   font-size: 12px;
   font-weight: 600;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .create-header__sub {
   margin: 8px 0 0 48px;
   font-size: 14px;
-  color: #64748b;
+  color: rgba(255, 255, 255, 0.8);
 }
 .create-header__deco .el-icon {
   font-size: 48px;
-  color: rgba(19, 194, 194, 0.2);
+  color: rgba(255, 255, 255, 0.15);
 }
 .back-btn {
   display: flex;
@@ -494,31 +550,38 @@ onMounted(async () => {
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: 1px solid #d6eaf8;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.6);
-  color: #409eff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
   cursor: pointer;
   transition: all 0.2s;
   flex-shrink: 0;
 }
 .back-btn:hover {
-  background: #409eff;
+  background: rgba(255, 255, 255, 0.3);
   color: #fff;
-  border-color: #409eff;
+  border-color: rgba(255, 255, 255, 0.4);
 }
 
-/* ── 网格布局 ── */
+/* ── 网格布局（左右等高）── */
 .create-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
 }
 
 /* ── 表单卡片 ── */
 .create-form {
-  border-radius: 12px;
+  border-radius: 14px;
+  border-color: #eef2f7;
+  box-shadow: 0 2px 12px rgba(20, 73, 87, 0.05);
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+}
+.create-form:hover {
+  box-shadow: 0 2px 12px rgba(20, 73, 87, 0.05);
 }
 
 /* ── 表单分区 ── */
@@ -534,22 +597,22 @@ onMounted(async () => {
   gap: 10px;
   font-size: 15px;
   font-weight: 700;
-  color: #1f2d3d;
+  color: #164957;
   margin: 0 0 18px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f0f4f8;
 }
 .section-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  background: linear-gradient(135deg, #409eff, #13c2c2);
+  width: 26px;
+  height: 26px;
+  background: linear-gradient(135deg, #0e8297, #22b8c7);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
-  border-radius: 6px;
+  border-radius: 8px;
   flex-shrink: 0;
 }
 
@@ -558,6 +621,55 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+}
+
+/* ── Element Plus 组件圆角覆盖 ── */
+.create-form :deep(.el-input__wrapper),
+.create-form :deep(.el-textarea__inner),
+.create-form :deep(.el-input-number__wrapper) {
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px #e5edf5 inset;
+}
+.create-form :deep(.el-input__wrapper:hover),
+.create-form :deep(.el-textarea__inner:hover),
+.create-form :deep(.el-input-number__wrapper:hover) {
+  box-shadow: 0 0 0 1px #c7d6df inset;
+}
+.create-form :deep(.el-input__wrapper.is-focus),
+.create-form :deep(.el-textarea__inner:focus),
+.create-form :deep(.el-input-number__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #0e8297 inset;
+}
+.create-form :deep(.el-select .el-input__wrapper) {
+  border-radius: 8px !important;
+}
+.create-form :deep(.el-button) {
+  border-radius: 8px;
+}
+.create-form :deep(.el-radio-button__inner) {
+  border-radius: 0 !important;
+  border-color: #e5edf5;
+}
+.create-form :deep(.el-radio-button:first-child .el-radio-button__inner) {
+  border-radius: 8px 0 0 8px !important;
+}
+.create-form :deep(.el-radio-button:last-child .el-radio-button__inner) {
+  border-radius: 0 8px 8px 0 !important;
+}
+.create-form :deep(.el-radio-button:first-child:last-child .el-radio-button__inner) {
+  border-radius: 8px !important;
+}
+.create-form :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  background: #0e8297;
+  border-color: #0e8297;
+  box-shadow: -1px 0 0 0 #0e8297;
+}
+.create-form :deep(.el-alert) {
+  border-radius: 10px;
+}
+.create-form :deep(.el-form-item__label) {
+  font-weight: 600;
+  color: #164957;
 }
 
 /* ── 技能编辑器 ── */
@@ -572,8 +684,16 @@ onMounted(async () => {
 .weight-val {
   width: 32px;
   text-align: right;
-  color: #64748b;
+  color: #71858e;
   font-size: 13px;
+  font-weight: 600;
+}
+
+/* ── 岗位描述工具栏 ── */
+.desc-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 }
 
 /* ── 操作按钮 ── */
@@ -583,19 +703,45 @@ onMounted(async () => {
   gap: 12px;
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid #f0f4f8;
+}
+.create-actions :deep(.el-button) {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.create-actions :deep(.el-button--primary) {
+  background: #0e8297;
+  border-color: #0e8297;
+}
+.create-actions :deep(.el-button--primary:hover) {
+  background: #0c6b7d;
+  border-color: #0c6b7d;
 }
 
-/* ── 右侧栏 ── */
+/* ── 右侧栏（与左侧等高）── */
 .create-side {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  position: sticky;
-  top: 88px;
+  height: 100%;
 }
 .create-side .ent-card {
-  border-radius: 12px;
+  border-radius: 14px;
+  border-color: #eef2f7;
+  box-shadow: 0 2px 12px rgba(20, 73, 87, 0.05);
+}
+.create-side .ent-card:hover {
+  box-shadow: 0 2px 12px rgba(20, 73, 87, 0.05);
+  transform: none;
+}
+/* 预览卡片撑满剩余高度 */
+.create-side .ent-card:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.create-side .ent-card:nth-child(2) .preview-job {
+  flex: 1;
 }
 
 /* ── 侧栏卡片头部 ── */
@@ -612,10 +758,10 @@ onMounted(async () => {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #1f2d3d;
+  color: #164957;
 }
 .side-card__head h3 .el-icon {
-  color: #13c2c2;
+  color: #0e8297;
   font-size: 18px;
 }
 .side-card__hint {
@@ -634,28 +780,27 @@ onMounted(async () => {
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  background: #f0f7ff;
-  border: 1px solid #d6eaf8;
-  border-radius: 18px;
+  background: #ecfeff;
+  border: 1px solid #d9f7fb;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #409eff;
+  color: #0e8297;
   cursor: pointer;
   transition: all 0.2s;
 }
 .template-chip:hover {
-  background: #409eff;
+  background: #0e8297;
   color: #fff;
-  border-color: #409eff;
-  transform: translateY(-1px);
+  border-color: #0e8297;
 }
 .tpl-close {
   font-size: 12px;
-  opacity: 0.5;
+  opacity: 0.45;
   transition: opacity 0.2s;
 }
 .tpl-close:hover {
-  opacity: 1;
+  opacity: 0.9;
 }
 .template-empty {
   font-size: 13px;
@@ -665,16 +810,16 @@ onMounted(async () => {
 
 /* ── 预览 ── */
 .preview-job {
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
-  border-radius: 10px;
-  padding: 18px;
+  background: #fafbfc;
+  border: 1px solid #f0f4f8;
+  border-radius: 12px;
+  padding: 20px;
 }
 .preview-job h2 {
   margin: 0 0 12px;
   font-size: 18px;
   font-weight: 700;
-  color: #1f2d3d;
+  color: #164957;
 }
 .preview-tags {
   display: flex;
@@ -682,8 +827,20 @@ onMounted(async () => {
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
+.preview-tags :deep(.ent-tag) {
+  border-radius: 999px;
+}
+.preview-tags :deep(.ent-tag--primary) {
+  background: #ecfeff;
+  color: #0e8297;
+  border-color: rgba(14, 130, 151, 0.15);
+}
+.preview-tags :deep(.ent-tag--warning) {
+  background: #fff7ed;
+  color: #c97a1e;
+}
 .preview-desc {
-  color: #64748b;
+  color: #71858e;
   font-size: 13px;
   line-height: 1.7;
   margin: 0 0 12px;
@@ -693,7 +850,7 @@ onMounted(async () => {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  color: #1f2d3d;
+  color: #164957;
   margin-bottom: 8px;
 }
 .preview-skill {
@@ -704,6 +861,13 @@ onMounted(async () => {
   font-size: 13px;
   color: #475569;
 }
+.preview-skill :deep(.el-progress-bar__outer) {
+  border-radius: 999px;
+  background: #eef2f7;
+}
+.preview-skill :deep(.el-progress-bar__inner) {
+  background: linear-gradient(90deg, #0e8297, #22b8c7);
+}
 
 /* ── 招聘预测 ── */
 .forecast-grid {
@@ -712,9 +876,9 @@ onMounted(async () => {
   gap: 12px;
 }
 .forecast-item {
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
-  border-radius: 10px;
+  background: #fafbfc;
+  border: 1px solid #f0f4f8;
+  border-radius: 12px;
   padding: 16px;
   text-align: center;
 }
@@ -722,11 +886,11 @@ onMounted(async () => {
   display: block;
   font-size: 24px;
   font-weight: 800;
-  color: #409eff;
+  color: #0e8297;
   margin-bottom: 4px;
 }
 .forecast-item small {
-  color: #64748b;
+  color: #71858e;
   font-size: 12px;
 }
 
@@ -734,9 +898,13 @@ onMounted(async () => {
 @media (max-width: 1000px) {
   .create-grid {
     grid-template-columns: 1fr;
+    align-items: start;
   }
   .create-side {
-    position: static;
+    height: auto;
+  }
+  .create-side .ent-card:nth-child(2) {
+    flex: 0;
   }
 }
 @media (max-width: 640px) {

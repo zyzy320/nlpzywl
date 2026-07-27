@@ -126,6 +126,7 @@
           clearable
           class="jobs-search__dept"
         >
+          <el-option label="全部部门" value="" />
           <el-option v-for="d in departments" :key="d" :label="d" :value="d" />
         </el-select>
       </div>
@@ -134,7 +135,7 @@
     <!-- 岗位卡片网格 -->
     <div v-loading="loading" class="jobs-grid">
       <JobCard
-        v-for="job in filteredJobs"
+        v-for="job in pagedJobs"
         :key="job.id"
         :ref="(el) => setCardRef(job.id, el)"
         :job="job"
@@ -150,11 +151,23 @@
         <el-empty description="暂无符合条件的岗位" />
       </div>
     </div>
+
+    <!-- 分页 -->
+    <div v-if="filteredJobs.length" class="jobs-pagination">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="pageSize"
+        :total="filteredJobs.length"
+        :page-sizes="[6, 9, 12, 15]"
+        layout="total, sizes, prev, pager, next, jumper"
+        background
+      />
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from "vue";
+import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Search } from "@element-plus/icons-vue";
@@ -169,6 +182,8 @@ const jobs = ref([]);
 const keyword = ref(route.query.q || "");
 const statusFilter = ref(route.query.status || "");
 const deptFilter = ref("");
+const currentPage = ref(1);
+const pageSize = ref(6);
 const focusId = ref(route.query.focus || "");
 const cardRefs = {};
 
@@ -190,6 +205,17 @@ const filteredJobs = computed(() =>
     return true;
   })
 );
+
+const pagedJobs = computed(() =>
+  filteredJobs.value.slice(
+    (currentPage.value - 1) * pageSize.value,
+    currentPage.value * pageSize.value
+  )
+);
+
+watch([keyword, statusFilter, deptFilter], () => {
+  currentPage.value = 1;
+});
 
 const countByStatus = (status) =>
   status
@@ -244,7 +270,7 @@ const changeStatus = async (row, action) => {
 };
 
 const removeJob = async (row) => {
-  const ok = await ElMessageBox.confirm(`确认删除草稿岗位「${row.name}」？`, "提示", {
+  const ok = await ElMessageBox.confirm(`确认删除岗位「${row.name}」？删除后不可恢复。`, "提示", {
     type: "warning",
   }).catch(() => false);
   if (!ok) return;
@@ -261,13 +287,15 @@ onMounted(loadData);
 </script>
 
 <style scoped lang="scss">
-/* ── Hero Banner（全屏宽，负边距撑满 ent-main） ── */
+/* ── Hero Banner（全屏宽，参考 PageHeader 青绿渐变） ── */
 .jobs-hero {
   position: relative;
   border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 35%, #0e6d7e 72%, #13c2c2 100%);
+  background: linear-gradient(135deg, #0e8297 0%, #22b8c7 40%, #0f766e 100%);
   min-height: 420px;
+  border: 1px solid rgba(34, 184, 199, 0.3);
+  box-shadow: 0 20px 50px rgba(14, 130, 151, 0.22), 0 8px 20px rgba(14, 130, 151, 0.12);
 }
 
 /* 背景视觉层 */
@@ -282,36 +310,37 @@ onMounted(loadData);
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 44px 44px;
 }
 
-/* 光斑 */
+/* 光斑（径向辉光，同 PageHeader） */
 .hero-bubble {
   position: absolute;
   border-radius: 50%;
-  filter: blur(50px);
+  filter: blur(80px);
+  opacity: 0.5;
 }
 .hero-bubble--1 {
-  width: 280px;
-  height: 280px;
-  background: rgba(64, 158, 255, 0.22);
-  top: -60px;
-  right: 5%;
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle, #22d3ee 0%, transparent 65%);
+  top: -80px;
+  right: 3%;
 }
 .hero-bubble--2 {
-  width: 200px;
-  height: 200px;
-  background: rgba(19, 194, 194, 0.18);
-  bottom: -50px;
-  right: 22%;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, #14b8a6 0%, transparent 65%);
+  bottom: -60px;
+  right: 20%;
 }
 .hero-bubble--3 {
-  width: 140px;
-  height: 140px;
-  background: rgba(102, 177, 255, 0.14);
-  top: 32%;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, #22d3ee 0%, transparent 65%);
+  top: 30%;
   right: 40%;
 }
 
@@ -342,7 +371,7 @@ onMounted(loadData);
   position: absolute;
   font-size: 13px;
   font-weight: 700;
-  color: rgba(19, 194, 194, 0.22);
+  color: rgba(255, 255, 255, 0.3);
   font-family: "Courier New", monospace;
 }
 
@@ -370,12 +399,13 @@ onMounted(loadData);
   color: #fff;
   letter-spacing: 2px;
   line-height: 1.2;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }
 .jobs-hero__desc {
   margin: 0;
   font-size: 16px;
   line-height: 1.8;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.85);
   max-width: 520px;
 }
 
@@ -387,17 +417,17 @@ onMounted(loadData);
   font-weight: 600;
   font-size: 16px;
   border: none;
-  background: #13c2c2;
-  color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(19, 194, 194, 0.3);
+  background: rgba(255, 255, 255, 0.95);
+  color: #0e8297;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   transition: all 0.25s ease;
 }
 .hero-cta:hover {
   transform: translateY(-2px);
-  background: #0e8297;
-  box-shadow: 0 8px 24px rgba(19, 194, 194, 0.4);
-  color: #fff;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  color: #0e8297;
 }
 .hero-cta:active {
   transform: translateY(0);
@@ -421,12 +451,12 @@ onMounted(loadData);
 }
 .hero-stat span {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.65);
 }
 .hero-stat-sep {
   width: 1px;
   height: 32px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 /* 合作企业 */
@@ -438,7 +468,7 @@ onMounted(loadData);
 }
 .partners-label {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.5);
   white-space: nowrap;
 }
 .partners-row {
@@ -449,12 +479,12 @@ onMounted(loadData);
 .partner-item {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.6);
   transition: color 0.2s;
   cursor: default;
 }
 .partner-item:hover {
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 /* ── 顶栏（sticky 吸顶） ── */
@@ -579,6 +609,13 @@ onMounted(loadData);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ── 分页 ── */
+.jobs-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
 }
 
 /* ── 响应式 ── */

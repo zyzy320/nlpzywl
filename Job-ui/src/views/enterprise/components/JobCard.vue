@@ -82,11 +82,11 @@
           <el-icon><View /></el-icon><span>详情</span>
         </button>
         <button
-          v-if="job.status === 'draft' || job.status === 'paused'"
+          v-if="job.status === 'draft' || job.status === 'paused' || job.status === 'closed'"
           class="act-btn act-btn--success"
           @click="$emit('publish', job)"
         >
-          <el-icon><Promotion /></el-icon><span>发布</span>
+          <el-icon><Promotion /></el-icon><span>{{ job.status === 'closed' ? '重新发布' : '发布' }}</span>
         </button>
         <button
           v-if="job.status === 'recruiting'"
@@ -110,7 +110,6 @@
           <el-icon><User /></el-icon><span>候选人</span>
         </button>
         <button
-          v-if="job.status === 'draft'"
           class="act-btn act-btn--danger"
           @click="$emit('delete', job)"
         >
