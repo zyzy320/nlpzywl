@@ -2,11 +2,15 @@ package org.iflytek.system.service.impl;
 
 import java.util.List;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.mapper.JobPositionMapper;
 import org.iflytek.system.service.IJobPositionService;
+import org.iflytek.system.service.graph.KnowledgeGraphSyncService;
 
 /**
  * 新兴岗位数据Service业务层处理
@@ -16,6 +20,7 @@ import org.iflytek.system.service.IJobPositionService;
 @Service
 public class JobPositionServiceImpl implements IJobPositionService
 {
+    private static final Logger log = LoggerFactory.getLogger(JobPositionServiceImpl.class);
     private static final int REVIEW_THRESHOLD = 50;
     private static final String REVIEW_STATUS = "pending_review";
     private static final String LOW_SCORE_STATUS = "rejected";
@@ -23,6 +28,10 @@ public class JobPositionServiceImpl implements IJobPositionService
 
     @Autowired
     private JobPositionMapper jobPositionMapper;
+
+    @Lazy
+    @Autowired(required = false)
+    private KnowledgeGraphSyncService graphSyncService;
 
     /**
      * 查询岗位列表
@@ -58,7 +67,9 @@ public class JobPositionServiceImpl implements IJobPositionService
     public int insertJobPosition(JobPosition jobPosition)
     {
         applyReviewThreshold(jobPosition, null);
-        return jobPositionMapper.insertJobPosition(jobPosition);
+        int rows = jobPositionMapper.insertJobPosition(jobPosition);
+        syncToGraph(jobPosition.getId());
+        return rows;
     }
 
     /**
@@ -72,7 +83,9 @@ public class JobPositionServiceImpl implements IJobPositionService
     {
         JobPosition current = jobPosition.getId() == null ? null : jobPositionMapper.selectJobPositionById(jobPosition.getId());
         applyReviewThreshold(jobPosition, current);
-        return jobPositionMapper.updateJobPosition(jobPosition);
+        int rows = jobPositionMapper.updateJobPosition(jobPosition);
+        syncToGraph(jobPosition.getId());
+        return rows;
     }
 
     /**
@@ -84,19 +97,25 @@ public class JobPositionServiceImpl implements IJobPositionService
     @Override
     public int deleteJobPositionByIds(Long[] ids)
     {
-        return jobPositionMapper.deleteJobPositionByIds(ids);
+        int rows = jobPositionMapper.deleteJobPositionByIds(ids);
+        if (ids != null) {
+            for (Long id : ids) deleteFromGraph(id);
+        }
+        return rows;
     }
 
     /**
      * 删除岗位信息
-     * 
+     *
      * @param id 岗位ID
      * @return 结果
      */
     @Override
     public int deleteJobPositionById(Long id)
     {
-        return jobPositionMapper.deleteJobPositionById(id);
+        int rows = jobPositionMapper.deleteJobPositionById(id);
+        deleteFromGraph(id);
+        return rows;
     }
 
     /**
@@ -109,6 +128,28 @@ public class JobPositionServiceImpl implements IJobPositionService
     public int countJobPositionByStatus(String status)
     {
         return jobPositionMapper.countJobPositionByStatus(status);
+    }
+
+    // ==================== Neo4j 同步 ====================
+
+    private void syncToGraph(Long jobId) {
+        if (graphSyncService != null && jobId != null) {
+            try {
+                graphSyncService.syncSingleJob(jobId);
+            } catch (Exception e) {
+                log.warn("Neo4j 同步失败 jobId={}: {}", jobId, e.getMessage());
+            }
+        }
+    }
+
+    private void deleteFromGraph(Long jobId) {
+        if (graphSyncService != null && jobId != null) {
+            try {
+                graphSyncService.deleteJobFromGraph(jobId);
+            } catch (Exception e) {
+                log.warn("Neo4j 删除失败 jobId={}: {}", jobId, e.getMessage());
+            }
+        }
     }
 
     private void applyReviewThreshold(JobPosition incoming, JobPosition current)

@@ -57,8 +57,6 @@ spring:
     exclude:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.neo4j.Neo4jRepositoriesAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.neo4j.Neo4jAutoConfiguration
   # 文件上传
   servlet:
     multipart:

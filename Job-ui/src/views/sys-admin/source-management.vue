@@ -543,6 +543,7 @@ const sources = ref([]);
 const sourceTypes = ref([]);
 const activeSourceType = ref("");
 const selectedSourceIds = ref([]);
+const selectedTypeKeys = ref([]);
 
 let trendChart = null;
 let pieChart = null;
