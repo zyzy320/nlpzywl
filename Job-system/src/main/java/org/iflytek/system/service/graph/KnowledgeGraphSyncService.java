@@ -64,10 +64,13 @@ public class KnowledgeGraphSyncService {
         List<JobPosition> allPositions = jobPositionService.selectJobPositionList(new JobPosition());
         stats.put("mysqlTotal", allPositions.size());
 
-        // 2. 过滤有效数据（排除已停用的岗位）
+        // 2. 过滤有效数据（排除停用、无标题、无标签、低质量岗位）
         List<JobPosition> validPositions = allPositions.stream()
                 .filter(p -> p.getTitle() != null && !p.getTitle().isBlank())
+                .filter(p -> p.getTags() != null && !p.getTags().isBlank()
+                        && !"[]".equals(p.getTags().trim())) // tags 空数组排除
                 .filter(p -> !"1".equals(p.getStatus())) // 排除停用状态
+                .filter(p -> p.getEmergingScore() == null || p.getEmergingScore() >= 50) // 新兴分≥50
                 .collect(Collectors.toList());
         stats.put("validCount", validPositions.size());
 
@@ -202,16 +205,23 @@ public class KnowledgeGraphSyncService {
 
     /**
      * 从岗位的 tags 字段中提取技能列表
-     * tags 格式: "Java,Spring Boot,MySQL,Redis"
+     * tags 格式: ["Java","Spring"] 或 "Java,Spring"
      */
     private Set<SkillNode> extractSkills(JobPosition pos) {
         Set<SkillNode> skills = new HashSet<>();
         String tags = pos.getTags();
-        if (tags == null || tags.isBlank()) {
+        if (tags == null || tags.isBlank() || "[]".equals(tags.trim())) {
             return skills;
         }
 
-        String[] items = tags.split("[,，;；、\\s]+");
+        String[] items;
+        // JSON 数组格式: ["Java","Spring"]
+        if (tags.startsWith("[")) {
+            items = tags.replaceAll("[\\[\\]\"]", "").split(",");
+        } else {
+            // 逗号分隔
+            items = tags.split("[,，;；、\\s]+");
+        }
         for (String item : items) {
             String name = item.trim();
             if (name.isEmpty() || name.length() > 100) continue;

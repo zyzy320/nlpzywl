@@ -48,6 +48,14 @@ public class KnowledgeGraphController {
         return AjaxResult.success(result);
     }
 
+    /** 清空图谱数据 */
+    @Anonymous
+    @PostMapping("/sync/clear")
+    public AjaxResult clearGraph() {
+        syncService.clearGraph();
+        return AjaxResult.success("已清空");
+    }
+
     /**
      * 触发单个岗位同步
      */
@@ -157,5 +165,23 @@ public class KnowledgeGraphController {
     public AjaxResult fullGraph(@RequestParam(defaultValue = "position,skill,company,industry") String categories) {
         List<String> catList = List.of(categories.split(","));
         return AjaxResult.success(queryService.fullGraph(catList));
+    }
+
+    /**
+     * 岗位搜索（输入关键词，返回匹配岗位及关联技能）
+     */
+    @GetMapping("/admin/search")
+    public AjaxResult search(@RequestParam String keyword,
+                              @RequestParam(defaultValue = "20") int limit) {
+        return AjaxResult.success(queryService.searchJobs(keyword, limit));
+    }
+
+    /**
+     * 技能搜索（输入关键词，返回匹配技能及关联岗位）
+     */
+    @GetMapping("/admin/search-skill")
+    public AjaxResult searchSkill(@RequestParam String keyword,
+                                   @RequestParam(defaultValue = "20") int limit) {
+        return AjaxResult.success(queryService.searchSkills(keyword, limit));
     }
 }
