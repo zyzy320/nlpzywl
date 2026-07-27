@@ -1161,6 +1161,16 @@ export const candidateDiagnosis = {
     id: "cand-001",
     name: "李明",
     resumeUrl: "#",
+    resumeName: "李明-AI应用工程师-简历.pdf",
+    profile: {
+      currentTitle: "高级算法工程师",
+      experience: "5年",
+      education: "硕士 · 计算机科学",
+      location: "合肥",
+      expectedSalary: "25-35K",
+      phone: "138****6621",
+      email: "liming@example.com",
+    },
     skillTags: [
       { name: "Python", confidence: 95 },
       { name: "大模型应用", confidence: 92 },

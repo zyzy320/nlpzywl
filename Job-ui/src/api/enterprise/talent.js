@@ -39,3 +39,11 @@ export function updateCandidateStage(id, stage) {
 export function saveRemark(id, content) {
   return mockResponse({ success: true, id, content });
 }
+
+// 下载候选人简历（mock：模拟下载耗时后返回文件信息）
+export function downloadResume(id) {
+  return mockResponse(
+    { success: true, id, fileName: `候选人简历-${id}.pdf` },
+    { min: 800, max: 1600 }
+  );
+}

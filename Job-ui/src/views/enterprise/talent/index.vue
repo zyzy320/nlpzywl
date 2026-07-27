@@ -61,13 +61,47 @@
         <div v-else class="diag">
           <!-- 候选人信息 -->
           <div class="diag__head">
-            <div>
-              <h2>{{ diagnosis.name }}</h2>
-              <el-button link type="primary" size="small"><i class="fa fa-download"></i> 下载简历</el-button>
+            <div class="diag__head-main">
+              <div class="diag__name-row">
+                <h2>{{ diagnosis.name }}</h2>
+                <span v-if="diagnosis.profile?.currentTitle" class="diag__title">{{ diagnosis.profile.currentTitle }}</span>
+                <span class="reco-badge" :class="current.conclusion">
+                  <i class="fa fa-star"></i> {{ conclusionText(current.conclusion) }}
+                </span>
+              </div>
+              <div class="diag__sub">
+                <span class="diag__job"><i class="fa fa-briefcase"></i> 应聘 {{ current.applyJob }}</span>
+                <span class="ent-tag" :class="stageTag(current.stage)">{{ stageText(current.stage) }}</span>
+              </div>
+              <div v-if="diagnosis.profile" class="diag__basics">
+                <span><i class="fa fa-graduation-cap"></i> {{ diagnosis.profile.education }}</span>
+                <span><i class="fa fa-clock-o"></i> {{ diagnosis.profile.experience }}经验</span>
+                <span><i class="fa fa-map-marker"></i> {{ diagnosis.profile.location }}</span>
+                <span v-if="diagnosis.profile.expectedSalary"><i class="fa fa-jpy"></i> 期望 {{ diagnosis.profile.expectedSalary }}</span>
+              </div>
+              <div class="diag__actions">
+                <el-button type="primary" plain size="small" @click="previewResume">
+                  <i class="fa fa-eye"></i> 预览简历
+                </el-button>
+                <el-button type="primary" size="small" :loading="downloading" @click="handleDownload">
+                  <i class="fa fa-download"></i> {{ downloading ? "下载中…" : "下载简历" }}
+                </el-button>
+              </div>
             </div>
             <div class="diag__score">
-              <span class="big">{{ currentScore }}</span>
-              <small>综合匹配分</small>
+              <el-progress
+                type="dashboard"
+                :percentage="currentScore"
+                :width="120"
+                :stroke-width="10"
+                :color="matchColor(currentScore)"
+              >
+                <template #default="{ percentage }">
+                  <span class="diag__score-num" :style="{ color: matchColor(currentScore) }">{{ percentage }}</span>
+                  <span class="diag__score-label">综合匹配</span>
+                </template>
+              </el-progress>
+              <div class="diag__reco-line" :class="current.conclusion">{{ recoDesc(current.conclusion) }}</div>
             </div>
           </div>
 
@@ -145,6 +179,53 @@
         </div>
       </section>
     </div>
+
+    <!-- 简历预览弹窗 -->
+    <el-dialog v-model="previewVisible" title="简历预览" width="660px" class="resume-preview-dialog" append-to-body>
+      <div v-if="diagnosis" class="resume-paper">
+        <div class="resume-paper__head">
+          <div>
+            <h3>{{ diagnosis.name }}</h3>
+            <p v-if="diagnosis.profile?.currentTitle" class="resume-paper__title">{{ diagnosis.profile.currentTitle }}</p>
+          </div>
+          <div v-if="diagnosis.profile" class="resume-paper__contact">
+            <span v-if="diagnosis.profile.phone"><i class="fa fa-phone"></i> {{ diagnosis.profile.phone }}</span>
+            <span v-if="diagnosis.profile.email"><i class="fa fa-envelope-o"></i> {{ diagnosis.profile.email }}</span>
+            <span v-if="diagnosis.profile.location"><i class="fa fa-map-marker"></i> {{ diagnosis.profile.location }}</span>
+          </div>
+        </div>
+
+        <div v-if="diagnosis.profile" class="resume-paper__basics">
+          <div><label>学历</label><span>{{ diagnosis.profile.education }}</span></div>
+          <div><label>工作经验</label><span>{{ diagnosis.profile.experience }}</span></div>
+          <div><label>应聘岗位</label><span>{{ current.applyJob }}</span></div>
+          <div v-if="diagnosis.profile.expectedSalary"><label>期望薪资</label><span>{{ diagnosis.profile.expectedSalary }}</span></div>
+        </div>
+
+        <div class="resume-paper__section">
+          <h4>技能标签</h4>
+          <div class="resume-paper__skills">
+            <span v-for="t in diagnosis.skillTags" :key="t.name" class="ent-tag ent-tag--primary">{{ t.name }}</span>
+          </div>
+        </div>
+
+        <div v-if="diagnosis.projects?.length" class="resume-paper__section">
+          <h4>项目经历</h4>
+          <div v-for="p in diagnosis.projects" :key="p.name" class="resume-paper__project">
+            <span class="proj-name">{{ p.name }}</span>
+            <span class="proj-match">匹配 {{ p.match }}%</span>
+          </div>
+        </div>
+
+        <p class="resume-paper__tip">* 在线预览为结构化摘要，完整版请下载 PDF 查看。</p>
+      </div>
+      <template #footer>
+        <el-button @click="previewVisible = false">关闭</el-button>
+        <el-button type="primary" :loading="downloading" @click="handleDownload">
+          <i class="fa fa-download"></i> 下载完整简历
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -154,7 +235,7 @@ import { useRoute, useRouter } from "vue-router";
 import * as echarts from "echarts";
 import { ElMessage } from "element-plus";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
-import { getCandidates, getCandidateDiagnosis, saveRemark } from "@/api/enterprise/talent";
+import { getCandidates, getCandidateDiagnosis, saveRemark, downloadResume } from "@/api/enterprise/talent";
 
 const route = useRoute();
 const router = useRouter();
@@ -165,6 +246,8 @@ const current = ref(null);
 const diagnosis = ref(null);
 const newRemark = ref("");
 const remarks = ref([]);
+const downloading = ref(false);
+const previewVisible = ref(false);
 
 const jobFilter = ref("");
 const stageFilter = ref("");
@@ -197,6 +280,7 @@ const stageTag = (s) => ({ screening: "ent-tag--warning", interview: "ent-tag--p
 const parseText = (s) => ({ success: "解析成功", failed: "解析失败", parsing: "解析中…" }[s] || s);
 const parseTag = (s) => ({ success: "parse-ok", failed: "parse-fail", parsing: "parse-ing" }[s] || "");
 const conclusionText = (c) => ({ strong: "强烈推荐", recommend: "推荐", pending: "待定", reject: "不推荐" }[c] || "");
+const recoDesc = (c) => ({ strong: "高度契合，优先安排面试", recommend: "整体匹配良好，可进入面试", pending: "存在能力差距，建议进一步评估", reject: "关键要求不满足，暂不推荐" }[c] || "");
 const confClass = (v) => (v >= 85 ? "conf-high" : v >= 70 ? "conf-mid" : "conf-low");
 
 const loadData = async () => {
@@ -302,9 +386,34 @@ const resetSelection = () => {
   current.value = null;
   diagnosis.value = null;
   remarks.value = [];
+  previewVisible.value = false;
   disposeCharts();
 };
 watch([jobFilter, stageFilter, sortBy], resetSelection);
+
+const previewResume = () => {
+  if (!diagnosis.value) {
+    ElMessage.warning("暂无可预览的简历");
+    return;
+  }
+  previewVisible.value = true;
+};
+
+const handleDownload = async () => {
+  if (!current.value || downloading.value) return;
+  downloading.value = true;
+  const msg = ElMessage({ message: "正在准备简历下载…", type: "info", duration: 0 });
+  try {
+    await downloadResume(current.value.id);
+    msg.close();
+    ElMessage.success(`${diagnosis.value?.name || "候选人"} 的简历已开始下载`);
+  } catch (e) {
+    msg.close();
+    ElMessage.error("简历下载失败，请稍后重试");
+  } finally {
+    downloading.value = false;
+  }
+};
 
 const addRemark = async () => {
   const content = newRemark.value.trim();
@@ -411,11 +520,45 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  h2 { margin: 0; font-size: 20px; }
+  gap: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f6faff 0%, #eef4ff 100%);
+  border: 1px solid #e2ecff;
+  border-radius: 12px;
 }
-.diag__score { text-align: center; }
-.diag__score .big { font-size: 34px; font-weight: 800; color: #409eff; }
-.diag__score small { display: block; color: #64748b; }
+.diag__head-main { flex: 1; min-width: 0; }
+.diag__name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.diag__name-row h2 { margin: 0; font-size: 22px; }
+.diag__title { color: #475569; font-size: 14px; }
+.reco-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 700;
+}
+.reco-badge.strong { background: #e7f6e7; color: #4caf50; }
+.reco-badge.recommend { background: #e8f2ff; color: #409eff; }
+.reco-badge.pending { background: #fdf3e2; color: #e6a23c; }
+.reco-badge.reject { background: #fdecec; color: #f56c6c; }
+
+.diag__sub { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0 8px; }
+.diag__job { font-size: 14px; color: #334155; font-weight: 600; i { color: #409eff; margin-right: 4px; } }
+
+.diag__basics {
+  display: flex; flex-wrap: wrap; gap: 16px;
+  font-size: 13px; color: #64748b;
+  i { color: #94a3b8; margin-right: 4px; }
+}
+.diag__actions { display: flex; gap: 10px; margin-top: 14px; i { margin-right: 4px; } }
+
+.diag__score { text-align: center; flex-shrink: 0; }
+.diag__score-num { display: block; font-size: 30px; font-weight: 800; line-height: 1.1; }
+.diag__score-label { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+.diag__reco-line {
+  margin-top: 6px; font-size: 12px; font-weight: 600; max-width: 130px;
+}
+.diag__reco-line.strong { color: #4caf50; }
+.diag__reco-line.recommend { color: #409eff; }
+.diag__reco-line.pending { color: #e6a23c; }
+.diag__reco-line.reject { color: #f56c6c; }
 
 .diag__tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .skill-tag {
@@ -443,9 +586,53 @@ onBeforeUnmount(() => {
 
 .diag__remark h4 { margin: 0 0 10px; font-size: 15px; }
 
+/* 简历预览弹窗 */
+.resume-paper {
+  font-size: 13px;
+  color: #334155;
+}
+.resume-paper__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #409eff;
+  h3 { margin: 0; font-size: 20px; color: #1e293b; }
+}
+.resume-paper__title { margin: 4px 0 0; color: #64748b; font-size: 13px; }
+.resume-paper__contact {
+  display: flex; flex-direction: column; gap: 4px; text-align: right;
+  font-size: 12px; color: #64748b;
+  i { color: #94a3b8; margin-right: 4px; }
+}
+.resume-paper__basics {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px;
+  margin: 16px 0;
+  div { display: flex; gap: 8px; }
+  label { color: #94a3b8; min-width: 56px; }
+  span { color: #334155; font-weight: 600; }
+}
+.resume-paper__section { margin: 16px 0; }
+.resume-paper__section h4 {
+  margin: 0 0 10px; font-size: 14px; color: #1e293b;
+  padding-left: 8px; border-left: 3px solid #409eff;
+}
+.resume-paper__skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.resume-paper__project {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; margin-bottom: 6px;
+  background: #f8fafc; border-radius: 6px;
+  .proj-name { font-weight: 600; }
+  .proj-match { color: #409eff; font-size: 12px; }
+}
+.resume-paper__tip { margin: 12px 0 0; font-size: 12px; color: #94a3b8; }
+
 @media (max-width: 1100px) {
   .talent-layout { grid-template-columns: 1fr; }
   .talent-left { position: static; max-height: none; }
   .diag__charts, .diag__skills { grid-template-columns: 1fr; }
+  .diag__head { flex-direction: column; align-items: stretch; }
+  .diag__score { align-self: center; }
 }
 </style>
