@@ -128,15 +128,24 @@
                   </div>
                 </article>
               </div>
-              <button
-                v-if="approvedEmerging.length > previewJobCount"
-                type="button"
-                class="approved-emerging__toggle"
-                @click="showAllApprovedJobs = !showAllApprovedJobs"
+              <div
+                v-if="approvedEmerging.length"
+                class="approved-emerging__pagination"
               >
-                {{ showAllApprovedJobs ? "收起岗位列表" : `展开全部 ${approvedEmerging.length} 个岗位` }}
-                <el-icon :class="{ 'is-reversed': showAllApprovedJobs }"><ArrowDown /></el-icon>
-              </button>
+                <el-pagination
+                  v-model:current-page="approvedJobsPage"
+                  v-model:page-size="approvedJobsPageSize"
+                  :total="approvedEmerging.length"
+                  :page-sizes="[8, 16, 24, 32]"
+                  :layout="
+                    isMobile
+                      ? 'prev, pager, next'
+                      : 'total, sizes, prev, pager, next, jumper'
+                  "
+                  :pager-count="5"
+                  background
+                />
+              </div>
               <el-empty
                 v-if="!approvedEmerging.length"
                 class="approved-emerging__empty"
@@ -492,7 +501,6 @@ import {
   Link,
   ArrowRight,
   ArrowLeft,
-  ArrowDown,
   CircleCheck,
   Search,
   Setting,
@@ -517,8 +525,8 @@ const emerging = ref([]);
 const managementSettings = ref(null);
 const industryFilter = ref("");
 const rangeDays = ref(30);
-const previewJobCount = 8;
-const showAllApprovedJobs = ref(false);
+const approvedJobsPage = ref(1);
+const approvedJobsPageSize = ref(8);
 
 const demandChartRef = ref(null);
 let demandChart = null;
@@ -635,11 +643,10 @@ const skillCloudRows = computed(() => {
   return rows;
 });
 
-const visibleApprovedEmerging = computed(() =>
-  showAllApprovedJobs.value
-    ? approvedEmerging.value
-    : approvedEmerging.value.slice(0, previewJobCount),
-);
+const visibleApprovedEmerging = computed(() => {
+  const start = (approvedJobsPage.value - 1) * approvedJobsPageSize.value;
+  return approvedEmerging.value.slice(start, start + approvedJobsPageSize.value);
+});
 
 // 新兴岗位搜索：匹配名称 / 行业 / 技术 / 应用场景 + 行业筛选
 const filteredEmerging = computed(() => {
@@ -1536,30 +1543,12 @@ onBeforeUnmount(() => {
 .approved-emerging__empty {
   padding: 12px 0 0;
 }
-.approved-emerging__toggle {
+.approved-emerging__pagination {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 7px;
-  width: min(320px, 100%);
   margin: 24px auto 0;
-  padding: 11px 16px;
-  border: 1px solid #cde9e5;
-  border-radius: 9px;
-  color: #178d88;
-  background: linear-gradient(90deg, #f2fbfa, #f4fafc);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all .2s ease;
+  padding-top: 2px;
 }
-.approved-emerging__toggle:hover {
-  border-color: #7fd0c8;
-  background: #e8f8f5;
-  transform: translateY(-1px);
-}
-.approved-emerging__toggle .el-icon { transition: transform .2s ease; }
-.approved-emerging__toggle .el-icon.is-reversed { transform: rotate(180deg); }
 
 /* ===== 2. 信息流 + 技能侧栏 ===== */
 .ins-grid {

@@ -463,7 +463,7 @@
             </svg>
             JD (岗位职责)
           </h4>
-          <p class="text-gray-600 leading-relaxed">{{ selectedJob.jd }}</p>
+          <p class="text-gray-600 leading-relaxed">{{ cleanJdText(selectedJob.jd) }}</p>
         </div>
 
         <div>
@@ -738,14 +738,43 @@ const parseRequirements = (requirements) => {
   return [];
 };
 
+const cleanListItem = (value) => {
+  return String(value ?? "")
+    .trim()
+    .replace(/^[\s[\]"'“”‘’]+|[\s[\]"'“”‘’]+$/g, "")
+    .trim();
+};
+
+const cleanJdText = (value) => {
+  return String(value ?? "")
+    .replace(/\\r\\n|\\n|\\r/g, " ")
+    .replace(/\\([\-_*[\]()#+.!>])/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
 const parseTags = (tags, job) => {
   if (Array.isArray(tags)) {
-    return tags.filter(Boolean);
+    return tags.map(cleanListItem).filter(Boolean);
   }
   if (typeof tags === "string" && tags.trim()) {
-    return tags.split(",").map((item) => item.trim()).filter(Boolean);
+    try {
+      const parsed = JSON.parse(tags);
+      if (Array.isArray(parsed)) {
+        return parsed.map(cleanListItem).filter(Boolean);
+      }
+    } catch (error) {
+      // Not JSON, fall through to delimiter parsing.
+    }
+
+    return tags
+      .replace(/^\s*\[|\]\s*$/g, "")
+      .split(/,|，|;|；|、|\r?\n/)
+      .map(cleanListItem)
+      .filter(Boolean);
   }
-  return [job.department, job.sourceType].filter(Boolean);
+  return [job.department, job.sourceType].map(cleanListItem).filter(Boolean);
 };
 
 const buildSalary = (job) => {
@@ -815,11 +844,11 @@ const getList = async () => {
         console.warn("解析requirements失败:", job.title, job.requirements, e);
         requirements = [];
       }
-      
+
       return {
         ...job,
         requirements: requirements,
-        tags: job.tags ? job.tags.split(',').map(t => t.trim()) : []
+        tags: parseTags(job.tags, job)
       };
     });
     
