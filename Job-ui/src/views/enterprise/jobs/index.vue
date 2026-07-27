@@ -104,7 +104,10 @@
           v-for="opt in statusOptions"
           :key="opt.value"
           class="filter-tag"
-          :class="{ 'filter-tag--active': statusFilter === opt.value }"
+          :class="{
+            'filter-tag--active': statusFilter === opt.value,
+            'filter-tag--jumped': statusJumpHint === opt.value,
+          }"
           @click="statusFilter = opt.value"
         >
           {{ opt.label }}
@@ -140,6 +143,7 @@
         :ref="(el) => setCardRef(job.id, el)"
         :job="job"
         :focus="focusId === job.id"
+        :changed="changedId === job.id ? changedAction : ''"
         @detail="(j) => router.push(`/enterprise/jobs/${j.id}`)"
         @publish="(j) => changeStatus(j, 'publish')"
         @pause="(j) => changeStatus(j, 'pause')"
@@ -167,7 +171,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Search } from "@element-plus/icons-vue";
@@ -185,7 +189,12 @@ const deptFilter = ref("");
 const currentPage = ref(1);
 const pageSize = ref(6);
 const focusId = ref(route.query.focus || "");
+const changedId = ref("");
+const changedAction = ref("");
+const statusJumpHint = ref(null);
 const cardRefs = {};
+let changedTimer = null;
+let statusJumpTimer = null;
 
 const statusOptions = [
   { label: "全部", value: "" },
@@ -250,6 +259,30 @@ const loadData = async () => {
   }
 };
 
+const markChanged = (row, action) => {
+  changedId.value = row.id;
+  changedAction.value = action;
+  clearTimeout(changedTimer);
+  changedTimer = setTimeout(() => {
+    changedId.value = "";
+    changedAction.value = "";
+  }, 2200);
+};
+
+const markStatusJump = (action) => {
+  const targetStatus = {
+    publish: "recruiting",
+    pause: "paused",
+    close: "closed",
+  }[action];
+
+  statusJumpHint.value = targetStatus || null;
+  clearTimeout(statusJumpTimer);
+  statusJumpTimer = setTimeout(() => {
+    statusJumpHint.value = null;
+  }, 2200);
+};
+
 const changeStatus = async (row, action) => {
   const labels = { publish: "发布", pause: "暂停", close: "关闭" };
   if (action === "close") {
@@ -266,6 +299,8 @@ const changeStatus = async (row, action) => {
   } else {
     row.status = action === "publish" ? "recruiting" : action === "pause" ? "paused" : "closed";
   }
+  markChanged(row, action);
+  markStatusJump(action);
   ElMessage.success(`已${labels[action]}`);
 };
 
@@ -284,6 +319,10 @@ const viewCandidates = (row) => {
 };
 
 onMounted(loadData);
+onUnmounted(() => {
+  clearTimeout(changedTimer);
+  clearTimeout(statusJumpTimer);
+});
 </script>
 
 <style scoped lang="scss">
@@ -574,6 +613,17 @@ onMounted(loadData);
   background: #337ecc;
   color: #fff;
 }
+.filter-tag--jumped {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(239, 68, 68, 0.28);
+}
+.filter-tag--jumped:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
 .filter-count {
   font-size: 12px;
   padding: 1px 7px;
@@ -589,6 +639,11 @@ onMounted(loadData);
 }
 
 /* ── 搜索栏 ── */
+.filter-tag--jumped .filter-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
 .jobs-search {
   display: flex;
   gap: 12px;

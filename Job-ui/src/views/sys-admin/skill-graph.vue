@@ -51,23 +51,38 @@
       <div class="admin-card-header">
         <h3 class="text-lg font-bold text-gray-800">技能关系图谱</h3>
         <div class="flex items-center gap-4 flex-wrap">
-          <!-- 岗位搜索 -->
-          <el-autocomplete
-            v-model="searchKeyword"
-            :fetch-suggestions="searchJobs"
-            placeholder="搜索岗位或技能"
-            :debounce-method="300"
-            clearable
-            class="graph-search"
-            @select="onSearchSelect"
-          >
-            <template #default="{ item }">
-              <div class="search-item">
-                <strong>{{ item.label || item.value }}</strong>
-                <span class="search-skills">{{ item.type === 'job' ? (item.skills?.join(' / ') || '') : (item.jobs?.join(' / ') || '') }}</span>
-              </div>
-            </template>
-          </el-autocomplete>
+          <!-- 搜索区 -->
+          <div class="flex items-center gap-2 search-group">
+            <el-select
+              v-model="selectedSkills"
+              multiple
+              filterable
+              remote
+              reserve-keyword
+              placeholder="搜索技能"
+              :remote-method="searchSkillOptions"
+              :loading="skillSearchLoading"
+              clearable
+              class="graph-search"
+              @change="onSkillFilter"
+            >
+              <el-option
+                v-for="s in skillOptions"
+                :key="s.value"
+                :label="s.label"
+                :value="s.value"
+              />
+            </el-select>
+            <el-autocomplete
+              v-model="jobSearchKeyword"
+              :fetch-suggestions="searchJobOptions"
+              placeholder="搜索岗位"
+              :debounce-method="300"
+              clearable
+              class="job-search"
+              @select="onJobSelect"
+            />
+          </div>
           <div class="flex items-center gap-2">
             <span class="text-sm text-gray-500">显示类型：</span>
             <el-checkbox-group v-model="selectedTypes">
@@ -151,56 +166,87 @@ const statsSkill = computed(() => statistics.value?.skillCount || 0);
 const statsCompany = computed(() => statistics.value?.companyCount || 0);
 const statsRelation = computed(() => statistics.value?.relationCount || 0);
 const syncBtnText = computed(() => syncing.value ? '同步中...' : '同步数据');
-const searchKeyword = ref("");
 
-// 搜索：同时搜索岗位和技能
-const searchJobs = async (queryString, cb) => {
-  if (!queryString || queryString.trim().length === 0) { cb([]); return; }
+// 技能多选搜索
+const selectedSkills = ref([]);
+const skillOptions = ref([]);
+const skillSearchLoading = ref(false);
+
+const searchSkillOptions = async (query) => {
+  if (!query || query.trim().length === 0) { skillOptions.value = []; return; }
+  skillSearchLoading.value = true;
   try {
-    const [jobRes, skillRes] = await Promise.all([
-      request({ url: '/knowledge-graph/admin/search', method: 'get', params: { keyword: queryString, limit: 8 } }),
-      request({ url: '/knowledge-graph/admin/search-skill', method: 'get', params: { keyword: queryString, limit: 8 } })
-    ]);
-    const jobList = ((jobRes.data || jobRes) || []).map(item => ({
-      value: item.name, type: 'job', skills: item.skills || [], label: '【岗位】' + item.name
-    }));
-    const skillList = ((skillRes.data || skillRes) || []).map(item => ({
-      value: item.name, type: 'skill', jobs: item.jobs || [], label: '【技能】' + item.name
-    }));
-    cb([...jobList, ...skillList]);
+    const res = await request({ url: '/knowledge-graph/admin/search-skill', method: 'get', params: { keyword: query, limit: 15 } });
+    const list = (res.data || res) || [];
+    skillOptions.value = list.map(item => ({ value: item.name, label: item.name + ' (' + (item.jobs?.length || 0) + '个岗位)' }));
   } catch (e) {
-    cb([]);
+    skillOptions.value = [];
+  } finally {
+    skillSearchLoading.value = false;
   }
 };
 
-// 选中搜索结果，过滤图谱
-const onSearchSelect = (item) => {
+// 选中技能后过滤图谱：显示包含所有选中技能的所有岗位
+const onSkillFilter = () => {
   if (!graphData.value || !chartInstance) return;
+  if (!selectedSkills.value.length) { updateChart(); return; }
+  const skillSet = new Set(selectedSkills.value);
   const allLinks = graphData.value.links || [];
-  const relatedNames = new Set();
-  relatedNames.add(item.value);
-  let filteredLinks;
+  // 找出同时包含所有选中技能的岗位
+  const jobSkillMap = {};
+  allLinks.forEach(l => {
+    if (!skillSet.has(l.target)) return;
+    if (!jobSkillMap[l.source]) jobSkillMap[l.source] = new Set();
+    jobSkillMap[l.source].add(l.target);
+  });
+  const matchingJobs = Object.entries(jobSkillMap)
+    .filter(([_, skills]) => skills.size === skillSet.size)
+    .map(([name]) => name);
+  const matchingJobsSet = new Set(matchingJobs);
+  const relatedNames = new Set([...skillSet, ...matchingJobs]);
+  const filteredLinks = allLinks.filter(l => matchingJobsSet.has(l.source) && skillSet.has(l.target));
+  const filteredNodes = (graphData.value.nodes || []).filter(n => relatedNames.has(n.name));
 
-  if (item.type === 'job') {
-    const skillNames = new Set(item.skills || []);
-    filteredLinks = allLinks.filter(l => l.source === item.value && skillNames.has(l.target));
-    filteredLinks.forEach(l => { relatedNames.add(l.target); });
-  } else {
-    const jobNames = new Set(item.jobs || []);
-    filteredLinks = allLinks.filter(l => l.source === item.value || (jobNames.has(l.source) && l.target === item.value));
-    jobNames.forEach(n => relatedNames.add(n));
-    filteredLinks.forEach(l => { relatedNames.add(l.source); });
-  }
+  const categories = graphData.value.categories || [];
+  const catMap = {}; const catList = [];
+  categories.forEach((c, idx) => { catMap[c.name || c] = idx; catList.push({ name: c.name || c, itemStyle: { color: c.itemStyleColor || "#3B82F6" } }); });
 
+  chartInstance.setOption({
+    series: [{ type: "graph", layout: "force", roam: true, draggable: true,
+      data: filteredNodes.map(n => ({ name: n.name, category: catMap[n.category] !== undefined ? catMap[n.category] : 0,
+        symbolSize: n.symbolSize || 30, itemStyle: { borderColor: "#fff", borderWidth: 2 },
+        label: { show: true, fontSize: 11, fontWeight: "600" } })),
+      links: filteredLinks.map(l => ({ source: l.source, target: l.target,
+        lineStyle: { color: "#409eff", width: 2, curveness: 0.2 } })),
+      categories: catList, force: { repulsion: 300, gravity: 0.15, edgeLength: [80, 180] }
+    }]
+  }, true);
+};
+
+// 岗位搜索
+const jobSearchKeyword = ref("");
+const searchJobOptions = async (queryString, cb) => {
+  if (!queryString || queryString.trim().length === 0) { cb([]); return; }
+  try {
+    const res = await request({ url: '/knowledge-graph/admin/search', method: 'get', params: { keyword: queryString, limit: 10 } });
+    const list = ((res.data || res) || []).map(item => ({ value: item.name, skills: item.skills || [] }));
+    cb(list);
+  } catch (e) { cb([]); }
+};
+
+// 选中岗位，过滤图谱只显示该岗位及技能
+const onJobSelect = (item) => {
+  if (!graphData.value || !chartInstance) return;
+  const jobName = item.value;
+  const skillSet = new Set(item.skills || []);
+  const allLinks = graphData.value.links || [];
+  const relatedNames = new Set([jobName]);
+  const filteredLinks = allLinks.filter(l => l.source === jobName && skillSet.has(l.target));
+  filteredLinks.forEach(l => relatedNames.add(l.target));
   const filteredNodes = (graphData.value.nodes || []).filter(n => relatedNames.has(n.name));
   const categories = graphData.value.categories || [];
-  const catMap = {};
-  const catList = [];
-  categories.forEach((c, idx) => {
-    catMap[c.name || c] = idx;
-    catList.push({ name: c.name || c, itemStyle: { color: c.itemStyleColor || "#3B82F6" } });
-  });
-
+  const catMap = {}; const catList = [];
+  categories.forEach((c, idx) => { catMap[c.name || c] = idx; catList.push({ name: c.name || c, itemStyle: { color: c.itemStyleColor || "#3B82F6" } }); });
   chartInstance.setOption({
     series: [{ type: "graph", layout: "force", roam: true, draggable: true,
       data: filteredNodes.map(n => ({ name: n.name, category: catMap[n.category] !== undefined ? catMap[n.category] : 0,
@@ -216,7 +262,8 @@ const onSearchSelect = (item) => {
 // 重置回到完整图谱
 const resetFilter = () => {
   selectedTypes.value = ["position", "skill", "company"];
-  searchKeyword.value = "";
+  selectedSkills.value = [];
+  jobSearchKeyword.value = "";
   updateChart();
 };
 
@@ -369,7 +416,9 @@ onUnmounted(function() {
 .btn-admin-outline:hover { background: #f9fafb; }
 .btn-admin-outline:disabled { opacity: 0.5; cursor: not-allowed; }
 .graph-container { width: 100%; height: 600px; }
-.graph-search { width: 300px; }
+.graph-search { width: 280px; }
+.job-search { width: 180px; }
+.search-group { flex-shrink: 0; }
 .search-item { display: flex; flex-direction: column; gap: 2px; }
 .search-item strong { font-size: 14px; }
 .search-skills { font-size: 12px; color: #909399; }

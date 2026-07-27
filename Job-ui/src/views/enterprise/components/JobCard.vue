@@ -1,7 +1,11 @@
 <template>
   <div
     class="job-card"
-    :class="[`job-card--${job.status}`, { 'job-card--focus': focus }]"
+    :class="[
+      `job-card--${job.status}`,
+      changed ? `job-card--changed-${changed}` : '',
+      { 'job-card--focus': focus, 'job-card--changed': changed },
+    ]"
   >
     <!-- 顶部彩色状态条 -->
     <div class="job-card__bar"></div>
@@ -138,6 +142,7 @@ import {
 const props = defineProps({
   job: { type: Object, required: true },
   focus: { type: Boolean, default: false },
+  changed: { type: String, default: "" },
 });
 
 defineEmits(["detail", "publish", "pause", "close", "candidates", "delete"]);
@@ -209,14 +214,111 @@ const hiddenCount = computed(() =>
 }
 
 .job-card:hover {
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.09);
-  transform: translateY(-4px);
+  box-shadow:
+    0 30px 66px rgba(15, 23, 42, 0.24),
+    0 14px 28px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(15, 23, 42, 0.08);
+  transform: translateY(-7px);
   border-color: #d8dfeb;
+}
+
+.job-card--recruiting:hover {
+  box-shadow:
+    0 30px 66px rgba(16, 185, 129, 0.3),
+    0 14px 28px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.job-card--draft:hover {
+  box-shadow:
+    0 30px 66px rgba(59, 130, 246, 0.3),
+    0 14px 28px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+.job-card--paused:hover {
+  box-shadow:
+    0 30px 66px rgba(245, 158, 11, 0.32),
+    0 14px 28px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.job-card--closed:hover {
+  box-shadow:
+    0 30px 66px rgba(100, 116, 139, 0.24),
+    0 14px 28px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(100, 116, 139, 0.1);
+  border-color: rgba(148, 163, 184, 0.4);
 }
 
 .job-card--focus {
   box-shadow: 0 0 0 2px #409eff, 0 10px 28px rgba(64, 158, 255, 0.18);
   border-color: transparent;
+}
+
+.job-card--focus:hover {
+  box-shadow:
+    0 0 0 2px #409eff,
+    0 30px 66px rgba(64, 158, 255, 0.34),
+    0 14px 28px rgba(15, 23, 42, 0.14);
+}
+
+.job-card--changed {
+  animation: cardChanged 1.8s ease both;
+}
+
+.job-card--changed-publish {
+  box-shadow:
+    0 0 0 2px rgba(16, 185, 129, 0.46),
+    0 20px 42px rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.38);
+}
+
+.job-card--changed-pause {
+  box-shadow:
+    0 0 0 2px rgba(245, 158, 11, 0.5),
+    0 20px 42px rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.job-card--changed-close {
+  box-shadow:
+    0 0 0 2px rgba(239, 68, 68, 0.46),
+    0 20px 42px rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.38);
+}
+
+.job-card--changed-publish:hover {
+  box-shadow:
+    0 0 0 2px rgba(16, 185, 129, 0.5),
+    0 32px 68px rgba(16, 185, 129, 0.32),
+    0 14px 28px rgba(15, 23, 42, 0.14);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.job-card--changed-pause:hover {
+  box-shadow:
+    0 0 0 2px rgba(245, 158, 11, 0.54),
+    0 32px 68px rgba(245, 158, 11, 0.34),
+    0 14px 28px rgba(15, 23, 42, 0.14);
+  border-color: rgba(245, 158, 11, 0.46);
+}
+
+.job-card--changed-close:hover {
+  box-shadow:
+    0 0 0 2px rgba(239, 68, 68, 0.5),
+    0 32px 68px rgba(239, 68, 68, 0.32),
+    0 14px 28px rgba(15, 23, 42, 0.14);
+  border-color: rgba(239, 68, 68, 0.42);
+}
+
+@keyframes cardChanged {
+  0% { transform: translateY(-2px); }
+  45% { transform: translateY(-7px); }
+  100% { transform: translateY(0); }
 }
 
 /* ── 顶部状态条 ── */
