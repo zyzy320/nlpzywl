@@ -1041,6 +1041,10 @@ const saveJob = async () => {
 const updateJobStatus = async (job, newStatus, message) => {
   try {
     await updatePosition({ id: job.id, status: newStatus });
+    // Mock 企业端与管理端共用浏览器状态，确保岗位只在审核通过后展示。
+    if (typeof window !== "undefined" && job.id) {
+      window.localStorage.setItem(`job-platform:position-status:${job.id}`, newStatus);
+    }
     ElMessage.success(message);
     getList();
     getStatistics();

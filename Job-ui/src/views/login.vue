@@ -1,7 +1,6 @@
 ﻿<template>
-  <div class="login-container">
-    <!-- 粒子背景容器 -->
-    <div id="particles-js"></div>
+  <div class="login-container" :class="{ 'register-mode': activeTab === 'register' }">
+    <div id="particles-js" aria-hidden="true"></div>
 
     <!-- 内容包装器 -->
     <div class="content-wrapper">
@@ -9,7 +8,7 @@
       <nav class="nav-bar">
         <div class="nav-content">
           <div class="logo-container">
-            <i class="fas fa-trophy logo-icon"></i>
+            <img :src="brandMark" class="brand-mark" alt="" />
             <span class="logo-text">职引未来</span>
           </div>
         </div>
@@ -239,7 +238,7 @@
       <footer class="footer">
         <div class="footer-content">
           <div class="logo-container">
-            <i class="fas fa-trophy footer-icon"></i>
+            <img :src="brandMark" class="footer-mark" alt="" />
             <span class="footer-text">职引未来</span>
           </div>
         </div>
@@ -265,6 +264,7 @@ const captchaEnabled = ref(true)
 const codeUrl = ref("")
 const redirect = ref(undefined)
 const rememberKey = "compserve-login-remember"
+const brandMark = `${import.meta.env.BASE_URL}brand-mark.svg`
 
 // 登录表单
 const loginForm = ref({
@@ -467,125 +467,91 @@ function getCode() {
   })
 }
 
+function initParticles() {
+  if (!window.particlesJS || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  window.particlesJS('particles-js', {
+    particles: {
+      number: {
+        value: window.innerWidth < 768 ? 18 : 42,
+        density: { enable: true, value_area: 900 }
+      },
+      color: { value: ['#75cbd5', '#9fdfb5'] },
+      shape: { type: 'edge' },
+      opacity: { value: 0.32, random: true },
+      size: { value: 2.5, random: true },
+      line_linked: {
+        enable: true,
+        distance: 145,
+        color: '#8fd3ce',
+        opacity: 0.16,
+        width: 1
+      },
+      move: {
+        enable: true,
+        speed: 0.75,
+        direction: 'none',
+        random: true,
+        out_mode: 'out'
+      }
+    },
+    interactivity: {
+      detect_on: 'canvas',
+      events: {
+        onhover: { enable: true, mode: 'grab' },
+        onclick: { enable: false }
+      },
+      modes: {
+        grab: {
+          distance: 120,
+          line_linked: { opacity: 0.3 }
+        }
+      }
+    },
+    retina_detect: true
+  })
+}
+
 onMounted(() => {
   getCode()
   loadLoginRemember()
 
-  const initParticles = () => {
-    if (window.particlesJS) {
-      window.particlesJS('particles-js', {
-        "particles": {
-          "number": {
-            "value": 80,
-            "density": {
-              "enable": true,
-              "value_area": 800
-            }
-          },
-          "color": {
-            "value": "#a78bfa"
-          },
-          "shape": {
-            "type": "circle"
-          },
-          "opacity": {
-            "value": 0.5,
-            "random": true,
-            "anim": {
-              "enable": true,
-              "speed": 1,
-              "opacity_min": 0.1
-            }
-          },
-          "size": {
-            "value": 3,
-            "random": true,
-            "anim": {
-              "enable": true,
-              "speed": 2
-            }
-          },
-          "line_linked": {
-            "enable": true,
-            "distance": 150,
-            "color": "#c4b5fd",
-            "opacity": 0.4,
-            "width": 1
-          },
-          "move": {
-            "enable": true,
-            "speed": 2,
-            "direction": "none",
-            "random": true,
-            "out_mode": "out",
-            "attract": {
-              "enable": true,
-              "rotateX": 600,
-              "rotateY": 1200
-            }
-          }
-        },
-        "interactivity": {
-          "detect_on": "canvas",
-          "events": {
-            "onhover": {
-              "enable": true,
-              "mode": "grab"
-            },
-            "onclick": {
-              "enable": true,
-              "mode": "push"
-            }
-          },
-          "modes": {
-            "grab": {
-              "distance": 140,
-              "line_linked": {
-                "opacity": 1
-              }
-            },
-            "push": {
-              "particles_nb": 4
-            }
-          }
-        },
-        "retina_detect": true
-      });
-    }
-  }
-
-  if (!window.particlesJS) {
+  if (window.particlesJS) {
+    initParticles()
+  } else {
     const script = document.createElement('script')
-    script.src = '/particles.js'
+    script.src = `${import.meta.env.BASE_URL}particles.js`
     script.onload = initParticles
     document.body.appendChild(script)
-  } else {
-    initParticles()
   }
 })
 </script>
 
 <style lang='scss' scoped>
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
-
 .login-container {
-  font-family: 'Poppins', sans-serif;
-  background-color: #f8fafc;
+  font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  background-color: #f5fbfa;
   position: relative;
   height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
+.login-container.register-mode {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 #particles-js {
   position: fixed;
-  width: 100%;
-  height: 100%;
-  top: 0;
-  left: 0;
+  inset: 0;
   z-index: 0;
-  pointer-events: none; /* 确保不阻挡底层交互 */
+  pointer-events: none;
 }
 
 .content-wrapper {
@@ -594,20 +560,21 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   flex-grow: 1;
-  height: 100vh;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .nav-bar {
   background: transparent;
   width: 100%;
   z-index: 10;
-  padding: 0.5rem 0;
+  padding: 0.75rem 0;
 }
 
 .nav-content {
-  max-width: 80rem;
+  max-width: 74rem;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -619,18 +586,18 @@ onMounted(() => {
   align-items: center;
 }
 
-.logo-icon {
-  color: #4f46e5;
-  font-size: 1.5rem;
-  margin-right: 0.5rem;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  margin-right: 0.65rem;
+  border-radius: 8px;
 }
 
 .logo-text {
-  color: #4f46e5;
+  color: #285a59;
   font-weight: 700;
   font-size: 1.25rem;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
+  letter-spacing: 0;
 }
 
 .main-content {
@@ -638,13 +605,13 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem 1rem;
+  padding: 1rem 1.5rem 1.5rem;
   min-height: 0;
 }
 
 .container {
   width: 100%;
-  max-width: 72rem;
+  max-width: 68rem;
   margin: 0 auto;
 }
 
@@ -653,7 +620,7 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3rem;
+  gap: 5rem;
 }
 
 @media (min-width: 768px) {
@@ -675,20 +642,23 @@ onMounted(() => {
 }
 
 .main-title {
-  font-size: 2.25rem;
+  font-size: 2.5rem;
   font-weight: 700;
-  color: #1f2937;
-  margin-top: 1.5rem;
+  color: #203f3e;
+  margin: 0;
+  letter-spacing: 0;
 }
 
 .subtitle {
-  font-size: 1.125rem;
-  color: #4b5563;
-  margin-top: 1rem;
+  max-width: 34rem;
+  font-size: 1.05rem;
+  line-height: 1.8;
+  color: #607775;
+  margin: 1.25rem 0 0;
 }
 
 .features {
-  margin-top: 2rem;
+  margin-top: 2.25rem;
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
@@ -704,15 +674,17 @@ onMounted(() => {
 .feature-item {
   display: flex;
   align-items: center;
+  padding-right: 1rem;
 }
 
 .feature-icon {
-  color: #6366f1;
+  color: #62c4cf;
   margin-right: 0.5rem;
 }
 
 .feature-text {
-  color: #374151;
+  color: #365856;
+  font-size: 0.92rem;
 }
 
 .right-panel {
@@ -727,18 +699,17 @@ onMounted(() => {
 }
 
 .auth-box {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
-  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  border: 1px solid #d7eeea;
+  box-shadow: 0 18px 48px rgba(73, 151, 151, 0.12);
+  border-radius: 8px;
   padding: 2rem;
-  background-color: white;
 }
 
 .tabs {
   display: flex;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid #dcece9;
   margin-bottom: 1.5rem;
 }
 
@@ -747,7 +718,7 @@ onMounted(() => {
   position: relative;
   padding: 0.5rem 1rem;
   font-weight: 500;
-  color: #6b7280;
+  color: #708582;
   background: none;
   border: none;
   cursor: pointer;
@@ -755,7 +726,7 @@ onMounted(() => {
 }
 
 .tab-btn.active {
-  color: #4f46e5;
+  color: #3ca9b7;
 }
 
 .tab-btn.active::after {
@@ -765,7 +736,7 @@ onMounted(() => {
   left: 0;
   width: 100%;
   height: 3px;
-  background: #4f46e5;
+  background: #70ccd6;
   border-radius: 3px 3px 0 0;
 }
 
@@ -777,13 +748,13 @@ onMounted(() => {
   display: block;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #374151;
+  color: #365856;
   margin-bottom: 0.25rem;
 }
 
 .input-icon {
   margin-left: 5px;
-  color: #6b7280;
+  color: #7b918f;
 }
 
 .captcha-container {
@@ -807,29 +778,31 @@ onMounted(() => {
 
 .forgot-password, .link-text {
   font-size: 0.875rem;
-  color: #4f46e5;
+  color: #3ba8b5;
   text-decoration: none;
 }
 
 .forgot-password:hover, .link-text:hover {
-  color: #4338ca;
+  color: #2c8792;
 }
 
 .submit-btn {
   width: 100%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 42px;
+  background: #65c5d0;
   border: none;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  box-shadow: 0 8px 20px rgba(77, 176, 187, 0.22);
 }
 
 .submit-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+  background: #56b9c5;
+  box-shadow: 0 10px 24px rgba(77, 176, 187, 0.28);
 }
 
 .footer {
-  background-color: #f9fafb;
+  background-color: transparent;
   padding: 0.75rem 0;
 }
 
@@ -843,14 +816,15 @@ onMounted(() => {
   padding: 0 1rem;
 }
 
-.footer-icon {
-  color: #4f46e5;
-  font-size: 1.25rem;
+.footer-mark {
+  width: 24px;
+  height: 24px;
   margin-right: 0.5rem;
+  border-radius: 6px;
 }
 
 .footer-text {
-  color: #4f46e5;
+  color: #4f7471;
   font-weight: 700;
 }
 
@@ -871,7 +845,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  border: 2px solid #e5e7eb;
+  border: 1px solid #d7e8e5;
   border-radius: 0.5rem;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -883,58 +857,119 @@ onMounted(() => {
   
   i {
     font-size: 1.5rem;
-    color: #9ca3af;
+    color: #8aa09d;
     margin-bottom: 0.5rem;
     transition: color 0.3s ease;
   }
   
   span {
     font-size: 0.875rem;
-    color: #4b5563;
+    color: #526a67;
     font-weight: 500;
     transition: color 0.3s ease;
   }
   
   &:hover {
-    border-color: #6366f1;
-    background: #f0f1ff;
+    border-color: #8bd5dc;
+    background: #f1fbfa;
     
     i {
-      color: #6366f1;
+      color: #53b8c4;
     }
     
     span {
-      color: #6366f1;
+      color: #3c7775;
     }
   }
   
   &.active {
-    border-color: #6366f1;
-    background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
+    border-color: #72cbd5;
+    background: #eaf9f5;
     
     i {
-      color: #6366f1;
+      color: #4db4c0;
     }
     
     span {
-      color: #6366f1;
+      color: #306b69;
     }
   }
 }
 
 /* Element Plus Override */
 :deep(.el-input__wrapper) {
-  background-color: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 0 0 1px #d1d5db inset;
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px #cfe3df inset;
   transition: all 0.3s ease;
 }
 
 :deep(.el-input__wrapper:hover), :deep(.el-input__wrapper.is-focus) {
   background-color: white;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2) inset !important;
+  box-shadow: 0 0 0 2px rgba(103, 198, 208, 0.34) inset !important;
+}
+
+:deep(.el-checkbox) {
+  --el-checkbox-checked-bg-color: #62c4cf;
+  --el-checkbox-checked-input-border-color: #62c4cf;
+  --el-checkbox-input-border-color-hover: #62c4cf;
 }
 
 :deep(.el-form-item) {
   margin-bottom: 1.2rem;
+}
+
+@media (max-width: 767px) {
+  .content-wrapper {
+    height: auto;
+  }
+
+  .login-container {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .nav-content,
+  .footer-content {
+    padding: 0 1.25rem;
+  }
+
+  .main-content {
+    align-items: flex-start;
+    padding: 1.25rem 1.25rem 2rem;
+  }
+
+  .split-layout {
+    gap: 2rem;
+  }
+
+  .left-panel {
+    text-align: left;
+  }
+
+  .main-title {
+    font-size: 1.9rem;
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+    line-height: 1.7;
+  }
+
+  .features {
+    justify-content: flex-start;
+    margin-top: 1.25rem;
+    gap: 0.75rem;
+  }
+
+  .auth-box {
+    padding: 1.5rem;
+  }
+
+  .footer {
+    padding-bottom: 1.25rem;
+  }
 }
 </style>

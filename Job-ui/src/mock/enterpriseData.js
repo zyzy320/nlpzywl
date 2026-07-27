@@ -536,6 +536,8 @@ export const trendInsights = {
 export const emergingJobs = [
   {
     id: "job-ai-app",
+    sourceType: "emerging",
+    status: "published",
     name: "AI应用工程师",
     industry: "人工智能",
     heatGrowth: 186,
@@ -563,6 +565,8 @@ export const emergingJobs = [
   },
   {
     id: "job-industrial-data",
+    sourceType: "emerging",
+    status: "published",
     name: "工业数据工程师",
     industry: "智能制造",
     heatGrowth: 142,
@@ -590,6 +594,8 @@ export const emergingJobs = [
   },
   {
     id: "job-sys-arch",
+    sourceType: "emerging",
+    status: "published",
     name: "智能系统架构师",
     industry: "智能系统",
     heatGrowth: 98,

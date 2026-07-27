@@ -1,79 +1,118 @@
 <template>
   <div v-if="job" class="emerging-detail-inner">
-    <div class="detail-head">
-      <div>
-        <h2>{{ job.name }}</h2>
-        <div class="detail-head__tags">
-          <span class="ent-tag ent-tag--primary">{{ job.industry }}</span>
-          <span class="ejob-heat"><el-icon><TopRight /></el-icon> 需求增长 +{{ job.heatGrowth }}%</span>
-          <span class="ent-tag ent-tag--accent">识别可信度 {{ job.confidence }}%</span>
-        </div>
+    <!-- 详情头部 Hero（渐变 + 发光） -->
+    <div class="detail-hero">
+      <div class="detail-hero__glows" aria-hidden="true">
+        <span class="detail-hero__glow detail-hero__glow--a"></span>
+        <span class="detail-hero__glow detail-hero__glow--b"></span>
       </div>
-      <el-button type="primary" @click="$emit('adopt', job)">
-        <el-icon><Plus /></el-icon> 采用为企业岗位
-      </el-button>
+      <div class="detail-hero__inner">
+        <div class="detail-hero__main">
+          <span class="detail-hero__eyebrow">
+            <el-icon><TrendCharts /></el-icon> 新兴岗位 · {{ job.industry }}
+          </span>
+          <h2 class="detail-hero__title">{{ job.name }}</h2>
+          <div class="detail-hero__tags">
+            <span class="heat-pill"><el-icon><TopRight /></el-icon> 需求增长 +{{ job.heatGrowth }}%</span>
+            <span class="conf-pill">识别可信度 {{ job.confidence }}%</span>
+          </div>
+        </div>
+        <el-button type="primary" size="large" class="detail-hero__btn" @click="$emit('adopt', job)">
+          <el-icon><Plus /></el-icon> 采用为企业岗位
+        </el-button>
+      </div>
     </div>
 
-    <el-tabs v-model="detailTab" class="detail-tabs" @tab-change="onDetailTabChange">
-      <!-- 岗位详情 -->
-      <el-tab-pane label="岗位详情" name="overview">
-        <div class="detail-block">
-          <h4>岗位描述</h4>
-          <p>{{ job.scenario }}</p>
+    <div ref="detailScrollRef" class="detail-scroll">
+      <section class="detail-section">
+        <h3 class="detail-section__heading"><el-icon><Document /></el-icon>岗位详情</h3>
+        <div class="detail-block ent-card">
+          <h4 class="detail-block__title">
+            <span class="detail-block__dot" style="background: linear-gradient(135deg, #409eff, #13c2c2);"></span>
+            岗位说明
+          </h4>
+          <p class="job-description">
+            {{ job.scenario || "该岗位的详细说明正在完善中。" }}
+          </p>
         </div>
-        <div class="detail-block">
-          <h4>典型应用场景</h4>
+        <div v-if="job.scenarios?.length" class="detail-block ent-card">
+          <h4 class="detail-block__title">
+            <span class="detail-block__dot" style="background: linear-gradient(135deg, #409eff, #13c2c2);"></span>
+            典型应用场景
+          </h4>
           <div class="scene-tags">
             <span v-for="s in job.scenarios" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
           </div>
         </div>
-        <div class="detail-block">
-          <h4>核心技术栈</h4>
+        <div v-if="job.techs?.length" class="detail-block ent-card">
+          <h4 class="detail-block__title">
+            <span class="detail-block__dot" style="background: linear-gradient(135deg, #13c2c2, #67c23a);"></span>
+            核心技术栈
+          </h4>
           <div class="scene-tags">
             <span v-for="t in job.techs" :key="t" class="ent-tag">{{ t }}</span>
           </div>
         </div>
-        <div class="detail-block detail-src">
-          <el-icon><Link /></el-icon> 数据来源：{{ job.source }} · 更新于 {{ job.updatedAt }}
+        <div v-if="job.source || job.updatedAt" class="detail-block ent-card detail-src">
+          <el-icon color="#409eff"><Link /></el-icon>
+          <span>
+            数据来源：{{ job.source || "市场监测" }}
+            <template v-if="job.updatedAt"> · 更新于 {{ job.updatedAt }}</template>
+          </span>
         </div>
-      </el-tab-pane>
+      </section>
 
-      <!-- 能力标准 -->
-      <el-tab-pane label="能力标准" name="skills">
-        <div class="detail-block">
-          <h4>核心职责</h4>
+      <section
+        v-if="job.responsibilities?.length || job.requiredSkills?.length || job.preferredSkills?.length"
+        class="detail-section"
+      >
+        <h3 class="detail-section__heading"><el-icon><Medal /></el-icon>能力标准</h3>
+        <div v-if="job.responsibilities?.length" class="detail-block ent-card">
+          <h4 class="detail-block__title">
+            <span class="detail-block__dot" style="background: linear-gradient(135deg, #6366f1, #409eff);"></span>
+            核心职责
+          </h4>
           <ul class="detail-list">
             <li v-for="(r, i) in job.responsibilities" :key="i">{{ r }}</li>
           </ul>
         </div>
-        <div class="detail-block">
-          <h4>必备技能</h4>
+        <div v-if="job.requiredSkills?.length" class="detail-block ent-card">
+          <h4 class="detail-block__title">
+            <span class="detail-block__dot" style="background: linear-gradient(135deg, #409eff, #13c2c2);"></span>
+            必备技能
+          </h4>
           <div class="scene-tags">
             <span v-for="s in job.requiredSkills" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
           </div>
         </div>
-        <div class="detail-block">
-          <h4>加分技能</h4>
+        <div v-if="job.preferredSkills?.length" class="detail-block ent-card">
+          <h4 class="detail-block__title">
+            <span class="detail-block__dot" style="background: linear-gradient(135deg, #13c2c2, #67c23a);"></span>
+            加分技能
+          </h4>
           <div class="scene-tags">
             <span v-for="s in job.preferredSkills" :key="s" class="ent-tag">{{ s }}</span>
           </div>
         </div>
-      </el-tab-pane>
+      </section>
 
-      <!-- 候选人（按匹配分排名，点击查看诊断） -->
-      <el-tab-pane label="候选人" name="candidates">
-        <p class="cand-hint">按综合匹配分排名，点击候选人查看人岗匹配诊断</p>
+      <section class="detail-section">
+        <h3 class="detail-section__heading"><el-icon><User /></el-icon>候选人</h3>
+        <p class="cand-hint">
+          <el-icon color="#13c2c2"><Promotion /></el-icon>
+          按综合匹配分排名，点击候选人查看人岗匹配诊断
+        </p>
         <div class="cand-mini-list">
           <div
             v-for="(c, i) in rankedCandidates"
             :key="c.id"
-            class="cand-mini"
+            class="cand-mini ent-card"
             @click="goCandidate(c)"
           >
             <span class="cand-mini__rank" :class="rankClass(i)">{{ i + 1 }}</span>
             <div class="cand-mini__info">
               <div class="cand-mini__top">
-                <strong>{{ c.name }}</strong>
+                <strong class="cand-mini__name">{{ c.name }}</strong>
                 <span class="ent-tag" :class="stageTag(c.stage)">{{ stageText(c.stage) }}</span>
               </div>
               <p class="cand-mini__job">应聘：{{ c.applyJob }}</p>
@@ -84,33 +123,54 @@
             </div>
             <el-icon class="cand-mini__go"><ArrowRight /></el-icon>
           </div>
-          <el-empty v-if="!rankedCandidates.length" description="暂无候选人" />
+          <el-empty v-if="!rankedCandidates.length" description="暂无与当前岗位匹配的候选人" />
         </div>
-      </el-tab-pane>
+      </section>
 
-      <!-- 知识图谱 -->
-      <el-tab-pane label="知识图谱" name="graph">
-        <p class="graph-hint">岗位与行业、技术栈、技能、应用场景的关联图谱</p>
-        <div ref="graphRef" class="chart-graph"></div>
-      </el-tab-pane>
+      <section class="detail-section">
+        <h3 class="detail-section__heading"><el-icon><Connection /></el-icon>知识图谱</h3>
+        <div class="ent-card graph-card">
+          <p class="graph-hint">
+            <el-icon color="#6366f1"><DataAnalysis /></el-icon>
+            岗位与行业、技术栈、技能、应用场景的关联图谱（可拖拽节点 / 滚轮缩放）
+          </p>
+          <div v-loading="graphLoading" class="graph-canvas-wrap">
+            <div ref="graphRef" class="chart-graph"></div>
+          </div>
+        </div>
+      </section>
 
-      <!-- 招聘企业 -->
-      <el-tab-pane label="招聘企业" name="companies">
-        <div class="detail-block">
+      <section class="detail-section">
+        <h3 class="detail-section__heading"><el-icon><OfficeBuilding /></el-icon>招聘企业</h3>
+        <div class="detail-block ent-card">
           <p class="company-count">
             近 30 天约
-            <strong>{{ job.recruitingCompanies?.count || 0 }}</strong>
+            <strong class="company-count__num">{{ job.recruitingCompanies?.count || 0 }}</strong>
             家企业在招此类岗位（样本数据）
           </p>
-          <el-table :data="job.recruitingCompanies?.samples || []" size="default">
-            <el-table-column prop="name" label="企业" min-width="140" />
-            <el-table-column prop="city" label="城市" width="90" />
-            <el-table-column prop="salary" label="薪资范围" width="120" />
-            <el-table-column prop="collectedAt" label="采集日期" width="120" />
+          <el-table :data="job.recruitingCompanies?.samples || []" size="default" class="company-table" stripe>
+            <el-table-column prop="name" label="企业" min-width="140">
+              <template #default="{ row }">
+                <span class="company-name">
+                  <span class="company-dot"></span>{{ row.name }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="city" label="城市" width="90">
+              <template #default="{ row }">
+                <span class="ent-tag ent-tag--accent">{{ row.city }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="salary" label="薪资范围" width="140">
+              <template #default="{ row }">
+                <span class="salary-pill">{{ row.salary }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="collectedAt" label="采集日期" width="130" />
           </el-table>
         </div>
-      </el-tab-pane>
-    </el-tabs>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -118,9 +178,23 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import * as echarts from "echarts";
-import { TopRight, Plus, Link, ArrowRight } from "@element-plus/icons-vue";
+import {
+  TopRight,
+  Plus,
+  Link,
+  ArrowRight,
+  TrendCharts,
+  Promotion,
+  DataAnalysis,
+  Document,
+  Medal,
+  User,
+  Connection,
+  OfficeBuilding,
+} from "@element-plus/icons-vue";
 import { getEmergingJobGraph } from "@/api/enterprise/insights";
 import { getCandidates } from "@/api/enterprise/talent";
+import { candidates as mockCandidates, buildEmergingGraph } from "@/mock/enterpriseData";
 
 const props = defineProps({
   job: { type: Object, default: null },
@@ -128,15 +202,34 @@ const props = defineProps({
 defineEmits(["adopt"]);
 
 const router = useRouter();
-const detailTab = ref("overview");
+const detailScrollRef = ref(null);
 const graphRef = ref(null);
+const graphLoading = ref(false);
 let graphChart = null;
+let graphObserver = null;
+let graphResizeObserver = null;
+let graphRenderVersion = 0;
+let renderedGraphJobId = null;
 
-// 候选人（复用人才管理候选人，按综合匹配分排名）
+// 仅展示投递当前岗位的候选人，避免把其他岗位的人才混入推荐。
 const candidates = ref([]);
-const rankedCandidates = computed(() =>
-  [...candidates.value].sort((a, b) => b.matchScore - a.matchScore)
-);
+const rankedCandidates = computed(() => {
+  const jobId = String(props.job?.id || "");
+  const jobName = String(props.job?.name || "")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+  return candidates.value
+    .filter((candidate) => {
+      if (jobId && String(candidate.applyJobId || "") === jobId) return true;
+      const applyJob = String(candidate.applyJob || "")
+        .replace(/\s+/g, "")
+        .toLowerCase();
+      return Boolean(
+        jobName && applyJob && (applyJob === jobName || applyJob.includes(jobName)),
+      );
+    })
+    .sort((a, b) => b.matchScore - a.matchScore);
+});
 const rankClass = (i) => (i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "");
 const matchColor = (v) => (v >= 85 ? "#67c23a" : v >= 70 ? "#409eff" : v >= 60 ? "#e6a23c" : "#f56c6c");
 const stageText = (s) => ({ screening: "待筛选", interview: "面试中", candidate: "备选", rejected: "淘汰" }[s] || s);
@@ -149,7 +242,28 @@ const goCandidate = (c) => {
 
 const renderGraph = async () => {
   if (!graphRef.value || !props.job) return;
-  const data = await getEmergingJobGraph(props.job.id);
+  const jobId = props.job.id;
+  if (graphChart && renderedGraphJobId === jobId) {
+    graphChart.resize();
+    return;
+  }
+  const renderVersion = ++graphRenderVersion;
+  graphLoading.value = true;
+  let data;
+  try {
+    // 管理端发布的岗位没有独立 mock 图谱，直接根据岗位自身字段生成。
+    data = props.job.adminPublished
+      ? buildEmergingGraph(props.job)
+      : await getEmergingJobGraph(jobId);
+  } catch (err) {
+    console.warn("知识图谱 API 加载失败，使用本地构建:", err);
+    data = JSON.parse(JSON.stringify(buildEmergingGraph(props.job)));
+  }
+  if (renderVersion !== graphRenderVersion || props.job?.id !== jobId) return;
+  if (!data || !data.categories || !data.nodes) {
+    graphLoading.value = false;
+    return;
+  }
   if (graphChart) graphChart.dispose();
   graphChart = echarts.init(graphRef.value);
   graphChart.setOption({
@@ -169,85 +283,370 @@ const renderGraph = async () => {
       emphasis: { focus: "adjacency", lineStyle: { width: 3 } },
     }],
   });
+  renderedGraphJobId = jobId;
+  graphLoading.value = false;
+  requestAnimationFrame(() => graphChart?.resize());
 };
 
-const onDetailTabChange = (name) => {
-  if (name === "graph") nextTick(renderGraph);
+const observeGraph = () => {
+  if (!graphRef.value) return;
+  graphObserver = new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting) renderGraph();
+    },
+    { root: detailScrollRef.value, rootMargin: "120px 0px" }
+  );
+  graphObserver.observe(graphRef.value);
+
+  graphResizeObserver = new ResizeObserver(() => graphChart?.resize());
+  graphResizeObserver.observe(graphRef.value);
 };
 
 const resize = () => graphChart && graphChart.resize();
 defineExpose({ resize });
 
-// 切换岗位时回到「岗位详情」标签，并按需重绘图谱
+// 切换岗位时回到详情顶部并重绘图谱
 watch(
   () => props.job && props.job.id,
   () => {
-    detailTab.value = "overview";
+    graphRenderVersion += 1;
+    graphLoading.value = false;
+    renderedGraphJobId = null;
     if (graphChart) {
       graphChart.dispose();
       graphChart = null;
     }
+    nextTick(() => {
+      detailScrollRef.value?.scrollTo({ top: 0 });
+      renderGraph();
+    });
   }
 );
 
 onMounted(async () => {
-  candidates.value = await getCandidates();
+  nextTick(observeGraph);
+  try {
+    candidates.value = await getCandidates();
+  } catch (err) {
+    console.warn("候选人列表加载失败，使用 mock 数据:", err);
+    candidates.value = JSON.parse(JSON.stringify(mockCandidates));
+  }
 });
 
 onBeforeUnmount(() => {
+  graphRenderVersion += 1;
+  graphObserver?.disconnect();
+  graphResizeObserver?.disconnect();
   if (graphChart) graphChart.dispose();
 });
 </script>
 
 <style scoped lang="scss">
-.detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.detail-head h2 { margin: 0 0 8px; font-size: 22px; }
-.detail-head__tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.ejob-heat { display: inline-flex; align-items: center; gap: 3px; color: #f56c6c; font-weight: 700; font-size: 13px; }
-.detail-tabs { margin-top: 8px; }
-.detail-block { margin-bottom: 18px; }
-.detail-block h4 { margin: 0 0 10px; font-size: 16px; }
-.detail-block p { margin: 0; color: #475569; line-height: 1.8; font-size: 14px; }
-.detail-list { margin: 0; padding-left: 18px; color: #475569; line-height: 1.9; font-size: 14px; }
-.scene-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.detail-src { display: flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 12px; }
-.graph-hint { color: #64748b; font-size: 13px; margin: 0 0 8px; }
-.chart-graph { height: 420px; width: 100%; }
-.company-count { color: #475569; font-size: 14px; margin: 0 0 14px; }
-.company-count strong { color: #409eff; font-size: 18px; margin: 0 4px; }
+.emerging-detail-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  height: 100%;
+  min-height: 0;
+}
 
-/* 候选人列表 */
-.cand-hint { color: #64748b; font-size: 13px; margin: 0 0 12px; }
-.cand-mini-list { display: flex; flex-direction: column; gap: 10px; }
+/* ===== 1. 详情 Hero 头部（浅蓝薄荷果冻色） ===== */
+.detail-hero {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  color: #193b49;
+  background:
+    radial-gradient(circle at 83% 0%, rgba(127, 211, 237, 0.38), transparent 34%),
+    radial-gradient(circle at 58% 125%, rgba(135, 225, 182, 0.34), transparent 38%),
+    linear-gradient(120deg, #f5fbff 0%, #eefafa 52%, #f4fcf7 100%);
+  border: 1px solid #d8ede9;
+  box-shadow: 0 8px 24px rgba(43, 122, 130, 0.09);
+}
+.detail-hero__glows { position: absolute; inset: 0; pointer-events: none; }
+.detail-hero__glow { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.48; }
+.detail-hero__glow--a { width: 300px; height: 300px; background: #a7dcf2; top: -80px; right: 8%; }
+.detail-hero__glow--b { width: 260px; height: 260px; background: #b9ead0; bottom: -100px; left: 12%; opacity: 0.34; }
+.detail-hero__inner {
+  position: relative;
+  padding: 18px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.detail-hero__main { flex: 1; min-width: 0; max-width: 720px; }
+.detail-hero__eyebrow {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; letter-spacing: 1px;
+  padding: 3px 10px; border-radius: 999px;
+  color: #2f858b; background: rgba(231, 248, 245, 0.9);
+  border: 1px solid #bfe6df;
+  margin-bottom: 8px;
+}
+.detail-hero__title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 800;
+}
+.detail-hero__tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+.heat-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+  background: rgba(255, 243, 235, 0.92);
+  color: #ce7258;
+  border: 1px solid #f4d1c4;
+}
+.conf-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+  background: rgba(232, 248, 241, 0.94);
+  color: #319273;
+  border: 1px solid #c2e8d5;
+}
+.detail-hero__btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #50a8df, #35c3ae);
+  border: none;
+  box-shadow: 0 8px 20px rgba(52, 179, 177, 0.24);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.detail-hero__btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(52, 179, 177, 0.34); }
+
+.detail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 2px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #b8c9d8 transparent;
+}
+.detail-scroll::-webkit-scrollbar { width: 6px; }
+.detail-scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: #b8c9d8;
+}
+.detail-scroll::-webkit-scrollbar-track { background: transparent; }
+
+.detail-section {
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e8eef3;
+}
+.detail-section:last-child {
+  margin-bottom: 0;
+  border-bottom: none;
+}
+.detail-section__heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: #334155;
+  font-size: 17px;
+  font-weight: 700;
+}
+.detail-section__heading .el-icon {
+  color: #409eff;
+  font-size: 19px;
+}
+
+/* ===== 2. 通用内容块卡片 ===== */
+.detail-block {
+  margin: 0 0 16px;
+  padding: 20px 22px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
+  transition: transform 0.22s, box-shadow 0.22s, border-color 0.22s;
+}
+.detail-block:hover {
+  box-shadow: 0 12px 30px rgba(31, 45, 61, 0.08);
+}
+.detail-block__title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1f2d3d;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.detail-block__dot {
+  flex-shrink: 0;
+  width: 10px; height: 10px;
+  border-radius: 4px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+}
+.detail-block p { margin: 0; color: #475569; line-height: 1.8; font-size: 14px; }
+.job-description { white-space: pre-line; }
+.detail-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  color: #475569;
+  line-height: 1.9;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.detail-list li {
+  position: relative;
+  padding-left: 22px;
+}
+.detail-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px; top: 11px;
+  width: 10px; height: 2px;
+  background: linear-gradient(90deg, #409eff, #13c2c2);
+  border-radius: 2px;
+}
+.scene-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.detail-src {
+  display: flex; align-items: center; gap: 8px;
+  color: #94a3b8; font-size: 13px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 12px;
+}
+
+/* ===== 3. 候选人列表 ===== */
+.cand-hint {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: #64748b; font-size: 14px; margin: 0 0 14px;
+}
+.cand-mini-list { display: flex; flex-direction: column; gap: 12px; }
 .cand-mini {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
+  gap: 16px;
+  padding: 16px 18px;
   border: 1px solid #e6ebf2;
-  border-radius: 8px;
+  border-radius: 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
+  transition: transform 0.22s, box-shadow 0.22s, border-color 0.22s, background 0.22s;
 }
-.cand-mini:hover { border-color: #409eff; background: #f6faff; transform: translateX(2px); }
+.cand-mini:hover {
+  transform: translateX(3px) translateY(-2px);
+  box-shadow: 0 14px 30px rgba(31, 45, 61, 0.1);
+  border-color: #bcd6f5;
+  background: linear-gradient(135deg, #ffffff 0%, #f6faff 100%);
+}
 .cand-mini__rank {
   flex-shrink: 0;
-  width: 26px; height: 26px;
+  width: 34px; height: 34px;
   display: flex; align-items: center; justify-content: center;
   border-radius: 50%;
-  font-size: 13px; font-weight: 700;
-  background: #eef2f7; color: #94a3b8;
+  font-size: 14px; font-weight: 800;
+  background: linear-gradient(135deg, #eef2f7, #e2e8f0);
+  color: #64748b;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.06);
 }
-.cand-mini__rank.rank-1 { background: #fff2d6; color: #e6a23c; }
-.cand-mini__rank.rank-2 { background: #eaf0f6; color: #64748b; }
-.cand-mini__rank.rank-3 { background: #fbe9d9; color: #d4762a; }
+.cand-mini__rank.rank-1 {
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  color: #78350f;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+}
+.cand-mini__rank.rank-2 {
+  background: linear-gradient(135deg, #e5e7eb, #9ca3af);
+  color: #1f2937;
+  box-shadow: 0 4px 12px rgba(156, 163, 175, 0.22);
+}
+.cand-mini__rank.rank-3 {
+  background: linear-gradient(135deg, #fed7aa, #ea580c);
+  color: #7c2d12;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22);
+}
 .cand-mini__info { flex: 1; min-width: 0; }
-.cand-mini__top { display: flex; align-items: center; gap: 8px; }
-.cand-mini__top strong { font-size: 15px; color: #1f2d3d; }
-.cand-mini__job { margin: 4px 0 0; font-size: 13px; color: #64748b; }
+.cand-mini__top { display: flex; align-items: center; gap: 10px; }
+.cand-mini__name { font-size: 16px; color: #1f2d3d; font-weight: 700; }
+.cand-mini__job { margin: 5px 0 0; font-size: 13px; color: #64748b; }
 .cand-mini__score { text-align: center; flex-shrink: 0; }
-.cand-mini__num { font-size: 22px; font-weight: 800; line-height: 1; }
-.cand-mini__score small { display: block; font-size: 11px; color: #94a3b8; margin-top: 2px; }
-.cand-mini__go { color: #c0c4cc; flex-shrink: 0; }
+.cand-mini__num { font-size: 26px; font-weight: 800; line-height: 1; letter-spacing: -0.5px; }
+.cand-mini__score small { display: block; font-size: 11px; color: #94a3b8; margin-top: 3px; letter-spacing: 0.5px; }
+.cand-mini__go { color: #94a3b8; flex-shrink: 0; transition: transform 0.2s, color 0.2s; }
+.cand-mini:hover .cand-mini__go { color: #409eff; transform: translateX(3px); }
 
+/* ===== 4. 知识图谱 ===== */
+.graph-card {
+  padding: 20px 22px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
+}
+.graph-hint {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: #64748b; font-size: 14px; margin: 0 0 14px;
+}
+.graph-canvas-wrap { min-height: 360px; }
+.chart-graph { height: 360px; width: 100%; }
+
+/* ===== 5. 招聘企业表格 ===== */
+.company-count {
+  display: inline-flex;
+  align-items: center;
+  color: #475569;
+  font-size: 14px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #eff6ff 0%, #ecfdf5 100%);
+  border-radius: 10px;
+}
+.company-count__num {
+  color: #409eff;
+  font-size: 20px;
+  font-weight: 800;
+  margin: 0 6px;
+}
+.company-table {
+  :deep(.el-table__header th) { background: #f8fafc; color: #64748b; font-weight: 700; }
+  :deep(.el-table__row) { transition: background 0.2s; }
+  :deep(.el-table__row:hover td) { background: #f6faff !important; }
+}
+.company-name {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-weight: 600; color: #1f2d3d;
+}
+.company-dot {
+  width: 10px; height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #409eff, #13c2c2);
+  box-shadow: 0 2px 6px rgba(64,158,255,0.25);
+}
+.salary-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #fff7ed, #ecfeff);
+  color: #c2410c;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* ===== 响应式 ===== */
+@media (max-width: 768px) {
+  .emerging-detail-inner { height: auto; }
+  .detail-scroll {
+    overflow: visible;
+    padding-right: 0;
+  }
+  .detail-hero__inner { padding: 18px; }
+  .detail-hero__title { font-size: 22px; }
+  .detail-hero__btn { width: 100%; }
+  .detail-block { padding: 18px; }
+  .cand-mini { padding: 14px; gap: 12px; flex-wrap: wrap; }
+  .cand-mini__score { margin-left: auto; }
+  .graph-canvas-wrap { min-height: 300px; }
+  .chart-graph { height: 300px; }
+}
 </style>

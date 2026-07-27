@@ -179,9 +179,6 @@
                   <div>
                     <span class="profile-generator__eyebrow"></span>
                     <h4>企业画像图谱</h4>
-                    <p>
-                      根据企业资料生成行业、规模、能力标签与业务简介的关系图。
-                    </p>
                   </div>
                   <el-button :icon="EditPen" round @click="editProfileSource">
                     调整画像来源
@@ -529,7 +526,7 @@
           >
             <div class="settings-section__head">
               <div class="section-title">
-                <span class="section-title__badge">05</span>
+                <span class="section-title__badge">04</span>
                 <div>
                   <h3>招聘默认项</h3>
                   <p>
@@ -639,7 +636,7 @@
           >
             <div class="settings-section__head">
               <div class="section-title">
-                <span class="section-title__badge">06</span>
+                <span class="section-title__badge">05</span>
                 <div>
                   <h3>组织职级</h3>
                   <p>
@@ -715,7 +712,9 @@
               </article>
               <article class="org-kpi org-kpi--wide">
                 <strong>{{
-                  settings.recruitment.defaultLevel || levelOptions[0] || "未设置"
+                  settings.recruitment.defaultLevel ||
+                  levelOptions[0] ||
+                  "未设置"
                 }}</strong>
                 <span>默认职级</span>
               </article>
@@ -729,7 +728,9 @@
                 <div class="org-workbench__head">
                   <div class="org-workbench__copy">
                     <h4>部门结构</h4>
-                    <p>先搭好一级部门，再补子部门与负责人，默认部门会同步到招聘默认项。</p>
+                    <p>
+                      先搭好一级部门，再补子部门与负责人，默认部门会同步到招聘默认项。
+                    </p>
                   </div>
                   <div class="org-workbench__actions">
                     <span class="org-chip">
@@ -739,10 +740,7 @@
                         "未设置"
                       }}
                     </span>
-                    <el-button
-                      class="org-add-button"
-                      @click="addOrgRootDept"
-                    >
+                    <el-button class="org-add-button" @click="addOrgRootDept">
                       <el-icon><Plus /></el-icon>
                       新增部门
                     </el-button>
@@ -779,7 +777,10 @@
                         </div>
                         <div class="org-dept-item__meta">
                           <span
-                            v-if="root.label?.trim() === settings.recruitment.defaultDepartment"
+                            v-if="
+                              root.label?.trim() ===
+                              settings.recruitment.defaultDepartment
+                            "
                             class="org-dept-item__badge"
                           >
                             默认部门
@@ -820,7 +821,9 @@
                             :model-value="getDepartmentChildrenText(root)"
                             class="org-dept-item__input"
                             placeholder="例如 后端组、前端组、AI创新组"
-                            @update:model-value="updateDepartmentChildren(root, $event)"
+                            @update:model-value="
+                              updateDepartmentChildren(root, $event)
+                            "
                           />
                         </div>
                       </div>
@@ -833,12 +836,16 @@
                 <div class="org-workbench__head">
                   <div class="org-workbench__copy">
                     <h4>职级体系</h4>
-                    <p>按“编码、职责要求、标准等级”三个字段维护，保存后可直接用于岗位模板。</p>
+                    <p>
+                      按“编码、职责要求、标准等级”三个字段维护，保存后可直接用于岗位模板。
+                    </p>
                   </div>
                   <div class="org-workbench__actions">
                     <span class="org-chip">
                       默认职级：{{
-                        settings.recruitment.defaultLevel || levelOptions[0] || "未设置"
+                        settings.recruitment.defaultLevel ||
+                        levelOptions[0] ||
+                        "未设置"
                       }}
                     </span>
                     <el-button class="org-add-button" @click="addOrgLevel">
@@ -865,7 +872,9 @@
                           <span class="org-level-item__index">
                             {{ String(index + 1).padStart(2, "0") }}
                           </span>
-                          <div class="org-level-item__field org-level-item__field--code">
+                          <div
+                            class="org-level-item__field org-level-item__field--code"
+                          >
                             <span class="org-level-item__label">职级编码</span>
                             <el-input
                               v-model="row.level"
@@ -894,7 +903,9 @@
                         </div>
                       </div>
                       <div class="org-level-item__body">
-                        <div class="org-level-item__field org-level-item__field--requirement">
+                        <div
+                          class="org-level-item__field org-level-item__field--requirement"
+                        >
                           <span class="org-level-item__label">职责要求</span>
                           <el-input
                             v-model="row.requirement"
@@ -904,10 +915,14 @@
                             maxlength="120"
                             show-word-limit
                             placeholder="填写该职级的关键能力要求、职责复杂度或影响范围"
-                            @blur="row.requirement = row.requirement?.trim?.() || ''"
+                            @blur="
+                              row.requirement = row.requirement?.trim?.() || ''
+                            "
                           />
                         </div>
-                        <div class="org-level-item__field org-level-item__field--standard">
+                        <div
+                          class="org-level-item__field org-level-item__field--standard"
+                        >
                           <span class="org-level-item__label">标准等级</span>
                           <el-select
                             v-model="row.standardLevel"
@@ -1051,12 +1066,9 @@
           >
             <div class="settings-section__head">
               <div class="section-title">
-                <span class="section-title__badge">07</span>
+                <span class="section-title__badge">06</span>
                 <div>
                   <h3>消息提醒</h3>
-                  <p>
-                    当发现符合企业方向的新岗位、高匹配候选人或待处理简历时发送提醒。
-                  </p>
                 </div>
               </div>
               <div class="switch-inline">
@@ -2827,6 +2839,25 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
+.settings-nav__item:nth-child(2) .el-icon {
+  color: #3b82f6;
+}
+.settings-nav__item:nth-child(3) .el-icon {
+  color: #06b6d4;
+}
+.settings-nav__item:nth-child(4) .el-icon {
+  color: #8b5cf6;
+}
+.settings-nav__item:nth-child(5) .el-icon {
+  color: #10b981;
+}
+.settings-nav__item:nth-child(6) .el-icon {
+  color: #f59e0b;
+}
+.settings-nav__item:nth-child(7) .el-icon {
+  color: #ef4444;
+}
+
 .settings-content {
   display: flex;
   flex-direction: column;
@@ -2909,6 +2940,25 @@ onBeforeUnmount(() => {
   box-shadow: 0 14px 30px rgba(14, 130, 151, 0.35) !important;
   position: relative !important;
   z-index: 1 !important;
+}
+
+[data-section="profile"] .section-title__badge {
+  color: #3b82f6;
+}
+[data-section="discovery"] .section-title__badge {
+  color: #06b6d4;
+}
+[data-section="matching"] .section-title__badge {
+  color: #8b5cf6;
+}
+[data-section="organization"] .section-title__badge {
+  color: #f59e0b;
+}
+[data-section="recruitment"] .section-title__badge {
+  color: #10b981;
+}
+[data-section="notifications"] .section-title__badge {
+  color: #ef4444;
 }
 
 .section-title h3 {
@@ -4061,6 +4111,31 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
+.notification-row:nth-child(1) .notification-row__icon {
+  background: #eff6ff;
+  color: #3b82f6;
+}
+.notification-row:nth-child(2) .notification-row__icon {
+  background: #ecfeff;
+  color: #06b6d4;
+}
+.notification-row:nth-child(3) .notification-row__icon {
+  background: #ecfdf5;
+  color: #10b981;
+}
+.notification-row:nth-child(4) .notification-row__icon {
+  background: #f5f3ff;
+  color: #8b5cf6;
+}
+.notification-row:nth-child(5) .notification-row__icon {
+  background: #fffbeb;
+  color: #f59e0b;
+}
+.notification-row:nth-child(6) .notification-row__icon {
+  background: #fff1f2;
+  color: #ef4444;
+}
+
 .notification-row__icon .el-icon {
   font-size: 17px;
 }
@@ -4727,8 +4802,8 @@ onBeforeUnmount(() => {
 }
 
 :deep(.page-header__dot) {
-  background: linear-gradient(135deg, #38bdf8, #86efac);
-  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.12);
+  background: linear-gradient(135deg, #3b82f6, #ec4899);
+  box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.15);
 }
 
 :deep(.page-header__title) {
@@ -4861,24 +4936,28 @@ onBeforeUnmount(() => {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #e0f7ff, #dcfce7);
-  color: #0891b2;
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  color: #3b82f6;
   font-size: 18px;
-  box-shadow: 0 10px 22px rgba(14, 130, 151, 0.14);
+  box-shadow: 0 10px 22px rgba(59, 130, 246, 0.14);
 }
 
 .overview-stat:nth-child(2) .overview-stat__icon {
-  color: #0891b2;
+  background: linear-gradient(135deg, #ecfeff, #cffafe);
+  color: #06b6d4;
+  box-shadow: 0 10px 22px rgba(6, 182, 212, 0.14);
 }
 
 .overview-stat:nth-child(3) .overview-stat__icon {
   background: linear-gradient(135deg, #ecfdf5, #d1fae5);
-  color: #0f766e;
+  color: #10b981;
+  box-shadow: 0 10px 22px rgba(16, 185, 129, 0.14);
 }
 
 .overview-stat:nth-child(4) .overview-stat__icon {
-  background: linear-gradient(135deg, #fff7ed, #fef9c3);
+  background: linear-gradient(135deg, #fff7ed, #fef3c7);
   color: #f59e0b;
+  box-shadow: 0 10px 22px rgba(245, 158, 11, 0.14);
 }
 
 .overview-stat strong,
@@ -4984,6 +5063,25 @@ onBeforeUnmount(() => {
   transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.settings-nav__item:nth-child(2) .el-icon {
+  color: #3b82f6;
+}
+.settings-nav__item:nth-child(3) .el-icon {
+  color: #06b6d4;
+}
+.settings-nav__item:nth-child(4) .el-icon {
+  color: #8b5cf6;
+}
+.settings-nav__item:nth-child(5) .el-icon {
+  color: #10b981;
+}
+.settings-nav__item:nth-child(6) .el-icon {
+  color: #f59e0b;
+}
+.settings-nav__item:nth-child(7) .el-icon {
+  color: #ef4444;
+}
+
 .settings-nav__item:hover .el-icon,
 .settings-nav__item.active .el-icon {
   transform: scale(1.08);
@@ -5037,6 +5135,25 @@ onBeforeUnmount(() => {
   color: #0e8297 !important;
   font-size: 13px !important;
   box-shadow: 0 10px 22px rgba(14, 130, 151, 0.14) !important;
+}
+
+[data-section="profile"] .section-title__badge {
+  color: #3b82f6 !important;
+}
+[data-section="discovery"] .section-title__badge {
+  color: #06b6d4 !important;
+}
+[data-section="matching"] .section-title__badge {
+  color: #8b5cf6 !important;
+}
+[data-section="organization"] .section-title__badge {
+  color: #f59e0b !important;
+}
+[data-section="recruitment"] .section-title__badge {
+  color: #10b981 !important;
+}
+[data-section="notifications"] .section-title__badge {
+  color: #ef4444 !important;
 }
 
 .section-title h3 {
@@ -5361,13 +5478,17 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid #dce8ef !important;
 }
 
-.recruitment-form :deep(.recruitment-headcount:hover .el-input-number__increase),
-.recruitment-form :deep(.recruitment-headcount:hover .el-input-number__decrease) {
+.recruitment-form
+  :deep(.recruitment-headcount:hover .el-input-number__increase),
+.recruitment-form
+  :deep(.recruitment-headcount:hover .el-input-number__decrease) {
   border-color: #c7dce7 !important;
 }
 
-.recruitment-form :deep(.recruitment-headcount.is-focus .el-input-number__increase),
-.recruitment-form :deep(.recruitment-headcount.is-focus .el-input-number__decrease) {
+.recruitment-form
+  :deep(.recruitment-headcount.is-focus .el-input-number__increase),
+.recruitment-form
+  :deep(.recruitment-headcount.is-focus .el-input-number__decrease) {
   border-color: #bfd7e3 !important;
 }
 
@@ -5588,8 +5709,8 @@ onBeforeUnmount(() => {
 }
 
 :deep(.page-header__dot) {
-  background: #7aa9c2;
-  box-shadow: 0 0 0 4px rgba(122, 169, 194, 0.12);
+  background: linear-gradient(135deg, #3b82f6, #ec4899);
+  box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.15);
 }
 
 :deep(.page-header__title) {
@@ -5649,15 +5770,31 @@ onBeforeUnmount(() => {
   box-shadow: 0 14px 30px rgba(15, 23, 42, 0.06);
 }
 
-.overview-stat__icon,
-.overview-stat:nth-child(3) .overview-stat__icon,
-.overview-stat:nth-child(4) .overview-stat__icon,
 .section-title__badge,
 .level-card__index,
 :deep(.dept-item__level) {
   background: #eef5f8 !important;
   color: #5d8ea8 !important;
   box-shadow: none !important;
+}
+
+[data-section="profile"] .section-title__badge {
+  color: #3b82f6 !important;
+}
+[data-section="discovery"] .section-title__badge {
+  color: #06b6d4 !important;
+}
+[data-section="matching"] .section-title__badge {
+  color: #8b5cf6 !important;
+}
+[data-section="organization"] .section-title__badge {
+  color: #f59e0b !important;
+}
+[data-section="recruitment"] .section-title__badge {
+  color: #10b981 !important;
+}
+[data-section="notifications"] .section-title__badge {
+  color: #ef4444 !important;
 }
 
 .overview-stat strong,
@@ -5708,6 +5845,25 @@ onBeforeUnmount(() => {
 
 .settings-nav__item.active::before {
   content: none;
+}
+
+.settings-nav__item:nth-child(2) .el-icon {
+  color: #3b82f6;
+}
+.settings-nav__item:nth-child(3) .el-icon {
+  color: #06b6d4;
+}
+.settings-nav__item:nth-child(4) .el-icon {
+  color: #8b5cf6;
+}
+.settings-nav__item:nth-child(5) .el-icon {
+  color: #10b981;
+}
+.settings-nav__item:nth-child(6) .el-icon {
+  color: #f59e0b;
+}
+.settings-nav__item:nth-child(7) .el-icon {
+  color: #ef4444;
 }
 
 .switch-inline,
@@ -7325,7 +7481,9 @@ onBeforeUnmount(() => {
   border-radius: 14px !important;
   background: #f8fbfd !important;
   box-shadow: 0 0 0 1px #dce8ef inset !important;
-  transition: box-shadow 0.22s ease, transform 0.22s ease !important;
+  transition:
+    box-shadow 0.22s ease,
+    transform 0.22s ease !important;
 }
 
 .org-dept-item__input :deep(.el-input__wrapper:hover) {
@@ -7479,7 +7637,9 @@ onBeforeUnmount(() => {
   border-radius: 14px !important;
   background: #f8fbfd !important;
   box-shadow: 0 0 0 1px #dce8ef inset !important;
-  transition: box-shadow 0.22s ease, transform 0.22s ease !important;
+  transition:
+    box-shadow 0.22s ease,
+    transform 0.22s ease !important;
 }
 
 .org-level-item__code :deep(.el-input__wrapper:hover),
@@ -7502,7 +7662,9 @@ onBeforeUnmount(() => {
   background: #f8fbfd !important;
   box-shadow: 0 0 0 1px #dce8ef inset !important;
   line-height: 1.75;
-  transition: box-shadow 0.22s ease, transform 0.22s ease !important;
+  transition:
+    box-shadow 0.22s ease,
+    transform 0.22s ease !important;
 }
 
 .org-level-item__requirement :deep(.el-textarea__inner:hover) {

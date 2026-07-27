@@ -1,188 +1,438 @@
-<template>
+ <template>
   <div class="ent-page ins-page">
     <el-tabs v-model="activeTab" class="ins-tabs" @tab-change="onTabChange">
       <!-- ============ 岗位趋势洞察 ============ -->
-      <el-tab-pane label="岗位趋势洞察" name="trends">
+      <el-tab-pane name="trends">
+        <template #label>
+          <span class="ins-tab-label">
+            <el-icon><DataLine /></el-icon>
+            岗位趋势洞察
+          </span>
+        </template>
         <el-skeleton v-if="loading" :rows="6" animated />
         <template v-else-if="trend">
-          <!-- 精简头部：一句话解读 + 更新时间 -->
-          <div class="ent-card trend-head">
-            <div class="trend-head__main">
-              <span class="trend-head__badge"
-                ><el-icon><Lightning /></el-icon> 本周解读</span
-              >
-              <p class="trend-head__text">{{ trend.weeklySummary }}</p>
-            </div>
-            <small class="trend-head__time">更新于 {{ trend.updatedAt }}</small>
-          </div>
-
-          <!-- 岗位需求趋势折线图（含 7/30 天切换） -->
-          <div class="ent-card">
-            <div class="ent-card__title trend-chart__title">
-              <span
-                ><el-icon color="#409eff"><TrendCharts /></el-icon>
-                岗位需求指数趋势</span
-              >
-              <el-radio-group
-                v-model="rangeDays"
-                size="small"
-                @change="renderDemandChart"
-              >
-                <el-radio-button :value="7">近 7 天</el-radio-button>
-                <el-radio-button :value="30">近 30 天</el-radio-button>
-              </el-radio-group>
-            </div>
-            <div ref="demandChartRef" class="chart-lg"></div>
-          </div>
-
-          <div class="ins-grid">
-            <!-- 信息流 -->
-            <div class="ins-flow">
-              <div class="ins-filter">
-                <span>行业筛选：</span>
-                <el-radio-group v-model="industryFilter" size="small">
-                  <el-radio-button value="">全部</el-radio-button>
-                  <el-radio-button
-                    v-for="ind in trendIndustries"
-                    :key="ind"
-                    :value="ind"
-                    >{{ ind }}</el-radio-button
-                  >
-                </el-radio-group>
+          <section class="trend-section reveal">
+            <section class="opportunity-strip reveal-item" style="--i: 0">
+              <div class="opportunity-strip__intro">
+                <span class="opportunity-strip__eyebrow">
+                  <i></i>
+                  EMERGING JOB SIGNAL
+                </span>
+                <h1>新兴岗位机会概览</h1>
+                <p>聚合市场监测与平台收录的新兴岗位，快速发现正在形成的人才需求方向</p>
               </div>
-              <div
-                v-for="n in filteredNews"
-                :key="n.id"
-                class="ent-card news-card"
-              >
-                <div class="news-card__head">
-                  <h3>{{ n.title }}</h3>
-                  <span class="ent-tag ent-tag--primary">{{ n.industry }}</span>
-                </div>
-                <p class="news-card__summary">{{ n.summary }}</p>
-                <div class="news-card__facts">
+              <div class="opportunity-strip__stats">
+                <div class="opportunity-stat opportunity-stat--blue">
+                  <span class="opportunity-stat__icon"><Promotion /></span>
                   <div>
-                    <label>业务关联</label><span>{{ n.businessLink }}</span>
+                    <strong>{{ opportunityStats.jobs }}</strong>
+                    <small>已收录岗位</small>
                   </div>
+                </div>
+                <div class="opportunity-stat opportunity-stat--green">
+                  <span class="opportunity-stat__icon"><DataLine /></span>
                   <div>
-                    <label>效率提升</label><span>{{ n.efficiency }}</span>
+                    <strong>{{ opportunityStats.industries }}</strong>
+                    <small>覆盖行业</small>
                   </div>
                 </div>
-                <div class="news-card__skills">
-                  <label>新增能力：</label>
-                  <span
-                    v-for="s in n.newSkills"
-                    :key="s"
-                    class="ent-tag ent-tag--accent"
-                    >{{ s }}</span
-                  >
-                </div>
-                <div class="news-card__foot">
-                  <span class="src"
-                    ><el-icon><Link /></el-icon> {{ n.source }} ·
-                    {{ n.publishedAt }}</span
-                  >
-                  <div class="news-card__jobs">
-                    <el-button
-                      v-for="job in n.relatedJobs"
-                      :key="job"
-                      size="small"
-                      type="primary"
-                      plain
-                      @click="viewJob(job)"
-                    >
-                      {{ job }}
-                      <el-icon><ArrowRight /></el-icon>
-                    </el-button>
+                <div class="opportunity-stat opportunity-stat--mint">
+                  <span class="opportunity-stat__icon"><TrendCharts /></span>
+                  <div>
+                    <strong>{{ opportunityStats.growth >= 0 ? "+" : "" }}{{ opportunityStats.growth }}%</strong>
+                    <small>平均需求增长</small>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            <!-- 岗位需求趋势 + 统计卡 -->
+            <div class="trend-chart-wrap reveal-item" style="--i: 1">
+              <div class="ent-card trend-chart-card">
+                <header class="section__head section__head--card">
+                  <div>
+                    <h2 class="section__title section__title--sm">
+                      <el-icon color="#409eff"><TrendCharts /></el-icon>
+                      岗位需求指数趋势
+                    </h2>
+                    <p class="section__sub section__sub--sm">
+                      行业需求变化与人才市场热度
+                    </p>
+                  </div>
+                  <el-radio-group
+                    v-model="rangeDays"
+                    size="default"
+                    @change="renderDemandChart"
+                  >
+                    <el-radio-button :value="7">近 7 天</el-radio-button>
+                    <el-radio-button :value="30">近 30 天</el-radio-button>
+                  </el-radio-group>
+                </header>
+                <div ref="demandChartRef" class="chart-lg"></div>
               </div>
             </div>
 
-            <!-- 侧栏：技能需求变化 -->
-            <aside class="ins-side">
-              <div class="ent-card">
-                <h3 class="ent-card__title">
-                  <el-icon color="#409eff"><Histogram /></el-icon> 技能需求变化
-                </h3>
-                <div ref="skillChartRef" class="chart-tall"></div>
-              </div>
-            </aside>
-          </div>
-        </template>
-      </el-tab-pane>
-
-      <!-- ============ 新兴岗位（主从布局） ============ -->
-      <el-tab-pane label="新兴岗位" name="emerging">
-        <el-skeleton v-if="loading" :rows="6" animated />
-        <div v-else class="emerging-wrap">
-          <!-- 顶部：搜索 + 行业筛选 + 结果数量 -->
-          <div class="emerging-toolbar">
-            <el-input
-              v-model="emergingKeyword"
-              placeholder="搜索岗位 / 技术 / 行业 / 应用场景"
-              clearable
-              class="emerging-toolbar__search"
-            >
-              <template #prefix
-                ><el-icon><Search /></el-icon
-              ></template>
-            </el-input>
-            <el-select
-              v-model="emergingIndustry"
-              placeholder="全部行业"
-              clearable
-              class="emerging-toolbar__industry"
-            >
-              <el-option
-                v-for="ind in emergingIndustries"
-                :key="ind"
-                :label="ind"
-                :value="ind"
-              />
-            </el-select>
-            <span class="emerging-toolbar__count"
-              >为企业发现 {{ filteredEmerging.length }} 个岗位</span
-            >
-            <el-button
-              plain
-              @click="router.push('/enterprise/settings/profile?tab=discovery')"
-            >
-              <el-icon><Setting /></el-icon>
-              发现偏好
-            </el-button>
-          </div>
-
-          <div class="emerging-layout">
-            <!-- 左侧：岗位列表 -->
-            <section class="ent-card emerging-list">
-              <div class="ejob-items">
-                <div
-                  v-for="job in filteredEmerging"
-                  :key="job.id"
-                  class="ejob-item"
-                  :class="{
-                    active: !isMobile && currentJob && currentJob.id === job.id,
-                  }"
-                  @click="selectJob(job)"
+            <!-- 市场监测与平台收录的新兴岗位 -->
+            <section class="approved-emerging reveal-item" style="--i: 2">
+              <header class="approved-emerging__head">
+                <div>
+                  <h2 class="section__title section__title--sm">
+                    <el-icon color="#13c2c2"><Promotion /></el-icon>
+                    新兴岗位
+                  </h2>
+                  <p class="section__sub section__sub--sm">
+                    展示市面上已出现并持续增长的新岗位，管理端发布岗位同步收录
+                  </p>
+                </div>
+                <button
+                  class="approved-emerging__link"
+                  type="button"
+                  @click="openEmergingTab"
                 >
-                  <div class="ejob-item__top">
-                    <strong>{{ job.name }}</strong>
-                    <span class="ejob-heat"
+                  查看全部
+                  <el-icon><ArrowRight /></el-icon>
+                </button>
+              </header>
+              <div v-if="approvedEmerging.length" class="approved-job-grid">
+                <article
+                  v-for="(job, idx) in visibleApprovedEmerging"
+                  :key="job.id"
+                  class="approved-job-card"
+                  :class="`approved-job-card--${idx % 4}`"
+                  @click="viewJob(job)"
+                >
+                  <div class="approved-job-card__visual">
+                    <h3>{{ job.name }}</h3>
+                    <span class="approved-job-card__trend"
                       ><el-icon><TopRight /></el-icon> +{{
                         job.heatGrowth
                       }}%</span
                     >
                   </div>
-                  <span class="ent-tag ent-tag--primary">{{
-                    job.industry
-                  }}</span>
-                  <p class="ejob-item__scenario">{{ job.scenario }}</p>
+                  <div class="approved-job-card__body">
+                    <p class="approved-job-card__description">{{ job.scenario }}</p>
+                    <p class="approved-job-card__publisher">
+                      {{ job.company || job.source || "平台认证企业" }}
+                      <span>·</span>
+                      {{ job.location || "全国" }}
+                    </p>
+                    <div class="approved-job-card__foot">
+                      <span class="approved-job-card__salary">{{
+                        job.salary || `${job.confidence}% 可信度`
+                      }}</span>
+                      <span class="approved-job-card__status">
+                        <el-icon><CircleCheck /></el-icon>
+                        {{ job.adminPublished ? "管理端发布" : "市场收录" }}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <button
+                v-if="approvedEmerging.length > previewJobCount"
+                type="button"
+                class="approved-emerging__toggle"
+                @click="showAllApprovedJobs = !showAllApprovedJobs"
+              >
+                {{ showAllApprovedJobs ? "收起岗位列表" : `展开全部 ${approvedEmerging.length} 个岗位` }}
+                <el-icon :class="{ 'is-reversed': showAllApprovedJobs }"><ArrowDown /></el-icon>
+              </button>
+              <el-empty
+                v-if="!approvedEmerging.length"
+                class="approved-emerging__empty"
+                description="暂无已收录的新兴岗位"
+              />
+            </section>
+
+            <div class="ins-grid reveal-item" style="--i: 3">
+              <!-- 左侧：信息流 -->
+              <section class="ent-card ins-flow">
+                <header class="ins-flow__head">
+                  <div>
+                    <h3 class="ins-flow__title">
+                      <span
+                        class="ins-flow__title-dot ins-flow__title-dot--left"
+                      ></span>
+                      趋势资讯与业务洞察
+                    </h3>
+                    <p class="ins-flow__sub">
+                      行业变化背后的机遇与能力升级提示
+                    </p>
+                  </div>
+                  <div class="ins-filter">
+                    <el-radio-group v-model="industryFilter" size="default">
+                      <el-radio-button value="">全部</el-radio-button>
+                      <el-radio-button
+                        v-for="ind in trendIndustries"
+                        :key="ind"
+                        :value="ind"
+                        >{{ ind }}</el-radio-button
+                      >
+                    </el-radio-group>
+                  </div>
+                </header>
+                <div class="ins-flow__body">
+                  <article
+                    v-for="(n, idx) in filteredNews"
+                    :key="n.id"
+                    class="news-card reveal-item"
+                    :style="{ '--i': idx }"
+                  >
+                    <div class="news-card__head">
+                      <h3 class="news-card__title">{{ n.title }}</h3>
+                      <span class="ent-tag ent-tag--primary">{{
+                        n.industry
+                      }}</span>
+                    </div>
+                    <p class="news-card__summary">{{ n.summary }}</p>
+                    <div class="news-card__facts">
+                      <div class="news-fact">
+                        <span class="news-fact__label">业务关联</span>
+                        <span class="news-fact__value">{{
+                          n.businessLink
+                        }}</span>
+                      </div>
+                      <div class="news-fact">
+                        <span class="news-fact__label">效率提升</span>
+                        <span class="news-fact__value">{{ n.efficiency }}</span>
+                      </div>
+                    </div>
+                    <div class="news-card__skills">
+                      <label class="news-card__skills-label">新增能力：</label>
+                      <div class="news-card__skills-wrap">
+                        <span
+                          v-for="s in n.newSkills"
+                          :key="s"
+                          class="ent-tag ent-tag--accent"
+                          >{{ s }}</span
+                        >
+                      </div>
+                    </div>
+                    <div class="news-card__foot">
+                      <span class="news-card__src">
+                        <el-icon><Link /></el-icon> {{ n.source }} ·
+                        {{ n.publishedAt }}
+                      </span>
+                      <div class="news-card__jobs">
+                        <el-button
+                          v-for="job in n.relatedJobs"
+                          :key="job"
+                          size="small"
+                          type="primary"
+                          plain
+                          @click="viewJob(job)"
+                        >
+                          {{ job }}
+                          <el-icon><ArrowRight /></el-icon>
+                        </el-button>
+                      </div>
+                    </div>
+                  </article>
+                  <el-empty
+                    v-if="!filteredNews.length"
+                    description="当前行业暂无资讯"
+                  />
                 </div>
-                <el-empty
-                  v-if="!filteredEmerging.length"
-                  description="未找到匹配的新兴岗位"
-                />
+              </section>
+
+              <!-- 右侧：技能需求变化 -->
+              <aside class="ent-card ins-side">
+                <header class="ins-side__head">
+                  <h3 class="ins-side__title">
+                    <span class="ins-side__title-dot"></span>
+                    技能需求变化
+                  </h3>
+                  <p class="ins-side__sub">人才市场高频技能词云</p>
+                </header>
+                <div class="ins-side__body">
+                  <div class="skill-cloud" aria-label="人才市场技能需求词云">
+                    <div class="skill-cloud__content">
+                      <div
+                        v-for="(row, rowIndex) in skillCloudRows"
+                        :key="rowIndex"
+                        class="skill-cloud__row"
+                      >
+                        <span
+                          v-for="skill in row"
+                          :key="skill.name"
+                          class="skill-cloud__word"
+                          :class="[
+                            skill.change < 0 ? 'is-falling' : 'is-rising',
+                            `skill-cloud__word--${skill.index % 4}`,
+                          ]"
+                          :style="{
+                            '--cloud-size': `${skill.size}px`,
+                            '--cloud-delay': `${skill.index * 55}ms`,
+                          }"
+                        >
+                          {{ skill.name }}
+                          <small>{{ skill.change > 0 ? '+' : '' }}{{ skill.change }}%</small>
+                        </span>
+                      </div>
+                    </div>
+                    <div class="skill-cloud__legend">
+                      <span><i class="is-rising"></i>需求上升</span>
+                      <span><i class="is-falling"></i>需求下降</span>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+        </template>
+      </el-tab-pane>
+
+      <!-- ============ 新兴岗位（主从布局） ============ -->
+      <el-tab-pane name="emerging">
+        <template #label>
+          <span class="ins-tab-label">
+            <el-icon><Promotion /></el-icon>
+            新兴岗位
+          </span>
+        </template>
+        <el-skeleton v-if="loading" :rows="6" animated />
+        <div v-else class="emerging-wrap reveal">
+          <div class="emerging-backbar reveal-item" style="--i: 0">
+            <button type="button" class="emerging-back" @click="backToTrendOverview">
+              <el-icon><ArrowLeft /></el-icon>
+              返回新兴岗位总览
+            </button>
+          </div>
+          <section class="emerging-hero reveal-item" style="--i: 0">
+            <div class="emerging-hero__glows" aria-hidden="true">
+              <span class="emerging-hero__glow emerging-hero__glow--a"></span>
+              <span class="emerging-hero__glow emerging-hero__glow--b"></span>
+            </div>
+            <div class="emerging-hero__inner">
+              <span class="emerging-hero__eyebrow">
+                <el-icon><TrendCharts /></el-icon> AI 识别 · 高增长岗位
+              </span>
+              <h1 class="emerging-hero__title">新兴岗位图谱</h1>
+              <p class="emerging-hero__sub">
+                抢先布局技术变革催生的新岗位，定义企业能力标准
+              </p>
+
+              <!-- 顶部：搜索 + 行业筛选 + 结果数量 -->
+              <div class="emerging-toolbar">
+                <el-input
+                  v-model="emergingKeyword"
+                  placeholder="搜索岗位 / 技术 / 行业 / 应用场景"
+                  clearable
+                  class="emerging-toolbar__search"
+                  size="default"
+                >
+                  <template #prefix
+                    ><el-icon><Search /></el-icon
+                  ></template>
+                </el-input>
+                <el-select
+                  v-model="emergingIndustry"
+                  placeholder="全部行业"
+                  clearable
+                  class="emerging-toolbar__industry"
+                  size="default"
+                >
+                  <el-option
+                    v-for="ind in emergingIndustries"
+                    :key="ind"
+                    :label="ind"
+                    :value="ind"
+                  />
+                </el-select>
+                <el-select
+                  v-model="emergingSort"
+                  class="emerging-toolbar__sort"
+                  size="default"
+                  aria-label="岗位排序"
+                >
+                  <el-option label="综合推荐" value="recommend" />
+                  <el-option label="需求增长" value="growth" />
+                  <el-option label="可信度" value="confidence" />
+                  <el-option label="最近发布" value="recent" />
+                </el-select>
+                <el-button
+                  size="default"
+                  class="emerging-toolbar__prefs"
+                  @click="
+                    router.push('/enterprise/settings/profile?tab=discovery')
+                  "
+                >
+                  <el-icon><Setting /></el-icon>
+                  发现偏好
+                </el-button>
+                <button
+                  v-if="emergingKeyword || emergingIndustry"
+                  type="button"
+                  class="emerging-toolbar__reset"
+                  @click="resetEmergingFilters"
+                >
+                  清除筛选
+                </button>
+              </div>
+              <div class="emerging-hero__stat">
+                为企业发现
+                <em>{{ filteredEmerging.length }}</em> 个值得关注的新兴岗位
+              </div>
+            </div>
+          </section>
+
+          <div class="emerging-layout reveal-item" style="--i: 1">
+            <!-- 左侧：岗位列表 -->
+            <section class="ent-card emerging-list">
+              <header class="emerging-list__head">
+                <h3 class="emerging-list__title">
+                  <span class="emerging-list__title-dot"></span>
+                  新兴岗位列表
+                </h3>
+                <p class="emerging-list__count">
+                  共 {{ filteredEmerging.length }} 个岗位 · 点击查看详情
+                </p>
+              </header>
+              <div class="emerging-list__body">
+                <div class="ejob-items">
+                  <div
+                    v-for="(job, idx) in filteredEmerging"
+                    :key="job.id"
+                    class="ejob-item"
+                    :class="{
+                      active:
+                        !isMobile && currentJob && currentJob.id === job.id,
+                    }"
+                    :style="{ '--i': idx }"
+                    @click="selectJob(job)"
+                  >
+                    <div class="ejob-item__top">
+                      <strong class="ejob-item__name">{{ job.name }}</strong>
+                      <span class="ejob-heat">
+                        <el-icon><TopRight /></el-icon> +{{ job.heatGrowth }}%
+                      </span>
+                    </div>
+                    <div class="ejob-item__tags">
+                      <span class="ent-tag ent-tag--primary">{{
+                        job.industry
+                      }}</span>
+                      <span class="ent-tag ent-tag--conf"
+                        >{{ job.confidence }}% 可信</span
+                      >
+                    </div>
+                    <div class="ejob-item__techs">
+                      <span
+                        v-for="t in (job.techs || []).slice(0, 3)"
+                        :key="t"
+                        class="ent-tag"
+                        >{{ t }}</span
+                      >
+                    </div>
+                  </div>
+                  <el-empty
+                    v-if="!filteredEmerging.length"
+                    description="未找到匹配的新兴岗位"
+                  >
+                    <el-button type="primary" plain @click="resetEmergingFilters">
+                      清除筛选
+                    </el-button>
+                  </el-empty>
+                </div>
               </div>
             </section>
 
@@ -192,12 +442,13 @@
                 v-if="!currentJob"
                 description="请选择左侧新兴岗位查看详情"
               />
-              <EmergingDetail
-                v-else
-                ref="detailRef"
-                :job="currentJob"
-                @adopt="adopt"
-              />
+              <div v-else class="emerging-detail__body">
+                <EmergingDetail
+                  ref="detailRef"
+                  :job="currentJob"
+                  @adopt="adopt"
+                />
+              </div>
             </section>
           </div>
 
@@ -237,17 +488,21 @@ import { useRoute, useRouter } from "vue-router";
 import * as echarts from "echarts";
 import { ElMessage } from "element-plus";
 import {
-  Lightning,
   TrendCharts,
   Link,
   ArrowRight,
-  Histogram,
+  ArrowLeft,
+  ArrowDown,
+  CircleCheck,
   Search,
   Setting,
   TopRight,
+  DataLine,
+  Promotion,
 } from "@element-plus/icons-vue";
 import { getTrendInsights, getEmergingJobs } from "@/api/enterprise/insights";
 import { getManagementSettings } from "@/api/enterprise/settings";
+import { trendInsights, emergingJobs } from "@/mock/enterpriseData";
 import useEnterpriseJobDraftStore from "@/store/modules/enterpriseJobDraft";
 import EmergingDetail from "./EmergingDetail.vue";
 
@@ -262,15 +517,16 @@ const emerging = ref([]);
 const managementSettings = ref(null);
 const industryFilter = ref("");
 const rangeDays = ref(30);
+const previewJobCount = 8;
+const showAllApprovedJobs = ref(false);
 
 const demandChartRef = ref(null);
-const skillChartRef = ref(null);
 let demandChart = null;
-let skillChart = null;
 
 // 新兴岗位主从状态
 const emergingKeyword = ref("");
 const emergingIndustry = ref("");
+const emergingSort = ref("recommend");
 const currentJob = ref(null);
 const detailRef = ref(null);
 const drawerDetailRef = ref(null);
@@ -282,8 +538,35 @@ const checkMobile = () => {
   isMobile.value = window.innerWidth <= 768;
 };
 
+// 滚动淡入动画（同 Dashboard 风格）
+let revealObserver = null;
+const setupReveal = () => {
+  const els = document.querySelectorAll(".reveal");
+  const reduce =
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || !("IntersectionObserver" in window)) {
+    els.forEach((el) => el.classList.add("in-view"));
+    return;
+  }
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.08 },
+  );
+  els.forEach((el) => revealObserver.observe(el));
+};
+
 const trendIndustries = computed(() =>
-  trend.value && trend.value.newsFlow ? [...new Set(trend.value.newsFlow.map((n) => n.industry))] : [],
+  trend.value && trend.value.newsFlow
+    ? [...new Set(trend.value.newsFlow.map((n) => n.industry))]
+    : [],
 );
 const filteredNews = computed(() => {
   if (!trend.value || !trend.value.newsFlow) return [];
@@ -294,52 +577,155 @@ const filteredNews = computed(() => {
 });
 
 const emergingIndustries = computed(() => [
-  ...new Set(emerging.value.map((j) => j.industry)),
+  ...new Set(approvedEmerging.value.map((j) => j.industry).filter(Boolean)),
 ]);
+
+const approvedEmerging = computed(() => {
+  const approvedStatuses = ["published", "approved", "online", "active"];
+  return emerging.value.filter((job) => {
+    // mock 岗位默认按已发布处理，管理端状态同步后以最新状态为准
+    const status = job.status || "published";
+    return (
+      (job.sourceType || "emerging") === "emerging" &&
+      approvedStatuses.includes(status)
+    );
+  });
+});
+
+const opportunityStats = computed(() => {
+  const jobs = approvedEmerging.value;
+  const industries = new Set(jobs.map((job) => job.industry).filter(Boolean)).size;
+  const totalGrowth = jobs.reduce(
+    (sum, job) => sum + (Number(job.heatGrowth) || 0),
+    0,
+  );
+  return {
+    jobs: jobs.length,
+    industries,
+    growth: jobs.length ? Math.round(totalGrowth / jobs.length) : 0,
+  };
+});
+
+const skillCloudItems = computed(() => {
+  const skills = trend.value?.skillChanges || [];
+  const maxChange = Math.max(...skills.map((skill) => Math.abs(skill.change)), 1);
+  return skills
+    .slice()
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+    .map((skill, index) => ({
+      ...skill,
+      index,
+      size: Math.round(14 + (Math.abs(skill.change) / maxChange) * 16),
+    }));
+});
+
+const skillCloudRows = computed(() => {
+  const items = skillCloudItems.value;
+  const rowSizes = [1, 2, 2, 3];
+  const rows = [];
+  let offset = 0;
+  rowSizes.forEach((size) => {
+    if (offset < items.length) rows.push(items.slice(offset, offset + size));
+    offset += size;
+  });
+  while (offset < items.length) {
+    rows.push(items.slice(offset, offset + 3));
+    offset += 3;
+  }
+  return rows;
+});
+
+const visibleApprovedEmerging = computed(() =>
+  showAllApprovedJobs.value
+    ? approvedEmerging.value
+    : approvedEmerging.value.slice(0, previewJobCount),
+);
 
 // 新兴岗位搜索：匹配名称 / 行业 / 技术 / 应用场景 + 行业筛选
 const filteredEmerging = computed(() => {
   const kw = emergingKeyword.value.trim().toLowerCase();
-  return emerging.value.filter((j) => {
-    if (emergingIndustry.value && j.industry !== emergingIndustry.value)
-      return false;
+  const jobs = approvedEmerging.value.filter((j) => {
+    if (emergingIndustry.value && j.industry !== emergingIndustry.value) return false;
     if (!kw) return true;
-    const haystack = [
+    return [
       j.name,
       j.industry,
+      j.scenario,
       ...(j.techs || []),
       ...(j.scenarios || []),
       ...(j.requiredSkills || []),
     ]
+      .filter(Boolean)
       .join(" ")
-      .toLowerCase();
-    return haystack.includes(kw);
+      .toLowerCase()
+      .includes(kw);
+  });
+
+  return jobs.slice().sort((a, b) => {
+    if (emergingSort.value === "growth") {
+      return (Number(b.heatGrowth) || 0) - (Number(a.heatGrowth) || 0);
+    }
+    if (emergingSort.value === "confidence") {
+      return (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
+    }
+    if (emergingSort.value === "recent") {
+      return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime();
+    }
+    return (
+      Number(Boolean(b.adminPublished)) - Number(Boolean(a.adminPublished)) ||
+      (Number(b.heatGrowth) || 0) - (Number(a.heatGrowth) || 0) ||
+      (Number(b.confidence) || 0) - (Number(a.confidence) || 0)
+    );
   });
 });
 
+const resetEmergingFilters = () => {
+  emergingKeyword.value = "";
+  emergingIndustry.value = "";
+};
+
 const loadData = async () => {
   loading.value = true;
+  let t, enterpriseSettings, e;
   try {
-    const [t, enterpriseSettings] = await Promise.all([
+    [t, enterpriseSettings] = await Promise.all([
       getTrendInsights(),
       getManagementSettings(),
     ]);
-    const e = await getEmergingJobs(enterpriseSettings.discovery);
+    e = await getEmergingJobs(enterpriseSettings?.discovery || {});
+  } catch (err) {
+    console.warn("API 加载失败，使用本地 mock 数据兜底:", err);
+    t = JSON.parse(JSON.stringify(trendInsights));
+    e = JSON.parse(JSON.stringify(emergingJobs));
+    enterpriseSettings = {
+      discovery: {},
+      recruitment: {
+        defaultDepartment: "",
+        defaultCity: "",
+        defaultSalary: "",
+        defaultLevel: "P2",
+        defaultHeadcount: 1,
+        defaultEducation: "本科",
+      },
+    };
+  }
+  try {
     trend.value = t;
     emerging.value = e;
     managementSettings.value = enterpriseSettings;
+    const routeJobId = String(route.query.job || "");
     currentJob.value =
-      e.find((item) => item.id === currentJob.value?.id) || e[0] || null;
-  } catch (err) {
-    console.error("加载洞察数据失败：", err);
-    ElMessage.error("趋势洞察数据加载失败，请检查后端服务是否启动");
+      e.find((item) => String(item.id) === routeJobId) ||
+      e.find((item) => String(item.id) === String(currentJob.value?.id)) ||
+      e[0] ||
+      null;
   } finally {
     loading.value = false;
   }
   await nextTick();
+  setupReveal();
   if (activeTab.value === "trends") {
     renderDemandChart();
-    renderSkillChart();
   }
 };
 
@@ -373,77 +759,63 @@ const renderDemandChart = () => {
   });
 };
 
-// 技能需求变化条形图
-const renderSkillChart = () => {
-  if (!skillChartRef.value || !trend.value) return;
-  if (skillChart) skillChart.dispose();
-  skillChart = echarts.init(skillChartRef.value);
-  const sorted = [...trend.value.skillChanges].sort(
-    (a, b) => a.change - b.change,
-  );
-  skillChart.setOption({
-    tooltip: {
-      trigger: "axis",
-      formatter: (p) =>
-        `${p[0].name}: ${p[0].value > 0 ? "+" : ""}${p[0].value}%`,
-    },
-    grid: { top: 10, bottom: 10, left: 90, right: 50, containLabel: false },
-    xAxis: { type: "value", show: false },
-    yAxis: {
-      type: "category",
-      data: sorted.map((s) => s.name),
-      axisLine: { show: false },
-      axisTick: { show: false },
-    },
-    series: [
-      {
-        type: "bar",
-        data: sorted.map((s) => ({
-          value: s.change,
-          itemStyle: {
-            color: s.change >= 0 ? "#67c23a" : "#f56c6c",
-            borderRadius: 4,
-          },
-        })),
-        label: {
-          show: true,
-          position: (p) => (p.value >= 0 ? "right" : "left"),
-          formatter: (p) => `${p.value > 0 ? "+" : ""}${p.value}%`,
-          fontSize: 11,
-        },
-      },
-    ],
-  });
+const replaceInsightsRoute = (name, job = null) => {
+  const query = { tab: name };
+  if (name === "emerging" && job?.id != null) query.job = String(job.id);
+  router
+    .replace({ path: "/enterprise/insights", query })
+    .catch(() => {});
 };
 
 const onTabChange = (name) => {
-  router
-    .replace({ path: "/enterprise/insights", query: { tab: name } })
-    .catch(() => {});
-  if (name === "trends") {
-    nextTick(() => {
-      renderDemandChart();
-      renderSkillChart();
-    });
-  }
+  const job = name === "emerging" ? currentJob.value || filteredEmerging.value[0] : null;
+  if (job && !currentJob.value) currentJob.value = job;
+  replaceInsightsRoute(name, job);
+  nextTick(() => {
+    setupReveal();
+    if (name === "trends") renderDemandChart();
+  });
 };
 
 const selectJob = (job) => {
   currentJob.value = job;
+  replaceInsightsRoute("emerging", job);
   if (isMobile.value) drawerOpen.value = true;
 };
 
 // 趋势信息流中点击关联岗位：切到新兴岗位并定位
-const viewJob = (jobName) => {
-  const job = emerging.value.find((e) => e.name === jobName);
+const viewJob = (jobOrName) => {
+  const job =
+    typeof jobOrName === "object"
+      ? jobOrName
+      : approvedEmerging.value.find((item) => item.name === jobOrName);
   if (job) {
     activeTab.value = "emerging";
-    onTabChange("emerging");
     currentJob.value = job;
+    replaceInsightsRoute("emerging", job);
+    nextTick(setupReveal);
     if (isMobile.value) drawerOpen.value = true;
   } else {
-    ElMessage.info(`「${jobName}」暂无新兴岗位详情`);
+    ElMessage.info(`「${jobOrName}」暂无新兴岗位详情`);
   }
+};
+
+const openEmergingTab = () => {
+  const job = currentJob.value || approvedEmerging.value[0] || null;
+  activeTab.value = "emerging";
+  currentJob.value = job;
+  replaceInsightsRoute("emerging", job);
+  nextTick(setupReveal);
+};
+
+const backToTrendOverview = () => {
+  drawerOpen.value = false;
+  activeTab.value = "trends";
+  replaceInsightsRoute("trends");
+  nextTick(() => {
+    setupReveal();
+    renderDemandChart();
+  });
 };
 
 // 采用为企业岗位：写入岗位草稿，跳转发布页高亮定位
@@ -473,7 +845,6 @@ const adopt = (job) => {
 
 const resize = () => {
   demandChart && demandChart.resize();
-  skillChart && skillChart.resize();
   detailRef.value && detailRef.value.resize();
   drawerDetailRef.value && drawerDetailRef.value.resize();
 };
@@ -484,12 +855,33 @@ const onResize = () => {
 };
 
 watch(
-  () => route.query.tab,
-  (t) => {
-    if (t && t !== activeTab.value)
-      activeTab.value = t === "emerging" ? "emerging" : "trends";
+  () => [route.query.tab, route.query.job],
+  ([tab, jobId]) => {
+    const nextTab = tab === "emerging" ? "emerging" : "trends";
+    if (nextTab !== activeTab.value) activeTab.value = nextTab;
+    if (nextTab === "emerging" && jobId) {
+      const matched = emerging.value.find((job) => String(job.id) === String(jobId));
+      if (matched && String(currentJob.value?.id) !== String(matched.id)) {
+        currentJob.value = matched;
+      }
+    }
+    nextTick(() => {
+      setupReveal();
+      if (nextTab === "trends") renderDemandChart();
+    });
   },
 );
+
+watch(filteredEmerging, (jobs) => {
+  if (activeTab.value !== "emerging") return;
+  const stillVisible = jobs.some(
+    (job) => String(job.id) === String(currentJob.value?.id),
+  );
+  if (!stillVisible) {
+    currentJob.value = jobs[0] || null;
+    replaceInsightsRoute("emerging", currentJob.value);
+  }
+});
 
 onMounted(() => {
   checkMobile();
@@ -499,71 +891,736 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("resize", onResize);
   demandChart && demandChart.dispose();
-  skillChart && skillChart.dispose();
+  if (revealObserver) revealObserver.disconnect();
 });
 </script>
 
 <style scoped lang="scss">
 .ins-page {
   padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
 }
 
-/* 趋势头部 */
-.trend-head {
+/* ===== 顶部 Tab 美化（分段控制器风格） ===== */
+.ins-tabs {
+  :deep(.el-tabs__header) {
+    display: none;
+  }
+  :deep(.el-tabs__nav-wrap) {
+    padding: 0;
+    &::after {
+      display: none;
+    }
+  }
+  :deep(.el-tabs__nav-scroll) {
+    display: inline-flex;
+    align-items: center;
+    background: linear-gradient(135deg, #f1f5f9 0%, #eef2f7 100%);
+    border-radius: 14px;
+    padding: 6px;
+    border: 1px solid #e2e8f0;
+    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+  :deep(.el-tabs__nav) {
+    gap: 4px;
+  }
+  :deep(.el-tabs__item) {
+    padding: 0 24px !important;
+    height: 40px !important;
+    line-height: 1 !important;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #64748b;
+    letter-spacing: 0.3px;
+    border: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    &::before {
+      display: none !important;
+    }
+    &:hover {
+      color: #334155;
+      background: rgba(255, 255, 255, 0.7);
+    }
+    .el-icon {
+      font-size: 16px;
+    }
+    > * {
+      margin: 0 !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+  :deep(.el-tabs__active-bar) {
+    display: none !important;
+  }
+  :deep(.el-tabs__item.is-active) {
+    color: #fff;
+    background: linear-gradient(135deg, #409eff 0%, #13c2c2 100%) !important;
+    box-shadow:
+      0 6px 14px rgba(64, 158, 255, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+    transform: translateY(-1px);
+  }
+}
+
+.ins-tab-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ins-tab-label .el-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex-shrink: 0;
+}
+
+/* 滚动淡入上浮（同 Dashboard 风格） */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.reveal.in-view {
+  opacity: 1;
+  transform: none;
+}
+.reveal-item {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 100ms);
+}
+.reveal.in-view .reveal-item {
+  opacity: 1;
+  transform: none;
+}
+
+/* 通用区块标题（复用 Dashboard 体系） */
+.section__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.section__head--center {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.section__head--card {
+  margin-bottom: 20px;
+}
+.section__head--flow {
+  margin-bottom: 18px;
+}
+.section__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  color: #1f2d3d;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  :deep(.el-icon) {
+    flex-shrink: 0;
+  }
+}
+.section__title--sm {
+  font-size: 19px;
+}
+.section__sub {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: #64748b;
+}
+.section__sub--sm {
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.trend-section {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.opportunity-strip {
+  position: relative;
+  order: 0;
+  min-height: 108px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  padding: 20px 26px;
+  border: 1px solid #dcefeb;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(134, 220, 235, 0.22), transparent 32%),
+    radial-gradient(circle at 82% 110%, rgba(147, 230, 189, 0.22), transparent 36%),
+    linear-gradient(118deg, #f8fdff 0%, #f3fbfa 48%, #f8fdf9 100%);
+  box-shadow: 0 8px 26px rgba(42, 126, 129, 0.07);
+}
+.opportunity-strip::after {
+  content: "";
+  position: absolute;
+  top: -54px;
+  right: 31%;
+  width: 130px;
+  height: 130px;
+  border: 1px solid rgba(73, 190, 181, 0.12);
+  border-radius: 50%;
+}
+.opportunity-strip__intro {
+  position: relative;
+  z-index: 1;
+  min-width: 330px;
+}
+.opportunity-strip__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #3f8b94;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+.opportunity-strip__eyebrow i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #43c7b2;
+  box-shadow: 0 0 0 5px rgba(67, 199, 178, 0.12);
+}
+.opportunity-strip__intro h1 {
+  margin: 6px 0 3px;
+  color: #193b49;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.opportunity-strip__intro p {
+  margin: 0;
+  color: #718995;
+  font-size: 12px;
+}
+.opportunity-strip__stats {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(138px, 1fr));
+  gap: 10px;
+}
+.opportunity-stat {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 5px 16px rgba(53, 112, 126, 0.06);
+  backdrop-filter: blur(8px);
+}
+.opportunity-stat__icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  color: #438fc5;
+  background: #e9f5ff;
+  font-size: 17px;
+}
+.opportunity-stat--green .opportunity-stat__icon {
+  color: #3f9b70;
+  background: #e9f8ef;
+}
+.opportunity-stat--mint .opportunity-stat__icon {
+  color: #299c9c;
+  background: #e7f8f6;
+}
+.opportunity-stat strong,
+.opportunity-stat small {
+  display: block;
+}
+.opportunity-stat strong {
+  color: #244654;
+  font-size: 19px;
+  line-height: 1.1;
+}
+.opportunity-stat small {
+  margin-top: 4px;
+  color: #869aa3;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ===== 1. 趋势洞察 Hero 头部（深色渐变 + 发光） ===== */
+.trend-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  color: #fff;
+  background:
+    linear-gradient(
+      100deg,
+      rgba(15, 47, 58, 0.92) 0%,
+      rgba(23, 34, 63, 0.76) 48%,
+      rgba(16, 22, 46, 0.6) 100%
+    ),
+    url("https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1800&q=80");
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 8px 30px rgba(15, 47, 58, 0.25);
+}
+.trend-hero__glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.trend-hero__glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.45;
+}
+.trend-hero__glow--a {
+  width: 320px;
+  height: 320px;
+  background: #13c2c2;
+  top: -80px;
+  right: 10%;
+}
+.trend-hero__glow--b {
+  width: 280px;
+  height: 280px;
+  background: #409eff;
+  bottom: -120px;
+  left: 10%;
+  opacity: 0.34;
+}
+.trend-hero__inner {
+  position: relative;
+  padding: 44px 48px;
+  max-width: 900px;
+}
+.trend-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  letter-spacing: 1px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  color: #a5f3fc;
+  background: rgba(19, 194, 194, 0.12);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  margin-bottom: 18px;
+}
+.trend-hero__title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.trend-hero__meta {
+  margin-top: 18px;
+}
+.trend-hero__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* 图表卡 */
+.trend-chart-wrap {
+  order: 2;
+}
+.trend-chart-card {
+  padding: 28px;
+}
+.chart-lg {
+  height: 340px;
+}
+.skill-cloud {
+  position: relative;
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 38px 22px 70px;
+  overflow: hidden;
+  border: 1px solid #e4edf1;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(204, 239, 235, 0.68) 0%, rgba(231, 246, 246, 0.48) 43%, transparent 68%),
+    linear-gradient(160deg, #fbfdfd 0%, #f5f9fb 100%);
+}
+.skill-cloud::before {
+  content: "";
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  left: 50%;
+  top: 48%;
+  border-radius: 50%;
+  border: 1px dashed rgba(53, 159, 164, 0.13);
+  transform: translate(-50%, -50%);
+}
+.skill-cloud__content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+.skill-cloud__row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.skill-cloud__word {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 2px;
+  color: #168f91;
+  font-size: var(--cloud-size);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.6px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: cloud-word-in .42s ease forwards;
+  animation-delay: var(--cloud-delay);
+  transition: color .2s ease, transform .2s ease;
+}
+.skill-cloud__word:hover { transform: translateY(-2px); }
+.skill-cloud__word--1 { color: #347fc0; }
+.skill-cloud__word--2 { color: #36916c; }
+.skill-cloud__word--3 { color: #26749c; }
+.skill-cloud__word small {
+  padding: 2px 5px;
+  border-radius: 999px;
+  color: #288f83;
+  background: rgba(213, 241, 236, .9);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+.skill-cloud__word.is-falling { color: #bf735e; }
+.skill-cloud__word.is-falling small { color: #c86959; background: #fae7e1; }
+.skill-cloud__legend {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 17px;
+  display: flex;
+  gap: 16px;
+  padding: 7px 12px;
+  border: 1px solid rgba(211, 229, 233, .9);
+  border-radius: 999px;
+  color: #82939c;
+  background: rgba(255,255,255,.72);
+  font-size: 11px;
+  transform: translateX(-50%);
+  backdrop-filter: blur(6px);
+}
+.skill-cloud__legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.skill-cloud__legend i { width: 7px; height: 7px; border-radius: 50%; background: #269d91; }
+.skill-cloud__legend i.is-falling { background: #d9836d; }
+@keyframes cloud-word-in {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ----- 已通过的新兴岗位卡片 ----- */
+.approved-emerging {
+  order: 1;
+  padding: 24px 26px 26px;
+  border: 1px solid #e5eef2;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fbffff 0%, #f5fbfb 100%);
+  box-shadow: 0 8px 24px rgba(38, 120, 128, 0.06);
+}
+.approved-emerging__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
+  margin-bottom: 18px;
 }
-.trend-head__main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-}
-.trend-head__badge {
+.approved-emerging__link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: #ecf5ff;
-  color: #409eff;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  white-space: nowrap;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #159a9c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 5px 0;
 }
-.trend-head__text {
-  margin: 0;
-  color: #1f2d3d;
-  font-size: 15px;
-  line-height: 1.7;
+.approved-emerging__link:hover {
+  color: #0f766e;
 }
-.trend-head__time {
-  color: #94a3b8;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.trend-chart__title {
-  justify-content: space-between;
-}
-.chart-lg {
-  height: 300px;
-}
-.chart-tall {
-  height: 340px;
-}
-
-/* 信息流 */
-.ins-grid {
+.approved-job-grid {
   display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 18px;
 }
+.approved-job-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid #e2e8ee;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
+  box-shadow: 0 5px 14px rgba(34, 55, 73, 0.12);
+}
+.approved-job-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 14px 28px rgba(35, 64, 84, 0.2);
+}
+.approved-job-card__visual {
+  position: relative;
+  height: 76px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 58px 0 22px;
+  background: linear-gradient(135deg, #ff9d2e, #ffc438);
+  color: #fff;
+}
+.approved-job-card--1 .approved-job-card__visual { background: linear-gradient(135deg, #4395e5, #62b4ed); }
+.approved-job-card--2 .approved-job-card__visual { background: linear-gradient(135deg, #d95d78, #e999b3); }
+.approved-job-card--3 .approved-job-card__visual { background: linear-gradient(135deg, #75c96d, #3da838); }
+.approved-job-card__visual::after {
+  content: "";
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: -42px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+.approved-job-card__visual h3 {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  margin: 0;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.approved-job-card__trend {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.95);
+  background: rgba(18, 48, 65, 0.2);
+  font-size: 11px;
+  font-weight: 800;
+}
+.approved-job-card__body {
+  position: relative;
+  min-height: 178px;
+  padding: 17px 18px 14px;
+  display: flex;
+  flex-direction: column;
+}
+.approved-job-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #1c9b79;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.approved-job-card__description {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 76px;
+  margin: 0 0 12px;
+  color: #6f7c84;
+  font-size: 13px;
+  line-height: 1.75;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.approved-job-card__body .approved-job-card__publisher {
+  display: block;
+  overflow: hidden;
+  min-height: 18px;
+  margin: 0;
+  color: #7c8993;
+  font-size: 12px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.approved-job-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  color: #9aa5ac;
+  font-size: 12px;
+}
+.approved-job-card__salary {
+  overflow: hidden;
+  color: #60737e;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.approved-emerging__empty {
+  padding: 12px 0 0;
+}
+.approved-emerging__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: min(320px, 100%);
+  margin: 24px auto 0;
+  padding: 11px 16px;
+  border: 1px solid #cde9e5;
+  border-radius: 9px;
+  color: #178d88;
+  background: linear-gradient(90deg, #f2fbfa, #f4fafc);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.approved-emerging__toggle:hover {
+  border-color: #7fd0c8;
+  background: #e8f8f5;
+  transform: translateY(-1px);
+}
+.approved-emerging__toggle .el-icon { transition: transform .2s ease; }
+.approved-emerging__toggle .el-icon.is-reversed { transform: rotate(180deg); }
+
+/* ===== 2. 信息流 + 技能侧栏 ===== */
+.ins-grid {
+  order: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+/* ----- 左侧信息流卡片（等高） ----- */
 .ins-flow {
+  position: sticky;
+  top: 76px;
+  height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+.ins-flow__head {
+  padding: 16px 22px 16px;
+  border-bottom: 1px solid #eef2f7;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ins-flow__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2d3d;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ins-flow__title-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+}
+.ins-flow__title-dot--left {
+  background: linear-gradient(135deg, #409eff, #13c2c2);
+  box-shadow: 0 3px 8px rgba(64, 158, 255, 0.28);
+}
+.ins-flow__sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.ins-flow__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -573,64 +1630,98 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 13px;
-  color: #64748b;
-  margin-bottom: 2px;
 }
 
+.news-card {
+  padding: 20px 22px;
+  border-radius: 12px;
+  border: 1px solid #e6ebf2;
+  background: #fff;
+  transition:
+    transform 0.22s,
+    box-shadow 0.22s,
+    border-color 0.22s,
+    background 0.22s;
+}
+.news-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(31, 45, 61, 0.09);
+  border-color: #bcd6f5;
+  background: linear-gradient(135deg, #ffffff 0%, #f6faff 100%);
+}
 .news-card__head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
 }
-.news-card__head h3 {
+.news-card__title {
   margin: 0;
   font-size: 17px;
+  font-weight: 700;
+  color: #1f2d3d;
+  line-height: 1.5;
 }
 .news-card__summary {
   color: #475569;
-  margin: 8px 0;
-  line-height: 1.7;
+  margin: 10px 0 0;
+  line-height: 1.75;
   font-size: 14px;
 }
 .news-card__facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin: 10px 0;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 }
-.news-card__facts label {
-  display: block;
+.news-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.news-fact__label {
   font-size: 12px;
   color: #94a3b8;
 }
-.news-card__facts span {
-  font-size: 13px;
+.news-fact__value {
+  font-size: 14px;
   color: #1f2d3d;
+  font-weight: 600;
 }
+
 .news-card__skills {
-  margin: 8px 0;
+  margin: 4px 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
+  gap: 10px;
+  align-items: flex-start;
 }
-.news-card__skills label {
-  font-size: 12px;
-  color: #94a3b8;
+.news-card__skills-label {
+  font-size: 13px;
+  color: #64748b;
+  padding-top: 4px;
+  flex-shrink: 0;
 }
+.news-card__skills-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .news-card__foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   flex-wrap: wrap;
   border-top: 1px solid #eef2f7;
-  padding-top: 10px;
-  margin-top: 6px;
+  padding-top: 12px;
+  margin-top: 8px;
 }
-.news-card__foot .src {
+.news-card__src {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -643,124 +1734,510 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
+/* ----- 右侧技能卡片（等高） ----- */
 .ins-side {
+  position: sticky;
+  top: 76px;
+  height: calc(100vh - 120px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  position: sticky;
-  top: 84px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+.ins-side__head {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #eef2f7;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  flex-shrink: 0;
+}
+.ins-side__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2d3d;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ins-side__title-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #409eff, #13c2c2);
+  box-shadow: 0 3px 8px rgba(64, 158, 255, 0.28);
+}
+.ins-side__sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.ins-side__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px 18px;
 }
 
-/* 新兴岗位工具条 */
+/* ===== 3. 新兴岗位 Hero ===== */
 .emerging-wrap {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 28px;
 }
-.emerging-toolbar {
+.emerging-backbar {
   display: flex;
   align-items: center;
+  margin-bottom: -12px;
+}
+.emerging-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: 1px solid #d7e5ec;
+  border-radius: 9px;
+  color: #436273;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 14px rgba(39, 77, 96, 0.08);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.emerging-back:hover {
+  color: #168f91;
+  border-color: #91d7d0;
+  background: #f3fbfa;
+  transform: translateX(-2px);
+}
+.emerging-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  color: #193b49;
+  background:
+    radial-gradient(circle at 86% 14%, rgba(128, 213, 238, 0.34), transparent 30%),
+    radial-gradient(circle at 62% 120%, rgba(136, 226, 184, 0.32), transparent 36%),
+    linear-gradient(120deg, #f5fbff 0%, #effbfa 52%, #f5fcf7 100%);
+  border: 1px solid #d9efeb;
+  box-shadow: 0 8px 28px rgba(43, 122, 130, 0.09);
+}
+.emerging-hero__glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.emerging-hero__glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.45;
+}
+.emerging-hero__glow--a {
+  width: 380px;
+  height: 380px;
+  background: #a8ddf3;
+  top: -120px;
+  right: 6%;
+}
+.emerging-hero__glow--b {
+  width: 320px;
+  height: 320px;
+  background: #b9ebd1;
+  bottom: -140px;
+  left: 14%;
+  opacity: 0.36;
+}
+.emerging-hero__inner {
+  position: relative;
+  padding: 22px 32px 20px;
+}
+.emerging-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #2e858b;
+  background: rgba(220, 247, 243, 0.82);
+  border: 1px solid #bfe8df;
+  margin-bottom: 8px;
+}
+.emerging-hero__title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+.emerging-hero__sub {
+  margin: 6px 0 16px;
+  font-size: 14px;
+  color: #6e8792;
+}
+
+.emerging-toolbar {
+  display: flex;
+  align-items: stretch;
   gap: 12px;
   flex-wrap: wrap;
 }
 .emerging-toolbar__search {
-  width: 320px;
+  width: 380px;
   max-width: 100%;
+  :deep(.el-input__wrapper) {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid #d7e9ea;
+    box-shadow: 0 4px 12px rgba(56, 119, 129, 0.04);
+    .el-input__inner {
+      color: #314e5c;
+    }
+    .el-input__inner::placeholder {
+      color: #98a9b0;
+    }
+    .el-input__prefix {
+      color: #56a5aa;
+    }
+  }
 }
 .emerging-toolbar__industry {
-  width: 180px;
+  width: 200px;
+  :deep(.el-select__wrapper) {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid #d7e9ea;
+    box-shadow: 0 4px 12px rgba(56, 119, 129, 0.04);
+    color: #314e5c;
+    .el-select__placeholder {
+      color: #7e949e;
+    }
+    .el-select__caret {
+      color: #56a5aa;
+    }
+  }
 }
-.emerging-toolbar__count {
-  color: #64748b;
+.emerging-toolbar__sort {
+  width: 140px;
+  :deep(.el-select__wrapper) {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid #d7e9ea;
+    box-shadow: 0 4px 12px rgba(56, 119, 129, 0.04);
+  }
+}
+.emerging-toolbar__prefs {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: #cfe6e3;
+  color: #39848a;
+  transition: background 0.2s;
+}
+.emerging-toolbar__prefs:hover {
+  background: #e9f8f5 !important;
+  border-color: #8bd0c6 !important;
+  color: #217b7f !important;
+}
+.emerging-toolbar__reset {
+  border: 0;
+  color: #62808c;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.emerging-toolbar__reset:hover { color: #168f91; }
+.emerging-hero__stat {
+  margin-top: 12px;
   font-size: 14px;
-  margin-left: auto;
+  color: #68818d;
+  em {
+    font-style: normal;
+    font-size: 18px;
+    font-weight: 800;
+    color: #199c90;
+    margin: 0 6px;
+  }
 }
 
-/* 新兴岗位主从布局 */
+/* ===== 4. 新兴岗位主从布局 ===== */
 .emerging-layout {
   display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
 }
 .emerging-list {
   position: sticky;
   top: 76px;
-  max-height: calc(100vh - 140px);
+  height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+.emerging-list__head {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid #eef2f7;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  flex-shrink: 0;
+}
+.emerging-list__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2d3d;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.emerging-list__title-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #409eff, #13c2c2);
+  box-shadow: 0 3px 8px rgba(64, 158, 255, 0.25);
+}
+.emerging-list__count {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.emerging-list__body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding: 16px;
 }
 .ejob-items {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 .ejob-item {
   border: 1px solid #e6ebf2;
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: 12px;
+  padding: 16px 14px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.22s,
+    box-shadow 0.22s,
+    border-color 0.22s,
+    background 0.22s;
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1) calc(var(--i, 0) * 80ms),
+    transform 0.4s cubic-bezier(0.4, 0, 0.2, 1) calc(var(--i, 0) * 80ms),
+    box-shadow 0.22s,
+    border-color 0.22s,
+    background 0.22s;
 }
+.reveal.in-view .ejob-item {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .ejob-item:hover {
-  border-color: #409eff;
-  background: #f6faff;
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(31, 45, 61, 0.1);
+  border-color: #bcd6f5;
+  background: linear-gradient(135deg, #ffffff 0%, #f6faff 100%);
 }
 .ejob-item.active {
-  border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.15);
-  background: #f6faff;
+  border-color: #58bec0;
+  box-shadow:
+    0 0 0 3px rgba(79, 190, 190, 0.11),
+    0 10px 24px rgba(50, 161, 166, 0.11);
+  background: linear-gradient(135deg, #f2fbff 0%, #effaf6 100%);
 }
 .ejob-item__top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
-.ejob-item__top strong {
-  font-size: 15px;
+.ejob-item__name {
+  font-size: 16px;
+  color: #1f2d3d;
+}
+.ejob-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ent-tag--conf {
+  background: linear-gradient(135deg, #eef7f3, #ecf5ff);
+  color: #0891b2;
+  border-color: #bde0fe;
 }
 .ejob-item__scenario {
-  margin: 8px 0 0;
+  margin: 4px 0 10px;
   color: #64748b;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.7;
+}
+.ejob-item__techs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .ejob-heat {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #f56c6c;
+  color: #cf745d;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 13px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fff2ed;
 }
 
 .emerging-detail {
-  min-height: 420px;
+  position: sticky;
+  top: 76px;
+  height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+.emerging-detail__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 24px 26px;
+}
+.emerging-detail > .el-empty {
+  margin: auto;
 }
 
 .emerging-drawer__body {
   padding: 8px 4px 24px;
 }
 
+/* ===== 响应式 ===== */
 @media (max-width: 1100px) {
+  .opportunity-strip {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .opportunity-strip__stats {
+    width: 100%;
+  }
+  .approved-job-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .ins-grid {
     grid-template-columns: 1fr;
   }
+  .ins-flow,
   .ins-side {
     position: static;
+    height: auto;
+  }
+  .ins-flow__body,
+  .ins-side__body {
+    overflow: visible;
   }
 }
 @media (max-width: 768px) {
+  .ins-page {
+    gap: 24px;
+  }
+  .section__title {
+    font-size: 22px;
+  }
+  .section__title--sm {
+    font-size: 17px;
+  }
+  .opportunity-strip {
+    padding: 18px;
+  }
+  .opportunity-strip__intro {
+    min-width: 0;
+  }
+  .opportunity-strip__intro h1 {
+    font-size: 20px;
+  }
+  .opportunity-strip__stats {
+    grid-template-columns: 1fr;
+  }
+  .trend-hero__inner {
+    padding: 36px 24px;
+  }
+  .trend-hero__title {
+    font-size: 20px;
+  }
+  .trend-chart-card {
+    padding: 20px;
+  }
+  .chart-lg {
+    height: 280px;
+  }
+  .skill-cloud {
+    min-height: 380px;
+  }
+  .approved-emerging {
+    padding: 20px 16px;
+  }
+  .approved-emerging__head {
+    align-items: center;
+  }
+  .approved-job-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ins-flow__head {
+    padding: 14px 16px;
+  }
+  .ins-flow__body {
+    padding: 14px;
+  }
+  .emerging-hero__inner {
+    padding: 20px 18px;
+  }
+  .emerging-hero__title {
+    font-size: 24px;
+  }
+  .emerging-toolbar__search {
+    width: 100%;
+  }
+  .emerging-toolbar__industry {
+    width: 100%;
+  }
+  .emerging-toolbar__sort {
+    width: 100%;
+  }
+  .emerging-toolbar__prefs {
+    width: 100%;
+    justify-content: center;
+  }
   .emerging-layout {
     grid-template-columns: 1fr;
   }
-  .emerging-list {
+  .emerging-list,
+  .emerging-detail {
     position: static;
-    max-height: none;
+    height: auto;
   }
-  .emerging-toolbar__count {
-    margin-left: 0;
-    width: 100%;
+  .emerging-list__body {
+    overflow: visible;
   }
+  .emerging-detail__body {
+    overflow: visible;
+    padding: 20px;
+  }
+  .news-card {
+    padding: 18px;
+  }
+  .news-card__facts {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .approved-job-grid { grid-template-columns: 1fr; }
+  .skill-cloud__word { font-size: calc(var(--cloud-size) * .78); }
 }
 </style>
