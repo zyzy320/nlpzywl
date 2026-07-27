@@ -213,6 +213,7 @@
             v-for="(job, index) in paginatedJobs" 
             :key="job.id" 
             :class="['job-card', index % 2 === 0 ? 'job-card--odd' : 'job-card--even']"
+            @click="viewDetail(job)"
           >
             <div class="flex items-start justify-between">
               <div class="flex-1">
@@ -242,7 +243,7 @@
                   </span>
                 </div>
               </div>
-              <div class="flex flex-col gap-2 ml-6">
+              <div class="flex flex-col gap-2 ml-6" @click.stop>
                 <!-- 查看详情按钮 -->
                 <button 
                   class="btn-admin-outline"
@@ -1225,7 +1226,7 @@ onUnmounted(() => {
 }
 
 .job-card {
-  @apply p-5 border rounded-xl transition-all;
+  @apply p-5 border rounded-xl transition-all cursor-pointer;
   border-color: #dbe5f1;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(59, 130, 246, 0.05);
   transform: translateY(0);
