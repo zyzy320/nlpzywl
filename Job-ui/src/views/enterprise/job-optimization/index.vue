@@ -69,7 +69,7 @@
             <div class="opt-field">
               <label class="opt-field__label"><el-icon class="c-teal"><MagicStick /></el-icon> 业务需求</label>
               <el-input
-                v-model="requirement"
+                v-model="newRequirement"
                 type="textarea"
                 :autosize="{ minRows: 4, maxRows: 8 }"
                 placeholder="例如：希望岗位覆盖知识库与智能体开发能力。"
@@ -108,6 +108,7 @@
               type="textarea"
               :autosize="{ minRows: 3, maxRows: 6 }"
               placeholder="例如：我们正在增加大模型应用能力，希望岗位覆盖知识库和智能体开发。"
+              @keydown.enter.exact.prevent="generate"
             />
           </div>
 
@@ -425,7 +426,14 @@ const jobKeyword = ref("");
 const newJob = ref({
   desc: "面向企业后端团队，负责将大模型能力集成到业务系统，构建知识库问答与智能体应用，推动业务智能化升级。",
 });
+// 已有岗位模式：业务变化 / 优化需求
 const requirement = ref("我们正在增加大模型应用能力，希望岗位可以覆盖知识库和智能体开发。");
+// 新建岗位模式：业务需求（与已有岗位相互独立，互不影响）
+const newRequirement = ref("我们正在增加大模型应用能力，希望岗位可以覆盖知识库和智能体开发。");
+// 当前模式下生效的业务需求
+const activeRequirement = computed(() =>
+  inputMode.value === "new" ? newRequirement.value : requirement.value
+);
 const generating = ref(false);
 const editMode = ref(false);
 const jobOptions = ref([]);
@@ -485,6 +493,7 @@ getOptimizableJobs().then((list) => {
 
 // 生成优化方案
 const generate = async () => {
+  if (generating.value) return;
   if (inputMode.value === "existing" && !selectedJobId.value) {
     ElMessage.warning("请先选择要优化的岗位");
     return;
@@ -493,7 +502,7 @@ const generate = async () => {
     ElMessage.warning("请输入岗位描述");
     return;
   }
-  if (!requirement.value.trim()) {
+  if (!activeRequirement.value.trim()) {
     ElMessage.warning("请输入业务需求");
     return;
   }
@@ -506,7 +515,7 @@ const generate = async () => {
       jobId: selectedJobId.value,
       // 关联左侧信息：已有岗位带上原岗位内容，新建岗位带上描述
       originJob: origin,
-      requirement: requirement.value,
+      requirement: activeRequirement.value,
       newJob: { ...newJob.value },
     });
     // 已有岗位：固化优化前快照用于对比（深拷贝，避免编辑联动）
@@ -572,7 +581,7 @@ const buildDraft = (status = "draft") => {
     requirements: [...r.requirements],
     requiredSkills: [...r.requiredSkills],
     preferredSkills: [...r.preferredSkills],
-    businessRequirement: requirement.value,
+    businessRequirement: activeRequirement.value,
     status,
   };
 };
