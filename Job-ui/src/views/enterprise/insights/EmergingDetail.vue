@@ -264,8 +264,16 @@ const renderGraph = async () => {
     graphLoading.value = false;
     return;
   }
+  const dom = graphRef.value;
+  if (!dom) { graphLoading.value = false; return; }
+  // 等一帧确保 DOM 布局完成
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  if (!dom.clientWidth || !dom.clientHeight) {
+    graphLoading.value = false;
+    return;
+  }
   if (graphChart) graphChart.dispose();
-  graphChart = echarts.init(graphRef.value);
+  graphChart = echarts.init(dom);
   graphChart.setOption({
     tooltip: {},
     legend: [{ data: data.categories.map((c) => c.name), bottom: 0 }],

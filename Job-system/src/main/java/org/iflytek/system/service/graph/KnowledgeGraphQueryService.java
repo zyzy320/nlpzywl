@@ -187,7 +187,7 @@ public class KnowledgeGraphQueryService {
      */
     public Map<String, Object> fullGraph(List<String> categories) {
         Set<String> catSet = categories != null && !categories.isEmpty()
-                ? new HashSet<>(categories) : Set.of("position", "skill", "company", "industry");
+                ? new HashSet<>(categories) : Set.of("position", "skill", "company");
 
         Map<String, Object> result = new LinkedHashMap<>();
         Set<String> seenNames = new HashSet<>();
@@ -196,7 +196,7 @@ public class KnowledgeGraphQueryService {
         if (catSet.contains("position")) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (j:Job) RETURN j.title AS name, 'position' AS category, coalesce(j.salary, '') AS description, 40 AS symbolSize LIMIT 200").list()) {
+                        "MATCH (j:Job)-[:REQUIRES]->(:Skill) RETURN DISTINCT j.title AS name, 'position' AS category, coalesce(j.salary, '') AS description, 40 AS symbolSize").list()) {
                     String name = r.get("name").asString();
                     if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
                 }
@@ -205,7 +205,7 @@ public class KnowledgeGraphQueryService {
         if (catSet.contains("skill")) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (s:Skill) RETURN s.name AS name, 'skill' AS category, coalesce(s.category, '') AS description, 25 AS symbolSize LIMIT 200").list()) {
+                        "MATCH (s:Skill) RETURN s.name AS name, 'skill' AS category, coalesce(s.category, '') AS description, 25 AS symbolSize").list()) {
                     String name = r.get("name").asString();
                     if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
                 }
@@ -214,27 +214,17 @@ public class KnowledgeGraphQueryService {
         if (catSet.contains("company")) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (c:Company) RETURN c.name AS name, 'company' AS category, '' AS description, 35 AS symbolSize LIMIT 100").list()) {
+                        "MATCH (c:Company) RETURN c.name AS name, 'company' AS category, '' AS description, 35 AS symbolSize").list()) {
                     String name = r.get("name").asString();
                     if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
                 }
             }
         }
-        if (catSet.contains("industry")) {
-            try (var session = neo4jDriver.session()) {
-                for (var r : session.run(
-                        "MATCH (c:City) RETURN c.name AS name, 'industry' AS category, '' AS description, 28 AS symbolSize LIMIT 50").list()) {
-                    String name = r.get("name").asString();
-                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
-                }
-            }
-        }
-
-        // 关系
+        // 关系（岗位↔技能、岗位→公司）
         List<Map<String, Object>> links = new ArrayList<>();
         try (var session = neo4jDriver.session()) {
             for (var r : session.run(
-                    "MATCH (j:Job)-[r]->(t) WHERE t:Skill OR t:Company OR t:City RETURN j.title AS source, t.name AS target, type(r) AS label LIMIT 500").list()) {
+                    "MATCH (j:Job)-[r]->(t) WHERE t:Skill OR t:Company RETURN j.title AS source, t.name AS target, type(r) AS label LIMIT 2000").list()) {
                 Map<String, Object> l = new LinkedHashMap<>();
                 l.put("source", r.get("source").asString());
                 l.put("target", r.get("target").asString());
@@ -248,12 +238,69 @@ public class KnowledgeGraphQueryService {
         catDefs.add(catMap("position", "#3B82F6"));
         catDefs.add(catMap("skill", "#10B981"));
         catDefs.add(catMap("company", "#8B5CF6"));
-        catDefs.add(catMap("industry", "#F97316"));
 
         result.put("nodes", nodes);
         result.put("links", links);
         result.put("categories", catDefs);
         return result;
+    }
+
+    // ==================== 岗位搜索 ====================
+
+    /**
+     * 按关键词搜索岗位，返回岗位及关联技能
+     */
+    public List<Map<String, Object>> searchJobs(String keyword, int limit) {
+        List<Map<String, Object>> results = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            var records = session.run(
+                """
+                MATCH (j:Job)-[:REQUIRES]->(s:Skill)
+                WHERE toLower(j.title) CONTAINS toLower($keyword)
+                WITH j, COLLECT(s.name) AS skills
+                RETURN j.title AS name, j.salary AS salary, skills
+                ORDER BY j.title
+                LIMIT $limit
+                """,
+                Map.of("keyword", keyword, "limit", limit)
+            ).list();
+            for (var r : records) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("name", r.get("name").asString());
+                m.put("salary", r.get("salary").asString(""));
+                m.put("skills", r.get("skills").asList(Value::asString));
+                results.add(m);
+            }
+        }
+        return results;
+    }
+
+    /**
+     * 按关键词搜索技能，返回技能及关联岗位
+     */
+    public List<Map<String, Object>> searchSkills(String keyword, int limit) {
+        List<Map<String, Object>> results = new ArrayList<>();
+        try (var session = neo4jDriver.session()) {
+            var records = session.run(
+                """
+                MATCH (j:Job)-[:REQUIRES]->(s:Skill)
+                WHERE toLower(s.name) CONTAINS toLower($keyword)
+                WITH s, COLLECT(j.title) AS jobs
+                RETURN s.name AS name, s.category AS category, jobs
+                ORDER BY SIZE(jobs) DESC
+                LIMIT $limit
+                """,
+                Map.of("keyword", keyword, "limit", limit)
+            ).list();
+            for (var r : records) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("name", r.get("name").asString());
+                m.put("category", r.get("category").asString(""));
+                m.put("jobs", r.get("jobs").asList(Value::asString));
+                results.add(m);
+            }
+        }
+        return results;
     }
 
     /**
