@@ -31,7 +31,7 @@
             <el-select
               v-model="currentJobName"
               class="job-select"
-              size="small"
+              size="large"
               filterable
               placeholder="请选择或搜索岗位"
               no-match-text="未找到匹配岗位"
@@ -55,7 +55,7 @@
           <i class="fas fa-file-lines"></i>
           <div>
             <small>当前简历</small>
-            <el-select v-model="currentResumeId" size="small" @change="onResumeChange" class="resume-select">
+            <el-select v-model="currentResumeId" size="large" @change="onResumeChange" class="resume-select">
               <el-option v-for="r in resumeList" :key="r.id" :label="r.name" :value="r.id" />
             </el-select>
           </div>
@@ -177,7 +177,7 @@
 
       <section v-reveal id="match-results" class="match-result-section">
         <div class="match-section-title">
-          <div><span>01</span><div><h2>总体评分</h2><p>岗位与简历的综合匹配评估</p></div></div>
+          <div><span>01</span><div><h2>总体评估</h2><p>岗位与简历的综合匹配评估</p></div></div>
         </div>
         <div class="overall-score">
           <div class="score-radar-card">
@@ -269,8 +269,12 @@
                     <div><h4>{{ resource.title }}</h4><span :class="`type-${resource.type}`">{{ resource.type }}</span></div>
                     <p>{{ resource.description }}</p>
                   </div>
-                  <button type="button" :class="{ joined: isTaskDone(index, resourceIndex) }" @click="toggleTask(index, resourceIndex)">
-                    {{ isTaskDone(index, resourceIndex) ? '已加入' : '加入学习' }}
+                  <button
+                    type="button"
+                    :class="{ joined: learningStatus(index, resourceIndex) !== 'new', completed: learningStatus(index, resourceIndex) === 'completed' }"
+                    @click="enterCourse(index, resourceIndex, resource)"
+                  >
+                    {{ learningButtonText(index, resourceIndex) }}
                   </button>
                 </div>
               </div>
@@ -301,7 +305,7 @@ const router = useRouter();
 
 const navItems = [
   { id: 'job-content', label: '岗位内容', index: '01', icon: 'fas fa-file-lines', tone: '#0e8fa8', soft: '#e7f8fb' },
-  { id: 'match-results', label: '总体评分', index: '02', icon: 'fas fa-gauge-high', tone: '#6c5ce7', soft: '#f0edff' },
+  { id: 'match-results', label: '总体评估', index: '02', icon: 'fas fa-gauge-high', tone: '#6c5ce7', soft: '#f0edff' },
   { id: 'ability-analysis', label: '能力分析', index: '03', icon: 'fas fa-chart-simple', tone: '#20a66a', soft: '#e9f9f1' },
   { id: 'learning-plan', label: '学习计划', index: '04', icon: 'fas fa-route', tone: '#f08a24', soft: '#fff3e7' },
 ];
@@ -641,6 +645,7 @@ const learningPlan = [
 ];
 const expandedStage = ref(0);
 const taskDone = reactive({ '0-0': true, '0-1': true });
+const courseProgress = reactive(JSON.parse(localStorage.getItem('candidate-course-progress') || '{}'));
 const totalLearningTasks = learningPlan.reduce((total, stage) => total + stage.tasks.length, 0);
 const completedTaskTotal = computed(() => Object.values(taskDone).filter(Boolean).length);
 const remainingTaskTotal = computed(() => totalLearningTasks - completedTaskTotal.value);
@@ -658,6 +663,37 @@ function isTaskDone(stageIndex, taskIndex) {
 function toggleTask(stageIndex, taskIndex) {
   const key = `${stageIndex}-${taskIndex}`;
   taskDone[key] = !taskDone[key];
+}
+
+function learningStatus(stageIndex, resourceIndex) {
+  return courseProgress[`${stageIndex}-${resourceIndex}`]?.status || 'new';
+}
+
+function learningButtonText(stageIndex, resourceIndex) {
+  const status = learningStatus(stageIndex, resourceIndex);
+  if (status === 'completed') return '已完成';
+  if (status === 'learning') return '继续学习';
+  return '加入学习';
+}
+
+function enterCourse(stageIndex, resourceIndex, resource) {
+  const key = `${stageIndex}-${resourceIndex}`;
+  if (!courseProgress[key]) {
+    courseProgress[key] = { status: 'learning', lessonProgress: 0, bestScore: 0 };
+    localStorage.setItem('candidate-course-progress', JSON.stringify(courseProgress));
+  }
+  const courseMeta = JSON.parse(localStorage.getItem('candidate-course-meta') || '{}');
+  courseMeta[key] = {
+    title: resource.title,
+    type: resource.type,
+    stage: learningPlan[stageIndex].title,
+    description: resource.description,
+  };
+  localStorage.setItem('candidate-course-meta', JSON.stringify(courseMeta));
+  router.push({
+    path: '/candidate/course-learning',
+    query: { key },
+  });
 }
 
 function completedCount(stageIndex) {
@@ -891,8 +927,9 @@ function startLearning() {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px 22px;
+  gap: 18px;
+  min-height: 112px;
+  padding: 22px 30px;
   background: #fff;
   border: 1px solid #dfeaec;
   border-radius: 12px;
@@ -900,14 +937,15 @@ function startLearning() {
 }
 
 .ctx-item i {
-  font-size: 24px;
+  font-size: 30px;
   color: #0e8297;
 }
 
 .ctx-item small {
   display: block;
   color: #81939b;
-  font-size: 11px;
+  margin-bottom: 5px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -917,12 +955,12 @@ function startLearning() {
 }
 
 .resume-select {
-  width: 400px;
+  width: 480px;
   max-width: 100%;
 }
 
 .job-select {
-  width: 360px;
+  width: 480px;
   max-width: 100%;
 }
 
@@ -936,12 +974,23 @@ function startLearning() {
 
 .job-option > span {
   color: #173443;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .job-option > small {
   color: #8a9aa1;
-  font-size: 11px;
+  font-size: 13px;
+}
+
+.ctx-item > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.ctx-item :deep(.el-select__wrapper) {
+  min-height: 40px;
+  font-size: 15px;
 }
 
 .resume-block {
@@ -1858,6 +1907,13 @@ function startLearning() {
 .resource-item > button.joined {
   color: #0e8297;
   background: #edf8f9;
+}
+
+.resource-item > button.completed {
+  color: #fff;
+  background: #20a66a;
+  border-color: #20a66a;
+  cursor: default;
 }
 
 @media (max-width: 900px) {

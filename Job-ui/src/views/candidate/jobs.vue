@@ -52,7 +52,12 @@
             @click="current = job"
           >
             <div class="job-title">
-              <h2>{{ job.title }}</h2>
+              <h2>
+                {{ job.title }}
+                <span v-if="job.hot" class="hot-job-mark" title="热门职位">
+                  <i class="fas fa-fire"></i>
+                </span>
+              </h2>
               <strong>{{ job.salary }}</strong>
             </div>
             <div class="tags">
@@ -82,7 +87,12 @@
       <aside ref="detailPanelRef" class="detail-panel">
         <div class="detail-head">
           <div>
-            <h1>{{ current.title }}</h1>
+            <h1>
+              {{ current.title }}
+              <span v-if="current.hot" class="hot-job-mark detail-hot" title="热门职位">
+                <i class="fas fa-fire"></i>
+              </span>
+            </h1>
             <strong>{{ current.salary }}</strong>
             <p>
               <i class="fas fa-location-dot"></i>
@@ -188,6 +198,7 @@ const filters = [
 const jobs = [
   {
     id: 1,
+    hot: true,
     title: 'Java 后端开发工程师',
     salary: '18-30K·14薪',
     experience: '3-5年',
@@ -210,6 +221,7 @@ const jobs = [
   },
   {
     id: 2,
+    hot: true,
     title: '生成式 AI 应用工程师',
     salary: '22-40K·15薪',
     experience: '1-3年',
@@ -254,6 +266,7 @@ const jobs = [
   },
   {
     id: 4,
+    hot: true,
     title: '前端开发工程师',
     salary: '16-28K·13薪',
     experience: '3-5年',
@@ -572,8 +585,39 @@ async function copyJobDetail() {
 }
 
 .job-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   font-size: 17px;
   margin: 0;
+}
+
+.hot-job-mark {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  color: #ff8a00;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.hot-job-mark i {
+  font-size: 17px;
+  filter: drop-shadow(0 2px 2px rgba(255, 104, 0, .14));
+}
+
+.detail-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hot-job-mark.detail-hot {
+  width: auto;
+  height: auto;
+  padding: 0;
 }
 
 .job-title strong,
