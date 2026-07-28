@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.EntCandidateMapper">
+
+	<resultMap type="EntCandidate" id="EntCandidateResult">
+		<id     property="id"             column="id"              />
+		<result property="candidateCode"  column="candidate_code"  />
+		<result property="name"           column="name"            />
+		<result property="phone"          column="phone"           />
+		<result property="email"          column="email"           />
+		<result property="education"      column="education"       />
+		<result property="experience"     column="experience"      />
+		<result property="location"       column="location"        />
+		<result property="expectedSalary" column="expected_salary" />
+		<result property="currentTitle"   column="current_title"   />
+		<result property="applyJob"       column="apply_job"       />
+		<result property="applyJobId"     column="apply_job_id"    />
+		<result property="parseStatus"    column="parse_status"    />
+		<result property="matchScore"     column="match_score"     />
+		<result property="skillCoverage"  column="skill_coverage"  />
+		<result property="gaps"           column="gaps"            />
+		<result property="stage"          column="stage"           />
+		<result property="conclusion"     column="conclusion"      />
+		<result property="resumePath"     column="resume_path"     />
+		<result property="resumeName"     column="resume_name"     />
+		<result property="profileJson"    column="profile_json"    />
+		<result property="diagnosisJson"  column="diagnosis_json"  />
+		<result property="status"         column="status"          />
+		<result property="createBy"       column="create_by"       />
+		<result property="createTime"     column="create_time"     />
+		<result property="updateBy"       column="update_by"       />
+		<result property="updateTime"     column="update_time"     />
+		<result property="remark"         column="remark"          />
+	</resultMap>
+
+	<sql id="selectEntCandidateVo">
+		select id, candidate_code, name, phone, email, education, experience, location,
+		       expected_salary, current_title, apply_job, apply_job_id, parse_status,
+		       match_score, skill_coverage, gaps, stage, conclusion, resume_path,
+		       resume_name, profile_json, diagnosis_json, status,
+		       create_by, create_time, update_by, update_time, remark
+		from ent_candidate
+	</sql>
+
+	<select id="selectEntCandidateList" parameterType="EntCandidate" resultMap="EntCandidateResult">
+		<include refid="selectEntCandidateVo"/>
+		<where>
+			status = '0'
+			<if test="stage != null and stage != ''">
+				and stage = #{stage}
+			</if>
+			<if test="applyJobId != null">
+				and apply_job_id = #{applyJobId}
+			</if>
+			<if test="name != null and name != ''">
+				and name like concat('%', #{name}, '%')
+			</if>
+		</where>
+		order by id asc
+	</select>
+
+	<select id="selectEntCandidateById" parameterType="Long" resultMap="EntCandidateResult">
+		<include refid="selectEntCandidateVo"/>
+		where id = #{id}
+	</select>
+
+	<insert id="insertEntCandidate" parameterType="EntCandidate" useGeneratedKeys="true" keyProperty="id">
+		insert into ent_candidate (
+			candidate_code, name, phone, email, education, experience, location,
+			expected_salary, current_title, apply_job, apply_job_id, parse_status,
+			match_score, skill_coverage, gaps, stage, conclusion, resume_path,
+			resume_name, profile_json, diagnosis_json, status, create_by
+		) values (
+			#{candidateCode}, #{name}, #{phone}, #{email}, #{education}, #{experience}, #{location},
+			#{expectedSalary}, #{currentTitle}, #{applyJob}, #{applyJobId}, #{parseStatus},
+			#{matchScore}, #{skillCoverage}, #{gaps}, #{stage}, #{conclusion}, #{resumePath},
+			#{resumeName}, #{profileJson}, #{diagnosisJson}, '0', #{createBy}
+		)
+	</insert>
+
+	<update id="updateEntCandidate" parameterType="EntCandidate">
+		update ent_candidate
+		<set>
+			<if test="stage != null and stage != ''">stage = #{stage},</if>
+			<if test="parseStatus != null and parseStatus != ''">parse_status = #{parseStatus},</if>
+			<if test="conclusion != null">conclusion = #{conclusion},</if>
+			<if test="matchScore != null">match_score = #{matchScore},</if>
+			<if test="skillCoverage != null">skill_coverage = #{skillCoverage},</if>
+			<if test="gaps != null">gaps = #{gaps},</if>
+			<if test="diagnosisJson != null">diagnosis_json = #{diagnosisJson},</if>
+			<if test="updateBy != null">update_by = #{updateBy},</if>
+			update_time = now()
+		</set>
+		where id = #{id}
+	</update>
+
+</mapper>

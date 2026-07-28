@@ -51,4 +51,30 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		where id = #{id}
 	</select>
 
+	<insert id="insertEntJob" parameterType="EntJob" useGeneratedKeys="true" keyProperty="id">
+		insert into ent_job (
+			job_code, name, version, intro, responsibilities, requirements,
+			required_skills, preferred_skills, status, publish_status, create_by
+		) values (
+			#{jobCode}, #{name}, #{version}, #{intro}, #{responsibilities}, #{requirements},
+			#{requiredSkills}, #{preferredSkills}, '0', #{publishStatus}, #{createBy}
+		)
+	</insert>
+
+	<update id="updateEntJob" parameterType="EntJob">
+		update ent_job
+		<set>
+			<if test="name != null">name = #{name},</if>
+			<if test="intro != null">intro = #{intro},</if>
+			<if test="responsibilities != null">responsibilities = #{responsibilities},</if>
+			<if test="requirements != null">requirements = #{requirements},</if>
+			<if test="requiredSkills != null">required_skills = #{requiredSkills},</if>
+			<if test="preferredSkills != null">preferred_skills = #{preferredSkills},</if>
+			<if test="publishStatus != null">publish_status = #{publishStatus},</if>
+			<if test="updateBy != null">update_by = #{updateBy},</if>
+			update_time = now()
+		</set>
+		where id = #{id}
+	</update>
+
 </mapper>

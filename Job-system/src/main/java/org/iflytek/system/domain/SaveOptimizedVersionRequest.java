@@ -18,6 +18,9 @@ public class SaveOptimizedVersionRequest
     /** 优化模式（existing/new） */
     private String mode;
 
+    /** 发布状态（draft草稿/published已发布，默认 draft） */
+    private String publishStatus;
+
     /** 业务需求 */
     private String requirement;
 
@@ -35,6 +38,9 @@ public class SaveOptimizedVersionRequest
 
     public String getMode() { return mode; }
     public void setMode(String mode) { this.mode = mode; }
+
+    public String getPublishStatus() { return publishStatus; }
+    public void setPublishStatus(String publishStatus) { this.publishStatus = publishStatus; }
 
     public String getRequirement() { return requirement; }
     public void setRequirement(String requirement) { this.requirement = requirement; }

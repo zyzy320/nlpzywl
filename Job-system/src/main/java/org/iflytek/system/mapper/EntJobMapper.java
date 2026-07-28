@@ -20,4 +20,14 @@ public interface EntJobMapper
      * 根据ID查询岗位
      */
     public EntJob selectEntJobById(Long id);
+
+    /**
+     * 新增岗位（优化结果为新建模式时使用，自增ID回填）
+     */
+    public int insertEntJob(EntJob entJob);
+
+    /**
+     * 按ID更新岗位内容与发布状态（优化结果回写原岗位时使用）
+     */
+    public int updateEntJob(EntJob entJob);
 }

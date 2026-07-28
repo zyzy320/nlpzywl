@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -220,35 +221,70 @@ public class JobOptimizationService
     // ==================== 保存优化版本 ====================
 
     /**
-     * 保存优化结果为一个新版本，返回版本ID（即表主键）
+     * 保存优化结果为一个新版本，并把优化后的岗位回写到 ent_job（负责人要求）：
+     * - existing 模式：按 jobId 更新原岗位的内容与发布状态
+     * - new 模式（或无原岗位ID）：作为新岗位插入 ent_job
+     * 两次写在同一事务中，任一失败全部回滚。
+     *
+     * @return 版本ID（ent_job_optimize_version 主键）
      */
+    @Transactional(rollbackFor = Exception.class)
     public Long saveOptimizedVersion(SaveOptimizedVersionRequest req)
     {
         try
         {
+            String publishStatus = (req.getPublishStatus() != null && !req.getPublishStatus().isBlank())
+                    ? req.getPublishStatus() : "draft";
+            String username;
+            try
+            {
+                username = SecurityUtils.getUsername();
+            }
+            catch (Exception e)
+            {
+                username = "enterprise";
+            }
+
+            // 1. 写入优化版本表（历史记录，不删除）
             EntJobOptimizeVersion v = new EntJobOptimizeVersion();
             v.setJobId(req.getJobId());
             v.setJobName(req.getName() != null ? req.getName() : "未命名岗位");
             v.setMode(req.getMode() != null ? req.getMode() : "existing");
+            v.setPublishStatus(publishStatus);
             v.setRequirement(req.getRequirement());
             if (req.getOriginJob() != null)
             {
                 v.setOriginContent(objectMapper.writeValueAsString(req.getOriginJob()));
             }
-            v.setOptimizedContent(objectMapper.writeValueAsString(req.getContent() != null ? req.getContent() : Map.of()));
-            if (req.getContent() != null && req.getContent().get("sources") != null)
+            Map<String, Object> content = req.getContent() != null ? req.getContent() : Map.of();
+            v.setOptimizedContent(objectMapper.writeValueAsString(content));
+            if (content.get("sources") != null)
             {
-                v.setSources(objectMapper.writeValueAsString(req.getContent().get("sources")));
+                v.setSources(objectMapper.writeValueAsString(content.get("sources")));
             }
-            try
-            {
-                v.setCreateBy(SecurityUtils.getUsername());
-            }
-            catch (Exception e)
-            {
-                v.setCreateBy("enterprise");
-            }
+            v.setCreateBy(username);
             versionMapper.insertEntJobOptimizeVersion(v);
+
+            // 2. 回写企业岗位表：优化后的岗位也放进 ent_job
+            EntJob job = new EntJob();
+            job.setName(v.getJobName());
+            job.setIntro(content.get("intro") != null ? String.valueOf(content.get("intro")) : null);
+            job.setResponsibilities(writeJsonOrNull(content.get("responsibilities")));
+            job.setRequirements(writeJsonOrNull(content.get("requirements")));
+            job.setRequiredSkills(writeJsonOrNull(content.get("requiredSkills")));
+            job.setPreferredSkills(writeJsonOrNull(content.get("preferredSkills")));
+            job.setPublishStatus(publishStatus);
+            if ("existing".equals(v.getMode()) && req.getJobId() != null)
+            {
+                job.setId(req.getJobId());
+                job.setUpdateBy(username);
+                entJobMapper.updateEntJob(job);
+            }
+            else
+            {
+                job.setCreateBy(username);
+                entJobMapper.insertEntJob(job);
+            }
             return v.getId();
         }
         catch (Exception e)
@@ -281,6 +317,23 @@ public class JobOptimizationService
         base.put("sources", List.of("原岗位标准", "AI应用工程师标准", "AI 行业招聘趋势报告 2026"));
         base.put("confidence", 0.88);
         return base;
+    }
+
+    /** 对象序列化为 JSON 字符串，为 null 或失败时返回 null（供回写 ent_job 使用） */
+    private String writeJsonOrNull(Object obj)
+    {
+        if (obj == null)
+        {
+            return null;
+        }
+        try
+        {
+            return objectMapper.writeValueAsString(obj);
+        }
+        catch (Exception e)
+        {
+            return null;
+        }
     }
 
     /** 把数据库里的 JSON 数组字符串解析成 List<String>，容错为空数组 */

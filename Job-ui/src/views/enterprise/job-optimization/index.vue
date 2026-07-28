@@ -587,19 +587,21 @@ const buildDraft = (status = "draft") => {
 };
 
 // 组装保存版本的完整请求体（对接后端 /enterprise/job-optimization/save）
-const buildSavePayload = () => ({
+// publishStatus: draft=存草稿 / published=直接发布（后端会同步回写 ent_job 的发布状态）
+const buildSavePayload = (publishStatus) => ({
   jobId: inputMode.value === "existing" ? selectedJobId.value : null,
   mode: inputMode.value,
   name: result.value.name,
   requirement: activeRequirement.value,
   originJob: inputMode.value === "existing" ? currentJob.value : null,
   content: result.value,
+  publishStatus,
 });
 
 // 保存为草稿并跳转到「岗位发布」的草稿列表，定位高亮
 const saveDraft = () => {
   const draftId = draftStore.saveDraft(buildDraft("draft"));
-  saveOptimizedVersion(buildSavePayload());
+  saveOptimizedVersion(buildSavePayload("draft"));
   ElMessage.success("已保存为岗位草稿，正在前往岗位发布");
   router.push({ path: "/enterprise/jobs", query: { status: "draft", focus: draftId } });
 };
@@ -607,7 +609,7 @@ const saveDraft = () => {
 // 直接发布：写入招聘中岗位并跳转到「岗位发布」招聘中列表定位高亮
 const saveAndPublish = () => {
   const jobId = draftStore.saveDraft(buildDraft("recruiting"));
-  saveOptimizedVersion(buildSavePayload());
+  saveOptimizedVersion(buildSavePayload("published"));
   ElMessage.success("岗位已发布，正在前往岗位发布");
   router.push({ path: "/enterprise/jobs", query: { status: "recruiting", focus: jobId } });
 };

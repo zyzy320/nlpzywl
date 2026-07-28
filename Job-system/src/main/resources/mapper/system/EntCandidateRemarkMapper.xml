@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.EntCandidateRemarkMapper">
+
+	<resultMap type="EntCandidateRemark" id="EntCandidateRemarkResult">
+		<id     property="id"          column="id"           />
+		<result property="candidateId" column="candidate_id" />
+		<result property="author"      column="author"       />
+		<result property="content"     column="content"      />
+		<result property="createTime"  column="create_time"  />
+	</resultMap>
+
+	<select id="selectByCandidateId" parameterType="Long" resultMap="EntCandidateRemarkResult">
+		select id, candidate_id, author, content, create_time
+		from ent_candidate_remark
+		where candidate_id = #{candidateId}
+		order by create_time desc, id desc
+	</select>
+
+	<insert id="insertEntCandidateRemark" parameterType="EntCandidateRemark" useGeneratedKeys="true" keyProperty="id">
+		insert into ent_candidate_remark (candidate_id, author, content)
+		values (#{candidateId}, #{author}, #{content})
+	</insert>
+
+</mapper>
