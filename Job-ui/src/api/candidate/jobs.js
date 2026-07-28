@@ -7,3 +7,15 @@ export function listApprovedJobs() {
     method: 'get'
   })
 }
+
+// 求职者端：获取新兴岗位热度排行（新兴分>50，按评分排序）
+export function getEmergingJobTrends(params = {}) {
+  return request({
+    url: '/candidate/position/emerging-trends',
+    method: 'get',
+    params: {
+      limit: params.limit || 10,
+      ...params
+    }
+  })
+}

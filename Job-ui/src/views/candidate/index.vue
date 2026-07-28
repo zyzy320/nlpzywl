@@ -59,19 +59,29 @@
         <aside class="trend-card">
           <div class="trend-head">
             <h2><i class="fas fa-fire"></i> 新职业热度</h2>
-            <router-link to="/candidate/skillProfile#emerging-jobs"><i class="fas fa-rotate"></i> 换一换</router-link>
+            <a class="trend-refresh" :class="{ 'is-loading': trendsRefreshing }" @click="fetchTrends()"><i class="fas fa-rotate"></i> 换一换</a>
           </div>
           <p class="trend-topic"><i class="fas fa-arrow-up"></i> 本周增长榜</p>
-          <div class="trend-list">
-            <div v-for="(trend,index) in trends" :key="trend.name" class="trend-row">
-              <b>{{ index + 1 }}</b>
-              <div>
-                <strong>{{ trend.name }}<span v-if="trend.hot">热</span></strong>
-                <small>{{ trend.skills }}</small>
-              </div>
-              <em>↗ {{ trend.growth }}</em>
-            </div>
+          <div v-if="trendsLoading && trends.length === 0" class="trend-loading">
+            <div class="loading-spinner"></div>
+            <span>加载热门岗位数据...</span>
           </div>
+          <template v-else>
+            <div v-if="trendsError" class="trend-error-banner">
+              <i class="fas fa-info-circle"></i>
+              <span>暂未连接到最新数据，展示参考排行</span>
+            </div>
+            <div class="trend-list">
+              <div v-for="(trend,index) in trends" :key="trend.name" class="trend-row">
+                <b>{{ index + 1 }}</b>
+                <div>
+                  <strong>{{ trend.name }}<span v-if="trend.hot">热</span></strong>
+                  <small>{{ trend.skills }}</small>
+                </div>
+                <em>↗ {{ trend.growth }}</em>
+              </div>
+            </div>
+          </template>
           <router-link class="trend-more" to="/candidate/skillProfile#emerging-jobs">查看画像推荐岗位</router-link>
         </aside>
       </section>
@@ -128,6 +138,7 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { getEmergingJobTrends } from '@/api/candidate/jobs';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import newsVisual1 from '@/assets/images/home-news/news-visual-1.jpg';
 import newsVisual2 from '@/assets/images/home-news/news-visual-2.jpg';
@@ -139,6 +150,8 @@ let metricFrame;
 const insightBandRef = ref(null);
 
 onMounted(() => {
+  fetchTrends();
+  
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const elements = document.querySelectorAll(
     '.workspace > section, .quick-card, .news-feature, .trend-card, .layout-grid > .panel, .job-row, .plan-step, .insight-band > div'
@@ -231,17 +244,62 @@ const newsItems = [
   { category: '智能制造', title: '工业数据智能人才需求呈现复合化趋势', summary: '数据分析能力与制造行业知识需要同步积累，能够连接业务与技术的人才更受欢迎。', date: '07-15', image: newsVisual3, points: ['工业数据治理', 'IoT 场景', '业务分析能力'] },
 ];
 
-const trends = [
-  { name: '智能体应用开发工程师', skills: 'Python · RAG · 工作流编排', growth: '42%', hot: true },
-  { name: '云原生平台工程师', skills: 'Kubernetes · DevOps', growth: '31%', hot: true },
-  { name: '工业数据智能工程师', skills: 'IoT · 时序数据 · 数据治理', growth: '28%' },
-  { name: '大模型数据工程师', skills: '向量数据库 · 知识库建设', growth: '25%' },
-  { name: '智能制造解决方案师', skills: '数字孪生 · MES · 数据分析', growth: '22%', hot: true },
-  { name: 'AI 产品运营经理', skills: '数据分析 · 提示词 · 增长', growth: '18%' },
-  { name: '低代码流程架构师', skills: '业务建模 · 自动化流程', growth: '16%' },
-  { name: '安全大模型评测工程师', skills: '模型评估 · 安全测试', growth: '14%', hot: true },
-  { name: '数据资产治理顾问', skills: '数据标准 · 指标体系', growth: '12%' },
-  { name: '企业智能化实施顾问', skills: 'AI 工具链 · 业务落地', growth: '10%' },
+const trends = ref([]);
+const trendsLoading = ref(true);
+const trendsRefreshing = ref(false);
+const trendsError = ref(false);
+
+const formatSkills = (item) => {
+  const raw = item.tags || item.skills || item.tech_stack || '';
+  if (!raw) return '';
+  try {
+    const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (Array.isArray(arr)) return arr.join(' · ');
+  } catch (e) {}
+  return String(raw).replace(/[,，]/g, ' · ');
+};
+
+const fetchTrends = async () => {
+  try {
+    trendsRefreshing.value = true;
+    trendsLoading.value = true;
+    trendsError.value = false;
+    const res = await getEmergingJobTrends({ limit: 10 });
+    const data = res.data || res.rows || res || [];
+    
+    trends.value = data.map((item) => {
+      const score = item.emerging_score ?? item.emergingScore ?? item.score ?? 0;
+      return {
+        name: item.title || '未知岗位',
+        skills: formatSkills(item),
+        growth: `${score}%`,
+        hot: score >= 70,
+        score: score,
+        company: item.company || '',
+        location: item.location || ''
+      };
+    });
+  } catch (error) {
+    console.warn('获取新兴岗位热度失败，使用默认数据', error);
+    trendsError.value = true;
+    trends.value = getDefaultTrends();
+  } finally {
+    trendsLoading.value = false;
+    trendsRefreshing.value = false;
+  }
+};
+
+const getDefaultTrends = () => [
+  { name: '智能体应用开发工程师', skills: 'Python · RAG · 工作流编排', growth: '42%', hot: true, score: 42 },
+  { name: '云原生平台工程师', skills: 'Kubernetes · DevOps', growth: '31%', hot: true, score: 31 },
+  { name: '工业数据智能工程师', skills: 'IoT · 时序数据 · 数据治理', growth: '28%', hot: false, score: 28 },
+  { name: '大模型数据工程师', skills: '向量数据库 · 知识库建设', growth: '25%', hot: false, score: 25 },
+  { name: '智能制造解决方案师', skills: '数字孪生 · MES · 数据分析', growth: '22%', hot: true, score: 22 },
+  { name: 'AI 产品运营经理', skills: '数据分析 · 提示词 · 增长', growth: '18%', hot: false, score: 18 },
+  { name: '低代码流程架构师', skills: '业务建模 · 自动化流程', growth: '16%', hot: false, score: 16 },
+  { name: '安全大模型评测工程师', skills: '模型评估 · 安全测试', growth: '14%', hot: true, score: 14 },
+  { name: '数据资产治理顾问', skills: '数据标准 · 指标体系', growth: '12%', hot: false, score: 12 },
+  { name: '企业智能化实施顾问', skills: 'AI 工具链 · 业务落地', growth: '10%', hot: false, score: 10 },
 ];
 
 const jobs = [
@@ -989,6 +1047,16 @@ const animateInsightMetrics = () => {
   color: #8aa0a7;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.trend-head > a:hover {
+  color: #17677d;
+}
+
+.trend-head > a.is-loading i {
+  animation: trend-spin 0.8s linear infinite;
 }
 
 .trend-topic {
@@ -1114,5 +1182,50 @@ const animateInsightMetrics = () => {
     transform: none;
     transition: none;
   }
+}
+
+.trend-loading,
+.trend-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 16px;
+  color: #5c7a85;
+  font-size: 14px;
+}
+
+.trend-loading .loading-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid rgba(23, 103, 125, 0.15);
+  border-top-color: #17677d;
+  border-radius: 50%;
+  animation: trend-spin 0.8s linear infinite;
+}
+
+@keyframes trend-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.trend-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.08);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.trend-error-banner i {
+  font-size: 13px;
+  color: #0284c7;
+  flex-shrink: 0;
 }
 </style>

@@ -68,6 +68,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		select count(*) from job_position where status = #{status}
 	</select>
 
+	<select id="selectEmergingJobTrends" parameterType="int" resultMap="JobPositionResult">
+		<include refid="selectJobPositionVo"/>
+		where status in ('published', 'approved', 'online', 'active')
+		and emerging_score > 50
+		order by emerging_score desc, publish_date desc
+		limit #{limit}
+	</select>
+
 	<delete id="deleteJobPositionById" parameterType="Long">
  		delete from job_position where id = #{id}
  	</delete>

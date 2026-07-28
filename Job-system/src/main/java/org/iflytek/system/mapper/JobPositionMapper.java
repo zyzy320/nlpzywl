@@ -72,4 +72,12 @@ public interface JobPositionMapper
      * @return 数量
      */
     public int countJobPositionByStatus(String status);
+
+    /**
+     * 查询新兴岗位热度排行（已发布且新兴分>50，按新兴分降序）
+     *
+     * @param limit 返回数量
+     * @return 岗位集合
+     */
+    public List<JobPosition> selectEmergingJobTrends(int limit);
 }
