@@ -19,6 +19,13 @@ public interface JobPositionMapper
     public List<JobPosition> selectJobPositionList(JobPosition jobPosition);
 
     /**
+     * 查询管理员已审核通过、可面向求职者展示的岗位。
+     *
+     * @return 审核通过的岗位集合
+     */
+    public List<JobPosition> selectApprovedJobPositionList();
+
+    /**
      * 根据ID查询岗位
      * 
      * @param id 岗位ID

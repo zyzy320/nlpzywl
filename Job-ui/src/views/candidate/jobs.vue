@@ -54,16 +54,14 @@
             <div class="job-title">
               <h2>
                 {{ job.title }}
-                <span v-if="job.hot" class="hot-job-mark" title="热门职位">
+                <span v-if="job.hot" class="hot-job-mark" title="高新兴度岗位">
                   <i class="fas fa-fire"></i>
                 </span>
               </h2>
               <strong>{{ job.salary }}</strong>
             </div>
-            <div class="tags">
-              <span>{{ job.experience }}</span>
-              <span>{{ job.education }}</span>
-              <span v-for="s in job.skills.slice(0, 2)" :key="s">{{ s }}</span>
+            <div v-if="job.skills.length" class="tags">
+              <span v-for="s in job.skills.slice(0, 4)" :key="s">{{ s }}</span>
             </div>
             <div class="company">
               <span class="logo">{{ job.company[0] }}</span>
@@ -89,7 +87,7 @@
           <div>
             <h1>
               {{ current.title }}
-              <span v-if="current.hot" class="hot-job-mark detail-hot" title="热门职位">
+              <span v-if="current.hot" class="hot-job-mark detail-hot" title="高新兴度岗位">
                 <i class="fas fa-fire"></i>
               </span>
             </h1>
@@ -97,7 +95,6 @@
             <p>
               <i class="fas fa-location-dot"></i>
               {{ current.city }} {{ current.district }}
-              　·　{{ current.experience }}　·　{{ current.education }}
             </p>
           </div>
           <div class="detail-actions">
@@ -118,7 +115,7 @@
 
         <section>
           <h2>职位描述</h2>
-          <div class="skill-tags">
+          <div v-if="current.skills.length" class="skill-tags">
             <span v-for="skill in current.skills" :key="skill">{{ skill }}</span>
           </div>
           <ol>
@@ -153,11 +150,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
+import { listApprovedJobs } from '@/api/candidate/jobs';
 
 const router = useRouter();
 const route = useRoute();
@@ -167,35 +165,12 @@ const sort = ref('推荐排序');
 
 const selected = reactive({
   city: '全国',
-  experience: '不限',
-  education: '不限',
-  industry: '不限',
+  skill: '不限',
+  publishTime: '不限',
+  emergingLevel: '全部',
 });
 
-const filters = [
-  {
-    label: '工作城市',
-    key: 'city',
-    items: ['全国', '北京', '上海', '深圳', '杭州', '成都'],
-  },
-  {
-    label: '工作经验',
-    key: 'experience',
-    items: ['不限', '应届生', '1-3年', '3-5年', '5年以上'],
-  },
-  {
-    label: '学历要求',
-    key: 'education',
-    items: ['不限', '大专', '本科', '硕士'],
-  },
-  {
-    label: '行业领域',
-    key: 'industry',
-    items: ['不限', '互联网', '人工智能', '企业服务', '智能制造'],
-  },
-];
-
-const jobs = [
+const mockJobs = [
   {
     id: 1,
     hot: true,
@@ -311,7 +286,142 @@ const jobs = [
   },
 ];
 
-const current = ref(jobs[0]);
+const jobs = ref([]);
+const filters = computed(() => {
+  const cities = [...new Set(jobs.value.map((job) => job.city).filter(Boolean))];
+  const skillFrequency = new Map();
+
+  jobs.value.forEach((job) => {
+    job.skills.forEach((skill) => {
+      skillFrequency.set(skill, (skillFrequency.get(skill) || 0) + 1);
+    });
+  });
+
+  const skills = [...skillFrequency.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+    .slice(0, 8)
+    .map(([skill]) => skill);
+
+  return [
+    {
+      label: '工作城市',
+      key: 'city',
+      items: ['全国', ...cities],
+    },
+    {
+      label: '技能方向',
+      key: 'skill',
+      items: ['不限', ...skills],
+    },
+    {
+      label: '发布时间',
+      key: 'publishTime',
+      items: ['不限', '近7天', '近30天'],
+    },
+    {
+      label: '新兴程度',
+      key: 'emergingLevel',
+      items: ['全部', '高新兴度'],
+    },
+  ];
+});
+
+const current = ref({
+  id: '', title: '', salary: '', experience: '不限', education: '不限',
+  skills: [], duties: [], company: '', industry: '', size: '', stage: '',
+  city: '', district: '', recruiter: '招聘负责人', position: '招聘负责人', time: '',
+});
+
+function parseArray(value) {
+  if (Array.isArray(value)) return value;
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {
+    // 兼容旧数据中的分隔文本。
+  }
+  return String(value).split(/[,，、\n]/).map((item) => item.trim()).filter(Boolean);
+}
+
+function parseDuties(value) {
+  if (Array.isArray(value)) return value.map(String).map(cleanDuty).filter(Boolean);
+  if (!value) return [];
+
+  const text = String(value).trim();
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      return parsed.map(String).map(cleanDuty).filter(Boolean);
+    }
+  } catch {
+    // 兼容数据库中的普通文本职位描述。
+  }
+
+  const normalized = text
+    .replace(/\r/g, '')
+    .replace(/^\s*(?:工作职责|岗位职责|职位描述)\s*[:：]?\s*/i, '')
+    .replace(/([；;。])\s*(?=\d+\s*[.、．])/g, '\n')
+    .replace(/\n+\s*(?=\d+\s*[.、．])/g, '\n');
+
+  let items = normalized
+    .split(/\n+|(?=\d+\s*[.、．]\s*)/)
+    .map(cleanDuty)
+    .filter(Boolean);
+
+  // 没有明确序号时，只按分号或换行分段，不按逗号拆句。
+  if (items.length <= 1) {
+    items = normalized.split(/[；;\n]+/).map(cleanDuty).filter(Boolean);
+  }
+  return [...new Set(items)];
+}
+
+function cleanDuty(value) {
+  return String(value)
+    .replace(/^\s*(?:工作职责|岗位职责|职位描述)\s*[:：]?\s*/i, '')
+    .replace(/^\s*\d+\s*[.、．]\s*/, '')
+    .replace(/^\s*[-•·]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[；;]\s*$/, '')
+    .trim();
+}
+
+function normalizeJob(job) {
+  const locations = String(job.location || '').split(/[-—·\s]/).filter(Boolean);
+  const publishDate = job.publishDate || job.createTime || '';
+  return {
+    id: job.id,
+    hot: Number(job.emergingScore || 0) >= 80,
+    title: job.title || '未命名岗位',
+    salary: job.salary || '薪资面议',
+    skills: parseArray(job.tags),
+    company: job.company || '企业',
+    industry: '',
+    size: '',
+    stage: '',
+    city: locations[0] || job.location || '地点面议',
+    district: locations.slice(1).join(' '),
+    recruiter: '招聘负责人',
+    position: '招聘负责人',
+    time: publishDate,
+    publishDate,
+    duties: parseDuties(job.jd || job.requirements),
+  };
+}
+
+async function loadJobs() {
+  try {
+    const response = await listApprovedJobs();
+    jobs.value = (response.rows || []).map(normalizeJob);
+    current.value = jobs.value[0] || current.value;
+    await selectJobFromRoute(route.query.jobId);
+  } catch {
+    jobs.value = [];
+    ElMessage.error('岗位列表加载失败，请稍后重试');
+  }
+}
+
+onMounted(loadJobs);
 
 /**
  * 根据页面查询参数选中对应岗位并展示详情。
@@ -323,7 +433,7 @@ const current = ref(jobs[0]);
  * @returns {Promise<void>} 岗位选中和页面定位完成后结束。
  */
 async function selectJobFromRoute(jobId) {
-  const selectedJob = jobs.find((job) => String(job.id) === String(jobId));
+  const selectedJob = jobs.value.find((job) => String(job.id) === String(jobId));
   if (!selectedJob) return;
 
   current.value = selectedJob;
@@ -344,7 +454,7 @@ watch(
  * @returns {Array} 过滤后的职位数组
  */
 const filteredJobs = computed(() => {
-  return jobs.filter((j) => {
+  return jobs.value.filter((j) => {
     const keywordMatch = (
       !keyword.value ||
       [j.title, j.company, ...j.skills]
@@ -355,17 +465,21 @@ const filteredJobs = computed(() => {
     const cityMatch = (
       selected.city === '全国' || j.city === selected.city
     );
-    const experienceMatch = (
-      selected.experience === '不限' || j.experience === selected.experience
+    const skillMatch = (
+      selected.skill === '不限' || j.skills.includes(selected.skill)
     );
-    const educationMatch = (
-      selected.education === '不限' || j.education === selected.education
+    const publishDate = j.publishDate ? new Date(j.publishDate).getTime() : Number.NaN;
+    const elapsedDays = (Date.now() - publishDate) / (24 * 60 * 60 * 1000);
+    const publishTimeMatch = (
+      selected.publishTime === '不限'
+      || (selected.publishTime === '近7天' && elapsedDays >= 0 && elapsedDays <= 7)
+      || (selected.publishTime === '近30天' && elapsedDays >= 0 && elapsedDays <= 30)
     );
-    const industryMatch = (
-      selected.industry === '不限' || j.industry === selected.industry
+    const emergingLevelMatch = (
+      selected.emergingLevel === '全部' || j.hot
     );
 
-    return keywordMatch && cityMatch && experienceMatch && educationMatch && industryMatch;
+    return keywordMatch && cityMatch && skillMatch && publishTimeMatch && emergingLevelMatch;
   });
 });
 
@@ -397,8 +511,6 @@ const parseJob = () => {
       city: current.value.city,
       company: current.value.company,
       salary: current.value.salary,
-      experience: current.value.experience,
-      education: current.value.education,
       industry: current.value.industry,
       skills: current.value.skills.join('|'),
       duties: JSON.stringify(current.value.duties),
@@ -416,7 +528,6 @@ async function copyJobDetail() {
     `${job.title}｜${job.salary}`,
     `公司：${job.company}（${job.industry}，${job.size}，${job.stage}）`,
     `地点：${job.city} ${job.district}`,
-    `经验：${job.experience}｜学历：${job.education}`,
     `技能：${job.skills.join('、')}`,
     '职位描述：',
     ...job.duties.map((duty, index) => `${index + 1}. ${duty}`),
@@ -537,6 +648,8 @@ async function copyJobDetail() {
   grid-template-columns: 470px 1fr;
   gap: 14px;
   align-items: start;
+  height: calc(100vh - 180px);
+  min-height: 720px;
 }
 
 .list-panel,
@@ -544,6 +657,14 @@ async function copyJobDetail() {
   background: #fff;
   border-radius: 11px;
   box-shadow: 0 3px 14px #173e4912;
+  min-height: 0;
+}
+
+.list-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
 }
 
 .list-panel > header {
@@ -571,6 +692,30 @@ async function copyJobDetail() {
   border-bottom: 1px solid #edf1f2;
   cursor: pointer;
   border-left: 3px solid transparent;
+}
+
+.job-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b8cbd2 transparent;
+}
+
+.job-list::-webkit-scrollbar,
+.detail-panel::-webkit-scrollbar {
+  width: 7px;
+}
+
+.job-list::-webkit-scrollbar-thumb,
+.detail-panel::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #b8cbd2;
+}
+
+.job-list::-webkit-scrollbar-track,
+.detail-panel::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .job-list article:hover,
@@ -682,19 +827,36 @@ async function copyJobDetail() {
 
 .detail-panel {
   padding: 25px;
-  position: sticky;
-  top: 87px;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b8cbd2 transparent;
 }
 
 .detail-head {
   display: flex;
   justify-content: space-between;
+  gap: 22px;
+  align-items: flex-start;
   border-bottom: 1px solid #edf1f2;
   padding-bottom: 20px;
 }
 
+.detail-head > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 .detail-head h1 {
   margin: 0 0 8px;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(22px, 2.2vw, 32px);
+  line-height: 1.25;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .detail-head p {
@@ -703,16 +865,21 @@ async function copyJobDetail() {
 
 .detail-actions {
   display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   gap: 8px;
   align-items: center;
 }
 
 .detail-actions button {
+  flex: 0 0 auto;
+  min-width: 96px;
   padding: 11px 17px;
   border: 0;
   border-radius: 7px;
   background: #16a0ae;
   color: #fff;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -804,10 +971,12 @@ async function copyJobDetail() {
   .job-layout {
     grid-template-columns: 1fr;
     margin: 12px;
+    height: auto;
   }
 
+  .list-panel,
   .detail-panel {
-    position: static;
+    height: 760px;
   }
 
   .filter-area {

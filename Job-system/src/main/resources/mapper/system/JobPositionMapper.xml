@@ -53,6 +53,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		order by publish_date desc, id desc
 	</select>
 
+	<select id="selectApprovedJobPositionList" resultMap="JobPositionResult">
+		<include refid="selectJobPositionVo"/>
+		where status in ('published', 'approved', 'online', 'active')
+		order by publish_date desc, id desc
+	</select>
+
 	<select id="selectJobPositionById" parameterType="Long" resultMap="JobPositionResult">
 		<include refid="selectJobPositionVo"/>
 		where id = #{id}
