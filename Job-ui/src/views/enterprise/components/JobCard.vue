@@ -164,6 +164,7 @@ const sourceText = computed(
   () =>
     ({
       manual: "手动创建",
+      standard: "能力标准",
       optimization: "AI优化",
       emerging: "新兴岗位",
     }[props.job.sourceType] || "")
@@ -173,6 +174,7 @@ const sourceIcon = computed(
   () =>
     ({
       manual: EditPen,
+      standard: EditPen,
       optimization: MagicStick,
       emerging: TrendCharts,
     }[props.job.sourceType] || EditPen)

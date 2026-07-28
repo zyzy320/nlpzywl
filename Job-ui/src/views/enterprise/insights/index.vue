@@ -397,11 +397,12 @@
                   共 {{ filteredEmerging.length }} 个岗位 · 点击查看详情
                 </p>
               </header>
-              <div class="emerging-list__body">
+              <div ref="emergingListBodyRef" class="emerging-list__body">
                 <div class="ejob-items">
                   <div
                     v-for="(job, idx) in filteredEmerging"
                     :key="job.id"
+                    :data-job-id="String(job.id)"
                     class="ejob-item"
                     :class="{
                       active:
@@ -506,13 +507,12 @@ import {
   getEmergingJobDetail,
   getSkillWordCloud,
 } from "@/api/enterprise/insights";
+import { saveJobDraft } from "@/api/enterprise/jobs";
 import { getManagementSettings } from "@/api/enterprise/settings";
-import useEnterpriseJobDraftStore from "@/store/modules/enterpriseJobDraft";
 import EmergingDetail from "./EmergingDetail.vue";
 
 const route = useRoute();
 const router = useRouter();
-const draftStore = useEnterpriseJobDraftStore();
 
 const activeTab = ref(route.query.tab === "emerging" ? "emerging" : "trends");
 const trendLoading = ref(false);
@@ -538,6 +538,7 @@ const emergingSort = ref("recommend");
 const currentJob = ref(null);
 const detailRef = ref(null);
 const drawerDetailRef = ref(null);
+const emergingListBodyRef = ref(null);
 
 // 移动端判定 + 抽屉
 const isMobile = ref(false);
@@ -867,6 +868,30 @@ const selectJob = (job) => {
   if (isMobile.value) drawerOpen.value = true;
 };
 
+// 保持岗位原有排序，仅滚动左侧列表，让目标岗位贴到滚动区域顶部。
+const scrollJobToListTop = (job) => {
+  if (!job || isMobile.value) return;
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      const container = emergingListBodyRef.value;
+      if (!container) return;
+      const target = Array.from(
+        container.querySelectorAll("[data-job-id]"),
+      ).find((element) => element.dataset.jobId === String(job.id));
+      if (!target) return;
+      const paddingTop = Number.parseFloat(
+        window.getComputedStyle(container).paddingTop,
+      ) || 0;
+      const top =
+        container.scrollTop +
+        target.getBoundingClientRect().top -
+        container.getBoundingClientRect().top -
+        paddingTop;
+      container.scrollTo({ top, behavior: "auto" });
+    });
+  });
+};
+
 // 趋势信息流中点击关联岗位：切到新兴岗位并定位
 const viewJob = (jobOrName) => {
   const job =
@@ -878,7 +903,10 @@ const viewJob = (jobOrName) => {
     currentJob.value = job;
     void loadJobDetail(job);
     replaceInsightsRoute("emerging", job);
-    nextTick(setupReveal);
+    nextTick(() => {
+      setupReveal();
+      scrollJobToListTop(job);
+    });
     if (isMobile.value) drawerOpen.value = true;
   } else {
     ElMessage.info(`「${jobOrName}」暂无新兴岗位详情`);
@@ -904,29 +932,37 @@ const backToTrendOverview = () => {
   });
 };
 
-// 采用为企业岗位：写入岗位草稿，跳转发布页高亮定位
-const adopt = (job) => {
-  const defaults = managementSettings.value?.recruitment || {};
-  const draftId = draftStore.saveDraft({
-    sourceType: "emerging",
-    sourceId: job.id,
-    name: job.name,
-    intro: job.scenario,
-    responsibilities: [...(job.responsibilities || [])],
-    requiredSkills: [...(job.requiredSkills || [])],
-    preferredSkills: [...(job.preferredSkills || [])],
-    department: defaults.defaultDepartment || "",
-    city: defaults.defaultCity || "",
-    salary: defaults.defaultSalary || "",
-    level: defaults.defaultLevel || "P2",
-    headcount: defaults.defaultHeadcount || 1,
-    education: defaults.defaultEducation || "本科",
-  });
-  ElMessage.success(`已将「${job.name}」采用为岗位草稿`);
-  router.push({
-    path: "/enterprise/jobs",
-    query: { status: "draft", focus: draftId },
-  });
+// 采用为企业岗位：直接写入 ent_job 草稿，确保岗位发布页读取到完整内容
+const adopt = async (job) => {
+  try {
+    const defaults = managementSettings.value?.recruitment || {};
+    const result = await saveJobDraft({
+      sourceType: "emerging",
+      sourceId: job.id,
+      name: job.name,
+      intro: job.scenario,
+      description: job.jobDescription || job.scenario || "",
+      responsibilities: [...(job.responsibilities || [])],
+      requiredSkills: [...(job.requiredSkills || [])],
+      preferredSkills: [...(job.preferredSkills || [])],
+      requirements: [...(job.scenarios || [])],
+      department: defaults.defaultDepartment || "",
+      city: defaults.defaultCity || "",
+      salary: defaults.defaultSalary || "",
+      level: defaults.defaultLevel || "P2",
+      headcount: defaults.defaultHeadcount || 1,
+      education: defaults.defaultEducation || "本科",
+    });
+    const draftId = result?.id;
+    if (!draftId) throw new Error("missing draft id");
+    ElMessage.success(`已将「${job.name}」采用为岗位草稿`);
+    router.push({
+      path: "/enterprise/jobs",
+      query: { status: "draft", focus: draftId },
+    });
+  } catch (error) {
+    ElMessage.error("岗位草稿保存失败，请稍后重试");
+  }
 };
 
 const resize = () => {

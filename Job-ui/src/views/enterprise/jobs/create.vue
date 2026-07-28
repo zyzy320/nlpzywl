@@ -264,6 +264,7 @@ import {
 } from "@element-plus/icons-vue";
 import {
   getJobOptions,
+  getEnterpriseJobDetail,
   saveJobDraft,
   updateJobStatus,
   getPublishPreview,
@@ -323,6 +324,27 @@ const levelOptions = computed(() => {
 });
 
 const applyStandard = async (id) => {
+  const option = jobOptions.value.find((item) => String(item.id) === String(id));
+  if (option?.type === "enterprise") {
+    const response = await getEnterpriseJobDetail(id);
+    const job = response?.job;
+    if (!job) return;
+    form.value.name = job.name;
+    form.value.department = job.department || form.value.department;
+    form.value.level = job.level || form.value.level;
+    form.value.city = job.city || form.value.city;
+    form.value.salary = job.salary || form.value.salary;
+    form.value.education = job.education || form.value.education;
+    form.value.headcount = job.headcount || form.value.headcount;
+    form.value.description = job.description || job.intro || "";
+    form.value.requiredSkills = (job.requiredSkills || job.skills || []).map((name) => ({
+      name: typeof name === "string" ? name : name?.name || "",
+      weight: typeof name === "object" ? name?.weight || 80 : 80,
+    }));
+    refreshPreview();
+    return;
+  }
+
   const detail = await getJobStandardDetail(id);
   if (!detail) return;
   form.value.name = detail.name;

@@ -44,7 +44,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 				and name like concat('%', #{name}, '%')
 			</if>
 		</where>
-		order by id asc
+		order by id desc
 	</select>
 
 	<select id="selectEntJobById" parameterType="Long" resultMap="EntJobResult">
@@ -55,17 +55,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<insert id="insertEntJob" parameterType="EntJob" useGeneratedKeys="true" keyProperty="id">
 		insert into ent_job (
 			job_code, name, version, intro, responsibilities, requirements,
-			required_skills, preferred_skills, status, publish_status, is_optimized, create_by
+			required_skills, preferred_skills, status, publish_status, is_optimized, create_by, remark
 		) values (
-			#{jobCode}, #{name}, #{version}, #{intro}, #{responsibilities}, #{requirements},
-			#{requiredSkills}, #{preferredSkills}, '0', #{publishStatus}, #{isOptimized}, #{createBy}
+					 #{jobCode}, #{name}, #{version}, #{intro}, #{responsibilities}, #{requirements},
+					 #{requiredSkills}, #{preferredSkills}, '0', #{publishStatus}, #{isOptimized}, #{createBy}, #{remark}
 		)
 	</insert>
 
 	<update id="updateEntJob" parameterType="EntJob">
 		update ent_job
 		<set>
+			<if test="jobCode != null">job_code = #{jobCode},</if>
 			<if test="name != null">name = #{name},</if>
+			<if test="version != null">version = #{version},</if>
 			<if test="intro != null">intro = #{intro},</if>
 			<if test="responsibilities != null">responsibilities = #{responsibilities},</if>
 			<if test="requirements != null">requirements = #{requirements},</if>
@@ -74,9 +76,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="publishStatus != null">publish_status = #{publishStatus},</if>
 			<if test="isOptimized != null">is_optimized = #{isOptimized},</if>
 			<if test="updateBy != null">update_by = #{updateBy},</if>
+			<if test="remark != null">remark = #{remark},</if>
 			update_time = now()
 		</set>
 		where id = #{id}
 	</update>
+
+	<delete id="deleteEntJobById" parameterType="Long">
+		delete from ent_job where id = #{id}
+	</delete>
 
 </mapper>

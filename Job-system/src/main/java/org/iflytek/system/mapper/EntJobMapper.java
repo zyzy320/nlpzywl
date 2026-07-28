@@ -30,4 +30,9 @@ public interface EntJobMapper
      * 按ID更新岗位内容与发布状态（优化结果回写原岗位时使用）
      */
     public int updateEntJob(EntJob entJob);
+
+    /**
+     * 删除企业岗位。
+     */
+    public int deleteEntJobById(Long id);
 }

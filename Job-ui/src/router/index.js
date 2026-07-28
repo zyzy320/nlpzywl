@@ -537,6 +537,16 @@ const router = createRouter({
     if (savedPosition) {
       return savedPosition;
     }
+    // 在新兴岗位详情页内切换岗位时只更新详情内容，保留页面当前位置。
+    if (
+      to.path === "/enterprise/insights" &&
+      from.path === to.path &&
+      to.query.tab === "emerging" &&
+      from.query.tab === "emerging" &&
+      to.query.job !== from.query.job
+    ) {
+      return false;
+    }
     if (to.hash) {
       return { el: to.hash, top: 86, behavior: "smooth" };
     }

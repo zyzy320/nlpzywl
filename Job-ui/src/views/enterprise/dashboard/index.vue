@@ -73,7 +73,7 @@
         <header class="section__head">
           <div>
             <h2 class="section__title">行业趋势洞察</h2>
-            <p class="section__sub">近期岗位需求指数与热门行业动态</p>
+            <p class="section__sub">近期岗位需求指数与热门技能动态</p>
           </div>
           <el-radio-group v-model="trendRange" size="default" @change="renderMarketChart">
             <el-radio-button label="7">近 7 天</el-radio-button>
@@ -92,14 +92,14 @@
               <span class="stat__foot up"><el-icon><Top /></el-icon> 环比 {{ data.marketTrends.demandDelta }}%</span>
             </div>
             <div class="ent-card stat">
-              <span class="stat__label">需求同比增长</span>
+              <span class="stat__label">趋势信号环比增长</span>
               <span class="stat__value">{{ data.marketTrends.growth }}%</span>
-              <span class="stat__foot">较去年同期</span>
+              <span class="stat__foot">较前7天</span>
             </div>
             <div class="ent-card stat stat--tags">
-              <span class="stat__label">热门行业</span>
+              <span class="stat__label">热门技能</span>
               <div class="stat__tags">
-                <span v-for="t in data.marketTrends.hotIndustries" :key="t" class="ent-tag ent-tag--accent">{{ t }}</span>
+                <span v-for="skill in data.marketTrends.hotSkills" :key="skill" class="ent-tag ent-tag--accent">{{ skill }}</span>
               </div>
             </div>
           </div>

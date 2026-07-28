@@ -35,13 +35,6 @@
           <line x1="70" y1="10" x2="70" y2="130" stroke="rgba(255,255,255,0.04)"/>
           <polygon points="70,16 118,70 92,122 34,102 22,48" fill="rgba(19,194,194,0.09)" stroke="rgba(19,194,194,0.3)"/>
         </svg>
-        <!-- 浮动数据 -->
-        <div class="hero-deco hero-deco--numbers">
-          <span style="top:14%;right:5%">10,212</span>
-          <span style="top:46%;right:22%">12,202</span>
-          <span style="top:26%;right:36%">21,324</span>
-          <span style="top:66%;right:8%">45,012</span>
-        </div>
       </div>
       <!-- 内容层 -->
       <div class="jobs-hero__inner">
@@ -61,22 +54,6 @@
           <div class="hero-stat">
             <strong>{{ recruitingCount }}</strong>
             <span>招聘中</span>
-          </div>
-          <div class="hero-stat-sep"></div>
-          <div class="hero-stat">
-            <strong>{{ totalApplicants }}</strong>
-            <span>累计应聘</span>
-          </div>
-        </div>
-        <div class="jobs-hero__partners">
-          <span class="partners-label">合作企业</span>
-          <div class="partners-row">
-            <span class="partner-item">字节跳动</span>
-            <span class="partner-item">腾讯</span>
-            <span class="partner-item">美团</span>
-            <span class="partner-item">百度</span>
-            <span class="partner-item">京东</span>
-            <span class="partner-item">网易</span>
           </div>
         </div>
       </div>
@@ -235,10 +212,6 @@ const countByStatus = (status) =>
 const recruitingCount = computed(
   () => jobs.value.filter((j) => j.status === "recruiting").length
 );
-const totalApplicants = computed(() =>
-  jobs.value.reduce((sum, j) => sum + (j.applicants || 0), 0)
-);
-
 // JobCard 是组件，function ref 拿到的是组件实例，$el 指向根 DOM
 const setCardRef = (id, el) => {
   if (el) cardRefs[id] = el.$el || el;
@@ -332,7 +305,7 @@ onUnmounted(() => {
   border-radius: 12px;
   overflow: hidden;
   background: linear-gradient(135deg, #0e8297 0%, #22b8c7 40%, #0f766e 100%);
-  min-height: 420px;
+  min-height: 350px;
   border: 1px solid rgba(34, 184, 199, 0.3);
   box-shadow: 0 20px 50px rgba(14, 130, 151, 0.22), 0 8px 20px rgba(14, 130, 151, 0.12);
 }
@@ -403,27 +376,16 @@ onUnmounted(() => {
   top: 18%;
   right: 28%;
 }
-.hero-deco--numbers {
-  inset: 0;
-}
-.hero-deco--numbers span {
-  position: absolute;
-  font-size: 13px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.3);
-  font-family: "Courier New", monospace;
-}
-
 /* 内容层 */
 .jobs-hero__inner {
   position: relative;
   z-index: 1;
-  padding: 48px 48px 40px;
+  padding: 36px 48px 30px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 22px;
   max-width: 640px;
-  min-height: 420px;
+  min-height: 350px;
 }
 
 .jobs-hero__text {
@@ -496,34 +458,6 @@ onUnmounted(() => {
   width: 1px;
   height: 32px;
   background: rgba(255, 255, 255, 0.2);
-}
-
-/* 合作企业 */
-.jobs-hero__partners {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  margin-top: auto;
-}
-.partners-label {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
-  white-space: nowrap;
-}
-.partners-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 22px;
-}
-.partner-item {
-  font-size: 14px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.6);
-  transition: color 0.2s;
-  cursor: default;
-}
-.partner-item:hover {
-  color: rgba(255, 255, 255, 0.9);
 }
 
 /* ── 顶栏（sticky 吸顶） ── */
@@ -680,8 +614,7 @@ onUnmounted(() => {
 }
 @media (max-width: 768px) {
   .hero-deco--line,
-  .hero-deco--bars,
-  .hero-deco--numbers { display: none; }
+  .hero-deco--bars { display: none; }
   .jobs-hero__inner { padding: 32px 24px 28px; max-width: 100%; }
   .jobs-hero__title { font-size: 28px; }
   .jobs-hero__desc { font-size: 14px; }
@@ -698,6 +631,5 @@ onUnmounted(() => {
   .jobs-hero__title { font-size: 22px; letter-spacing: 1px; }
   .jobs-hero__stats { flex-wrap: wrap; gap: 16px; }
   .hero-stat-sep { display: none; }
-  .jobs-hero__partners { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
 </style>

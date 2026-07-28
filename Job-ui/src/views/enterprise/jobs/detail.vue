@@ -17,7 +17,7 @@
               <span>{{ job.level }}</span>
             </div>
             <h1>{{ job.name }}</h1>
-            <p>{{ standard?.description || `面向${job.department}核心业务，负责关键项目建设与持续优化，推动团队高质量交付。` }}</p>
+            <p>{{ job.intro || job.description || standard?.description || `面向${job.department}核心业务，负责关键项目建设与持续优化，推动团队高质量交付。` }}</p>
             <div class="hero-meta">
               <span><i class="fas fa-location-dot"></i>{{ job.city }}</span>
               <span><i class="fas fa-briefcase"></i>{{ job.experience }}</span>
@@ -145,7 +145,9 @@ const sourceLabel = computed(() =>
   ({ manual: "手动创建", optimization: "AI 智能优化", emerging: "新兴岗位采用" }[job.value?.sourceType] || "企业岗位")
 );
 const responsibilities = computed(() =>
-  standard.value?.responsibilities?.length
+  job.value?.responsibilities?.length
+    ? job.value.responsibilities
+    : standard.value?.responsibilities?.length
     ? standard.value.responsibilities
     : [
         `负责${job.value?.department || "业务团队"}核心项目的设计、开发与持续维护`,
@@ -154,14 +156,24 @@ const responsibilities = computed(() =>
         "协同产品、测试及相关团队完成项目上线与复盘",
       ]
 );
-const requirements = computed(() => [
-  `${job.value?.education || "本科"}及以上学历，计算机或相关专业优先`,
-  `具备 ${job.value?.experience || "相关"}工作经验和完整项目实践`,
-  `熟练掌握 ${(job.value?.skills || []).slice(0, 4).join("、") || "岗位相关核心技能"}`,
-  "具备良好的问题拆解、跨团队协作与沟通表达能力",
-]);
+const requirements = computed(() =>
+  job.value?.requirements?.length
+    ? job.value.requirements
+    : [
+        `${job.value?.education || "本科"}及以上学历，计算机或相关专业优先`,
+        `具备 ${job.value?.experience || "相关"}工作经验和完整项目实践`,
+        `熟练掌握 ${(job.value?.skills || []).slice(0, 4).join("、") || "岗位相关核心技能"}`,
+        "具备良好的问题拆解、跨团队协作与沟通表达能力",
+      ]
+);
 const requiredSkills = computed(() =>
-  standard.value?.requiredSkills?.length
+  job.value?.requiredSkills?.length
+    ? job.value.requiredSkills.map((skill, index) =>
+        typeof skill === "string"
+          ? { name: skill, level: index < 2 ? "熟练" : "掌握", weight: Math.max(60, 92 - index * 7) }
+          : skill
+      )
+    : standard.value?.requiredSkills?.length
     ? standard.value.requiredSkills
     : (job.value?.skills || []).map((name, index) => ({
         name,
@@ -169,7 +181,9 @@ const requiredSkills = computed(() =>
         weight: Math.max(60, 92 - index * 7),
       }))
 );
-const preferredSkills = computed(() => standard.value?.preferredSkills || []);
+const preferredSkills = computed(() =>
+  job.value?.preferredSkills?.length ? job.value.preferredSkills : standard.value?.preferredSkills || []
+);
 
 const loadData = async () => {
   loading.value = true;
