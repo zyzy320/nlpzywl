@@ -42,24 +42,6 @@
             </p>
           </div>
         </div>
-        <div v-if="job.scenarios?.length" class="detail-block ent-card">
-          <h4 class="detail-block__title">
-            <span class="detail-block__dot" style="background: linear-gradient(135deg, #409eff, #13c2c2);"></span>
-            典型应用场景
-          </h4>
-          <div class="scene-tags">
-            <span v-for="s in job.scenarios" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
-          </div>
-        </div>
-        <div v-if="job.techs?.length" class="detail-block ent-card">
-          <h4 class="detail-block__title">
-            <span class="detail-block__dot" style="background: linear-gradient(135deg, #13c2c2, #67c23a);"></span>
-            核心技术栈
-          </h4>
-          <div class="scene-tags">
-            <span v-for="t in job.techs" :key="t" class="ent-tag">{{ t }}</span>
-          </div>
-        </div>
         <div v-if="job.source || job.updatedAt" class="detail-block ent-card detail-src">
           <el-icon color="#409eff"><Link /></el-icon>
           <span>
@@ -109,7 +91,7 @@
         </div>
       </section>
 
-      <section class="detail-section">
+      <section ref="candidateSectionRef" v-loading="candidateLoading" class="detail-section">
         <h3 class="detail-section__heading"><el-icon><User /></el-icon>候选人</h3>
         <p class="cand-hint">
           <el-icon color="#13c2c2"><Promotion /></el-icon>
@@ -136,7 +118,10 @@
             </div>
             <el-icon class="cand-mini__go"><ArrowRight /></el-icon>
           </div>
-          <el-empty v-if="!rankedCandidates.length" description="暂无与当前岗位匹配的候选人" />
+          <el-empty
+            v-if="candidatesLoaded && !rankedCandidates.length"
+            description="暂无与当前岗位匹配的候选人"
+          />
         </div>
       </section>
 
@@ -145,7 +130,7 @@
         <div class="ent-card graph-card">
           <p class="graph-hint">
             <el-icon color="#6366f1"><DataAnalysis /></el-icon>
-            岗位与行业、技术栈、技能、应用场景的关联图谱（可拖拽节点 / 滚轮缩放）
+            岗位与行业、技能标签、招聘企业的关联图谱（可拖拽节点 / 滚轮缩放）
           </p>
           <div v-loading="graphLoading" class="graph-canvas-wrap">
             <div ref="graphRef" class="chart-graph"></div>
@@ -220,8 +205,18 @@ const normalizeContentText = (value) => {
     : String(value || "");
 
   return text
+    .replace(/\\r\\n|\\n|\\r/g, "\n")
     .replace(/\r\n?/g, "\n")
+    .replace(/\[([^\]]+)]\([^\s)]+\)/g, "$1")
+    .replace(/\\([\\`*_[\]{}()#+\-.!>])/g, "$1")
+    .replace(/(^|\n)\s{0,3}#{1,6}\s*/g, "$1")
+    .replace(/\*{1,3}([^*\n]+)\*{1,3}/g, "$1")
+    .replace(/_{1,3}([^_\n]+)_{1,3}/g, "$1")
+    .replace(/`{1,3}([^`\n]+)`{1,3}/g, "$1")
+    .replace(/(^|\n)\s*(?:[-+*•·]\s*)+/g, "$1")
     .replace(/\\/g, "")
+    .replace(/[\*_`#~]+/g, "")
+    .replace(/[�\u200B-\u200D\uFEFF]/g, "")
     .replace(/\u3000/g, " ")
     .replace(/[ \t]+/g, " ")
     .replace(/\n{2,}/g, "\n")
@@ -235,6 +230,7 @@ const stripTrailingMetadata = (value) => {
 
 const isDecorationOnly = (value) => /^[\[\]【】（）(){}<>《》「」『』"'“”‘’、,，:：;；.．·•\-—–]+$/u.test(value);
 const isEmptyNumberedLine = (value) => /^(?:(?:[1-9]|1\d|20)[、.．]|[一二三四五六七八九十]+、)$/u.test(value);
+const listMarkerPattern = /^(?:(?:[1-9]|[1-9]\d)[、.．)）]|[（(](?:[1-9]|[1-9]\d)[)）]|[一二三四五六七八九十]+、)\s*/u;
 
 const splitNumberedContent = (value) => value
   .replace(
@@ -248,21 +244,32 @@ const splitNumberedContent = (value) => value
 const splitTextLines = (value) => {
   let normalized = stripTrailingMetadata(normalizeContentText(value))
     .replace(/^岗位说明[：:]\s*/u, "")
+    .replace(/\s*[●○◆◇■□▪▫▶►•]\s*/gu, "\n")
     .trim();
 
   if (!normalized) return [];
 
   normalized = normalized.replace(
-    /[\[【]?\s*(工作职责|岗位职责|核心职责|职责描述|任职要求|岗位要求|职位要求|任职资格|能力要求|优先条件\s*[（(]?加分项[）)]?|加分项)\s*[\]】]?[：:]?/gu,
+    /[\[【]?\s*(工作职责|岗位职责|核心职责|职责描述|工作内容|岗位描述|职位描述|任职要求|岗位要求|职位要求|工作要求|招聘要求|任职资格|能力要求|优先条件\s*[（(]?加分项[）)]?|加分项)\s*[\]】]?[：:]?/gu,
     "\n$1\n",
   );
-  return splitNumberedContent(normalized);
+  return splitNumberedContent(normalized).flatMap((line) => {
+    const cleaned = line.replace(listMarkerPattern, "").trim();
+    if (!cleaned || isDecorationOnly(cleaned)) return [];
+    if (isScenarioHeading(cleaned)) return [cleaned];
+
+    // Unnumbered paragraphs are divided by sentence boundaries so every JD is consistently point-based.
+    return (cleaned.match(/[^。！？!?；;]+[。！？!?；;]?/gu) || [cleaned])
+      .map((item) => item.trim())
+      .filter((item) => item && !isDecorationOnly(item));
+  });
 };
 
-const isScenarioHeading = (line) => /^(?:工作职责|岗位职责|核心职责|职责描述|任职要求|岗位要求|职位要求|任职资格|能力要求|优先条件\s*[（(]?加分项[）)]?|加分项)$/u.test(line);
+const isScenarioHeading = (line) => /^(?:工作职责|岗位职责|核心职责|职责描述|工作内容|岗位描述|职位描述|任职要求|岗位要求|职位要求|工作要求|招聘要求|任职资格|能力要求|优先条件\s*[（(]?加分项[）)]?|加分项)$/u.test(line);
 
 const scenarioLines = computed(() => {
-  const lines = splitTextLines(props.job?.scenario);
+  const source = props.job?.jobDescription || props.job?.scenario || props.job?.responsibilities;
+  const lines = splitTextLines(source);
   if (lines.length) return lines;
   return ["该岗位的详细说明正在完善中。"];
 });
@@ -308,13 +315,18 @@ const responsibilityItems = computed(() => {
 
 const router = useRouter();
 const detailScrollRef = ref(null);
+const candidateSectionRef = ref(null);
 const graphRef = ref(null);
 const graphLoading = ref(false);
+const candidateLoading = ref(false);
+const candidatesLoaded = ref(false);
 let graphChart = null;
 let graphObserver = null;
 let graphResizeObserver = null;
+let candidateObserver = null;
 let graphRenderVersion = 0;
 let renderedGraphJobId = null;
+let graphVisible = false;
 
 // 仅展示投递当前岗位的候选人，避免把其他岗位的人才混入推荐。
 const candidates = ref([]);
@@ -356,10 +368,7 @@ const renderGraph = async () => {
   graphLoading.value = true;
   let data;
   try {
-    // 管理端发布的岗位没有独立 mock 图谱，直接根据岗位自身字段生成。
-    data = props.job.adminPublished
-      ? buildEmergingGraph(props.job)
-      : await getEmergingJobGraph(jobId);
+    data = await getEmergingJobGraph(props.job);
   } catch (err) {
     console.warn("知识图谱 API 加载失败，使用本地构建:", err);
     data = JSON.parse(JSON.stringify(buildEmergingGraph(props.job)));
@@ -405,7 +414,8 @@ const observeGraph = () => {
   if (!graphRef.value) return;
   graphObserver = new IntersectionObserver(
     ([entry]) => {
-      if (entry.isIntersecting) renderGraph();
+      graphVisible = entry.isIntersecting;
+      if (graphVisible) renderGraph();
     },
     { root: detailScrollRef.value, rootMargin: "120px 0px" }
   );
@@ -413,6 +423,37 @@ const observeGraph = () => {
 
   graphResizeObserver = new ResizeObserver(() => graphChart?.resize());
   graphResizeObserver.observe(graphRef.value);
+};
+
+const loadCandidates = async () => {
+  if (candidateLoading.value || candidatesLoaded.value) return;
+  candidateLoading.value = true;
+  try {
+    candidates.value = await getCandidates();
+  } catch (err) {
+    console.warn("候选人列表加载失败，使用 mock 数据:", err);
+    candidates.value = JSON.parse(JSON.stringify(mockCandidates));
+  } finally {
+    candidateLoading.value = false;
+    candidatesLoaded.value = true;
+  }
+};
+
+const observeCandidates = () => {
+  if (!candidateSectionRef.value) return;
+  if (!("IntersectionObserver" in window)) {
+    void loadCandidates();
+    return;
+  }
+  candidateObserver = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return;
+      candidateObserver?.disconnect();
+      void loadCandidates();
+    },
+    { root: detailScrollRef.value, rootMargin: "160px 0px" },
+  );
+  candidateObserver.observe(candidateSectionRef.value);
 };
 
 const resize = () => graphChart && graphChart.resize();
@@ -423,6 +464,7 @@ watch(
   () => props.job && props.job.id,
   () => {
     graphRenderVersion += 1;
+    graphVisible = false;
     graphLoading.value = false;
     renderedGraphJobId = null;
     if (graphChart) {
@@ -431,25 +473,22 @@ watch(
     }
     nextTick(() => {
       detailScrollRef.value?.scrollTo({ top: 0 });
-      renderGraph();
     });
   }
 );
 
-onMounted(async () => {
-  nextTick(observeGraph);
-  try {
-    candidates.value = await getCandidates();
-  } catch (err) {
-    console.warn("候选人列表加载失败，使用 mock 数据:", err);
-    candidates.value = JSON.parse(JSON.stringify(mockCandidates));
-  }
+onMounted(() => {
+  nextTick(() => {
+    observeGraph();
+    observeCandidates();
+  });
 });
 
 onBeforeUnmount(() => {
   graphRenderVersion += 1;
   graphObserver?.disconnect();
   graphResizeObserver?.disconnect();
+  candidateObserver?.disconnect();
   if (graphChart) graphChart.dispose();
 });
 </script>
@@ -604,6 +643,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  counter-reset: job-description-point;
 }
 .job-description-line {
   margin: 0;
@@ -611,6 +651,13 @@ onBeforeUnmount(() => {
   line-height: 1.9;
   font-size: 14px;
   word-break: break-word;
+}
+.job-description-line:not(.job-description-line--heading)::before {
+  counter-increment: job-description-point;
+  content: counter(job-description-point) ".";
+  margin-right: 4px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
 }
 .job-description-line--heading {
   width: fit-content;

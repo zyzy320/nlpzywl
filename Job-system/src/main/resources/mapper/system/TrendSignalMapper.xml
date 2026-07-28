@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.TrendSignalMapper">
+
+	<resultMap type="org.iflytek.system.domain.TrendSignal" id="TrendSignalResult">
+		<id     property="id"                column="id"                 />
+		<result property="articleTitle"      column="article_title"      />
+		<result property="industry"          column="industry"           />
+		<result property="source"            column="source"             />
+		<result property="publishTime"       column="publish_time"       />
+		<result property="emergingKeywords"  column="emerging_keywords"  />
+		<result property="signalScore"       column="signal_score"       />
+		<result property="sourceId"          column="source_id"          />
+		<result property="createTime"        column="created_at"         />
+	</resultMap>
+
+	<sql id="selectTrendSignalVo">
+		select
+			id,
+			article_title,
+			industry,
+			source,
+			publish_time,
+			emerging_keywords,
+			signal_score,
+			source_id,
+			created_at
+		from trend_signal
+    </sql>
+
+	<select id="selectTrendSignalList" parameterType="org.iflytek.system.domain.TrendSignal" resultMap="TrendSignalResult">
+	    <include refid="selectTrendSignalVo"/>
+		<where>
+		    <if test="articleTitle != null and articleTitle != ''">
+				AND article_title like concat('%', #{articleTitle}, '%')
+			</if>
+			<if test="industry != null and industry != ''">
+				AND industry = #{industry}
+			</if>
+			<if test="source != null and source != ''">
+				AND source like concat('%', #{source}, '%')
+			</if>
+			<if test="signalScore != null">
+				AND signal_score &gt;= #{signalScore}
+			</if>
+		</where>
+		order by publish_time desc, signal_score desc, id desc
+	</select>
+
+	<select id="selectTrendSignalById" parameterType="Long" resultMap="TrendSignalResult">
+		<include refid="selectTrendSignalVo"/>
+		where id = #{id}
+	</select>
+
+	<select id="selectDistinctIndustries" resultType="java.lang.String">
+		select distinct industry from trend_signal
+		where industry is not null and industry != ''
+		order by industry asc
+	</select>
+
+	<delete id="deleteTrendSignalById" parameterType="Long">
+ 		delete from trend_signal where id = #{id}
+ 	</delete>
+
+ 	<delete id="deleteTrendSignalByIds" parameterType="Long">
+ 		delete from trend_signal where id in
+ 		<foreach collection="array" item="id" open="(" separator="," close=")">
+ 			#{id}
+        </foreach>
+ 	</delete>
+
+	<update id="updateTrendSignal" parameterType="org.iflytek.system.domain.TrendSignal">
+ 		update trend_signal
+ 		<set>
+ 			<if test="articleTitle != null and articleTitle != ''">article_title = #{articleTitle},</if>
+ 			<if test="industry != null and industry != ''">industry = #{industry},</if>
+ 			<if test="source != null">source = #{source},</if>
+ 			<if test="publishTime != null">publish_time = #{publishTime},</if>
+ 			<if test="emergingKeywords != null">emerging_keywords = #{emergingKeywords},</if>
+ 			<if test="signalScore != null">signal_score = #{signalScore},</if>
+ 			<if test="sourceId != null">source_id = #{sourceId},</if>
+ 		</set>
+ 		where id = #{id}
+	</update>
+
+ 	<insert id="insertTrendSignal" parameterType="org.iflytek.system.domain.TrendSignal" useGeneratedKeys="true" keyProperty="id">
+ 		insert into trend_signal(
+ 			<if test="articleTitle != null and articleTitle != ''">article_title,</if>
+ 			<if test="industry != null and industry != ''">industry,</if>
+ 			<if test="source != null">source,</if>
+ 			<if test="publishTime != null">publish_time,</if>
+ 			<if test="emergingKeywords != null">emerging_keywords,</if>
+ 			<if test="signalScore != null">signal_score,</if>
+ 			<if test="sourceId != null">source_id,</if>
+ 			created_at
+ 		)values(
+ 		    <if test="articleTitle != null and articleTitle != ''">#{articleTitle},</if>
+ 			<if test="industry != null and industry != ''">#{industry},</if>
+ 			<if test="source != null">#{source},</if>
+ 			<if test="publishTime != null">#{publishTime},</if>
+ 			<if test="emergingKeywords != null">#{emergingKeywords},</if>
+ 			<if test="signalScore != null">#{signalScore},</if>
+ 			<if test="sourceId != null">#{sourceId},</if>
+ 			sysdate()
+ 		)
+	</insert>
+
+</mapper>

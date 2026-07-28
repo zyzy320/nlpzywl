@@ -47,6 +47,9 @@ public class EntJob extends BaseEntity
     /** 发布状态(draft草稿/published已发布/closed已关闭) */
     private String publishStatus;
 
+    /** 是否经岗位智能优化（0否/1是） */
+    private Integer isOptimized;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -79,6 +82,9 @@ public class EntJob extends BaseEntity
 
     public String getPublishStatus() { return publishStatus; }
     public void setPublishStatus(String publishStatus) { this.publishStatus = publishStatus; }
+
+    public Integer getIsOptimized() { return isOptimized; }
+    public void setIsOptimized(Integer isOptimized) { this.isOptimized = isOptimized; }
 
     @Override
     public String toString() {

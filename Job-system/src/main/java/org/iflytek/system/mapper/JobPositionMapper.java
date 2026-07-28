@@ -19,6 +19,13 @@ public interface JobPositionMapper
     public List<JobPosition> selectJobPositionList(JobPosition jobPosition);
 
     /**
+     * 查询新兴岗位列表所需的轻量字段，完整 JD 由详情接口按需读取。
+     *
+     * @return 岗位摘要集合
+     */
+    public List<JobPosition> selectJobPositionSummaryList();
+
+    /**
      * 查询管理员已审核通过、可面向求职者展示的岗位。
      *
      * @return 审核通过的岗位集合

@@ -9,7 +9,7 @@
             岗位趋势洞察
           </span>
         </template>
-        <el-skeleton v-if="loading" :rows="6" animated />
+        <el-skeleton v-if="trendLoading" :rows="6" animated />
         <template v-else-if="trend">
           <section class="trend-section reveal">
             <section class="opportunity-strip reveal-item" style="--i: 0">
@@ -299,7 +299,7 @@
             新兴岗位
           </span>
         </template>
-        <el-skeleton v-if="loading" :rows="6" animated />
+        <el-skeleton v-if="emergingLoading" :rows="6" animated />
         <div v-else class="emerging-wrap reveal">
           <div class="emerging-backbar reveal-item" style="--i: 0">
             <button type="button" class="emerging-back" @click="backToTrendOverview">
@@ -416,18 +416,10 @@
                         <el-icon><TopRight /></el-icon> +{{ job.heatGrowth }}%
                       </span>
                     </div>
-                    <div class="ejob-item__tags">
-                      <span class="ent-tag ent-tag--primary">{{
-                        job.industry
-                      }}</span>
-                      <span class="ent-tag ent-tag--conf"
-                        >{{ job.confidence }}% 可信</span
-                      >
-                    </div>
                     <div class="ejob-item__techs">
                       <span
-                        v-for="t in (job.techs || []).slice(0, 3)"
-                        :key="t"
+                        v-for="t in (job.techs || [])"
+                        :key="`${job.id}-${t}`"
                         class="ent-tag"
                         >{{ t }}</span
                       >
@@ -451,7 +443,7 @@
                 v-if="!currentJob"
                 description="请选择左侧新兴岗位查看详情"
               />
-              <div v-else class="emerging-detail__body">
+              <div v-else v-loading="detailLoading" class="emerging-detail__body">
                 <EmergingDetail
                   ref="detailRef"
                   :job="currentJob"
@@ -469,7 +461,7 @@
             :with-header="false"
             class="emerging-drawer"
           >
-            <div class="emerging-drawer__body">
+            <div v-loading="detailLoading" class="emerging-drawer__body">
               <EmergingDetail
                 v-if="currentJob"
                 ref="drawerDetailRef"
@@ -508,9 +500,13 @@ import {
   DataLine,
   Promotion,
 } from "@element-plus/icons-vue";
-import { getTrendInsights, getEmergingJobs, getSkillWordCloud } from "@/api/enterprise/insights";
+import {
+  getTrendInsights,
+  getEmergingJobs,
+  getEmergingJobDetail,
+  getSkillWordCloud,
+} from "@/api/enterprise/insights";
 import { getManagementSettings } from "@/api/enterprise/settings";
-import { trendInsights, emergingJobs } from "@/mock/enterpriseData";
 import useEnterpriseJobDraftStore from "@/store/modules/enterpriseJobDraft";
 import EmergingDetail from "./EmergingDetail.vue";
 
@@ -519,7 +515,11 @@ const router = useRouter();
 const draftStore = useEnterpriseJobDraftStore();
 
 const activeTab = ref(route.query.tab === "emerging" ? "emerging" : "trends");
-const loading = ref(true);
+const trendLoading = ref(false);
+const emergingLoading = ref(false);
+const detailLoading = ref(false);
+const trendLoaded = ref(false);
+const emergingLoaded = ref(false);
 const trend = ref(null);
 const emerging = ref([]);
 const managementSettings = ref(null);
@@ -590,13 +590,25 @@ const emergingIndustries = computed(() => [
 
 const approvedEmerging = computed(() => {
   const approvedStatuses = ["published", "approved", "online", "active"];
+  const excludedKeywords = (managementSettings.value?.discovery?.excludedKeywords || [])
+    .map((item) => String(item).trim().toLowerCase())
+    .filter(Boolean);
   return emerging.value.filter((job) => {
     // mock 岗位默认按已发布处理，管理端状态同步后以最新状态为准
     const status = job.status || "published";
-    return (
+    if (!(
       (job.sourceType || "emerging") === "emerging" &&
       approvedStatuses.includes(status)
-    );
+    )) return false;
+    if (!excludedKeywords.length) return true;
+    const searchable = [
+      job.name,
+      job.industry,
+      job.scenario,
+      ...(job.techs || []),
+      ...(job.requiredSkills || []),
+    ].filter(Boolean).join(" ").toLowerCase();
+    return !excludedKeywords.some((keyword) => searchable.includes(keyword));
   });
 });
 
@@ -693,53 +705,109 @@ const resetEmergingFilters = () => {
   emergingIndustry.value = "";
 };
 
-const loadData = async () => {
-  loading.value = true;
-  let t, enterpriseSettings, e;
+const emptyTrend = () => ({
+  weeklySummary: "暂无趋势资讯数据，请先完成新闻爬取。",
+  updatedAt: new Date().toISOString().slice(0, 16).replace("T", " "),
+  demandTrend: { dates: [], series: [] },
+  headline: { title: "趋势资讯与业务洞察", summary: "资讯收录后将同步展示于此。", industries: [], relatedJobs: [] },
+  newsFlow: [],
+  skillChanges: [],
+});
+
+const defaultEnterpriseSettings = () => ({
+  discovery: {},
+  recruitment: {
+    defaultDepartment: "",
+    defaultCity: "",
+    defaultSalary: "",
+    defaultLevel: "P2",
+    defaultHeadcount: 1,
+    defaultEducation: "本科",
+  },
+});
+
+let detailRequestVersion = 0;
+const loadJobDetail = async (job) => {
+  if (!job || job.__detailLoaded || job.jobDescription) return;
+  const requestVersion = ++detailRequestVersion;
+  const requestedId = String(job.id);
+  detailLoading.value = true;
   try {
-    [t, enterpriseSettings] = await Promise.all([
-      getTrendInsights(),
-      getManagementSettings(),
-    ]);
-    e = await getEmergingJobs(enterpriseSettings?.discovery || {});
+    const detail = await getEmergingJobDetail(job.sourceId || job.id);
+    if (!detail || requestVersion !== detailRequestVersion) return;
+    const merged = { ...job, ...detail, __detailLoaded: true };
+    const index = emerging.value.findIndex((item) => String(item.id) === requestedId);
+    if (index >= 0) emerging.value.splice(index, 1, merged);
+    if (String(currentJob.value?.id) === requestedId) currentJob.value = merged;
   } catch (err) {
-    console.warn("API 加载失败，使用本地 mock 数据兜底:", err);
-    t = JSON.parse(JSON.stringify(trendInsights));
-    e = JSON.parse(JSON.stringify(emergingJobs));
-    enterpriseSettings = {
-      discovery: {},
-      recruitment: {
-        defaultDepartment: "",
-        defaultCity: "",
-        defaultSalary: "",
-        defaultLevel: "P2",
-        defaultHeadcount: 1,
-        defaultEducation: "本科",
-      },
-    };
+    console.warn("岗位详情加载失败，暂时展示列表摘要:", err);
+  } finally {
+    if (requestVersion === detailRequestVersion) detailLoading.value = false;
   }
+};
+
+const loadEmergingData = async () => {
+  if (emergingLoading.value || emergingLoaded.value) return;
+  emergingLoading.value = true;
+  managementSettings.value ||= defaultEnterpriseSettings();
+  getManagementSettings().then((settings) => {
+    managementSettings.value = settings;
+  }).catch((err) => {
+    console.warn("管理端设置加载失败，使用默认值:", err);
+  });
   try {
-    trend.value = t;
-    emerging.value = e;
-    managementSettings.value = enterpriseSettings;
+    // 岗位接口先完成就立即首屏渲染，不再等待非关键的本地设置。
+    const jobs = await getEmergingJobs();
+    emerging.value = Array.isArray(jobs) ? jobs : [];
     const routeJobId = String(route.query.job || "");
     currentJob.value =
-      e.find((item) => String(item.id) === routeJobId) ||
-      e.find((item) => String(item.id) === String(currentJob.value?.id)) ||
-      e[0] ||
+      emerging.value.find((item) => String(item.id) === routeJobId) ||
+      emerging.value.find((item) => String(item.id) === String(currentJob.value?.id)) ||
+      emerging.value[0] ||
       null;
+    emergingLoaded.value = true;
+    void loadJobDetail(currentJob.value);
+  } catch (err) {
+    console.warn("新兴岗位加载失败:", err);
+    emerging.value = [];
+    emergingLoaded.value = true;
   } finally {
-    loading.value = false;
+    emergingLoading.value = false;
   }
-  // 加载技能词云（MySQL 真实数据）
-  getSkillWordCloud().then(res => {
+  await nextTick();
+  setupReveal();
+};
+
+const loadTrendData = async () => {
+  if (trendLoading.value || trendLoaded.value) return;
+  trendLoading.value = true;
+  try {
+    const data = await getTrendInsights();
+    trend.value = data && typeof data === "object" ? data : emptyTrend();
+    trendLoaded.value = true;
+  } catch (err) {
+    console.warn("趋势洞察加载失败:", err);
+    trend.value = emptyTrend();
+    trendLoaded.value = true;
+  } finally {
+    trendLoading.value = false;
+  }
+  getSkillWordCloud().then((res) => {
     skillCloudData.value = (res.data || res) || [];
   }).catch(() => {});
   await nextTick();
   setupReveal();
-  if (activeTab.value === "trends") {
-    renderDemandChart();
+  if (activeTab.value === "trends") renderDemandChart();
+};
+
+const loadInitialData = () => {
+  if (activeTab.value === "emerging") {
+    void loadEmergingData();
+    return;
   }
+  // 趋势页会展示岗位概览，两类数据并发加载但互不阻塞。
+  void loadTrendData();
+  void loadEmergingData();
 };
 
 // 岗位需求趋势折线图（7/30 天）
@@ -781,6 +849,8 @@ const replaceInsightsRoute = (name, job = null) => {
 };
 
 const onTabChange = (name) => {
+  if (name === "emerging") void loadEmergingData();
+  if (name === "trends") void loadTrendData();
   const job = name === "emerging" ? currentJob.value || filteredEmerging.value[0] : null;
   if (job && !currentJob.value) currentJob.value = job;
   replaceInsightsRoute(name, job);
@@ -792,6 +862,7 @@ const onTabChange = (name) => {
 
 const selectJob = (job) => {
   currentJob.value = job;
+  void loadJobDetail(job);
   replaceInsightsRoute("emerging", job);
   if (isMobile.value) drawerOpen.value = true;
 };
@@ -805,6 +876,7 @@ const viewJob = (jobOrName) => {
   if (job) {
     activeTab.value = "emerging";
     currentJob.value = job;
+    void loadJobDetail(job);
     replaceInsightsRoute("emerging", job);
     nextTick(setupReveal);
     if (isMobile.value) drawerOpen.value = true;
@@ -814,6 +886,7 @@ const viewJob = (jobOrName) => {
 };
 
 const openEmergingTab = () => {
+  void loadEmergingData();
   const job = currentJob.value || approvedEmerging.value[0] || null;
   activeTab.value = "emerging";
   currentJob.value = job;
@@ -876,6 +949,7 @@ watch(
       const matched = emerging.value.find((job) => String(job.id) === String(jobId));
       if (matched && String(currentJob.value?.id) !== String(matched.id)) {
         currentJob.value = matched;
+        void loadJobDetail(matched);
       }
     }
     nextTick(() => {
@@ -892,13 +966,14 @@ watch(filteredEmerging, (jobs) => {
   );
   if (!stillVisible) {
     currentJob.value = jobs[0] || null;
+    void loadJobDetail(currentJob.value);
     replaceInsightsRoute("emerging", currentJob.value);
   }
 });
 
 onMounted(() => {
   checkMobile();
-  loadData();
+  loadInitialData();
   window.addEventListener("resize", onResize);
 });
 onBeforeUnmount(() => {
@@ -2075,6 +2150,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-height: 26px;
+  margin-top: 2px;
 }
 .ejob-heat {
   display: inline-flex;
