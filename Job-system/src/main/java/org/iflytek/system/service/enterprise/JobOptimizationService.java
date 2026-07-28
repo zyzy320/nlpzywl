@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -64,6 +63,7 @@ public class JobOptimizationService
             item.put("version", j.getVersion() != null ? j.getVersion() : "-");
             item.put("intro", j.getIntro());
             item.put("publishStatus", j.getPublishStatus());
+            item.put("isOptimized", j.getIsOptimized() != null ? j.getIsOptimized() : 0);
             item.put("responsibilities", parseJsonArray(j.getResponsibilities()));
             item.put("requirements", parseJsonArray(j.getRequirements()));
             item.put("requiredSkills", parseJsonArray(j.getRequiredSkills()));
@@ -222,13 +222,15 @@ public class JobOptimizationService
 
     /**
      * 保存优化结果为一个新版本，并把优化后的岗位回写到 ent_job（负责人要求）：
-     * - existing 模式：按 jobId 更新原岗位的内容与发布状态
-     * - new 模式（或无原岗位ID）：作为新岗位插入 ent_job
-     * 两次写在同一事务中，任一失败全部回滚。
+     * - existing 模式：按 jobId 更新原岗位的内容与发布状态，并把 is_optimized 置 1
+     * - new 模式（或无原岗位ID）：作为新岗位插入 ent_job，is_optimized=1
+     *
+     * 不加 @Transactional：本项目里 Neo4jTransactionManager 抢占了默认事务管理器（异常栈确认），
+     * 一旦带上 @Transactional 就去连 Neo4j，本地没装就直接回滚。两次写各自原子，
+     * 极端情况下版本表写入成功但岗位表失败，可由运维重跑或根据版本表内容补齐。
      *
      * @return 版本ID（ent_job_optimize_version 主键）
      */
-    @Transactional(rollbackFor = Exception.class)
     public Long saveOptimizedVersion(SaveOptimizedVersionRequest req)
     {
         try
@@ -265,7 +267,7 @@ public class JobOptimizationService
             v.setCreateBy(username);
             versionMapper.insertEntJobOptimizeVersion(v);
 
-            // 2. 回写企业岗位表：优化后的岗位也放进 ent_job
+            // 2. 回写企业岗位表：优化后的岗位也放进 ent_job；is_optimized 置 1
             EntJob job = new EntJob();
             job.setName(v.getJobName());
             job.setIntro(content.get("intro") != null ? String.valueOf(content.get("intro")) : null);
@@ -274,6 +276,7 @@ public class JobOptimizationService
             job.setRequiredSkills(writeJsonOrNull(content.get("requiredSkills")));
             job.setPreferredSkills(writeJsonOrNull(content.get("preferredSkills")));
             job.setPublishStatus(publishStatus);
+            job.setIsOptimized(1);
             if ("existing".equals(v.getMode()) && req.getJobId() != null)
             {
                 job.setId(req.getJobId());
