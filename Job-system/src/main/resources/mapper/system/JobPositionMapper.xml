@@ -59,6 +59,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		order by publish_date desc, id desc
 	</select>
 
+	<select id="selectJobPositionSummaryList" resultMap="JobPositionResult">
+		select id, title, company, location, salary, status, emerging_score, quality_score,
+		       publish_date, source, left(jd, 240) as jd, null as requirements, tags,
+		       created_at, updated_at, source_type, source_id
+		from job_position
+		where title is not null and title != ''
+		  and (status is null or status = '' or status in ('published', 'approved', 'online', 'active'))
+		order by publish_date desc, id desc
+		limit 200
+	</select>
+
 	<select id="selectJobPositionById" parameterType="Long" resultMap="JobPositionResult">
 		<include refid="selectJobPositionVo"/>
 		where id = #{id}

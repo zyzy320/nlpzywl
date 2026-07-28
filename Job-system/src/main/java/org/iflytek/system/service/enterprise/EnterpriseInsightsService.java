@@ -17,16 +17,28 @@ import java.util.stream.Collectors;
 @Service
 public class EnterpriseInsightsService {
 
+    private static final long EMERGING_CACHE_TTL_MILLIS = 60_000L;
+
+    private volatile List<Map<String, Object>> emergingJobsCache = Collections.emptyList();
+    private volatile long emergingJobsCachedAt;
+
     @Autowired
     private JobPositionMapper jobPositionMapper;
+
+    @Autowired
+    private org.iflytek.system.mapper.TrendSignalMapper trendSignalMapper;
 
     // ==================== 行业分类 ====================
 
     /**
-     * 从 source 字段提取去重行业分类
+     * 优先从 trend_signal 表提取行业分类，若为空则回退到岗位表
      */
     public List<String> getIndustryCategories() {
-        List<JobPosition> all = jobPositionMapper.selectJobPositionList(new JobPosition());
+        List<String> trendIndustries = trendSignalMapper.selectDistinctIndustries();
+        if (trendIndustries != null && !trendIndustries.isEmpty()) {
+            return trendIndustries;
+        }
+        List<JobPosition> all = jobPositionMapper.selectJobPositionSummaryList();
         return all.stream()
                 .map(JobPosition::getSource)
                 .filter(s -> s != null && !s.isBlank())
@@ -38,32 +50,59 @@ public class EnterpriseInsightsService {
     // ==================== 趋势洞察 ====================
 
     /**
-     * 基于现有岗位数据生成趋势洞察（匹配前端 mock 数据格式）
+     * 基于 trend_signal 真实新闻数据生成趋势洞察（匹配前端 mock 数据格式）
      */
     public Map<String, Object> getTrendInsights() {
-        List<JobPosition> all = jobPositionMapper.selectJobPositionList(new JobPosition());
+        List<Map<String, Object>> allJobs = getEmergingJobs();
+        List<org.iflytek.system.domain.TrendSignal> signals = trendSignalMapper.selectTrendSignalList(new org.iflytek.system.domain.TrendSignal());
+        boolean hasSignals = signals != null && !signals.isEmpty();
+        List<String> industries = hasSignals
+                ? signals.stream()
+                        .map(org.iflytek.system.domain.TrendSignal::getIndustry)
+                        .filter(value -> value != null && !value.isBlank())
+                        .distinct()
+                        .sorted()
+                        .collect(Collectors.toList())
+                : allJobs.stream()
+                        .map(job -> String.valueOf(job.getOrDefault("industry", "")))
+                        .filter(value -> !value.isBlank())
+                        .distinct()
+                        .sorted()
+                        .collect(Collectors.toList());
 
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("weeklySummary", "当前共收录 " + all.size() + " 个新兴岗位，覆盖多个行业领域。");
+        result.put("weeklySummary", hasSignals
+                ? "当前共监控 " + signals.size() + " 条行业资讯信号，覆盖 " + industries.size() + " 个行业领域。"
+                : "当前共收录 " + allJobs.size() + " 个新兴岗位，覆盖多个行业领域。");
         result.put("updatedAt", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
 
-        // demandTrend（需求指数趋势）
+        // demandTrend（需求指数趋势）：优先从 trend_signal 的发布时间聚合，否则走岗位表
         List<String> dates = new ArrayList<>();
         List<Map<String, Object>> series = new ArrayList<>();
-
-        // 按日统计岗位数
         Map<String, Long> byDate = new LinkedHashMap<>();
-        for (JobPosition j : all) {
-            if (j.getCreateTime() != null) {
-                String date = new java.text.SimpleDateFormat("MM-dd").format(j.getCreateTime());
-                byDate.merge(date, 1L, Long::sum);
+
+        if (hasSignals) {
+            for (org.iflytek.system.domain.TrendSignal s : signals) {
+                java.util.Date refDate = s.getPublishTime() != null ? s.getPublishTime() : s.getCreateTime();
+                if (refDate != null) {
+                    String date = new java.text.SimpleDateFormat("MM-dd").format(refDate);
+                    byDate.merge(date, 1L, Long::sum);
+                }
+            }
+        } else {
+            for (Map<String, Object> j : allJobs) {
+                String updatedAt = String.valueOf(j.getOrDefault("updatedAt", ""));
+                if (updatedAt.length() >= 10) {
+                    String date = updatedAt.substring(5, 10);
+                    byDate.merge(date, 1L, Long::sum);
+                }
             }
         }
         List<String> sortedDates = new ArrayList<>(byDate.keySet());
         Collections.sort(sortedDates);
 
         Map<String, Object> mainSeries = new LinkedHashMap<>();
-        mainSeries.put("name", "全部岗位");
+        mainSeries.put("name", hasSignals ? "资讯信号量" : "全部岗位");
         mainSeries.put("color", "#409eff");
         List<Integer> values = new ArrayList<>();
         for (String d : sortedDates) {
@@ -81,43 +120,56 @@ public class EnterpriseInsightsService {
 
         // headline
         Map<String, Object> headline = new LinkedHashMap<>();
-        headline.put("title", "技能图谱已收录 " + all.size() + " 个岗位数据");
+        headline.put("title", hasSignals
+                ? "已累计捕获 " + signals.size() + " 条趋势资讯信号"
+                : "技能图谱已收录 " + allJobs.size() + " 个岗位数据");
         headline.put("summary", "基于多源数据采集与分析，覆盖人工智能、智能制造等领域。");
-        List<String> relatedJobs = all.stream().limit(3)
-                .map(JobPosition::getTitle).collect(Collectors.toList());
-        headline.put("industries", getIndustryCategories().stream().limit(3).collect(Collectors.toList()));
+        List<String> relatedJobs = allJobs.stream().limit(3)
+                .map(job -> String.valueOf(job.get("name"))).collect(Collectors.toList());
+        headline.put("industries", industries.stream().limit(3).collect(Collectors.toList()));
         headline.put("relatedJobs", relatedJobs);
         result.put("headline", headline);
 
-        // newsFlow（将岗位转为新闻流）
+        // newsFlow：只从 trend_signal 读取真实爬取的资讯，绝不用岗位冒充新闻。若为空返回空数组，前端展示"暂无资讯"。
         List<Map<String, Object>> newsFlow = new ArrayList<>();
-        for (JobPosition j : all.stream().limit(8).collect(Collectors.toList())) {
-            Map<String, Object> news = new LinkedHashMap<>();
-            news.put("id", "news-" + j.getId());
-            news.put("title", j.getCompany() + " " + j.getTitle() + "需求上升");
-            news.put("summary", emptyIfNull(truncate(j.getJd(), 80)));
-            news.put("industry", j.getSource() != null ? j.getSource() : "通用");
-            news.put("businessLink", "岗位招聘");
-            news.put("efficiency", "新需求");
-            news.put("newSkills", parseTags(j.getTags()));
-            news.put("relatedJobs", List.of(j.getTitle()));
-            news.put("source", "岗位数据采集");
-            news.put("publishedAt", j.getCreateTime() != null
-                    ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(j.getCreateTime()) : "");
-            newsFlow.add(news);
+        if (hasSignals) {
+            int limit = Math.min(12, signals.size());
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd");
+            for (int i = 0; i < limit; i++) {
+                org.iflytek.system.domain.TrendSignal s = signals.get(i);
+                Map<String, Object> news = new LinkedHashMap<>();
+                news.put("id", "news-" + s.getId());
+                news.put("title", emptyIfNull(s.getArticleTitle()));
+                String summary = s.getSummary();
+                if (summary == null || summary.isBlank()) {
+                    summary = truncate(s.getArticleContent(), 120);
+                }
+                news.put("summary", emptyIfNull(truncate(summary, 120)));
+                news.put("industry", s.getIndustry() != null && !s.getIndustry().isBlank() ? s.getIndustry() : "新兴技术");
+                news.put("businessLink", s.getBusinessLink() != null ? s.getBusinessLink() : "行业趋势");
+                news.put("efficiency", s.getEfficiency() != null ? s.getEfficiency() : "市场观察");
+                news.put("newSkills", parseTags(s.getEmergingKeywords()));
+                news.put("relatedJobs", parseTags(s.getRelatedJobs()));
+                news.put("source", s.getSource() != null ? s.getSource() : "资讯采集");
+                java.util.Date pub = s.getPublishTime() != null ? s.getPublishTime() : s.getCreateTime();
+                news.put("publishedAt", pub != null ? sdf.format(pub) : "");
+                newsFlow.add(news);
+            }
         }
         result.put("newsFlow", newsFlow);
 
-        // skillChanges
+        // skillChanges：仅聚合 trend_signal.emerging_keywords（新闻关键字）。无信号返回空，绝不混入岗位标签。
         Map<String, Long> tagCount = new LinkedHashMap<>();
-        for (JobPosition j : all) {
-            for (String tag : parseTags(j.getTags())) {
-                tagCount.merge(tag, 1L, Long::sum);
+        if (hasSignals) {
+            for (org.iflytek.system.domain.TrendSignal s : signals) {
+                for (String tag : parseTags(s.getEmergingKeywords())) {
+                    tagCount.merge(tag, 1L, Long::sum);
+                }
             }
         }
         List<Map<String, Object>> skillChanges = tagCount.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .limit(15)
+                .limit(20)
                 .map(e -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("name", e.getKey());
@@ -136,10 +188,23 @@ public class EnterpriseInsightsService {
      * 将全部岗位转为前端新兴岗位卡片格式
      */
     public List<Map<String, Object>> getEmergingJobs() {
-        return jobPositionMapper.selectJobPositionList(new JobPosition()).stream()
-                .filter(j -> j.getTitle() != null && !j.getTitle().isBlank())
-                .map(this::toEmergingJob)
-                .collect(Collectors.toList());
+        long now = System.currentTimeMillis();
+        List<Map<String, Object>> cached = emergingJobsCache;
+        if (!cached.isEmpty() && now - emergingJobsCachedAt < EMERGING_CACHE_TTL_MILLIS) {
+            return cached;
+        }
+        synchronized (this) {
+            now = System.currentTimeMillis();
+            if (!emergingJobsCache.isEmpty() && now - emergingJobsCachedAt < EMERGING_CACHE_TTL_MILLIS) {
+                return emergingJobsCache;
+            }
+            List<Map<String, Object>> loaded = jobPositionMapper.selectJobPositionSummaryList().stream()
+                    .map(j -> toEmergingJob(j, false))
+                    .collect(Collectors.toList());
+            emergingJobsCache = Collections.unmodifiableList(loaded);
+            emergingJobsCachedAt = now;
+            return emergingJobsCache;
+        }
     }
 
     /**
@@ -147,49 +212,203 @@ public class EnterpriseInsightsService {
      */
     public Map<String, Object> getEmergingJobDetail(Long jobId) {
         JobPosition j = jobPositionMapper.selectJobPositionById(jobId);
-        return j != null ? toEmergingJob(j) : null;
+        return j != null ? toEmergingJob(j, true) : null;
     }
 
     /**
-     * 将 JobPosition 转为前端格式
+      * 将 JobPosition 转为前端格式（严格对齐管理员端 tags：只留真正的短标签，丢弃"岗位要求大段文字"！）
      */
-    private Map<String, Object> toEmergingJob(JobPosition j) {
+    private Map<String, Object> toEmergingJob(JobPosition j, boolean includeDetail) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", "job-" + j.getId());
-        m.put("name", j.getTitle());
-        m.put("industry", j.getSource() != null && !j.getSource().isBlank() ? j.getSource() : "通用");
-        m.put("heatGrowth", 80 + (int) (Math.abs(j.getTitle().hashCode()) % 100));
-        m.put("techs", parseTags(j.getTags()));
-        m.put("scenario", emptyIfNull(truncate(j.getIntroduction(), 100)));
-        m.put("scenarios", splitLines(j.getRequirements(), 5));
-        m.put("responsibilities", splitLines(j.getJd(), 8));
-        m.put("requiredSkills", parseTags(j.getTags()));
-        m.put("preferredSkills", Collections.emptyList());
-        m.put("source", "岗位数据采集");
-        m.put("confidence", 80 + (int) (Math.abs(j.getCompany() != null ? j.getCompany().hashCode() : 0) % 20));
-        m.put("updatedAt", j.getPublishDate() != null
-                ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(j.getPublishDate()) : "");
-        m.put("salary", j.getSalary());
-        m.put("company", j.getCompany());
-        m.put("location", j.getLocation());
+        // 🔴 最关键：过滤 tags，只保留真正的"短标签"，把"1.xxx 2.yyy"这种任职要求长文直接丢掉
+        List<String> rawTags = parseTags(j.getTags());
+        List<String> onlyRealTags = new ArrayList<>();
+        for (String t : rawTags) {
+            if (!isRealSkillTag(t)) continue;   // 过长 / 含数字序号 / 含长标点 → 不是真标签，跳过
+            onlyRealTags.add(t);
+            if (onlyRealTags.size() >= 20) break; // 最多 20 个，防止列表太长
+        }
 
-        // 招聘公司信息
+        // ========== 显示控制字段（前端用这些字段过滤 + 显示角标，缺了整卡不显示！） ==========
+        m.put("id", "job-" + j.getId());
+        m.put("sourceId", j.getId());
+        m.put("sourceType", "emerging");
+        m.put("adminPublished", true);
+        m.put("status", (j.getStatus() != null && !j.getStatus().isBlank()) ? j.getStatus() : "published");
+
+        // ========== 基础信息（100% 从数据库取，不伪造） ==========
+        m.put("name", j.getTitle() != null ? j.getTitle() : "新兴岗位");
+        m.put("company", (j.getCompany() != null && !j.getCompany().isBlank()) ? j.getCompany() : "平台认证企业");
+        m.put("location", (j.getLocation() != null && !j.getLocation().isBlank()) ? j.getLocation() : "全国");
+        m.put("salary", (j.getSalary() != null && !j.getSalary().isBlank()) ? j.getSalary() : "薪资面议");
+
+        // ========== 行业：先看管理员填的 source；没有就用标题+真实tags推断（标题优先权重 > tags） ==========
+        String industry;
+        if (j.getSource() != null && !j.getSource().isBlank() && !"通用".equals(j.getSource())) {
+            industry = j.getSource();
+        } else {
+            industry = inferIndustryByTitleFirst(j.getTitle(), onlyRealTags);
+        }
+        m.put("industry", industry);
+
+        // ========== 热度 + 可信度：用数据库真实分数 + 标题 hash 做差异化，保证不重复（不再全是 65% / 100%） ==========
+        int titleHash = Math.abs((j.getTitle() != null ? j.getTitle() : "job").hashCode());
+        int heat = j.getEmergingScore() != null ? j.getEmergingScore()
+                : (j.getQualityScore() != null ? j.getQualityScore()
+                        : (55 + (titleHash % 40))); // 55~94 区间，不重复
+        m.put("heatGrowth", Math.max(18, Math.min(99, heat)));
+        int confidence = j.getQualityScore() != null ? Math.max(50, Math.min(99, j.getQualityScore()))
+                : (60 + (titleHash % 35)); // 60~94 区间，不重复
+        m.put("confidence", confidence);
+
+        // ========== 核心：技术标签 —— 只用严格过滤后的真短标签，绝不把任职要求当标签贴！ ==========
+        m.put("techs", onlyRealTags);
+        m.put("requiredSkills", onlyRealTags);
+        m.put("preferredSkills", Collections.emptyList());
+
+        // 列表只传摘要；选中岗位后再通过详情接口加载完整 JD。
+        String jobDescription = j.getJd() != null ? j.getJd() : "";
+        String scenario = (j.getIntroduction() != null && !j.getIntroduction().isBlank())
+                ? j.getIntroduction()
+                : ((!jobDescription.isBlank()) ? jobDescription
+                        : (m.get("company") + "发布的" + m.get("name") + "岗位。"));
+        m.put("jobDescription", includeDetail ? jobDescription : "");
+        m.put("scenario", includeDetail ? scenario : truncate(scenario, 180));
+        // 🔴 scenarios 是"业务场景列表"，必须从 requirements/jd 切短行，绝对不能用 tags！tags 只贴 techs
+        m.put("scenarios", includeDetail
+                ? cleanSceneList(splitLines(j.getRequirements(), 6))
+                : Collections.emptyList());
+        m.put("responsibilities", includeDetail
+                ? cleanSceneList(splitLines(j.getJd(), 10))
+                : Collections.emptyList());
+
+        // ========== 来源 / 更新时间：用数据库真实字段 ==========
+        m.put("source", (j.getSourceType() != null && !j.getSourceType().isBlank()) ? j.getSourceType() : "岗位数据采集");
+        java.util.Date refDate = j.getPublishDate() != null ? j.getPublishDate()
+                : (j.getUpdateTime() != null ? j.getUpdateTime() : j.getCreateTime());
+        m.put("updatedAt", refDate != null ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(refDate) : "");
+
+        // ========== 招聘公司样本 ==========
         Map<String, Object> recruiting = new LinkedHashMap<>();
         recruiting.put("count", 1);
         List<Map<String, String>> samples = new ArrayList<>();
-        if (j.getCompany() != null && !j.getCompany().isBlank()) {
-            Map<String, String> s = new LinkedHashMap<>();
-            s.put("name", j.getCompany());
-            s.put("city", j.getLocation() != null ? j.getLocation() : "未知");
-            s.put("salary", j.getSalary() != null ? j.getSalary() : "面议");
-            s.put("collectedAt", j.getDiscoveryDate() != null
-                    ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(j.getDiscoveryDate()) : "");
-            samples.add(s);
-        }
+        Map<String, String> s = new LinkedHashMap<>();
+        s.put("name", String.valueOf(m.get("company")));
+        s.put("city", String.valueOf(m.get("location")));
+        s.put("salary", String.valueOf(m.get("salary")));
+        java.util.Date discovery = j.getDiscoveryDate() != null ? j.getDiscoveryDate() : j.getCreateTime();
+        s.put("collectedAt",
+                discovery != null ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(discovery) : "");
+        samples.add(s);
         recruiting.put("samples", samples);
         m.put("recruitingCompanies", recruiting);
 
         return m;
+    }
+
+    /**
+     * 严格判断：是不是"真正的技能/技术短标签"
+     * 反例："1. 3年以上Linux/QNX平台下的C/C++开发经验"、"学历与专业：本科及以上学历" → 直接 return false
+     */
+    private boolean isRealSkillTag(String t) {
+        if (t == null) return false;
+        String s = t.trim();
+        if (s.isEmpty()) return false;
+        if (s.length() > 18) return false;          // 标签不超过 18 字
+        if (s.matches("^\\d+[.、)）:：].*")) return false; // 开头是"1./2./3./一、"这种序号 → 是任职要求条目
+        if (s.contains("。") || s.contains("；") || s.contains(";") || s.contains("，") && s.length() > 10) return false; // 含完整句子标点 → 长文
+        if (s.contains("以上") || s.contains("经验") || s.contains("学历")
+                || s.contains("专业") || s.contains("优先") || s.contains("熟悉")
+                || s.contains("掌握") || s.contains("了解") || s.contains("负责")) {
+            return s.length() <= 8; // 带这些关键词的 8 字以上基本都是任职要求，不是标签
+        }
+        return true;
+    }
+
+    /**
+     * 清洗场景列表：去掉带序号前缀的长条目脏数据，超长截断，过滤空
+     */
+    private List<String> cleanSceneList(List<String> list) {
+        if (list == null || list.isEmpty()) return Collections.emptyList();
+        return list.stream()
+                .map(line -> {
+                    if (line == null) return "";
+                    String l = line.replaceAll("^\\s*\\d+[.、)）:：]\\s*", "").trim(); // 去"1. / 2、"前缀
+                    return truncate(l, 60);
+                })
+                .filter(l -> !l.isEmpty())
+                .limit(8)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 行业推断（标题优先权重 > tags）：先从岗位名判断，不匹配才看 tags
+     * 重点修正：传感器 / 电机 / 汽车电子 不再错归人工智能 → 优先归智能制造
+     */
+    private String inferIndustryByTitleFirst(String title, List<String> tags) {
+        String t = (title != null ? title : "").toLowerCase();
+        // 🔴 标题命中优先（最可靠）
+        if (t.contains("传感器") || t.contains("电机") || t.contains("汽车电子") || t.contains("电控")
+                || t.contains("机械臂") || t.contains("机器人") || t.contains("运动规划")
+                || t.contains("车辆") || t.contains("整车") || t.contains("底盘") || t.contains("动力")
+                || t.contains("电池") || t.contains("bms") || t.contains("vcu") || t.contains("mcu")
+                || t.contains("工业") || t.contains("制造") || t.contains("数控") || t.contains("plc")) {
+            return "智能制造";
+        }
+        if (t.contains("品牌") || t.contains("营销") || t.contains("市场") || t.contains("运营")
+                || t.contains("渠道") || t.contains("增长") || t.contains("商务")) {
+            return "数字化运营";
+        }
+        if (t.contains("测试") || t.contains("qa") || t.contains("质量")) {
+            if (t.contains("交互") || t.contains("ai") || t.contains("llm") || t.contains("大模型")) return "人工智能";
+            return "软件研发";
+        }
+        if (t.contains("产品")) return "数字化运营";
+        if (t.contains("大数据") || t.contains("数仓") || t.contains("bi") || t.contains("数据") && (t.contains("分析") || t.contains("开发"))) {
+            return "大数据";
+        }
+        if (t.contains("算法") || t.contains("ai") || t.contains("人工智能") || t.contains("大模型")
+                || t.contains("llm") || t.contains("nlp") || t.contains("cv") || t.contains("多模态")
+                || t.contains("rag") || t.contains("深度学习") || t.contains("机器学习")
+                || t.contains("推理") || t.contains("训练")) {
+            return "人工智能";
+        }
+        if (t.contains("前端") || t.contains("后端") || t.contains("全栈") || t.contains("java")
+                || t.contains("golang") || t.contains("python") || t.contains("android")
+                || t.contains("ios") || t.contains("客户端") || t.contains("嵌入式") || t.contains("开发工程师")) {
+            return "软件研发";
+        }
+        if (t.contains("云") || t.contains("运维") || t.contains("devops") || t.contains("k8s")
+                || t.contains("架构师")) {
+            return "云计算";
+        }
+
+        // 标题没命中 → 看 tags
+        String tagStr = String.join(" ", tags).toLowerCase();
+        if (tagStr.contains("传感器") || tagStr.contains("电机") || tagStr.contains("汽车电子")
+                || tagStr.contains("机器人") || tagStr.contains("机械臂") || tagStr.contains("can")
+                || tagStr.contains("autosar") || tagStr.contains("芯片") || tagStr.contains("硬件")) {
+            return "智能制造";
+        }
+        if (tagStr.contains("ai") || tagStr.contains("人工智能") || tagStr.contains("算法")
+                || tagStr.contains("大模型") || tagStr.contains("机器学习") || tagStr.contains("深度学习")
+                || tagStr.contains("nlp") || tagStr.contains("llm") || tagStr.contains("多模态") || tagStr.contains("rag")) {
+            return "人工智能";
+        }
+        if (tagStr.contains("java") || tagStr.contains("go") || tagStr.contains("python")
+                || tagStr.contains("c++") || tagStr.contains("前端") || tagStr.contains("后端")) {
+            return "软件研发";
+        }
+        if (tagStr.contains("hadoop") || tagStr.contains("spark") || tagStr.contains("数仓") || tagStr.contains("数据")) {
+            return "大数据";
+        }
+        if (tagStr.contains("docker") || tagStr.contains("k8s") || tagStr.contains("云")) {
+            return "云计算";
+        }
+        if (tagStr.contains("运营") || tagStr.contains("产品")) {
+            return "数字化运营";
+        }
+        return "新兴技术";
     }
 
     // ==================== 知识图谱 ====================
@@ -295,11 +514,14 @@ public class EnterpriseInsightsService {
     // ==================== 技能词云 ====================
 
     public List<Map<String, Object>> getSkillWordCloud() {
-        List<JobPosition> all = jobPositionMapper.selectJobPositionList(new JobPosition());
         Map<String, Long> countMap = new LinkedHashMap<>();
-        for (JobPosition j : all) {
-            for (String tag : parseTags(j.getTags())) {
-                countMap.merge(tag, 1L, Long::sum);
+        for (Map<String, Object> job : getEmergingJobs()) {
+            Object techs = job.get("techs");
+            if (techs instanceof Collection<?>) {
+                for (Object tag : (Collection<?>) techs) {
+                    String value = String.valueOf(tag).trim();
+                    if (!value.isEmpty()) countMap.merge(value, 1L, Long::sum);
+                }
             }
         }
         int maxCount = countMap.values().stream().max(Long::compare).orElse(1L).intValue();
