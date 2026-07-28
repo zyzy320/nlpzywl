@@ -500,7 +500,7 @@ import {
   DataLine,
   Promotion,
 } from "@element-plus/icons-vue";
-import { getTrendInsights, getEmergingJobs } from "@/api/enterprise/insights";
+import { getTrendInsights, getEmergingJobs, getSkillWordCloud } from "@/api/enterprise/insights";
 import { getManagementSettings } from "@/api/enterprise/settings";
 import { trendInsights, emergingJobs } from "@/mock/enterpriseData";
 import useEnterpriseJobDraftStore from "@/store/modules/enterpriseJobDraft";
@@ -606,8 +606,10 @@ const opportunityStats = computed(() => {
   };
 });
 
+const skillCloudData = ref([]);
+
 const skillCloudItems = computed(() => {
-  const skills = trend.value?.skillChanges || [];
+  const skills = skillCloudData.value.length ? skillCloudData.value : (trend.value?.skillChanges || []);
   const maxChange = Math.max(...skills.map((skill) => Math.abs(skill.change)), 1);
   return skills
     .slice()
@@ -615,7 +617,7 @@ const skillCloudItems = computed(() => {
     .map((skill, index) => ({
       ...skill,
       index,
-      size: Math.round(14 + (Math.abs(skill.change) / maxChange) * 16),
+      size: skill.value || Math.round(14 + (Math.abs(skill.change) / maxChange) * 16),
     }));
 });
 
@@ -722,6 +724,10 @@ const loadData = async () => {
   } finally {
     loading.value = false;
   }
+  // 加载技能词云（MySQL 真实数据）
+  getSkillWordCloud().then(res => {
+    skillCloudData.value = (res.data || res) || [];
+  }).catch(() => {});
   await nextTick();
   setupReveal();
   if (activeTab.value === "trends") {

@@ -292,6 +292,30 @@ public class EnterpriseInsightsService {
         return s != null ? s : "";
     }
 
+    // ==================== 技能词云 ====================
+
+    public List<Map<String, Object>> getSkillWordCloud() {
+        List<JobPosition> all = jobPositionMapper.selectJobPositionList(new JobPosition());
+        Map<String, Long> countMap = new LinkedHashMap<>();
+        for (JobPosition j : all) {
+            for (String tag : parseTags(j.getTags())) {
+                countMap.merge(tag, 1L, Long::sum);
+            }
+        }
+        int maxCount = countMap.values().stream().max(Long::compare).orElse(1L).intValue();
+        return countMap.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .limit(60)
+                .map(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("name", e.getKey());
+                    m.put("change", e.getValue().intValue());
+                    m.put("value", Math.round(14 + (e.getValue().floatValue() / maxCount) * 16));
+                    return m;
+                })
+                .collect(Collectors.toList());
+    }
+
     private Map<String, Object> catMap(String name, String color) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", name);

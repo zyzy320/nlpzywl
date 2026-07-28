@@ -47,4 +47,10 @@ public class EnterpriseInsightsController {
     public AjaxResult emergingGraph(@PathVariable Long id) {
         return AjaxResult.success(insightsService.getEmergingJobGraph(id));
     }
+
+    /** 技能词云 */
+    @GetMapping("/skill-wordcloud")
+    public AjaxResult skillWordCloud() {
+        return AjaxResult.success(insightsService.getSkillWordCloud());
+    }
 }

@@ -4,6 +4,7 @@
 import { emergingJobs, trendInsights, buildEmergingGraph } from "@/mock/enterpriseData";
 import { listPosition } from "@/api/system/position";
 import { clone, mockResponse } from "./_mock";
+import request from "@/utils/request";
 
 const approvedStatuses = ["published", "approved", "online", "active"];
 
@@ -153,4 +154,9 @@ export function getEmergingJobDetail(id) {
 export function getEmergingJobGraph(id) {
   const job = emergingJobs.find((j) => j.id === id) || emergingJobs[0] || null;
   return mockResponse(buildEmergingGraph(job));
+}
+
+// 获取技能词云数据（MySQL 真实数据）
+export function getSkillWordCloud() {
+  return request({ url: "/enterprise/insights/skill-wordcloud", method: "get" });
 }
