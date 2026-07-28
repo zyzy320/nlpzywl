@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.EntJobOptimizeVersionMapper">
+
+	<resultMap type="EntJobOptimizeVersion" id="EntJobOptimizeVersionResult">
+		<id     property="id"               column="id"                />
+		<result property="jobId"            column="job_id"            />
+		<result property="jobName"          column="job_name"          />
+		<result property="mode"             column="mode"              />
+		<result property="requirement"      column="requirement"       />
+		<result property="originContent"    column="origin_content"    />
+		<result property="optimizedContent" column="optimized_content" />
+		<result property="sources"          column="sources"           />
+		<result property="createBy"         column="create_by"         />
+		<result property="createTime"       column="create_time"       />
+		<result property="updateTime"       column="update_time"       />
+	</resultMap>
+
+	<!-- useGeneratedKeys + keyProperty：插入后把自增ID回填到实体的 id 字段 -->
+	<insert id="insertEntJobOptimizeVersion" parameterType="EntJobOptimizeVersion" useGeneratedKeys="true" keyProperty="id">
+		insert into ent_job_optimize_version (
+			job_id, job_name, mode, requirement,
+			origin_content, optimized_content, sources, create_by
+		) values (
+			#{jobId}, #{jobName}, #{mode}, #{requirement},
+			#{originContent}, #{optimizedContent}, #{sources}, #{createBy}
+		)
+	</insert>
+
+	<select id="selectByJobId" parameterType="Long" resultMap="EntJobOptimizeVersionResult">
+		select id, job_id, job_name, mode, requirement, origin_content,
+		       optimized_content, sources, create_by, create_time, update_time
+		from ent_job_optimize_version
+		where job_id = #{jobId}
+		order by create_time desc
+	</select>
+
+</mapper>
