@@ -42,3 +42,5 @@ export function delDataSource(id) {
     method: 'delete'
   })
 }
+
+export const deleteDataSource = delDataSource

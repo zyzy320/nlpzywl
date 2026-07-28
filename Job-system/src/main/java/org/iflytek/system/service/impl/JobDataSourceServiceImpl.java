@@ -27,6 +27,7 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     @Override
     public List<JobDataSource> selectJobDataSourceList(JobDataSource jobDataSource)
     {
+        normalizeAliases(jobDataSource, false);
         return jobDataSourceMapper.selectJobDataSourceList(jobDataSource);
     }
 
@@ -51,6 +52,7 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     @Override
     public int insertJobDataSource(JobDataSource jobDataSource)
     {
+        normalizeAliases(jobDataSource, true);
         return jobDataSourceMapper.insertJobDataSource(jobDataSource);
     }
 
@@ -63,6 +65,7 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     @Override
     public int updateJobDataSource(JobDataSource jobDataSource)
     {
+        normalizeAliases(jobDataSource, false);
         return jobDataSourceMapper.updateJobDataSource(jobDataSource);
     }
 
@@ -88,5 +91,83 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     public int deleteJobDataSourceById(Long id)
     {
         return jobDataSourceMapper.deleteJobDataSourceById(id);
+    }
+
+    private void normalizeAliases(JobDataSource dataSource, boolean applyDefaults)
+    {
+        if (dataSource == null)
+        {
+            return;
+        }
+
+        if (isBlank(dataSource.getSourceName()) && !isBlank(dataSource.getName()))
+        {
+            dataSource.setSourceName(dataSource.getName());
+        }
+        if (isBlank(dataSource.getName()) && !isBlank(dataSource.getSourceName()))
+        {
+            dataSource.setName(dataSource.getSourceName());
+        }
+
+        if (isBlank(dataSource.getSourceType()) && !isBlank(dataSource.getType()))
+        {
+            dataSource.setSourceType(dataSource.getType());
+        }
+        if (isBlank(dataSource.getType()) && !isBlank(dataSource.getSourceType()))
+        {
+            dataSource.setType(dataSource.getSourceType());
+        }
+
+        if (isBlank(dataSource.getBaseUrl()) && !isBlank(dataSource.getUrl()))
+        {
+            dataSource.setBaseUrl(dataSource.getUrl());
+        }
+        if (isBlank(dataSource.getUrl()) && !isBlank(dataSource.getBaseUrl()))
+        {
+            dataSource.setUrl(dataSource.getBaseUrl());
+        }
+
+        if (isBlank(dataSource.getCompanyName()) && !isBlank(dataSource.getDescription()))
+        {
+            dataSource.setCompanyName(dataSource.getDescription());
+        }
+
+        if (!isBlank(dataSource.getStatus()) && dataSource.getEnabled() == null)
+        {
+            dataSource.setEnabled("error".equals(dataSource.getStatus()) ? 0 : 1);
+        }
+
+        if (applyDefaults)
+        {
+            if (dataSource.getEnabled() == null)
+            {
+                dataSource.setEnabled(1);
+            }
+            if (dataSource.getCrawlInterval() == null)
+            {
+                dataSource.setCrawlInterval(3600);
+            }
+            if (dataSource.getPriority() == null)
+            {
+                dataSource.setPriority(0);
+            }
+            if (dataSource.getMinQualityScore() == null)
+            {
+                dataSource.setMinQualityScore(50);
+            }
+            if (dataSource.getMinEmergingScore() == null)
+            {
+                dataSource.setMinEmergingScore(30);
+            }
+            if (isBlank(dataSource.getReviewStatus()))
+            {
+                dataSource.setReviewStatus("pending_review");
+            }
+        }
+    }
+
+    private boolean isBlank(String value)
+    {
+        return value == null || value.trim().isEmpty();
     }
 }

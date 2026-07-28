@@ -150,6 +150,16 @@ referer:
   # 允许的域名列表
   allowed-domains: localhost,127.0.0.1,ruoyi.vip,www.ruoyi.vip
 
+# 大模型配置（岗位智能优化-AI生成）
+# 兼容 OpenAI /chat/completions 协议的服务均可：
+#   讯飞星火: https://spark-api-open.xf-yun.com/v1  (model: lite / generalv3.5)
+#   DeepSeek: https://api.deepseek.com/v1           (model: deepseek-chat)
+# api-key 为空时，/enterprise/job-optimization/generate 自动降级为内置规则生成
+llm:
+  base-url: https://spark-api-open.xf-yun.com/v1
+  api-key:
+  model: lite
+
 # 防止XSS攻击
 xss:
   # 过滤开关

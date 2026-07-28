@@ -12,11 +12,35 @@ export const SOURCE_TYPE_THEME_OPTIONS = [
 const DEFAULT_SOURCE_TYPES = [
   {
     id: null,
+    type: "recruitment_site",
+    label: "招聘网站",
+    description: "招聘平台与岗位 JD 来源",
+    theme: "blue",
+    sortNum: 1
+  },
+  {
+    id: null,
+    type: "company_official",
+    label: "企业官方招聘",
+    description: "企业官网、校招与社招入口",
+    theme: "green",
+    sortNum: 2
+  },
+  {
+    id: null,
+    type: "news_media",
+    label: "新闻媒体",
+    description: "行业资讯、技术媒体与专题报道",
+    theme: "cyan",
+    sortNum: 3
+  },
+  {
+    id: null,
     type: "job_site",
     label: "招聘网站 JD",
     description: "聚合主流招聘平台岗位 JD",
     theme: "blue",
-    sortNum: 1
+    sortNum: 4
   },
   {
     id: null,
@@ -24,7 +48,7 @@ const DEFAULT_SOURCE_TYPES = [
     label: "企业招聘官网",
     description: "企业官方招聘页与校招入口",
     theme: "green",
-    sortNum: 2
+    sortNum: 5
   },
   {
     id: null,
@@ -32,7 +56,7 @@ const DEFAULT_SOURCE_TYPES = [
     label: "政策与行业报告",
     description: "政策快讯、行业白皮书与趋势报告",
     theme: "purple",
-    sortNum: 3
+    sortNum: 6
   },
   {
     id: null,
@@ -40,7 +64,7 @@ const DEFAULT_SOURCE_TYPES = [
     label: "技术与开源社区",
     description: "技术论坛、社区话题与趋势资料",
     theme: "cyan",
-    sortNum: 4
+    sortNum: 7
   },
   {
     id: null,
@@ -48,7 +72,7 @@ const DEFAULT_SOURCE_TYPES = [
     label: "Excel CSV JSON API",
     description: "结构化文件与接口同步数据",
     theme: "orange",
-    sortNum: 5
+    sortNum: 8
   }
 ]
 

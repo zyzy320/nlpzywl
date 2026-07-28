@@ -1,0 +1,342 @@
+package org.iflytek.system.service.enterprise;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.iflytek.common.utils.SecurityUtils;
+import org.iflytek.system.domain.EntJob;
+import org.iflytek.system.domain.EntJobOptimizeVersion;
+import org.iflytek.system.domain.GenerateOptimizedJobRequest;
+import org.iflytek.system.domain.SaveOptimizedVersionRequest;
+import org.iflytek.system.mapper.EntJobMapper;
+import org.iflytek.system.mapper.EntJobOptimizeVersionMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * 企业端-岗位智能优化服务
+ * -------------------------------------------------------------
+ * generateOptimizedJob：优先调用大模型生成；未配置 Key 或调用失败时，
+ * 自动降级为内置规则生成（逻辑与前端原 mock 一致），保证功能永远可用。
+ *
+ * @author ruoyi
+ */
+@Service
+public class JobOptimizationService
+{
+    private static final Logger log = LoggerFactory.getLogger(JobOptimizationService.class);
+
+    @Autowired
+    private EntJobMapper entJobMapper;
+
+    @Autowired
+    private EntJobOptimizeVersionMapper versionMapper;
+
+    @Autowired
+    private LlmService llmService;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    // ==================== 可优化岗位列表 ====================
+
+    /**
+     * 查询可优化岗位列表，输出形状与前端 mock 的 getOptimizableJobs() 一致：
+     * { id, name, version, intro, responsibilities[], requirements[], requiredSkills[], preferredSkills[] }
+     */
+    public List<Map<String, Object>> listOptimizableJobs()
+    {
+        List<EntJob> jobs = entJobMapper.selectEntJobList(new EntJob());
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (EntJob j : jobs)
+        {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", j.getId());
+            item.put("name", j.getName());
+            item.put("version", j.getVersion() != null ? j.getVersion() : "-");
+            item.put("intro", j.getIntro());
+            item.put("publishStatus", j.getPublishStatus());
+            item.put("responsibilities", parseJsonArray(j.getResponsibilities()));
+            item.put("requirements", parseJsonArray(j.getRequirements()));
+            item.put("requiredSkills", parseJsonArray(j.getRequiredSkills()));
+            item.put("preferredSkills", parseJsonArray(j.getPreferredSkills()));
+            result.add(item);
+        }
+        return result;
+    }
+
+    // ==================== AI 生成优化内容 ====================
+
+    /**
+     * 生成优化后的岗位内容，输出形状与前端 mock 的 generateOptimizedJob() 一致：
+     * { name, intro, responsibilities[], requirements[], requiredSkills[], preferredSkills[], sources[], confidence }
+     */
+    public Map<String, Object> generateOptimizedJob(GenerateOptimizedJobRequest req)
+    {
+        // 1. 优先走大模型
+        if (llmService.isEnabled())
+        {
+            try
+            {
+                return generateByLlm(req);
+            }
+            catch (Exception e)
+            {
+                log.warn("大模型生成失败，降级为规则生成：{}", e.getMessage());
+            }
+        }
+        // 2. 兜底：内置规则生成（与原前端 mock 逻辑一致）
+        return generateByRule(req);
+    }
+
+    /** 大模型生成：拼提示词 → 调用 → 抽取 JSON → 校验补全字段 */
+    private Map<String, Object> generateByLlm(GenerateOptimizedJobRequest req) throws Exception
+    {
+        String systemPrompt = "你是资深的人力资源与岗位设计专家，熟悉新兴技术岗位的能力模型与招聘市场趋势。"
+                + "你的回答必须是严格的 JSON 对象，不要输出任何解释性文字、不要用 markdown 代码块包裹。";
+
+        StringBuilder userPrompt = new StringBuilder();
+        if ("existing".equals(req.getMode()) && req.getOriginJob() != null)
+        {
+            Map<String, Object> o = req.getOriginJob();
+            userPrompt.append("请优化以下已有岗位的内容，使其更贴合行业趋势与业务需求。\n");
+            userPrompt.append("【原岗位信息】\n");
+            userPrompt.append("岗位名称：").append(str(o.get("name"))).append("\n");
+            userPrompt.append("岗位简介：").append(str(o.get("intro"))).append("\n");
+            userPrompt.append("岗位职责：").append(str(o.get("responsibilities"))).append("\n");
+            userPrompt.append("任职要求：").append(str(o.get("requirements"))).append("\n");
+            userPrompt.append("必备技能：").append(str(o.get("requiredSkills"))).append("\n");
+            userPrompt.append("加分技能：").append(str(o.get("preferredSkills"))).append("\n");
+        }
+        else
+        {
+            String desc = req.getNewJob() != null ? str(req.getNewJob().get("desc")) : "";
+            userPrompt.append("请根据以下信息设计一个新岗位。\n");
+            userPrompt.append("【岗位描述】").append(desc).append("\n");
+        }
+        if (req.getRequirement() != null && !req.getRequirement().isBlank())
+        {
+            userPrompt.append("【业务需求】").append(req.getRequirement()).append("\n");
+        }
+        userPrompt.append("【输出要求】只输出一个 JSON 对象，字段如下：\n")
+                .append("name（岗位名称）、intro（岗位简介，100字左右）、\n")
+                .append("responsibilities（岗位职责，字符串数组，4-6条）、\n")
+                .append("requirements（任职要求，字符串数组，4-6条）、\n")
+                .append("requiredSkills（必备技能，字符串数组）、\n")
+                .append("preferredSkills（加分技能，字符串数组）、\n")
+                .append("sources（参考依据，字符串数组，2-3条）。");
+
+        String content = llmService.chat(systemPrompt, userPrompt.toString());
+
+        // 模型可能把 JSON 包在 ```json ... ``` 或解释文字里，截取第一个 { 到最后一个 }
+        int start = content.indexOf('{');
+        int end = content.lastIndexOf('}');
+        if (start < 0 || end <= start)
+        {
+            throw new RuntimeException("大模型返回内容不是有效 JSON");
+        }
+        Map<String, Object> parsed = objectMapper.readValue(
+                content.substring(start, end + 1), new TypeReference<Map<String, Object>>() {});
+
+        // 用规则生成的结果做兜底字段补全，保证返回给前端的字段永远齐全
+        Map<String, Object> result = generateByRule(req);
+        mergeIfPresent(result, parsed, "name");
+        mergeIfPresent(result, parsed, "intro");
+        mergeIfPresent(result, parsed, "responsibilities");
+        mergeIfPresent(result, parsed, "requirements");
+        mergeIfPresent(result, parsed, "requiredSkills");
+        mergeIfPresent(result, parsed, "preferredSkills");
+        mergeIfPresent(result, parsed, "sources");
+        result.put("confidence", 0.9);
+        return result;
+    }
+
+    /** 规则兜底生成（移植自前端原 mock 逻辑，保证无 Key 时行为与现状一致） */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> generateByRule(GenerateOptimizedJobRequest req)
+    {
+        Map<String, Object> base = defaultResult();
+
+        if (req.getMode() != null && "existing".equals(req.getMode()) && req.getOriginJob() != null)
+        {
+            Map<String, Object> o = req.getOriginJob();
+            base.put("name", str(o.get("name")) + "（AI优化）");
+            String intro = str(o.get("intro"));
+            if (!intro.isBlank())
+            {
+                base.put("intro", intro + " 结合业务需求，进一步强化大模型应用与工程落地能力。");
+            }
+            List<String> responsibilities = new ArrayList<>(toStrList(o.get("responsibilities")));
+            responsibilities.add("结合大模型能力优化现有业务流程，落地知识库与智能体应用场景");
+            base.put("responsibilities", responsibilities);
+
+            List<String> requirements = new ArrayList<>(toStrList(o.get("requirements")));
+            requirements.add("了解大模型应用与 RAG 检索增强，有相关落地经验者优先");
+            base.put("requirements", requirements);
+
+            base.put("requiredSkills", mergeUnique(toStrList(o.get("requiredSkills")),
+                    List.of("大模型应用(LLM)", "RAG检索增强")));
+            base.put("preferredSkills", mergeUnique(toStrList(o.get("preferredSkills")),
+                    List.of("向量数据库", "智能体(Agent)开发")));
+            base.put("sources", List.of("原岗位：" + str(o.get("name")), "AI 行业招聘趋势报告 2026"));
+        }
+        else if ("new".equals(req.getMode()))
+        {
+            String desc = req.getNewJob() != null ? str(req.getNewJob().get("desc")).trim() : "";
+            String rq = req.getRequirement() != null ? req.getRequirement().trim() : "";
+            String text = desc + " " + rq;
+
+            String domain = "";
+            if (Pattern.compile("大模型|LLM|智能体|知识库|AI|人工智能", Pattern.CASE_INSENSITIVE).matcher(text).find()) domain = "大模型应用";
+            else if (Pattern.compile("算法|机器学习|深度学习").matcher(text).find()) domain = "算法";
+            else if (Pattern.compile("数据|数仓|治理|数据中台").matcher(text).find()) domain = "数据";
+            else if (Pattern.compile("前端|web|页面", Pattern.CASE_INSENSITIVE).matcher(text).find()) domain = "前端";
+            else if (Pattern.compile("后端|服务端|微服务|系统集成").matcher(text).find()) domain = "后端";
+
+            String role = "工程师";
+            if (Pattern.compile("架构").matcher(text).find()) role = "架构师";
+            else if (Pattern.compile("算法|机器学习|深度学习").matcher(text).find()) role = "算法工程师";
+            else if (Pattern.compile("产品").matcher(text).find()) role = "产品经理";
+            else if (Pattern.compile("运维|部署|SRE", Pattern.CASE_INSENSITIVE).matcher(text).find()) role = "运维工程师";
+            else if (Pattern.compile("测试|质量").matcher(text).find()) role = "测试工程师";
+
+            base.put("name", !domain.isEmpty() && !role.startsWith(domain) ? domain + role : role);
+            if (!desc.isEmpty())
+            {
+                base.put("intro", desc + (rq.isEmpty() ? "" : "，" + rq));
+            }
+            base.put("sources", List.of("岗位描述输入", "AI 行业招聘趋势报告 2026"));
+        }
+        return base;
+    }
+
+    // ==================== 保存优化版本 ====================
+
+    /**
+     * 保存优化结果为一个新版本，返回版本ID（即表主键）
+     */
+    public Long saveOptimizedVersion(SaveOptimizedVersionRequest req)
+    {
+        try
+        {
+            EntJobOptimizeVersion v = new EntJobOptimizeVersion();
+            v.setJobId(req.getJobId());
+            v.setJobName(req.getName() != null ? req.getName() : "未命名岗位");
+            v.setMode(req.getMode() != null ? req.getMode() : "existing");
+            v.setRequirement(req.getRequirement());
+            if (req.getOriginJob() != null)
+            {
+                v.setOriginContent(objectMapper.writeValueAsString(req.getOriginJob()));
+            }
+            v.setOptimizedContent(objectMapper.writeValueAsString(req.getContent() != null ? req.getContent() : Map.of()));
+            if (req.getContent() != null && req.getContent().get("sources") != null)
+            {
+                v.setSources(objectMapper.writeValueAsString(req.getContent().get("sources")));
+            }
+            try
+            {
+                v.setCreateBy(SecurityUtils.getUsername());
+            }
+            catch (Exception e)
+            {
+                v.setCreateBy("enterprise");
+            }
+            versionMapper.insertEntJobOptimizeVersion(v);
+            return v.getId();
+        }
+        catch (Exception e)
+        {
+            log.error("保存优化版本失败", e);
+            throw new RuntimeException("保存优化版本失败：" + e.getMessage(), e);
+        }
+    }
+
+    // ==================== 工具方法 ====================
+
+    /** 默认优化结果（对应前端 mock 的 optimizedJobResult） */
+    private Map<String, Object> defaultResult()
+    {
+        Map<String, Object> base = new LinkedHashMap<>();
+        base.put("name", "Java开发工程师（AI增强方向）");
+        base.put("intro", "在传统后端开发基础上融合大模型应用能力，负责将知识库与智能体能力集成到企业后端服务中，推动业务系统智能化升级。");
+        base.put("responsibilities", List.of(
+                "负责后端微服务模块的设计、开发与维护",
+                "集成大模型能力，开发知识库问答与智能体后端服务",
+                "构建 RAG 检索增强链路并对接向量数据库",
+                "编写单元测试与接口文档，保障代码质量与系统稳定性"));
+        base.put("requirements", List.of(
+                "本科及以上学历，计算机相关专业，3 年以上后端开发经验",
+                "熟练掌握 Java 与 Spring Boot，具备微服务开发经验",
+                "了解大模型应用与 RAG 检索增强，有相关项目经验优先",
+                "具备良好的问题拆解与跨团队协作能力"));
+        base.put("requiredSkills", List.of("Java", "Spring Boot", "MySQL", "大模型应用(LLM)", "RAG检索增强"));
+        base.put("preferredSkills", List.of("向量数据库", "微服务架构", "Docker", "消息队列"));
+        base.put("sources", List.of("原岗位标准", "AI应用工程师标准", "AI 行业招聘趋势报告 2026"));
+        base.put("confidence", 0.88);
+        return base;
+    }
+
+    /** 把数据库里的 JSON 数组字符串解析成 List<String>，容错为空数组 */
+    private List<String> parseJsonArray(String json)
+    {
+        if (json == null || json.isBlank())
+        {
+            return new ArrayList<>();
+        }
+        try
+        {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() {});
+        }
+        catch (Exception e)
+        {
+            return new ArrayList<>();
+        }
+    }
+
+    /** Object 转 List<String>（前端传来的数组反序列化后通常是 ArrayList） */
+    private List<String> toStrList(Object obj)
+    {
+        List<String> list = new ArrayList<>();
+        if (obj instanceof List<?> src)
+        {
+            for (Object item : src)
+            {
+                if (item != null)
+                {
+                    list.add(String.valueOf(item));
+                }
+            }
+        }
+        return list;
+    }
+
+    /** 有序去重合并 */
+    private List<String> mergeUnique(List<String> a, List<String> b)
+    {
+        LinkedHashSet<String> set = new LinkedHashSet<>(a);
+        set.addAll(b);
+        return new ArrayList<>(set);
+    }
+
+    /** parsed 中字段存在且非空时覆盖到 result */
+    private void mergeIfPresent(Map<String, Object> result, Map<String, Object> parsed, String key)
+    {
+        Object val = parsed.get(key);
+        if (val != null && !String.valueOf(val).isBlank())
+        {
+            result.put(key, val);
+        }
+    }
+
+    private String str(Object o)
+    {
+        return o == null ? "" : String.valueOf(o);
+    }
+}
