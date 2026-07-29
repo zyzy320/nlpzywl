@@ -191,7 +191,7 @@
           <div>
             <span>MY RESUMES</span>
             <h2>我的简历</h2>
-            <p>统一管理简历版本，并选择任意简历进行人岗匹配匹配。</p>
+            <p>统一管理简历版本，并选择任意简历进行人岗匹配。</p>
           </div>
           <em>共 {{ resumeHistory.length }} 份</em>
         </div>
@@ -214,7 +214,7 @@
             <div class="resume-actions-list">
               <button type="button" @click="showResumeDetail(resume)">查看详情</button>
               <button type="button" @click="downloadResume(resume)">下载到本地</button>
-              <button type="button" class="match-button" @click="matchResume(resume)">人岗匹配匹配</button>
+              <button type="button" class="match-button" @click="matchResume(resume)">人岗匹配</button>
               <template v-if="resume.type === 'generated'">
                 <button type="button" class="extra" @click="editResume(resume)">继续编辑</button>
               </template>
@@ -273,6 +273,7 @@ import { ElMessage } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
+import { listCandidateResumes } from '@/api/candidate/resume';
 import useResumeStore from '@/store/modules/resume';
 
 const resumeStore = useResumeStore();
@@ -310,38 +311,73 @@ const profileRules = {
   skills: [{ required: true, whitespace: true, message: '请填写专业技能', trigger: 'blur' }],
 };
 
-const resumeHistory = ref([
-  {
-    id: 1,
+const resumeHistory = ref([]);
+
+function parseResumeArray(value) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(String(value));
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return String(value).split(/[,，、|\n]/).map((item) => item.trim()).filter(Boolean);
+  }
+}
+
+function calculateDatabaseCompleteness(resume) {
+  const fields = [
+    resume.realName,
+    parseResumeArray(resume.targetPositions).length,
+    resume.education,
+    resume.workYears,
+    parseResumeArray(resume.skills).length,
+    resume.projectExperience,
+    parseResumeArray(resume.certificates).length,
+    resume.professionalSummary,
+  ];
+  return Math.round((fields.filter(Boolean).length / fields.length) * 100);
+}
+
+function normalizeDatabaseResume(resume) {
+  const targets = parseResumeArray(resume.targetPositions);
+  const skills = parseResumeArray(resume.skills);
+  const certificates = parseResumeArray(resume.certificates);
+  return {
+    id: resume.id,
     type: 'generated',
-    name: '人工智能技术_智能生成简历_v2.pdf',
-    targetJob: '人工智能技术',
-    city: '郑州',
-    completeness: 88,
-    createdAt: '2026-07-20 10:35',
-    content: createResumeContent(),
-  },
-  {
-    id: 2,
-    type: 'uploaded',
-    name: '林晓_个人简历.pdf',
-    targetJob: '人工智能技术',
-    city: '郑州',
-    completeness: 78,
-    createdAt: '2026-07-19 16:20',
-    content: createResumeContent(),
-  },
-  {
-    id: 3,
-    type: 'original',
-    name: '林晓_原始简历.pdf',
-    targetJob: '人工智能技术',
-    city: '郑州',
-    completeness: 65,
-    createdAt: '2026-07-18 09:00',
-    content: createResumeContent(),
-  },
-]);
+    name: resume.resumeName,
+    targetJob: targets[0] || '待确定',
+    city: '城市不限',
+    completeness: calculateDatabaseCompleteness(resume),
+    createdAt: resume.updatedAt || resume.createdAt || '暂无',
+    isDefault: Boolean(resume.isDefault),
+    content: {
+      name: resume.realName || '',
+      phone: '',
+      email: '',
+      educationText: [
+        resume.education ? `最高学历：${resume.education}` : '',
+        resume.workYears != null ? `工作/项目年限：${resume.workYears} 年` : '',
+        resume.professionalSummary || '',
+      ].filter(Boolean).join('\n'),
+      workText: resume.projectExperience || '',
+      skillsText: skills.join('、'),
+      certificatesText: certificates.join('、'),
+    },
+  };
+}
+
+async function loadResumeHistory() {
+  try {
+    const response = await listCandidateResumes();
+    resumeHistory.value = (response.data || []).map(normalizeDatabaseResume);
+    const defaultResume = resumeHistory.value.find((resume) => resume.isDefault) || resumeHistory.value[0];
+    if (defaultResume) resumeStore.setCurrentResume(defaultResume.id);
+  } catch {
+    resumeHistory.value = [];
+    ElMessage.error('我的简历加载失败，请稍后重试');
+  }
+}
 
 function createResumeContent() {
   return {
@@ -414,6 +450,7 @@ function matchResume(resume) {
 onMounted(() => {
   if (route.query.job) profile.jobIntent = String(route.query.job);
   if (route.query.city) profile.city = String(route.query.city);
+  loadResumeHistory();
 });
 
 const handleUploadSuccess = (response, file) => {

@@ -4,22 +4,22 @@
     <main>
       <header class="profile-hero">
         <div class="user">
-          <span class="avatar">林</span>
-          <div>
-            <small>PERSONAL SKILL PORTRAIT</small>
-            <h1>林晓 · 个人技能画像</h1>
-            <p>求职方向：Java 后端开发 / AI 应用工程师</p>
+            <span class="avatar">{{ (currentResume?.realName || '求')[0] }}</span>
+            <div>
+              <small>PERSONAL SKILL PORTRAIT</small>
+              <h1>{{ currentResume?.realName || '求职者' }} · 个人技能画像</h1>
+              <p>求职方向：{{ resumeTargetText }}</p>
           </div>
         </div>
         <div class="hero-right">
           <div class="resume-switch">
             <small>当前简历</small>
             <el-select v-model="currentResumeId" @change="onResumeChange">
-              <el-option v-for="r in resumeList" :key="r.id" :label="r.name" :value="r.id" />
+              <el-option v-for="r in resumeList" :key="r.id" :label="r.resumeName" :value="r.id" />
             </el-select>
           </div>
           <div class="updated">
-            <i class="fas fa-clock"></i> 画像更新于 2026-07-16 15:20
+            <i class="fas fa-clock"></i> 画像更新于 {{ currentResume?.updatedAt || '暂无' }}
           </div>
         </div>
       </header>
@@ -50,8 +50,8 @@
           <div class="section-title-with-index">
             <div>
               <span>EMERGING JOBS</span>
-              <h2>基于画像推荐的新兴岗位</h2>
-              <p>综合技能、项目经历和职业性格，推荐更有发展潜力的岗位方向。</p>
+              <h2>岗位推荐</h2>
+              <p>岗位来自岗位库，匹配度按当前结构化简历技能与岗位技能标签计算。</p>
             </div>
           </div>
           <router-link to="/jobs">查看全部岗位</router-link>
@@ -70,13 +70,13 @@
             <article v-for="job in (showAllRecommendations ? regularJobs : regularJobs.slice(0, 3))" :key="job.id">
             <header>
               <span>{{ job.tag }}</span>
-              <em :class="job.trend > 0 ? 'rise' : 'fall'">{{ job.trend > 0 ? '↑' : '↓' }} {{ Math.abs(job.trend) }}%</em>
+              <em class="rise">新兴度 {{ job.emergingScore }}</em>
             </header>
-            <h3>{{ job.name }}<i v-if="job.trend >= 20" class="fas fa-fire trend-fire" title="高增长岗位"></i></h3>
+            <h3>{{ job.name }}<i v-if="job.emergingScore >= 80" class="fas fa-fire trend-fire" title="高新兴度岗位"></i></h3>
             <p>{{ job.reason }}</p>
-              <b class="match-percent">{{ job.match }}%</b>
+              <b class="match-percent">{{ job.match == null ? '待匹配' : `${job.match}%` }}</b>
               <div class="job-match-wrap">
-                <router-link :to="{ path: '/candidate/jobParse', query: { job: job.name, reason: job.reason, from: 'profile' } }" class="job-match-btn">人岗匹配度</router-link>
+                <router-link :to="{ path: '/candidate/jobParse', query: { jobId: job.id, job: job.name, from: 'profile' } }" class="job-match-btn">查看岗位内容</router-link>
               </div>
             </article>
           </template>
@@ -88,13 +88,13 @@
             <article v-for="job in (showAllRecommendations ? emergingJobs : emergingJobs.slice(0, 3))" :key="job.id">
             <header>
               <span>{{ job.tag }}</span>
-              <em :class="job.trend > 0 ? 'rise' : 'fall'">{{ job.trend > 0 ? '↑' : '↓' }} {{ Math.abs(job.trend) }}%</em>
+              <em class="rise">新兴度 {{ job.emergingScore }}</em>
             </header>
-            <h3>{{ job.name }}<i v-if="job.trend >= 20" class="fas fa-fire trend-fire" title="高增长岗位"></i></h3>
+            <h3>{{ job.name }}<i v-if="job.emergingScore >= 80" class="fas fa-fire trend-fire" title="高新兴度岗位"></i></h3>
             <p>{{ job.reason }}</p>
-              <b class="match-percent">{{ job.match }}%</b>
+              <b class="match-percent">{{ job.match == null ? '待匹配' : `${job.match}%` }}</b>
               <div class="job-match-wrap">
-                <router-link :to="{ path: '/candidate/jobParse', query: { job: job.name, reason: job.reason, from: 'profile' } }" class="job-match-btn">人岗匹配度</router-link>
+                <router-link :to="{ path: '/candidate/jobParse', query: { jobId: job.id, job: job.name, from: 'profile' } }" class="job-match-btn">查看岗位内容</router-link>
               </div>
             </article>
           </template>
@@ -105,29 +105,29 @@
       <section class="visual-grid">
         <article>
           <header>
-            <h2>技能雷达图</h2>
-            <span>六维能力评估</span>
+            <h2>技能分类雷达图</h2>
+            <span>按简历技能数量统计</span>
           </header>
           <div ref="radarChart" class="chart"></div>
         </article>
         <article>
           <header>
             <h2>技能分类环形图</h2>
-            <span>技能结构分布</span>
+            <span>当前简历技能结构</span>
           </header>
           <div ref="pieChart" class="chart"></div>
         </article>
         <article>
           <header>
-            <h2>技能熟练度</h2>
-            <span>TOP 8 核心技能</span>
+            <h2>岗位需求覆盖</h2>
+            <span>简历技能在岗位库出现次数</span>
           </header>
           <div ref="barChart" class="chart"></div>
         </article>
         <article>
           <header>
-            <h2>技能成长趋势</h2>
-            <span>近 6 个月</span>
+            <h2>高匹配岗位</h2>
+            <span>当前简历技能匹配 TOP 6</span>
           </header>
           <div ref="trendChart" class="chart"></div>
         </article>
@@ -171,11 +171,9 @@
           <div>
             <span>SKILL LIBRARY</span>
             <h2>技能列表</h2>
-            <p>共 28 项技能，其中 9 项已通过项目或证书验证。</p>
+            <p>共 {{ resumeSkills.length }} 项技能，全部来自当前结构化简历。</p>
           </div>
-          <div class="legend">
-            <i></i> 已确认 <i></i> 待确认
-          </div>
+          <div class="legend"><i></i> 数据库简历已解析</div>
         </div>
 
         <div class="category-tabs">
@@ -192,10 +190,10 @@
         <div class="skill-table">
           <div class="table-head">
             <span>技能名称</span>
-            <span>熟练度</span>
-            <span>使用年限</span>
+            <span>技能分类</span>
             <span>技能来源</span>
-            <span>确认状态</span>
+            <span>岗位引用次数</span>
+            <span>匹配岗位数</span>
             <span>技能证据</span>
           </div>
           <div
@@ -204,15 +202,10 @@
             class="table-row"
           >
             <b>{{ skill.name }}</b>
-            <div class="level">
-              <i :style="{ width: skill.level + '%' }"></i>
-              <em>{{ skill.level }}%</em>
-            </div>
-            <span>{{ skill.years }}</span>
+            <span>{{ skill.category }}</span>
             <span class="source">{{ skill.source }}</span>
-            <span :class="['confirm', skill.confirmed ? 'yes' : 'no']">
-              {{ skill.confirmed ? '● 已确认' : '○ 待确认' }}
-            </span>
+            <span>{{ skill.jobCount }} 次</span>
+            <span>{{ skill.matchedJobCount }} 个</span>
             <button @click="showEvidence(skill)">查看证据</button>
           </div>
         </div>
@@ -222,19 +215,19 @@
     <el-dialog v-model="evidenceVisible" title="技能证据" width="520px">
       <div v-if="selectedSkill" class="evidence">
         <h2>{{ selectedSkill.name }}</h2>
-        <p>来源：{{ selectedSkill.source }}</p>
+        <p>分类：{{ selectedSkill.category }} · 来源：{{ selectedSkill.source }}</p>
         <div>
           <i class="fas fa-folder-open"></i>
           <span>
-            <b>企业级项目实践记录</b>
-            <small>负责核心模块开发与性能优化，持续使用 {{ selectedSkill.years }}</small>
+            <b>简历项目经历</b>
+            <small>{{ currentResume?.projectExperience || '简历暂未填写项目经历' }}</small>
           </span>
         </div>
         <div>
-          <i class="fas fa-certificate"></i>
+          <i class="fas fa-briefcase"></i>
           <span>
-            <b>技能评估结果</b>
-            <small>综合熟练度 {{ selectedSkill.level }}%，能力表现稳定</small>
+            <b>岗位库引用情况</b>
+            <small>该技能被 {{ selectedSkill.jobCount }} 条岗位标签引用，可匹配 {{ selectedSkill.matchedJobCount }} 个岗位。</small>
           </span>
         </div>
       </div>
@@ -246,88 +239,158 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import * as echarts from 'echarts';
 import { ElMessage } from 'element-plus';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
-import useResumeStore from '@/store/modules/resume';
+import { listApprovedJobs } from '@/api/candidate/jobs';
+import { listCandidateResumes } from '@/api/candidate/resume';
 
-const resumeStore = useResumeStore();
-const resumeList = computed(() => resumeStore.resumeList);
-const currentResumeId = computed({
-  get: () => resumeStore.currentResumeId,
-  set: (val) => resumeStore.setCurrentResume(val),
-});
+const resumeList = ref([]);
+const currentResumeId = ref(null);
+const currentResume = ref(null);
+const resumeTargetText = computed(() => parseJsonArray(currentResume.value?.targetPositions).join(' / ') || '待完善');
+const rawProfileJobs = ref([]);
 
 function onResumeChange(val) {
-  const r = resumeStore.resumeList.find(item => item.id === val);
-  if (r) ElMessage.success(`已切换到「${r.name}」`);
+  const resume = resumeList.value.find((item) => item.id === val);
+  if (!resume) return;
+  currentResume.value = resume;
+  activeCategory.value = '全部';
+  applyJobMatches();
+  nextTick(() => initCharts());
+  ElMessage.success(`已切换到「${resume.resumeName}」`);
 }
 
-const metrics = [
-  { label: '技能数量', value: '28', icon: 'fas fa-layer-group', color: '#0e8297' },
-  { label: '核心技能数量', value: '9', icon: 'fas fa-star', color: '#695bd7' },
-  { label: '平均熟练度', value: '76%', icon: 'fas fa-chart-line', color: '#e69a39' },
-  { label: '资料完整度', value: '88%', icon: 'fas fa-circle-check', color: '#1b9b6a' },
-];
+const resumeSkills = computed(() => parseJsonArray(currentResume.value?.skills));
+const resumeCompleteness = computed(() => {
+  const resume = currentResume.value;
+  if (!resume) return 0;
+  const fields = [
+    resume.realName,
+    parseJsonArray(resume.targetPositions).length,
+    resume.education,
+    resume.workYears,
+    resumeSkills.value.length,
+    resume.projectExperience,
+    parseJsonArray(resume.certificates).length,
+    resume.professionalSummary,
+  ];
+  return Math.round((fields.filter(Boolean).length / fields.length) * 100);
+});
 
-const emergingJobs = [
-  {
-    id: 2,
-    name: '生成式 AI 应用工程师',
-    tag: '高增长岗位',
-    trend: 42,
-    match: 86,
-    reason: '你的 Python、工程实践与业务分析能力适合大模型应用落地。',
-  },
-  {
-    id: 4,
-    name: '云原生平台工程师',
-    tag: '稳定增长',
-    trend: 28,
-    match: 81,
-    reason: 'Java、微服务和 Docker 能力可平滑迁移到平台工程方向。',
-  },
-  {
-    id: 3,
-    name: '传统报表开发工程师',
-    tag: '谨慎推荐',
-    trend: -8,
-    match: 72,
-    reason: '基础技能匹配，但岗位增长放缓，建议优先考虑数据智能方向。',
-  },
-  { id: 6, name: '大模型数据工程师', tag: '快速增长', trend: 35, match: 79, reason: '数据库、Python 与工程经验适合向模型数据治理和知识库建设迁移。' },
-  { id: 7, name: '智能体开发工程师', tag: '前沿岗位', trend: 48, match: 77, reason: '补充工具调用和工作流编排能力后，可进入智能体应用开发方向。' },
-  { id: 8, name: '工业数据智能工程师', tag: '潜力方向', trend: 26, match: 75, reason: '业务分析和数据能力可迁移到工业数据采集、治理与智能分析场景。' },
-];
-const regularJobs = [
-  {
-    id: 1,
-    name: 'Java 后端开发工程师',
-    tag: '成熟岗位',
-    trend: 12,
-    match: 91,
-    reason: '你的 Java、Spring Boot 和数据库经验与岗位要求高度匹配。',
-  },
-  {
-    id: 3,
-    name: '数据分析师',
-    tag: '稳定岗位',
-    trend: 8,
-    match: 84,
-    reason: '你的 SQL、Python 和业务分析能力适合数据驱动型团队。',
-  },
-  { id: 4, name: '前端开发工程师', tag: '成熟岗位', trend: 10, match: 80, reason: 'JavaScript、Vue 和项目实践能力能够满足多数企业前端岗位要求。' },
-  { id: 5, name: '工业互联网产品经理', tag: '复合岗位', trend: 15, match: 76, reason: '技术背景与业务分析能力适合产品规划和跨团队协作场景。' },
-  { id: 9, name: '测试开发工程师', tag: '稳定岗位', trend: 7, match: 74, reason: '编程基础和系统理解能力可用于自动化测试与质量平台建设。' },
-];
+const metrics = computed(() => [
+  { label: '简历技能数量', value: resumeSkills.value.length, icon: 'fas fa-layer-group', color: '#0e8297' },
+  { label: '岗位相关技能', value: skillRows.value.filter((skill) => skill.jobCount > 0).length, icon: 'fas fa-star', color: '#695bd7' },
+  { label: '工作 / 项目年限', value: `${currentResume.value?.workYears ?? 0} 年`, icon: 'fas fa-briefcase', color: '#e69a39' },
+  { label: '资料完整度', value: `${resumeCompleteness.value}%`, icon: 'fas fa-circle-check', color: '#1b9b6a' },
+]);
+
+const emergingJobs = ref([]);
+const regularJobs = ref([]);
 const router = useRouter();
-const route = useRoute();
-const targetJob = ref(route.query.job ? String(route.query.job) : 'Java 高级开发工程师');
-const matchedProfileSkills = ['Java', 'Spring Boot', 'MySQL', 'Redis', '微服务'];
-const missingProfileSkills = ['Kubernetes', '分布式设计', '消息队列调优'];
 
 const recommendationType = ref('regular');
 const showAllRecommendations = ref(false);
+
+function summarizeJobText(value) {
+  if (!value) return '岗位库暂未维护详细岗位介绍。';
+  let text = String(value);
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      text = parsed
+        .map((item) => typeof item === 'string' ? item : item.content || item.name || item.label || '')
+        .filter(Boolean)
+        .join('；');
+    }
+  } catch {
+    // 兼容 job_position 中保存的普通文本。
+  }
+  const normalized = text.replace(/\s+/g, ' ').replace(/^\s*\d+\s*[.、．]\s*/, '').trim();
+  return normalized.length > 90 ? `${normalized.slice(0, 90)}…` : normalized;
+}
+
+function parseJobTags(value) {
+  if (Array.isArray(value)) return value.map(String).map((item) => item.trim()).filter(Boolean);
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(String(value));
+    if (Array.isArray(parsed)) {
+      return parsed.map(String).map((item) => item.trim()).filter(Boolean);
+    }
+  } catch {
+    // 兼容旧数据中的逗号、顿号或竖线分隔文本。
+  }
+  return String(value)
+    .split(/[,，、|\n]/)
+    .map((item) => item.replace(/^[\s"'\[]+|[\s"'\]]+$/g, '').trim())
+    .filter(Boolean);
+}
+
+function parseJsonArray(value) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(String(value));
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return String(value).split(/[,，、|\n]/).map((item) => item.trim()).filter(Boolean);
+  }
+}
+
+function normalizeSkill(value) {
+  return String(value).toLowerCase().replace(/[\s._-]+/g, '');
+}
+
+function normalizeProfileJob(job) {
+  const emergingScore = Number(job.emergingScore || 0);
+  const jobSkills = parseJobTags(job.tags);
+  const firstTag = jobSkills[0];
+  const resumeSkills = parseJsonArray(currentResume.value?.skills);
+  const resumeSkillSet = new Set(resumeSkills.map(normalizeSkill));
+  const matchedSkills = jobSkills.filter((skill) => resumeSkillSet.has(normalizeSkill(skill)));
+  const match = jobSkills.length ? Math.round((matchedSkills.length / jobSkills.length) * 100) : null;
+  const detail = matchedSkills.length
+    ? `已匹配技能：${matchedSkills.join('、')}；岗位要求 ${jobSkills.length} 项，当前命中 ${matchedSkills.length} 项。`
+    : summarizeJobText(job.jd || job.requirements);
+  return {
+    id: job.id,
+    name: job.title || '未命名岗位',
+    tag: firstTag || job.company || '岗位库',
+    emergingScore,
+    match,
+    reason: detail,
+  };
+}
+
+function applyJobMatches() {
+  const jobs = rawProfileJobs.value
+    .map(normalizeProfileJob)
+    .sort((left, right) => (right.match ?? -1) - (left.match ?? -1));
+  regularJobs.value = jobs.filter((job) => job.emergingScore < 70).slice(0, 9);
+  emergingJobs.value = jobs.filter((job) => job.emergingScore >= 70).slice(0, 9);
+}
+
+async function loadProfileData() {
+  try {
+    const [jobResponse, resumeResponse] = await Promise.all([
+      listApprovedJobs(),
+      listCandidateResumes(),
+    ]);
+    resumeList.value = resumeResponse.data || [];
+    currentResume.value = resumeList.value.find((resume) => resume.isDefault) || resumeList.value[0] || null;
+    currentResumeId.value = currentResume.value?.id || null;
+    rawProfileJobs.value = jobResponse.rows || [];
+    applyJobMatches();
+    if (!currentResume.value) {
+      ElMessage.warning('当前账号暂无结构化简历，岗位匹配度暂不可用');
+    }
+  } catch {
+    regularJobs.value = [];
+    emergingJobs.value = [];
+    ElMessage.error('简历或岗位数据加载失败，请稍后重试');
+  }
+}
 
 function selectRecommendation(type) {
   recommendationType.value = type;
@@ -343,78 +406,68 @@ function generateResume() {
   ElMessage.success('正在根据个人画像整理完整简历');
   router.push({
     path: '/candidate/resume-intent',
-    query: { job: 'Java 后端开发工程师' },
+    query: { job: parseJsonArray(currentResume.value?.targetPositions)[0] || '' },
   });
 }
 
-const categories = [
-  '编程语言',
-  '开发框架',
-  '数据库',
-  '中间件',
-  '开发工具',
-  '算法与理论',
-  '行业能力',
-  '通用能力',
-];
+function classifySkill(skill) {
+  const value = normalizeSkill(skill);
+  if (/java$|python|javascript|typescript|^c$|c\+\+|golang|^go$|kotlin|php|rust/.test(value)) return '编程语言';
+  if (/spring|mybatis|vue|react|angular|pinia|element|selenium|junit|pytest/.test(value)) return '框架与测试';
+  if (/mysql|redis|mongodb|oracle|postgres|sql$|elasticsearch/.test(value)) return '数据存储';
+  if (/rabbitmq|kafka|rocketmq|mqtt|消息队列/.test(value)) return '中间件';
+  if (/docker|kubernetes|linux|git|vite|jmeter|postman|powerbi|tableau|excel|axure|figma/.test(value)) return '工具与平台';
+  if (/stm32|freertos|uart|spi|i2c|示波器|电路/.test(value)) return '嵌入式';
+  if (/数据分析|数据清洗|统计分析|机器学习|numpy|pandas|算法/.test(value)) return '数据与算法';
+  if (/需求分析|产品规划|用户研究|竞品分析|项目管理|敏捷开发|原型设计/.test(value)) return '产品与业务';
+  return '其他技能';
+}
 
-const activeCategory = ref('编程语言');
+const jobSkillUsage = computed(() => {
+  const usage = new Map();
+  rawProfileJobs.value.forEach((job) => {
+    const tags = parseJobTags(job.tags);
+    const uniqueTags = new Set(tags.map(normalizeSkill));
+    tags.forEach((tag) => {
+      const key = normalizeSkill(tag);
+      const current = usage.get(key) || { references: 0, jobs: 0 };
+      current.references += 1;
+      usage.set(key, current);
+    });
+    uniqueTags.forEach((key) => {
+      const current = usage.get(key) || { references: 0, jobs: 0 };
+      current.jobs += 1;
+      usage.set(key, current);
+    });
+  });
+  return usage;
+});
 
-const skillData = {
-  编程语言: [
-    ['Java', 92, '4 年', '项目经历', true],
-    ['Python', 78, '2 年', '课程 + 项目', true],
-    ['JavaScript', 72, '2 年', '项目经历', true],
-    ['Go', 55, '6 个月', '自主学习', false],
-  ],
-  开发框架: [
-    ['Spring Boot', 90, '3 年', '项目经历', true],
-    ['Vue', 76, '2 年', '项目经历', true],
-    ['MyBatis', 85, '3 年', '项目经历', true],
-  ],
-  数据库: [
-    ['MySQL', 88, '4 年', '项目经历', true],
-    ['Redis', 79, '2 年', '项目经历', true],
-    ['MongoDB', 62, '1 年', '实验项目', false],
-  ],
-  中间件: [
-    ['RabbitMQ', 73, '1 年', '项目经历', true],
-    ['Kafka', 58, '6 个月', '自主学习', false],
-  ],
-  开发工具: [
-    ['Git', 90, '4 年', '日常开发', true],
-    ['Docker', 75, '2 年', '项目经历', true],
-    ['Linux', 78, '3 年', '项目经历', true],
-  ],
-  算法与理论: [
-    ['数据结构', 82, '3 年', '课程 + 笔试', true],
-    ['机器学习', 65, '1 年', '课程项目', false],
-  ],
-  行业能力: [
-    ['业务建模', 72, '2 年', '项目经历', true],
-    ['需求分析', 76, '2 年', '项目经历', true],
-  ],
-  通用能力: [
-    ['团队协作', 88, '4 年', '项目经历', true],
-    ['沟通表达', 80, '4 年', '实践评价', true],
-    ['问题解决', 86, '4 年', '项目经历', true],
-  ],
-};
+const skillRows = computed(() => resumeSkills.value.map((name) => {
+  const usage = jobSkillUsage.value.get(normalizeSkill(name)) || { references: 0, jobs: 0 };
+  return {
+    name,
+    category: classifySkill(name),
+    source: '当前结构化简历',
+    jobCount: usage.references,
+    matchedJobCount: usage.jobs,
+  };
+}));
+
+const categories = computed(() => [
+  '全部',
+  ...new Set(skillRows.value.map((skill) => skill.category)),
+]);
+
+const activeCategory = ref('全部');
 
 /**
  * 根据当前选中的分类，计算展示的技能列表
  * @returns {Array} 转换为对象数组的技能数据
  */
 const displayedSkills = computed(() => {
-  return (skillData[activeCategory.value] || []).map(
-    ([name, level, years, source, confirmed]) => ({
-      name,
-      level,
-      years,
-      source,
-      confirmed,
-    })
-  );
+  if (activeCategory.value === '全部') return skillRows.value;
+  return skillRows.value.filter((skill) => skill.category === activeCategory.value);
 });
 
 const evidenceVisible = ref(false);
@@ -443,6 +496,7 @@ const revealedElements = new WeakSet();
  * 包括：雷达图、环形图、柱状图、趋势折线图、关系图谱
  */
 const initCharts = () => {
+  charts.splice(0).forEach((chart) => chart.dispose());
   const palette = [
     '#0e8297',
     '#5e6bd7',
@@ -451,19 +505,20 @@ const initCharts = () => {
     '#4ba3e3',
     '#a766cf',
   ];
+  const categoryCounts = skillRows.value.reduce((counts, skill) => {
+    counts.set(skill.category, (counts.get(skill.category) || 0) + 1);
+    return counts;
+  }, new Map());
+  const categoryData = [...categoryCounts.entries()]
+    .map(([name, value]) => ({ name, value }))
+    .sort((left, right) => right.value - left.value);
+  const radarData = categoryData.slice(0, 6);
+  const radarMax = Math.max(1, ...radarData.map((item) => item.value));
 
-  // 技能雷达图
   const radar = echarts.init(radarChart.value);
   radar.setOption({
     radar: {
-      indicator: [
-        { name: '工程实践', max: 100 },
-        { name: '编程基础', max: 100 },
-        { name: '架构设计', max: 100 },
-        { name: '数据能力', max: 100 },
-        { name: '算法理论', max: 100 },
-        { name: '通用能力', max: 100 },
-      ],
+      indicator: radarData.map((item) => ({ name: item.name, max: radarMax })),
       splitArea: {
         areaStyle: { color: ['#fff', '#f2fafb'] },
       },
@@ -473,7 +528,7 @@ const initCharts = () => {
         type: 'radar',
         data: [
           {
-            value: [88, 90, 75, 78, 68, 85],
+            value: radarData.map((item) => item.value),
             areaStyle: { color: 'rgba(14, 130, 151, 0.22)' },
             lineStyle: { color: '#0e8297' },
           },
@@ -483,7 +538,6 @@ const initCharts = () => {
   });
   charts.push(radar);
 
-  // 技能分类环形图
   const pie = echarts.init(pieChart.value);
   pie.setOption({
     color: palette,
@@ -494,75 +548,79 @@ const initCharts = () => {
         radius: ['44%', '68%'],
         center: ['50%', '43%'],
         label: { show: false },
-        data: categories.slice(0, 6).map((name, i) => ({
-          name,
-          value: [4, 5, 3, 3, 5, 3][i],
-        })),
+        data: categoryData,
       },
     ],
   });
   charts.push(pie);
 
-  // 技能熟练度柱状图
+  const demandedSkills = [...skillRows.value]
+    .sort((left, right) => right.jobCount - left.jobCount)
+    .slice(0, 8)
+    .reverse();
   const bar = echarts.init(barChart.value);
   bar.setOption({
     grid: { left: 70, right: 30, top: 15, bottom: 25 },
-    xAxis: { type: 'value', max: 100 },
+    xAxis: { type: 'value', minInterval: 1 },
     yAxis: {
       type: 'category',
-      data: ['Redis', 'Vue', 'Python', 'MySQL', 'Spring', 'Java'],
+      data: demandedSkills.map((skill) => skill.name),
     },
     series: [
       {
         type: 'bar',
-        data: [79, 76, 78, 88, 90, 92],
+        data: demandedSkills.map((skill) => skill.jobCount),
         itemStyle: { color: '#1591a6', borderRadius: [0, 7, 7, 0] },
-        label: { show: true, position: 'right', formatter: '{c}%' },
+        label: { show: true, position: 'right', formatter: '{c} 次' },
       },
     ],
   });
   charts.push(bar);
 
-  // 技能成长趋势折线图
+  const topMatchedJobs = rawProfileJobs.value
+    .map(normalizeProfileJob)
+    .filter((job) => job.match != null)
+    .sort((left, right) => right.match - left.match)
+    .slice(0, 6)
+    .reverse();
   const trend = echarts.init(trendChart.value);
   trend.setOption({
-    grid: { left: 40, right: 20, top: 18, bottom: 28 },
-    xAxis: {
-      type: 'category',
-      data: ['2月', '3月', '4月', '5月', '6月', '7月'],
-    },
-    yAxis: { type: 'value', min: 50, max: 100 },
+    grid: { left: 135, right: 35, top: 18, bottom: 28 },
+    xAxis: { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%' } },
+    yAxis: { type: 'category', data: topMatchedJobs.map((job) => job.name) },
     series: [
       {
-        type: 'line',
-        smooth: true,
-        data: [61, 64, 68, 70, 74, 76],
-        symbolSize: 8,
-        lineStyle: { color: '#6c5dd3', width: 3 },
-        areaStyle: { color: 'rgba(108, 93, 211, 0.15)' },
+        type: 'bar',
+        data: topMatchedJobs.map((job) => job.match),
+        itemStyle: { color: '#6c5dd3', borderRadius: [0, 7, 7, 0] },
+        label: { show: true, position: 'right', formatter: '{c}%' },
       },
     ],
   });
   charts.push(trend);
 
-  // 个人技能关系图谱
   const graph = echarts.init(graphChart.value);
+  const categoryNames = ['简历画像', ...categoryData.map((item) => item.name)];
+  const categoryIndex = new Map(categoryNames.map((name, index) => [name, index]));
+  const categoryNodes = categoryData.map((item) => ({
+    name: item.name,
+    symbolSize: 35 + item.value * 2,
+    category: categoryIndex.get(item.name),
+  }));
+  const skillNodes = skillRows.value.map((skill) => ({
+    name: skill.name,
+    symbolSize: 24 + Math.min(16, skill.jobCount),
+    category: categoryIndex.get(skill.category),
+  }));
   const nodes = [
-    ['个人技能', 58, 0],
-    ['Java', 42, 1],
-    ['Spring', 38, 1],
-    ['数据库', 38, 2],
-    ['工程能力', 40, 2],
-    ['AI应用', 38, 3],
-    ['Python', 34, 3],
-    ['团队协作', 34, 4],
-    ['微服务', 31, 1],
-    ['Redis', 29, 2],
-    ['Docker', 29, 2],
-    ['机器学习', 28, 3],
-  ].map(([name, symbolSize, category]) => ({ name, symbolSize, category }));
-
-  const categoryNames = ['核心', '后端', '工程', 'AI', '通用'];
+    { name: '个人技能', symbolSize: 58, category: 0 },
+    ...categoryNodes,
+    ...skillNodes,
+  ];
+  const links = [
+    ...categoryNodes.map((node) => ({ source: '个人技能', target: node.name })),
+    ...skillRows.value.map((skill) => ({ source: skill.category, target: skill.name })),
+  ];
 
   graph.setOption({
     color: palette,
@@ -572,15 +630,33 @@ const initCharts = () => {
         type: 'graph',
         layout: 'force',
         roam: true,
+        draggable: true,
+        cursor: 'move',
+        animationDurationUpdate: 450,
+        emphasis: {
+          focus: 'adjacency',
+          lineStyle: { width: 3 },
+        },
         categories: categoryNames.map((name) => ({ name })),
         data: nodes,
-        links: nodes.slice(1).map((n) => ({
-          source: '个人技能',
-          target: n.name,
-        })),
-        force: { repulsion: 180, edgeLength: 80 },
+        links,
+        force: {
+          repulsion: 220,
+          edgeLength: [70, 120],
+          gravity: 0.08,
+          friction: 0.6,
+          layoutAnimation: true,
+        },
         label: { show: true, color: '#284956' },
         lineStyle: { color: '#bfd5d9' },
+        tooltip: {
+          formatter: (params) => {
+            if (params.dataType === 'edge') return `${params.data.source} → ${params.data.target}`;
+            const skill = skillRows.value.find((item) => item.name === params.name);
+            if (!skill) return params.name;
+            return `${skill.name}<br/>分类：${skill.category}<br/>岗位引用：${skill.jobCount} 次`;
+          },
+        },
       },
     ],
   });
@@ -627,13 +703,13 @@ function setupScrollReveal() {
   });
 }
 
-onMounted(() => {
-  nextTick(() => {
-    initCharts();
-    resizeCharts();
-    setupScrollReveal();
-    window.addEventListener('resize', resizeCharts);
-  });
+onMounted(async () => {
+  await loadProfileData();
+  await nextTick();
+  initCharts();
+  resizeCharts();
+  setupScrollReveal();
+  window.addEventListener('resize', resizeCharts);
 });
 
 onBeforeUnmount(() => {

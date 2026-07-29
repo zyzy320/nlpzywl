@@ -129,7 +129,8 @@ export const constantRoutes = [
     meta: { roles: ["student"], title: "人岗匹配" },
   },
   {
-    path: "/candidate/course-learning",
+    path: "/candidate/course-learning/:key?",
+    name: "CandidateCourseLearning",
     component: () => import("@/views/candidate/courseLearning.vue"),
     hidden: true,
     meta: { roles: ["student"], title: "课程学习" },

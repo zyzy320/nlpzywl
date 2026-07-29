@@ -507,6 +507,7 @@ const parseJob = () => {
   router.push({
     path: '/candidate/jobParse',
     query: {
+      jobId: current.value.id,
       job: current.value.title,
       city: current.value.city,
       company: current.value.company,

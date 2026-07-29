@@ -33,6 +33,11 @@ public interface JobPositionMapper
     public List<JobPosition> selectApprovedJobPositionList();
 
     /**
+     * 统计本周新增且已发布的岗位数量。
+     */
+    public int countApprovedJobPositionsCreatedThisWeek();
+
+    /**
      * 根据ID查询岗位
      * 
      * @param id 岗位ID

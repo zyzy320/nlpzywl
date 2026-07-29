@@ -34,6 +34,13 @@ public class CandidateJobPositionController extends BaseController
         return getDataTable(list);
     }
 
+    @GetMapping("/weekly-new-count")
+    @Anonymous
+    public R<Integer> weeklyNewCount()
+    {
+        return R.ok(jobPositionMapper.countApprovedJobPositionsCreatedThisWeek());
+    }
+
     @GetMapping("/emerging-trends")
     @Anonymous
     public R<List<JobPosition>> emergingTrends(@RequestParam(defaultValue = "10") int limit)

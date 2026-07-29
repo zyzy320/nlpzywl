@@ -96,13 +96,18 @@
             <router-link to="/jobs">全部岗位</router-link>
           </div>
           <div class="job-list">
-            <article v-for="job in jobs" :key="job.name" class="job-row">
+            <router-link
+              v-for="job in jobs"
+              :key="job.id"
+              class="job-row"
+              :to="{ path: '/candidate/jobParse', query: { jobId: job.id, resumeId: activeResumeId } }"
+            >
               <div>
                 <h3>{{ job.name }}</h3>
                 <p>{{ job.company }} · {{ job.city }} · {{ job.salary }}</p>
               </div>
               <span>{{ job.score }}%</span>
-            </article>
+            </router-link>
           </div>
         </div>
 
@@ -112,7 +117,7 @@
               <h2>学习计划</h2>
               <p>围绕目标岗位自动拆解能力短板</p>
             </div>
-            <router-link to="/candidate/skillProfile#learning-plan">查看计划</router-link>
+            <router-link :to="{ path: '/candidate/jobParse', query: { resumeId: activeResumeId }, hash: '#learning-plan' }">查看计划</router-link>
           </div>
           <div class="plan-list">
             <div v-for="step in learningPlan" :key="step.name" class="plan-step">
@@ -138,7 +143,9 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { getEmergingJobTrends } from '@/api/candidate/jobs';
+import { getEmergingJobTrends, getWeeklyNewJobCount, listApprovedJobs } from '@/api/candidate/jobs';
+import { listCandidateResumes } from '@/api/candidate/resume';
+import { calculateCandidateMatch } from '@/utils/candidateMatch';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import newsVisual1 from '@/assets/images/home-news/news-visual-1.jpg';
 import newsVisual2 from '@/assets/images/home-news/news-visual-2.jpg';
@@ -151,6 +158,7 @@ const insightBandRef = ref(null);
 
 onMounted(() => {
   fetchTrends();
+  loadHomeMatchMetrics();
   
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const elements = document.querySelectorAll(
@@ -234,7 +242,7 @@ const featureCards = [
     title: '学习计划',
     desc: '围绕目标岗位，补齐能力差距与短板。',
     icon: 'fa fa-book-open',
-    path: '/candidate/skillProfile#learning-plan',
+    path: '/candidate/jobParse#learning-plan',
   },
 ];
 
@@ -302,31 +310,96 @@ const getDefaultTrends = () => [
   { name: '企业智能化实施顾问', skills: 'AI 工具链 · 业务落地', growth: '10%', hot: false, score: 10 },
 ];
 
-const jobs = [
-  { name: "AI 产品助理", company: "星图智能", city: "杭州", salary: "12-18K", score: 94 },
-  { name: "数据分析师", company: "数策科技", city: "上海", salary: "14-22K", score: 89 },
-  { name: "前端开发工程师", company: "云启网络", city: "深圳", salary: "15-25K", score: 86 },
-  { name: "Java 后端开发工程师", company: "云启科技", city: "杭州", salary: "18-30K", score: 84 },
-  { name: "云原生平台工程师", company: "智源未来", city: "北京", salary: "22-40K", score: 82 },
-  { name: "大模型应用工程师", company: "灵犀智能", city: "上海", salary: "20-35K", score: 80 },
-  { name: "工业数据工程师", company: "数制科技", city: "苏州", salary: "16-28K", score: 78 },
-];
-
-const learningPlan = [
-  { week: "W1", name: "简历关键词补强", detail: "补齐目标岗位 JD 中高频技能词和项目成果表达。" },
-  { week: "W2", name: "题库专项训练", detail: "围绕笔试题和结构化面试题完成定向练习。" },
-  { week: "W3", name: "项目经历复盘", detail: "整理 STAR 案例，形成可直接用于面试的回答素材。" },
-  { week: "W4", name: "Kubernetes 基础补齐", detail: "完成容器编排、服务部署和故障排查的基础练习。" },
-  { week: "W5", name: "项目亮点重写", detail: "把项目经历改写为业务问题、技术方案和量化结果三段式。" },
-  { week: "W6", name: "模拟面试复盘", detail: "围绕目标岗位完成问答演练，并沉淀高频问题回答。" },
-  { week: "W7", name: "岗位投递策略", detail: "按匹配度和成长空间拆分投递优先级，提升命中率。" },
-];
+const jobs = ref([]);
+const learningPlan = ref([]);
+const activeResumeId = ref(null);
 
 const insightMetrics = ref([
-  { label: '综合匹配分', target: 86, display: 0, suffix: '' },
-  { label: '建议补强技能', target: 12, display: 0, suffix: '' },
-  { label: '本周新增岗位', target: 7, display: 0, suffix: '' },
+  { label: '综合匹配分', target: 0, display: 0, suffix: '' },
+  { label: '建议补强技能', target: 0, display: 0, suffix: '' },
+  { label: '本周新增岗位', target: 0, display: 0, suffix: '' },
 ]);
+
+const setInsightMetric = (label, value) => {
+  const item = insightMetrics.value.find(metric => metric.label === label);
+  if (!item) return;
+  item.target = Number(value) || 0;
+  item.display = item.target;
+};
+
+async function loadHomeMatchMetrics() {
+  try {
+    const [jobsResponse, resumesResponse, weeklyResponse] = await Promise.all([
+      listApprovedJobs(),
+      listCandidateResumes(),
+      getWeeklyNewJobCount(),
+    ]);
+    const allJobs = jobsResponse.rows || [];
+    const allResumes = resumesResponse.data || [];
+    const saved = JSON.parse(localStorage.getItem('candidate-match-selection') || '{}');
+    const job = allJobs.find(item => String(item.id) === String(saved.jobId)) || allJobs[0];
+    const resume = allResumes.find(item => String(item.id) === String(saved.resumeId))
+      || allResumes.find(item => item.isDefault)
+      || allResumes[0];
+    const result = calculateCandidateMatch(job, resume);
+    activeResumeId.value = resume?.id || null;
+    jobs.value = allJobs
+      .map(item => {
+        const match = calculateCandidateMatch(item, resume);
+        return {
+          id: item.id,
+          name: item.title || '未命名岗位',
+          company: item.company || '公司待补充',
+          city: item.location || '地点不限',
+          salary: item.salary || '薪资面议',
+          score: match.score,
+        };
+      })
+      .sort((left, right) => right.score - left.score)
+      .slice(0, 7);
+    learningPlan.value = buildHomeLearningPlan(job, result);
+    setInsightMetric('综合匹配分', result.score);
+    setInsightMetric('建议补强技能', result.missingSkills.length);
+    setInsightMetric('本周新增岗位', weeklyResponse.data);
+  } catch (error) {
+    console.warn('首页岗位匹配指标加载失败', error);
+  }
+}
+
+function buildHomeLearningPlan(job, match) {
+  const plan = [];
+  match.missingSkills.slice(0, 3).forEach(skill => {
+    plan.push({
+      name: `${skill} 核心知识与实践`,
+      detail: `针对「${job?.title || '目标岗位'}」缺失技能完成基础学习、练习和项目证据。`,
+    });
+  });
+  match.dimensions
+    .filter(item => item.name !== '必备技能' && item.score < 80)
+    .sort((left, right) => left.score - right.score)
+    .slice(0, 3)
+    .forEach(item => {
+      const details = {
+        项目经验: `围绕岗位技能完成一个可运行项目，并记录架构、难点和量化结果。`,
+        工作经验: '通过完整需求、开发、测试和复盘流程补充可证明的工程经验。',
+        学历要求: '补充专业认证、作品集和可验证的项目成果。',
+        岗位方向: `理解「${job?.title || '目标岗位'}」职责、业务场景和面试重点。`,
+      };
+      plan.push({ name: `${item.name}专项提升`, detail: details[item.name] });
+    });
+  if (!plan.length) {
+    plan.push({
+      name: `${job?.title || '目标岗位'}综合项目进阶`,
+      detail: '将已掌握技能组合到完整项目中，形成岗位胜任证据。',
+    });
+  }
+  plan.push(
+    { name: '项目成果量化表达', detail: '将学习成果整理成可验证、可量化的简历内容。' },
+    { name: `${job?.title || '目标岗位'}模拟面试`, detail: '围绕岗位职责、技能差距和项目经历进行针对性演练。' },
+    { name: '技能画像与简历更新', detail: '同步新增技能与项目证据，重新进行人岗匹配。' },
+  );
+  return plan.slice(0, 10).map((item, index) => ({ ...item, week: `W${index + 1}` }));
+}
 
 const animateInsightMetrics = () => {
   const duration = 1300;
@@ -809,8 +882,16 @@ const animateInsightMetrics = () => {
   gap: 16px;
   padding: 16px;
   border-radius: 8px;
-  background: #f8fafc;
-}
+    background: #f8fafc;
+    color: inherit;
+    text-decoration: none;
+    transition: transform .2s, box-shadow .2s;
+  }
+
+  .job-row:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(15, 118, 110, .1);
+  }
 
 .job-row span {
   color: #0f766e;

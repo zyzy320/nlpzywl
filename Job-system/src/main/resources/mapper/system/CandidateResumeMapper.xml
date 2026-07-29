@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.CandidateResumeMapper">
+    <resultMap id="CandidateResumeResult" type="org.iflytek.system.domain.CandidateResume">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="resumeName" column="resume_name"/>
+        <result property="realName" column="real_name"/>
+        <result property="targetPositions" column="target_positions"/>
+        <result property="education" column="education"/>
+        <result property="workYears" column="work_years"/>
+        <result property="skills" column="skills"/>
+        <result property="projectExperience" column="project_experience"/>
+        <result property="certificates" column="certificates"/>
+        <result property="professionalSummary" column="professional_summary"/>
+        <result property="isDefault" column="is_default"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="resumeColumns">
+        id, user_id, resume_name, real_name, target_positions, education, work_years,
+        skills, project_experience, certificates, professional_summary, is_default,
+        created_at, updated_at
+    </sql>
+
+    <select id="selectDefaultByUserId" parameterType="Long" resultMap="CandidateResumeResult">
+        select <include refid="resumeColumns"/>
+        from candidate_resume
+        where user_id = #{userId}
+        order by is_default desc, updated_at desc, id desc
+        limit 1
+    </select>
+
+    <select id="selectByUserId" parameterType="Long" resultMap="CandidateResumeResult">
+        select <include refid="resumeColumns"/>
+        from candidate_resume
+        where user_id = #{userId}
+        order by is_default desc, updated_at desc, id desc
+    </select>
+
+    <select id="selectByIdAndUserId" resultMap="CandidateResumeResult">
+        select <include refid="resumeColumns"/>
+        from candidate_resume
+        where id = #{id} and user_id = #{userId}
+        limit 1
+    </select>
+</mapper>

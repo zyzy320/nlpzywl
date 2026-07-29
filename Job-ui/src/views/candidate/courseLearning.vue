@@ -142,15 +142,25 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
+import { getFirstBilibiliVideo } from '@/api/candidate/learning';
 import { courseCatalog, defaultCourse } from './courseCatalog';
 import { courseQuestionCatalog } from './courseQuestions';
 
 const route = useRoute();
 const router = useRouter();
-const courseKey = String(route.query.key || '0-0');
+const courseKey = String(route.params.key || route.query.key || '0-0');
 const courseMeta = JSON.parse(localStorage.getItem('candidate-course-meta') || '{}')[courseKey] || {};
 const courseTitle = String(courseMeta.title || 'Kubernetes 核心概念与实操');
-const currentCourse = courseCatalog[courseTitle] || defaultCourse;
+const dynamicCourse = {
+  intro: courseMeta.description || `围绕“${courseTitle}”建立基础认知、核心能力与项目实践。`,
+  chapters: [
+    { title: `${courseTitle}基础入门`, description: `理解${courseTitle}的核心概念和应用场景。`, duration: '入门学习' },
+    { title: `${courseTitle}核心知识`, description: `系统掌握${courseTitle}相关的关键知识与常用方法。`, duration: '重点学习' },
+    { title: `${courseTitle}实战教程`, description: `跟随案例完成${courseTitle}的动手实践。`, duration: '实战学习' },
+    { title: `${courseTitle}项目与面试`, description: `通过项目案例和常见问题巩固学习成果。`, duration: '进阶学习' },
+  ],
+};
+const currentCourse = courseCatalog[courseTitle] || dynamicCourse;
 const courseType = String(courseMeta.type || '课程');
 const stageName = String(courseMeta.stage || '云原生基础补齐');
 const courseDescription = String(currentCourse.intro || courseMeta.description || '围绕岗位能力要求完成体系化学习与实践。');
@@ -162,8 +172,8 @@ const lessons = reactive(currentCourse.chapters.map(item => ({ ...item, done: fa
 const lessonIcons = ['fas fa-compass', 'fas fa-cubes-stacked', 'fas fa-laptop-code', 'fas fa-lightbulb'];
 const videoResults = reactive(lessons.map(lesson => ({
   title: lesson.title,
-  cover: currentCourse.cover,
-  url: `https://www.bilibili.com/video/${currentCourse.bvid}?p=${lesson.page}`,
+  cover: '',
+  url: lessonBilibiliUrl(lesson),
 })));
 const savedCompleted = Number(saved.completedLessons || 0);
 const savedLessonTitles = Array.isArray(saved.completedLessonTitles) ? saved.completedLessonTitles : [];
@@ -193,11 +203,24 @@ function lessonBilibiliUrl(lesson) {
   return `https://search.bilibili.com/all?keyword=${encodeURIComponent(keyword)}`;
 }
 
+async function loadFirstBilibiliVideos() {
+  await Promise.all(lessons.map(async (lesson, index) => {
+    const keyword = `${courseTitle} ${lesson.title} 教程`;
+    try {
+      const response = await getFirstBilibiliVideo(keyword);
+      if (response?.data?.url) Object.assign(videoResults[index], response.data);
+    } catch {
+      // 风控或网络异常时保留精确主题搜索页，避免产生无效链接。
+    }
+  }));
+}
+
 onMounted(() => {
-  if (Object.keys(route.query).some((name) => name !== 'key')) {
-    router.replace({ path: '/candidate/course-learning', query: { key: courseKey } });
+  if (!route.params.key || Object.keys(route.query).length) {
+    router.replace({ name: 'CandidateCourseLearning', params: { key: courseKey } });
   }
   window.addEventListener('focus', confirmAfterResourceReturn);
+  loadFirstBilibiliVideos();
 });
 
 onUnmounted(() => {

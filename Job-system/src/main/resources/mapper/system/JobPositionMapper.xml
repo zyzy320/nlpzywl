@@ -59,6 +59,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		order by publish_date desc, id desc
 	</select>
 
+	<select id="countApprovedJobPositionsCreatedThisWeek" resultType="int">
+		select count(*)
+		from job_position
+		where status in ('published', 'approved', 'online', 'active')
+		  and yearweek(created_at, 1) = yearweek(curdate(), 1)
+	</select>
+
 	<select id="selectJobPositionSummaryList" resultMap="JobPositionResult">
 		select id, title, company, location, salary, status, emerging_score, quality_score,
 		       publish_date, source, left(jd, 240) as jd, null as requirements, tags,
