@@ -156,9 +156,9 @@ referer:
 #   DeepSeek: https://api.deepseek.com/v1           (model: deepseek-chat)
 # api-key 为空时，/enterprise/job-optimization/generate 自动降级为内置规则生成
 llm:
-  base-url: https://spark-api-open.xf-yun.com/v1
-  api-key:
-  model: lite
+  base-url: https://maas-api.cn-huabei-1.xf-yun.com/v2
+  api-key: 175a02fd309134fdf77e03e735ee2503:Y2YwMmRmNDc3N2NhMTE0NmYzODA1NGM0
+  model: xop3qwen1b7
 
 # Python岗位爬虫（管理端只负责启动，爬虫负责抓取、解析、去重和入库）
 crawler:
