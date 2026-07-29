@@ -160,6 +160,14 @@ llm:
   api-key:
   model: lite
 
+# Python岗位爬虫（管理端只负责启动，爬虫负责抓取、解析、去重和入库）
+crawler:
+  job-scraper:
+    python: ${JOB_SCRAPER_PYTHON:python}
+    work-dir: ${JOB_SCRAPER_WORK_DIR:D:/wqq/spider/firecrawl-main/job_scraper}
+    config-file: ${JOB_SCRAPER_CONFIG_FILE:config.yaml}
+    timeout-seconds: ${JOB_SCRAPER_TIMEOUT_SECONDS:900}
+
 # 防止XSS攻击
 xss:
   # 过滤开关

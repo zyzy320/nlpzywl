@@ -50,8 +50,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			source_type as type,
 			base_url as url,
 			case when enabled = 1 then 'normal' else 'error' end as status,
-			updated_at as last_collect_time,
-			0 as today_count,
+			coalesce(
+				nullif(greatest(
+					coalesce((select max(jp.created_at) from job_position jp where jp.source_id = crawl_source.id), '1970-01-01 00:00:00'),
+					coalesce((select max(ts.created_at) from trend_signal ts where ts.source_id = crawl_source.id), '1970-01-01 00:00:00')
+				), '1970-01-01 00:00:00'),
+				updated_at
+			) as last_collect_time,
+			(
+				select count(*)
+				from job_position jp
+				where jp.source_id = crawl_source.id
+				  and jp.created_at &gt;= current_date()
+				  and jp.created_at &lt; current_date() + interval 1 day
+			) + (
+				select count(*)
+				from trend_signal ts
+				where ts.source_id = crawl_source.id
+				  and ts.created_at &gt;= current_date()
+				  and ts.created_at &lt; current_date() + interval 1 day
+			) as today_count,
 			company_name as description
 		from crawl_source
     </sql>
@@ -94,6 +112,25 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			</if>
 		</where>
 		order by priority desc, id asc
+	</select>
+
+	<select id="selectTodayCrawlTrend" resultType="java.util.LinkedHashMap">
+		select
+			date_format(crawled_at, '%H:00') as time,
+			count(*) as count
+		from (
+			select created_at as crawled_at
+			from job_position
+			where created_at &gt;= current_date()
+			  and created_at &lt; current_date() + interval 1 day
+			union all
+			select created_at as crawled_at
+			from trend_signal
+			where created_at &gt;= current_date()
+			  and created_at &lt; current_date() + interval 1 day
+		) today_crawl
+		group by date_format(crawled_at, '%H:00')
+		order by time
 	</select>
 
 	<select id="selectJobDataSourceById" parameterType="Long" resultMap="JobDataSourceResult">

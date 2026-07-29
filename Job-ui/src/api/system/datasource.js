@@ -9,6 +9,14 @@ export function listDataSource(query) {
   })
 }
 
+// 查询数据库中今日实际抓取数据的小时趋势
+export function getTodayCrawlTrend() {
+  return request({
+    url: '/system/datasource/trend/today',
+    method: 'get'
+  })
+}
+
 // 查询数据源详细
 export function getDataSource(id) {
   return request({
@@ -32,6 +40,17 @@ export function updateDataSource(data) {
     url: '/system/datasource',
     method: 'put',
     data: data
+  })
+}
+
+// 按数据源、数据源类型或全部数据源执行抓取
+export function crawlDataSource(data = {}) {
+  return request({
+    url: '/system/datasource/crawl',
+    method: 'post',
+    data: data,
+    // 岗位爬取会等待 Python 完成本轮任务，需覆盖后端 900 秒执行超时
+    timeout: 920000
   })
 }
 

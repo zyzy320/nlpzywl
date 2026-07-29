@@ -157,6 +157,9 @@
           <span class="source-actions__count"
             >共 {{ filteredSources.length }} 个数据源</span
           >
+          <span v-if="selectedSourceIds.length" class="source-actions__selected">
+            已选 {{ selectedSourceIds.length }} 个数据源
+          </span>
           <button
             type="button"
             :class="['btn btn--ghost', isCollecting ? 'is-loading' : '']"
@@ -164,7 +167,7 @@
             @click="handleCollectAll"
           >
             <i :class="['fa', isCollecting ? 'fa-spinner fa-spin' : 'fa-refresh']"></i>
-            {{ isCollecting ? "抓取中..." : "立即抓取" }}
+            {{ collectButtonText }}
           </button>
           <button type="button" class="btn btn--soft" @click="openTypeModal">
             <i class="fa fa-tags"></i>
@@ -183,6 +186,14 @@
 
       <div class="panel-card__body">
         <div v-if="sourceTypeCards.length" class="source-tabs">
+          <button
+            type="button"
+            :class="['source-tab', 'type-default', !activeSourceType ? 'is-active' : '']"
+            @click="activeSourceType = ''"
+          >
+            <span class="source-tab__label">全部</span>
+            <span class="source-tab__count">{{ totalSources }}</span>
+          </button>
           <button
             v-for="item in sourceTypeCards"
             :key="item.type"
@@ -260,6 +271,7 @@
                   <button
                     type="button"
                     class="table-action-btn table-action-btn--collect"
+                    :disabled="isCollecting"
                     @click="handleCollectSource(item)"
                   >
                     <i class="fa fa-bolt"></i>
@@ -500,6 +512,8 @@ import * as echarts from "echarts";
 import { ElMessage } from "element-plus";
 import {
   addDataSource,
+  crawlDataSource,
+  getTodayCrawlTrend,
   listDataSource,
   updateDataSource,
 } from "@/api/system/datasource";
@@ -543,7 +557,7 @@ const sources = ref([]);
 const sourceTypes = ref([]);
 const activeSourceType = ref("");
 const selectedSourceIds = ref([]);
-const selectedTypeKeys = ref([]);
+const todayCrawlTrend = ref([]);
 
 let trendChart = null;
 let pieChart = null;
@@ -552,7 +566,10 @@ const sourceTypeMap = computed(() => buildSourceTypeMap(sourceTypes.value));
 
 const totalSources = computed(() => sources.value.length);
 const todayData = computed(() =>
-  sources.value.reduce((sum, item) => sum + (Number(item.todayCount) || 0), 0),
+  todayCrawlTrend.value.reduce(
+    (sum, item) => sum + (Number(item.count) || 0),
+    0,
+  ),
 );
 const normalSources = computed(
   () => sources.value.filter((item) => item.status === "normal").length,
@@ -592,7 +609,13 @@ const isAllSelected = computed(() => {
   );
 });
 
-const selectedTypeCount = computed(() => selectedTypeKeys.value.length);
+const collectButtonText = computed(() => {
+  if (isCollecting.value) return "抓取中...";
+  if (selectedSourceIds.value.length) {
+    return `抓取已选 (${selectedSourceIds.value.length})`;
+  }
+  return activeSourceType.value ? "抓取当前类型" : "全部抓取";
+});
 const sourceTypeDistribution = computed(() =>
   sourceTypeCards.value.filter((item) => item.count > 0),
 );
@@ -646,20 +669,6 @@ function getSourceTypeLabel(type) {
   return sourceTypeMap.value[type]?.label || type;
 }
 
-function isTypeSelected(type) {
-  return selectedTypeKeys.value.includes(type);
-}
-
-function toggleTypeSelection(type) {
-  if (isTypeSelected(type)) {
-    selectedTypeKeys.value = selectedTypeKeys.value.filter(
-      (item) => item !== type,
-    );
-    return;
-  }
-  selectedTypeKeys.value = [...selectedTypeKeys.value, type];
-}
-
 function isSourceSelected(id) {
   return selectedSourceIds.value.includes(id);
 }
@@ -699,19 +708,8 @@ function handleEditSource(item) {
   modalVisible.value = true;
 }
 
-function handleCollectSource(item) {
-  const now = new Date().toISOString().slice(0, 19).replace("T", " ");
-  sources.value = sources.value.map((source) =>
-    source.id === item.id
-      ? {
-          ...source,
-          status: "collecting",
-          lastCollectTime: now,
-          todayCount: Number(source.todayCount || 0) + 1,
-        }
-      : source,
-  );
-  ElMessage.success(`已触发 ${item.name} 采集`);
+async function handleCollectSource(item) {
+  await executeCrawl({ sourceIds: [item.id] }, [item.id], item.name);
 }
 
 async function handleDeleteSource(item) {
@@ -813,51 +811,96 @@ async function getList() {
   sources.value = res.rows || res.data || [];
 }
 
+async function loadTodayCrawlTrend() {
+  const res = await getTodayCrawlTrend();
+  todayCrawlTrend.value = Array.isArray(res.data) ? res.data : [];
+}
+
 async function refreshSourceTypes() {
   sourceTypes.value = getSourceTypeList();
 }
 
 async function handleCollectAll() {
-  if (isCollecting.value) return;
-  
-  isCollecting.value = true;
-  try {
-    await handleCollectSelectedTypes();
-  } finally {
-    setTimeout(() => {
-      isCollecting.value = false;
-    }, 1000);
-  }
-}
-
-async function handleCollectSelectedTypes() {
-  const targets = selectedTypeCount.value
-    ? sourceTypeCards.value.filter((item) =>
-        selectedTypeKeys.value.includes(item.type),
-      )
-    : sourceTypeCards.value;
-
-  if (!targets.length) {
-    ElMessage.warning("暂无可执行抓取的来源类型。");
+  const selectedIds = selectedSourceIds.value;
+  if (selectedIds.length) {
+    await executeCrawl(
+      { sourceIds: selectedIds },
+      selectedIds,
+      `${selectedIds.length} 个已选数据源`,
+    );
     return;
   }
 
-  const typeSet = new Set(targets.map((item) => item.type));
-  const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+  const sourceType = activeSourceType.value;
+  const targetIds = sources.value
+    .filter((item) => !sourceType || item.type === sourceType)
+    .map((item) => item.id);
+  const scopeName = sourceType
+    ? getSourceTypeLabel(sourceType)
+    : "全部数据源";
+  await executeCrawl(
+    sourceType ? { sourceType } : {},
+    targetIds,
+    scopeName,
+  );
+}
+
+async function executeCrawl(payload, targetIds, scopeName) {
+  if (isCollecting.value) return;
+  if (!targetIds.length) {
+    ElMessage.warning(`${scopeName}下暂无可执行抓取的数据源。`);
+    return;
+  }
+
+  const idSet = new Set(targetIds);
   sources.value = sources.value.map((item) =>
-    typeSet.has(item.type)
+    idSet.has(item.id)
       ? {
           ...item,
           status: "collecting",
-          lastCollectTime: now,
-          todayCount: Number(item.todayCount || 0) + 1,
         }
       : item,
   );
 
-  ElMessage.success(
-    selectedTypeCount.value ? "已触发所选类型采集" : "已触发全部类型采集",
-  );
+  isCollecting.value = true;
+  try {
+    const response = await crawlDataSource(payload);
+    const result = response?.data || {};
+    const targetCount = Number(result.targetCount || 0);
+    const successCount = Number(result.successCount || 0);
+    const failedCount = Number(result.failedCount || 0);
+    const jobCount = Number(result.jobCount || 0);
+    const insertedCount = Number(result.insertedCount || 0);
+    const jobFailedCount = Number(result.jobFailedCount || 0);
+    const jobSummary = jobCount
+      ? ` Python爬虫共处理 ${jobCount} 个岗位，成功写入 ${insertedCount} 个，未写入 ${jobFailedCount} 个。`
+      : "";
+
+    await Promise.all([getList(), loadTodayCrawlTrend()]);
+    if (!targetCount) {
+      ElMessage.warning(`${scopeName}下暂无已启用的数据源。`);
+    } else if (failedCount) {
+      const failures = (result.details || [])
+        .filter((item) => !item.success)
+        .map((item) => `${item.name || item.id}：${item.error || "未知错误"}`)
+        .join("；");
+      ElMessage({
+        type: "warning",
+        message: `${scopeName}抓取完成：成功 ${successCount} 个，失败 ${failedCount} 个。${jobSummary}${failures ? ` ${failures}` : ""}`,
+        duration: 8000,
+        showClose: true,
+      });
+    } else {
+      ElMessage.success(
+        `${scopeName}抓取完成，共成功 ${successCount} 个。${jobSummary}`,
+      );
+    }
+  } catch (error) {
+    await Promise.all([getList(), loadTodayCrawlTrend()]);
+    ElMessage.error(error?.message || `${scopeName}抓取失败`);
+  } finally {
+    isCollecting.value = false;
+  }
 }
 
 async function handleDeleteType(item) {
@@ -867,9 +910,6 @@ async function handleDeleteType(item) {
 
   try {
     removeSourceType(item.type);
-    selectedTypeKeys.value = selectedTypeKeys.value.filter(
-      (type) => type !== item.type,
-    );
     await refreshSourceTypes();
     ElMessage.success("来源类型删除成功");
   } catch (error) {
@@ -940,12 +980,14 @@ function initTrendChart() {
   trendChart?.dispose();
   trendChart = echarts.init(trendChartRef.value);
 
-  const total = todayData.value || 0;
-  const points = total
-    ? [0.1, 0.24, 0.36, 0.52, 0.71, 0.88, 1].map((ratio) =>
-        Math.round(total * ratio),
-      )
-    : [0, 0, 0, 0, 0, 0, 0];
+  const hourlyCounts = new Map(
+    todayCrawlTrend.value.map((item) => [item.time, Number(item.count) || 0]),
+  );
+  const hours = Array.from(
+    { length: 24 },
+    (_, hour) => `${String(hour).padStart(2, "0")}:00`,
+  );
+  const points = hours.map((hour) => hourlyCounts.get(hour) || 0);
 
   trendChart.setOption({
     tooltip: { trigger: "axis" },
@@ -953,7 +995,8 @@ function initTrendChart() {
     xAxis: {
       type: "category",
       boundaryGap: false,
-      data: ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00"],
+      data: hours,
+      axisLabel: { interval: 2 },
     },
     yAxis: { type: "value" },
     series: [
@@ -1077,30 +1120,21 @@ function handleResize() {
   pieChart?.resize();
 }
 
-watch([sources, sourceTypes], refreshCharts, { deep: true });
-watch(
-  sourceTypes,
-  (list) => {
-    const validTypes = new Set(list.map((item) => item.type));
-    selectedTypeKeys.value = selectedTypeKeys.value.filter((item) =>
-      validTypes.has(item),
-    );
-  },
-  { deep: true },
-);
+watch([sources, sourceTypes, todayCrawlTrend], refreshCharts, { deep: true });
 
 onMounted(async () => {
-  await Promise.all([refreshSourceTypes(), getList()]);
-  if (sourceTypeCards.value.length && !activeSourceType.value) {
-    activeSourceType.value = sourceTypeCards.value[0].type;
-  }
+  await Promise.all([
+    refreshSourceTypes(),
+    getList(),
+    loadTodayCrawlTrend(),
+  ]);
   await refreshCharts();
   await restoreScrollPosition();
   window.addEventListener("resize", handleResize);
 });
 
 onActivated(async () => {
-  await refreshSourceTypes();
+  await Promise.all([refreshSourceTypes(), loadTodayCrawlTrend()]);
   await restoreScrollPosition();
 });
 
@@ -1652,6 +1686,12 @@ onUnmounted(() => {
   cursor: pointer;
   transition: all 0.2s ease;
   font-size: 14px;
+}
+
+.table-action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .table-action-btn:hover {

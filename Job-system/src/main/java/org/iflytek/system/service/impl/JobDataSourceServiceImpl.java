@@ -1,7 +1,23 @@
 package org.iflytek.system.service.impl;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.iflytek.system.domain.JobDataSource;
 import org.iflytek.system.mapper.JobDataSourceMapper;
@@ -15,8 +31,23 @@ import org.iflytek.system.service.IJobDataSourceService;
 @Service
 public class JobDataSourceServiceImpl implements IJobDataSourceService
 {
+    private static final Logger log = LoggerFactory.getLogger(JobDataSourceServiceImpl.class);
+    private static final String RESULT_MARKER = "JOB_SCRAPER_RESULT=";
+
     @Autowired
     private JobDataSourceMapper jobDataSourceMapper;
+
+    @Value("${crawler.job-scraper.python:python}")
+    private String jobScraperPython;
+
+    @Value("${crawler.job-scraper.work-dir:D:/wqq/spider/firecrawl-main/job_scraper}")
+    private String jobScraperWorkDir;
+
+    @Value("${crawler.job-scraper.config-file:config.yaml}")
+    private String jobScraperConfigFile;
+
+    @Value("${crawler.job-scraper.timeout-seconds:900}")
+    private int jobScraperTimeoutSeconds;
 
     /**
      * 查询数据源列表
@@ -29,6 +60,15 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     {
         normalizeAliases(jobDataSource, false);
         return jobDataSourceMapper.selectJobDataSourceList(jobDataSource);
+    }
+
+    /**
+     * 查询岗位和新闻数据今天的实际入库时间趋势。
+     */
+    @Override
+    public List<Map<String, Object>> selectTodayCrawlTrend()
+    {
+        return jobDataSourceMapper.selectTodayCrawlTrend();
     }
 
     /**
@@ -91,6 +131,234 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     public int deleteJobDataSourceById(Long id)
     {
         return jobDataSourceMapper.deleteJobDataSourceById(id);
+    }
+
+    /**
+     * 管理端只负责选择数据源并启动 Python 爬虫；抓取、解析、去重、评分和入库均由爬虫完成。
+     */
+    @Override
+    public Map<String, Object> crawl(String sourceType, List<Long> sourceIds)
+    {
+        JobDataSource query = new JobDataSource();
+        query.setEnabled(1);
+        if (!isBlank(sourceType))
+        {
+            query.setSourceType(sourceType.trim());
+        }
+
+        List<JobDataSource> targets = jobDataSourceMapper.selectJobDataSourceList(query);
+        if (sourceIds != null && !sourceIds.isEmpty())
+        {
+            Set<Long> idSet = sourceIds.stream().collect(Collectors.toSet());
+            targets = targets.stream()
+                .filter(item -> idSet.contains(item.getId()))
+                .collect(Collectors.toList());
+        }
+
+        if (targets.isEmpty())
+        {
+            return emptyResult();
+        }
+
+        try
+        {
+            JSONObject summary = runJobScraper(targets);
+            return buildResult(targets, summary);
+        }
+        catch (Exception exception)
+        {
+            String error = friendlyProcessError(exception);
+            log.warn("Python岗位爬虫执行失败，targets={}，error={}",
+                targets.stream().map(JobDataSource::getSourceName).collect(Collectors.toList()),
+                error);
+            return failedResult(targets, error);
+        }
+    }
+
+    private JSONObject runJobScraper(List<JobDataSource> targets) throws Exception
+    {
+        File workDirectory = new File(jobScraperWorkDir).getCanonicalFile();
+        if (!workDirectory.isDirectory())
+        {
+            throw new IllegalStateException("Python爬虫目录不存在：" + workDirectory);
+        }
+        File mainFile = new File(workDirectory, "main.py");
+        if (!mainFile.isFile())
+        {
+            throw new IllegalStateException("Python爬虫入口不存在：" + mainFile);
+        }
+
+        List<String> command = new ArrayList<>();
+        command.add(isBlank(jobScraperPython) ? "python" : jobScraperPython.trim());
+        command.add(mainFile.getName());
+        command.add("--mode");
+        command.add("once");
+        command.add("--config");
+        command.add(isBlank(jobScraperConfigFile) ? "config.yaml" : jobScraperConfigFile.trim());
+        for (JobDataSource target : targets)
+        {
+            command.add("--source-name");
+            command.add(target.getSourceName());
+        }
+
+        ProcessBuilder processBuilder = new ProcessBuilder(command);
+        processBuilder.directory(workDirectory);
+        processBuilder.redirectErrorStream(true);
+        processBuilder.environment().put("PYTHONIOENCODING", "utf-8");
+        processBuilder.environment().put("PYTHONUTF8", "1");
+
+        Process process = processBuilder.start();
+        CompletableFuture<String> outputFuture = CompletableFuture.supplyAsync(
+            () -> readProcessOutput(process));
+        int timeoutSeconds = Math.max(30, jobScraperTimeoutSeconds);
+        boolean completed = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+        if (!completed)
+        {
+            process.destroyForcibly();
+            throw new IllegalStateException("Python爬虫执行超时（" + timeoutSeconds + "秒）");
+        }
+
+        String output = outputFuture.get(10, TimeUnit.SECONDS);
+        JSONObject summary = parseSummary(output);
+        if (summary == null)
+        {
+            throw new IllegalStateException("Python爬虫未返回执行汇总：" + outputTail(output));
+        }
+        if (process.exitValue() != 0)
+        {
+            String error = summary.getString("error");
+            throw new IllegalStateException(isBlank(error) ? outputTail(output) : error);
+        }
+        return summary;
+    }
+
+    private String readProcessOutput(Process process)
+    {
+        try
+        {
+            return new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
+        catch (IOException exception)
+        {
+            throw new IllegalStateException("读取Python爬虫输出失败", exception);
+        }
+    }
+
+    private JSONObject parseSummary(String output)
+    {
+        if (isBlank(output))
+        {
+            return null;
+        }
+        int markerIndex = output.lastIndexOf(RESULT_MARKER);
+        if (markerIndex < 0)
+        {
+            return null;
+        }
+        int jsonStart = markerIndex + RESULT_MARKER.length();
+        int lineEnd = output.indexOf('\n', jsonStart);
+        String json = (lineEnd < 0 ? output.substring(jsonStart) : output.substring(jsonStart, lineEnd)).trim();
+        try
+        {
+            return JSON.parseObject(json);
+        }
+        catch (Exception exception)
+        {
+            log.warn("无法解析Python爬虫汇总：{}", json);
+            return null;
+        }
+    }
+
+    private Map<String, Object> buildResult(List<JobDataSource> targets, JSONObject summary)
+    {
+        int targetCount = summary.getIntValue("targetCount", targets.size());
+        int successSourceCount = summary.getIntValue("successSourceCount", 0);
+        int failedSourceCount = summary.getIntValue(
+            "failedSourceCount", Math.max(0, targetCount - successSourceCount));
+        int jobSuccessCount = summary.getIntValue("jobSuccessCount", 0);
+        int jobFailedCount = summary.getIntValue("jobFailedCount", 0);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("targetCount", targetCount);
+        result.put("successCount", successSourceCount);
+        result.put("failedCount", failedSourceCount);
+        result.put("jobCount", jobSuccessCount + jobFailedCount);
+        result.put("insertedCount", jobSuccessCount);
+        result.put("updatedCount", 0);
+        result.put("jobFailedCount", jobFailedCount);
+        result.put("details", summaryDetails(summary));
+        return result;
+    }
+
+    private List<Map<String, Object>> summaryDetails(JSONObject summary)
+    {
+        List<Map<String, Object>> details = new ArrayList<>();
+        JSONArray values = summary.getJSONArray("details");
+        if (values == null)
+        {
+            return details;
+        }
+        for (Object value : values)
+        {
+            JSONObject item = value instanceof JSONObject
+                ? (JSONObject) value : JSON.parseObject(String.valueOf(value));
+            details.add(new LinkedHashMap<>(item));
+        }
+        return details;
+    }
+
+    private Map<String, Object> emptyResult()
+    {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("targetCount", 0);
+        result.put("successCount", 0);
+        result.put("failedCount", 0);
+        result.put("jobCount", 0);
+        result.put("insertedCount", 0);
+        result.put("updatedCount", 0);
+        result.put("jobFailedCount", 0);
+        result.put("details", new ArrayList<>());
+        return result;
+    }
+
+    private Map<String, Object> failedResult(List<JobDataSource> targets, String error)
+    {
+        Map<String, Object> result = emptyResult();
+        result.put("targetCount", targets.size());
+        result.put("failedCount", targets.size());
+        List<Map<String, Object>> details = new ArrayList<>();
+        for (JobDataSource target : targets)
+        {
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("id", target.getId());
+            detail.put("name", target.getSourceName());
+            detail.put("type", target.getSourceType());
+            detail.put("success", false);
+            detail.put("error", error);
+            details.add(detail);
+        }
+        result.put("details", details);
+        return result;
+    }
+
+    private String friendlyProcessError(Exception exception)
+    {
+        String message = exception.getMessage();
+        if (exception instanceof IOException)
+        {
+            return "无法启动Python爬虫，请确认Python已安装且爬虫路径配置正确";
+        }
+        return isBlank(message) ? "Python爬虫执行失败" : message;
+    }
+
+    private String outputTail(String output)
+    {
+        if (isBlank(output))
+        {
+            return "无输出";
+        }
+        String value = output.trim();
+        return value.length() <= 600 ? value : value.substring(value.length() - 600);
     }
 
     private void normalizeAliases(JobDataSource dataSource, boolean applyDefaults)

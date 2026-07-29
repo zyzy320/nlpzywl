@@ -1,6 +1,7 @@
 package org.iflytek.system.mapper;
 
 import java.util.List;
+import java.util.Map;
 import org.iflytek.system.domain.JobDataSource;
 
 /**
@@ -17,6 +18,13 @@ public interface JobDataSourceMapper
      * @return 数据源集合
      */
     public List<JobDataSource> selectJobDataSourceList(JobDataSource jobDataSource);
+
+    /**
+     * 按数据库实际入库时间统计今日每小时抓取量。
+     *
+     * @return 小时与抓取量
+     */
+    public List<Map<String, Object>> selectTodayCrawlTrend();
 
     /**
      * 根据ID查询数据源
