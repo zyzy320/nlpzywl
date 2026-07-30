@@ -221,6 +221,7 @@
               <button type="button" class="current-btn" :disabled="resume.id === currentResumeId" @click="setCurrentResume(resume)">
                 {{ resume.id === currentResumeId ? '已设为当前' : '设为当前简历' }}
               </button>
+              <button type="button" class="delete-btn" @click="deleteResume(resume)">删除</button>
             </div>
           </article>
         </div>
@@ -269,11 +270,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
-import { listCandidateResumes } from '@/api/candidate/resume';
+import { listCandidateResumes, createCandidateResume, deleteCandidateResume } from '@/api/candidate/resume';
 import useResumeStore from '@/store/modules/resume';
 
 const resumeStore = useResumeStore();
@@ -402,6 +403,18 @@ async function generateResume() {
     name: `${profile.jobIntent || '求职意向'}_${profile.name || '个人'}_智能生成简历.pdf`,
     url: '已根据个人资料生成',
   };
+  // 保存到数据库
+  try {
+    await createCandidateResume({
+      resumeName: resumeFile.value.name,
+      realName: profile.name,
+      targetPositions: JSON.stringify([profile.jobIntent]),
+      education: profile.education,
+      skills: JSON.stringify((profile.skills || '').split(/[,，;；、\s]+/).filter(Boolean)),
+      projectExperience: profile.work,
+      professionalSummary: profile.work,
+    });
+  } catch (e) { /* 本地也保留 */ }
   resumeHistory.value.unshift({
     id: Date.now(),
     type: 'generated',
@@ -413,6 +426,7 @@ async function generateResume() {
     content: createResumeContent(),
   });
   ElMessage.success('PDF简历已生成并加入我的简历');
+  loadResumeHistory(); // 刷新数据库记录
 }
 
 function resetProfile() {
@@ -498,6 +512,17 @@ const handleCertRemove = (file) => {
   const idx = profile.certificates.findIndex(f => f.name === file.name);
   if (idx > -1) profile.certificates.splice(idx, 1);
 };
+
+async function deleteResume(resume) {
+  try {
+    await ElMessageBox.confirm(`确定要删除简历「${resume.resumeName || resume.targetJob || '未命名'}」吗？`, '确认删除', { type: 'warning' });
+    await deleteCandidateResume(resume.id);
+    ElMessage.success('已删除');
+    loadResumeHistory();
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error('删除失败');
+  }
+}
 
 function setCurrentResume(resume) {
   resumeStore.setCurrentResume(resume.id);

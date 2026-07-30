@@ -47,4 +47,22 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where id = #{id} and user_id = #{userId}
         limit 1
     </select>
+
+    <insert id="insert" parameterType="org.iflytek.system.domain.CandidateResume" useGeneratedKeys="true" keyProperty="id">
+        insert into candidate_resume(
+            user_id, resume_name, real_name, target_positions, education, work_years,
+            skills, project_experience, certificates, professional_summary, is_default,
+            created_at, updated_at
+        ) values (
+            #{userId}, #{resumeName}, #{realName}, #{targetPositions}, #{education}, #{workYears},
+            #{skills}, #{projectExperience}, #{certificates}, #{professionalSummary},
+            COALESCE(#{isDefault}, 0),
+            now(), now()
+        )
+    </insert>
+
+    <delete id="deleteByIdAndUserId">
+        delete from candidate_resume
+        where id = #{id} and user_id = #{userId}
+    </delete>
 </mapper>

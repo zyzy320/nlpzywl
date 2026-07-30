@@ -11,4 +11,8 @@ public interface CandidateResumeMapper
     List<CandidateResume> selectByUserId(Long userId);
 
     CandidateResume selectByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    int insert(CandidateResume resume);
+
+    int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 }
