@@ -145,7 +145,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { getEmergingJobTrends, getWeeklyNewJobCount, listApprovedJobs } from '@/api/candidate/jobs';
 import { listCandidateResumes } from '@/api/candidate/resume';
-import { calculateCandidateMatch } from '@/utils/candidateMatch';
+import { computeCandidateMatch, getCandidateRecommendations, getLatestCandidateMatch } from '@/api/candidate/match';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import newsVisual1 from '@/assets/images/home-news/news-visual-1.jpg';
 import newsVisual2 from '@/assets/images/home-news/news-visual-2.jpg';
@@ -341,64 +341,39 @@ async function loadHomeMatchMetrics() {
     const resume = allResumes.find(item => String(item.id) === String(saved.resumeId))
       || allResumes.find(item => item.isDefault)
       || allResumes[0];
-    const result = calculateCandidateMatch(job, resume);
+    if (!job || !resume) return;
+    const [latestResponse, recommendationResponse] = await Promise.all([
+      getLatestCandidateMatch({ resumeId: resume.id, jobId: job.id }),
+      getCandidateRecommendations({ resumeId: resume.id, limit: 7 }),
+    ]);
+    const matchResponse = latestResponse?.data
+      ? latestResponse
+      : await computeCandidateMatch({ resumeId: resume.id, jobId: job.id, regeneratePlan: true });
+    const result = matchResponse.data || {};
     activeResumeId.value = resume?.id || null;
-    jobs.value = allJobs
-      .map(item => {
-        const match = calculateCandidateMatch(item, resume);
-        return {
-          id: item.id,
-          name: item.title || '未命名岗位',
-          company: item.company || '公司待补充',
-          city: item.location || '地点不限',
-          salary: item.salary || '薪资面议',
-          score: match.score,
-        };
-      })
-      .sort((left, right) => right.score - left.score)
-      .slice(0, 7);
-    learningPlan.value = buildHomeLearningPlan(job, result);
-    setInsightMetric('综合匹配分', result.score);
-    setInsightMetric('建议补强技能', result.missingSkills.length);
+    jobs.value = (recommendationResponse.data || []).map(item => ({
+      id: item.jobId,
+      name: item.job?.title || '未命名岗位',
+      company: item.job?.company || '公司待补充',
+      city: item.job?.location || '地点不限',
+      salary: item.job?.salary || '薪资面议',
+      score: item.compositeScore,
+    }));
+    learningPlan.value = buildHomeLearningPlan(result.plan);
+    setInsightMetric('综合匹配分', result.compositeScore);
+    setInsightMetric('建议补强技能', (result.missingSkills || []).length);
     setInsightMetric('本周新增岗位', weeklyResponse.data);
   } catch (error) {
     console.warn('首页岗位匹配指标加载失败', error);
   }
 }
 
-function buildHomeLearningPlan(job, match) {
-  const plan = [];
-  match.missingSkills.slice(0, 3).forEach(skill => {
-    plan.push({
-      name: `${skill} 核心知识与实践`,
-      detail: `针对「${job?.title || '目标岗位'}」缺失技能完成基础学习、练习和项目证据。`,
-    });
-  });
-  match.dimensions
-    .filter(item => item.name !== '必备技能' && item.score < 80)
-    .sort((left, right) => left.score - right.score)
-    .slice(0, 3)
-    .forEach(item => {
-      const details = {
-        项目经验: `围绕岗位技能完成一个可运行项目，并记录架构、难点和量化结果。`,
-        工作经验: '通过完整需求、开发、测试和复盘流程补充可证明的工程经验。',
-        学历要求: '补充专业认证、作品集和可验证的项目成果。',
-        岗位方向: `理解「${job?.title || '目标岗位'}」职责、业务场景和面试重点。`,
-      };
-      plan.push({ name: `${item.name}专项提升`, detail: details[item.name] });
-    });
-  if (!plan.length) {
-    plan.push({
-      name: `${job?.title || '目标岗位'}综合项目进阶`,
-      detail: '将已掌握技能组合到完整项目中，形成岗位胜任证据。',
-    });
-  }
-  plan.push(
-    { name: '项目成果量化表达', detail: '将学习成果整理成可验证、可量化的简历内容。' },
-    { name: `${job?.title || '目标岗位'}模拟面试`, detail: '围绕岗位职责、技能差距和项目经历进行针对性演练。' },
-    { name: '技能画像与简历更新', detail: '同步新增技能与项目证据，重新进行人岗匹配。' },
-  );
-  return plan.slice(0, 10).map((item, index) => ({ ...item, week: `W${index + 1}` }));
+function buildHomeLearningPlan(plan) {
+  return (plan?.items || []).slice(0, 10).map(item => ({
+    week: `W${item.weekNo}`,
+    name: item.taskName,
+    detail: item.description,
+  }));
 }
 
 const animateInsightMetrics = () => {

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.CandidateLearningPlanMapper">
+    <resultMap id="PlanResult" type="org.iflytek.system.domain.CandidateLearningPlan">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="matchId" column="match_id"/>
+        <result property="title" column="title"/>
+        <result property="totalWeeks" column="total_weeks"/>
+        <result property="status" column="status"/>
+        <result property="startedAt" column="started_at"/>
+        <result property="completedAt" column="completed_at"/>
+    </resultMap>
+    <resultMap id="ItemResult" type="org.iflytek.system.domain.CandidateLearningPlanItem">
+        <id property="id" column="id"/>
+        <result property="planId" column="plan_id"/>
+        <result property="stageNo" column="stage_no"/>
+        <result property="stageName" column="stage_name"/>
+        <result property="weekNo" column="week_no"/>
+        <result property="taskName" column="task_name"/>
+        <result property="description" column="description"/>
+        <result property="resourceType" column="resource_type"/>
+        <result property="resourceKeyword" column="resource_keyword"/>
+        <result property="resourceTitle" column="resource_title"/>
+        <result property="resourceUrl" column="resource_url"/>
+        <result property="resourceCover" column="resource_cover"/>
+        <result property="resourceSource" column="resource_source"/>
+        <result property="estimatedHours" column="estimated_hours"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="status" column="status"/>
+        <result property="progress" column="progress"/>
+        <result property="completedAt" column="completed_at"/>
+    </resultMap>
+
+    <insert id="insertPlan" parameterType="org.iflytek.system.domain.CandidateLearningPlan"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into candidate_learning_plan(
+            user_id, match_id, title, total_weeks, status, started_at
+        ) values (
+            #{userId}, #{matchId}, #{title}, #{totalWeeks}, #{status},
+            if(#{status} = 'not_started', null, now())
+        )
+    </insert>
+
+    <update id="updateItemResource">
+        update candidate_learning_plan_item
+        set resource_title = #{resourceTitle},
+            resource_url = #{resourceUrl},
+            resource_cover = #{resourceCover},
+            resource_source = #{resourceSource},
+            updated_at = now()
+        where id = #{id}
+    </update>
+
+    <insert id="insertItems">
+        insert into candidate_learning_plan_item(
+            plan_id, stage_no, stage_name, week_no, task_name, description,
+            resource_type, resource_keyword, resource_title, resource_url,
+            resource_cover, resource_source, estimated_hours, sort_order, status, progress
+        ) values
+        <foreach collection="items" item="item" separator=",">
+            (
+              #{item.planId}, #{item.stageNo}, #{item.stageName}, #{item.weekNo},
+              #{item.taskName}, #{item.description}, #{item.resourceType},
+              #{item.resourceKeyword}, #{item.resourceTitle}, #{item.resourceUrl},
+              #{item.resourceCover}, #{item.resourceSource}, #{item.estimatedHours},
+              #{item.sortOrder}, #{item.status}, #{item.progress}
+            )
+        </foreach>
+    </insert>
+
+    <select id="selectByMatchIdAndUserId" resultMap="PlanResult">
+        select id, user_id, match_id, title, total_weeks, status, started_at, completed_at
+        from candidate_learning_plan
+        where match_id = #{matchId} and user_id = #{userId}
+        order by id desc limit 1
+    </select>
+
+    <select id="selectByIdAndUserId" resultMap="PlanResult">
+        select id, user_id, match_id, title, total_weeks, status, started_at, completed_at
+        from candidate_learning_plan
+        where id = #{id} and user_id = #{userId}
+        limit 1
+    </select>
+
+    <select id="selectItemsByPlanId" resultMap="ItemResult">
+        select * from candidate_learning_plan_item
+        where plan_id = #{planId}
+        order by stage_no, sort_order, id
+    </select>
+
+    <select id="selectItemByIdAndUserId" resultMap="ItemResult">
+        select i.*
+        from candidate_learning_plan_item i
+        inner join candidate_learning_plan p on p.id = i.plan_id
+        where i.id = #{id} and p.user_id = #{userId}
+        limit 1
+    </select>
+
+    <update id="updateItemStatus">
+        update candidate_learning_plan_item i
+        inner join candidate_learning_plan p on p.id = i.plan_id
+        set i.status = #{status},
+            i.progress = #{progress},
+            i.completed_at = if(#{status} = 'completed', now(), null),
+            i.updated_at = now(),
+            p.started_at = coalesce(p.started_at, now())
+        where i.id = #{id} and p.user_id = #{userId}
+    </update>
+
+    <update id="refreshPlanStatus">
+        update candidate_learning_plan p
+        set p.status = case
+              when not exists (
+                select 1 from candidate_learning_plan_item i
+                where i.plan_id = p.id and i.status != 'completed'
+              ) then 'completed'
+              when exists (
+                select 1 from candidate_learning_plan_item i
+                where i.plan_id = p.id and i.status != 'not_started'
+              ) then 'learning'
+              else 'not_started'
+            end,
+            p.completed_at = case
+              when not exists (
+                select 1 from candidate_learning_plan_item i
+                where i.plan_id = p.id and i.status != 'completed'
+              ) then coalesce(p.completed_at, now())
+              else null
+            end,
+            p.updated_at = now()
+        where p.id = #{planId} and p.user_id = #{userId}
+    </update>
+</mapper>

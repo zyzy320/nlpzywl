@@ -101,7 +101,7 @@
 
           <dl class="meta">
             <div>
-              <dt>上传时间</dt>
+              <dt>岗位入库时间</dt>
               <dd>{{ selectedJob?.createTime || selectedJob?.publishDate || '暂无' }}</dd>
             </div>
             <div>
@@ -119,53 +119,63 @@
               <label>行业领域<input v-model="result.industry" :disabled="!editing"></label>
               <label>应用场景<input v-model="result.scene" :disabled="!editing"></label>
             </div>
-            <section class="result-block">
-              <h3>核心职责</h3>
-              <ol>
-                <li v-for="item in result.duties" :key="item">{{ item }}</li>
-              </ol>
-            </section>
-            <section class="result-block">
-              <h3>
-                必备技能
-                <button v-if="editing" @click="addSkill('required')">＋ 新增</button>
-              </h3>
-              <div class="tags">
-                <span
-                  v-for="skill in result.required"
-                  :key="skill"
-                  @click="showSkill(skill)"
-                >
-                  {{ skill }}
-                  <i v-if="editing" @click.stop="removeSkill('required', skill)">×</i>
-                </span>
-              </div>
-            </section>
-            <section class="result-block">
-              <h3>
-                加分技能
-                <button v-if="editing" @click="addSkill('bonus')">＋ 新增</button>
-              </h3>
-              <div class="tags bonus">
-                <span
-                  v-for="skill in result.bonus"
-                  :key="skill"
-                  @click="showSkill(skill)"
-                >
-                  {{ skill }}
-                  <i v-if="editing" @click.stop="removeSkill('bonus', skill)">×</i>
-                </span>
-              </div>
-            </section>
+            <div class="job-content-sections">
+              <section v-if="result.duties.length" class="result-block narrative-block">
+                <h3>岗位职责</h3>
+                <div class="narrative-content">
+                  <span class="content-label">核心职责</span>
+                  <ol>
+                    <li v-for="item in result.duties" :key="item">{{ item }}</li>
+                  </ol>
+                </div>
+              </section>
+              <section v-if="result.requirements.length" class="result-block narrative-block">
+                <h3>任职要求</h3>
+                <div class="narrative-content">
+                  <span class="content-label requirement-label">任职条件</span>
+                  <ol>
+                    <li v-for="item in result.requirements" :key="item">{{ item }}</li>
+                  </ol>
+                </div>
+              </section>
+              <section v-if="result.required.length || editing" class="result-block">
+                <h3>
+                  <span>必备技能</span>
+                  <button v-if="editing" @click="addSkill('required')">＋ 新增</button>
+                </h3>
+                <div v-if="result.required.length" class="tags">
+                  <span
+                    v-for="skill in result.required"
+                    :key="skill"
+                    @click="showSkill(skill)"
+                  >
+                    {{ skill }}
+                    <i v-if="editing" @click.stop="removeSkill('required', skill)">×</i>
+                  </span>
+                </div>
+              </section>
+              <section v-if="result.bonus.length || editing" class="result-block">
+                <h3>
+                  <span>加分技能</span>
+                  <button v-if="editing" @click="addSkill('bonus')">＋ 新增</button>
+                </h3>
+                <div v-if="result.bonus.length" class="tags bonus">
+                  <span
+                    v-for="skill in result.bonus"
+                    :key="skill"
+                    @click="showSkill(skill)"
+                  >
+                    {{ skill }}
+                    <i v-if="editing" @click.stop="removeSkill('bonus', skill)">×</i>
+                  </span>
+                </div>
+              </section>
+            </div>
           </div>
 
-          <textarea v-model="sourceText" :readonly="!sourceEditing"></textarea>
           <div class="actions">
             <button class="ghost" @click="startParse">
               <i class="fas fa-rotate"></i> 重新解析
-            </button>
-            <button class="outline" @click="sourceEditing = !sourceEditing">
-              <i class="fas fa-pen"></i> {{ sourceEditing ? '完成编辑' : '编辑原文' }}
             </button>
           </div>
 
@@ -194,7 +204,7 @@
               <circle v-for="(point, index) in radarScoreDots" :key="index" :cx="point.x" :cy="point.y" r="4" />
               <g v-for="(item, index) in matchDimensions" :key="item.name" class="radar-label">
                 <text :x="radarLabelPoint(index).x" :y="radarLabelPoint(index).y" text-anchor="middle">{{ item.name }}</text>
-                <text :x="radarLabelPoint(index).x" :y="radarLabelPoint(index).y + 16" text-anchor="middle">{{ item.available ? `${item.score}%` : '未设置' }}</text>
+                <text :x="radarLabelPoint(index).x" :y="radarLabelPoint(index).y + 16" text-anchor="middle">{{ item.score }}%</text>
               </g>
             </svg>
           </div>
@@ -203,10 +213,35 @@
             <h3>{{ matchVerdict }}</h3>
             <p>{{ matchSummary }}</p>
             <div class="score-module-list">
-              <div v-for="item in matchDimensions" :key="item.name">
-                <span><b>{{ item.name }}</b><em>{{ item.available ? `${item.score}%` : '未设置' }}</em></span>
-                <i><u :style="{ width: `${item.available ? item.score : 0}%` }"></u></i>
-              </div>
+              <el-popover
+                v-for="item in matchDimensions"
+                :key="item.name"
+                placement="left"
+                :width="390"
+                trigger="hover"
+                popper-class="skill-match-popover"
+              >
+                <template #reference>
+                  <div class="skill-hover-row">
+                    <span><b>{{ item.name }}</b><em>{{ item.score }}%</em></span>
+                    <i><u :style="{ width: `${item.score}%` }"></u></i>
+                  </div>
+                </template>
+                <div class="skill-hover-card">
+                  <h4>{{ item.name }}匹配明细</h4>
+                  <section
+                    v-for="detail in dimensionHoverDetails(item)"
+                    :key="detail.label"
+                    :class="detail.tone"
+                  >
+                    <b>{{ detail.label }}</b>
+                    <div v-if="detail.values?.length">
+                      <span v-for="value in detail.values" :key="`${detail.label}-${value}`">{{ value }}</span>
+                    </div>
+                    <small v-else>{{ detail.text }}</small>
+                  </section>
+                </div>
+              </el-popover>
             </div>
             <button type="button" class="rematch-btn" @click="refreshProfileMatch">
               <i class="fas fa-rotate"></i> 重新匹配
@@ -217,22 +252,26 @@
 
       <section v-reveal id="ability-analysis" class="match-result-section">
         <div class="match-section-title">
-          <div><span>02</span><div><h2>能力分析</h2><p>多维度评估能力匹配情况与差距</p></div></div>
+          <div><span>02</span><div><h2>能力诊断</h2><p>从匹配结果中提炼优势证据、提升顺序和下一步行动</p></div></div>
         </div>
-        <div class="ability-analysis">
-          <article class="dimension-panel">
-            <h3>维度评分</h3>
-            <div v-for="item in matchDimensions" :key="item.name" class="match-dimension">
-              <div><b>{{ item.name }}</b><strong>{{ item.available ? `${item.score}%` : '未设置' }}</strong></div>
-              <div class="dimension-track"><i :style="{ width: `${item.available ? item.score : 0}%` }"></i></div>
+        <div class="diagnosis-board">
+          <div class="diagnosis-summary">
+            <div><span>优势维度</span><strong>{{ strongestAbilities.length }}</strong><small>{{ strongestAbilities.map(item => item.name).join('、') }}</small></div>
+            <div><span>待补技能</span><strong>{{ missingSkills.length }}</strong><small>{{ missingSkills.slice(0, 3).join('、') || '核心技能已覆盖' }}</small></div>
+            <div><span>计划后预计</span><strong>{{ finalMatchPrediction }}%</strong><small>随学习成果动态更新</small></div>
+          </div>
+          <div class="diagnosis-table">
+            <header>
+              <span>优先级</span><span>提升方向</span><span>具体行动</span><span>目标</span>
+            </header>
+            <div v-for="(item, index) in improvementPriorities" :key="item.name" class="diagnosis-row">
+              <span><b>P{{ index + 1 }}</b></span>
+              <span><strong>{{ item.name }}</strong><small>当前 {{ item.score }}%</small></span>
+              <p>{{ item.action }}</p>
+              <span class="target-score">{{ item.targetScore }}%</span>
             </div>
-          </article>
-          <article class="gap-panel">
-            <h3>差距分析</h3>
-            <div class="gap-line"><b>已满足技能</b><span v-for="skill in matchedSkills" :key="skill" class="gap-met">{{ skill }}</span></div>
-            <div class="gap-line"><b>需要补齐</b><span v-for="skill in missingSkills" :key="skill" class="gap-missing">{{ skill }}</span></div>
-            <p><i class="fas fa-lightbulb"></i> {{ gapSuggestion }}</p>
-          </article>
+          </div>
+          <p class="diagnosis-note"><i class="fas fa-circle-info"></i> 建议按优先级依次完成下方学习计划，并用项目成果更新简历后重新匹配。</p>
         </div>
       </section>
 
@@ -242,7 +281,7 @@
           <strong>预计周期：{{ learningPlanWeeks }} 周</strong>
         </div>
         <div class="learning-roadmap">
-          <article v-for="(stage, index) in learningPlan" :key="stage.title" class="roadmap-stage">
+          <article v-for="(stage, index) in backendLearningPlan" :key="stage.title" class="roadmap-stage">
             <div class="stage-axis">
               <span><b>{{ String(index + 1).padStart(2, '0') }}</b></span>
             </div>
@@ -262,8 +301,11 @@
               <div class="resource-list">
                 <div v-for="(resource, resourceIndex) in stage.resources" :key="resource.title" class="resource-item">
                   <div class="resource-cover" :class="`cover-${(index + resourceIndex) % 4}`">
-                    <i :class="resource.icon"></i>
-                    <small>岗位能力学习资源</small>
+                    <img v-if="resource.cover" :src="resource.cover" :alt="resource.title" referrerpolicy="no-referrer">
+                    <template v-else>
+                      <i :class="resource.icon"></i>
+                      <small>岗位能力学习资源</small>
+                    </template>
                   </div>
                   <div class="resource-copy">
                     <div><h4>{{ resource.title }}</h4><span :class="`type-${resource.type}`">{{ resource.type }}</span></div>
@@ -284,6 +326,24 @@
       </section>
     </main>
 
+    <el-dialog v-model="jobExploreDialog" title="发现更适合你的岗位" width="720px">
+      <p class="explore-intro">你已完成一个学习阶段，系统结合新增能力重新评估后，发现以下岗位的当前匹配度更高。请选择感兴趣的方向继续探索。</p>
+      <div class="explore-jobs">
+        <article v-for="item in stageJobRecommendations" :key="item.jobId" class="explore-job-card">
+          <div>
+            <h3>{{ item.job?.title }}</h3>
+            <p>{{ item.job?.company || '企业信息暂无' }} · {{ item.job?.location || '地点不限' }}</p>
+            <small>{{ item.reason }}</small>
+          </div>
+          <div class="explore-score">
+            <strong>{{ item.compositeScore }}%</strong>
+            <span>比当前岗位高 {{ item.scoreDelta }} 分</span>
+            <button type="button" @click="switchToRecommendedJob(item)">查看并切换</button>
+          </div>
+        </article>
+      </div>
+    </el-dialog>
+
     <el-dialog v-model="skillDialog" title="技能详情" width="420px">
       <h3>{{ selectedSkill }}</h3>
       <p>该技能来自岗位任职要求，建议结合项目经历和作品证明掌握程度。</p>
@@ -299,6 +359,12 @@ import { useRoute, useRouter } from 'vue-router';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import { listApprovedJobs } from '@/api/candidate/jobs';
 import { listCandidateResumes } from '@/api/candidate/resume';
+import {
+  computeCandidateMatch,
+  getLatestCandidateMatch,
+  getStageJobRecommendations,
+  updateCandidateLearningItem,
+} from '@/api/candidate/match';
 
 const route = useRoute();
 const router = useRouter();
@@ -306,7 +372,7 @@ const router = useRouter();
 const navItems = [
   { id: 'job-content', label: '岗位内容', index: '01', icon: 'fas fa-file-lines', tone: '#0e8fa8', soft: '#e7f8fb' },
   { id: 'match-results', label: '总体评估', index: '02', icon: 'fas fa-gauge-high', tone: '#6c5ce7', soft: '#f0edff' },
-  { id: 'ability-analysis', label: '能力分析', index: '03', icon: 'fas fa-chart-simple', tone: '#20a66a', soft: '#e9f9f1' },
+  { id: 'ability-analysis', label: '能力诊断', index: '03', icon: 'fas fa-chart-simple', tone: '#20a66a', soft: '#e9f9f1' },
   { id: 'learning-plan', label: '学习计划', index: '04', icon: 'fas fa-route', tone: '#f08a24', soft: '#fff3e7' },
 ];
 const activeSection = ref('job-content');
@@ -408,16 +474,8 @@ const states = [
 
 const status = ref('success');
 const editing = ref(false);
-const sourceEditing = ref(false);
 const skillDialog = ref(false);
 const selectedSkill = ref('');
-
-const sourceText = ref(
-  '负责企业级业务系统的架构设计与核心模块开发；' +
-    '参与需求分析、技术方案评审和性能优化；' +
-    '建设高可用微服务体系，保障系统稳定性。' +
-    '要求熟悉 Java、Spring Boot、MySQL、Redis，3 年以上开发经验。'
-);
 
 const initial = {
   name: '高级 Java 开发工程师',
@@ -431,6 +489,11 @@ const initial = {
     '推进微服务架构升级与性能优化',
     '参与技术评审并保障系统稳定性',
   ],
+  requirements: [
+    '本科及以上学历，计算机相关专业',
+    '具备 3-5 年 Java 开发经验',
+    '具备良好的沟通协作与问题解决能力',
+  ],
   required: ['Java', 'Spring Boot', 'MySQL', 'Redis', '微服务'],
   bonus: ['Docker', 'Kubernetes', '消息队列'],
 };
@@ -438,12 +501,30 @@ const initial = {
 const result = reactive(JSON.parse(JSON.stringify(initial)));
 const originalResult = ref(JSON.parse(JSON.stringify(initial)));
 
+function cleanJobMarkup(text) {
+  return String(text || '')
+    // Crawled job descriptions may contain literal Markdown escapes.
+    .replace(/\\([\\`*_{}[\]()#+\-.!>])/g, '$1')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/^\s{0,3}#{1,6}\s*/g, '')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/^\s*(?:[-+*•·▪◦]|[–—])\s+/g, '')
+    .replace(/^\s*\d{1,2}\s*[.)、．]\s*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function parseJobItems(value) {
   if (!value) return [];
+  let sourceItems = [];
   try {
     const parsed = JSON.parse(String(value));
     if (Array.isArray(parsed)) {
-      return parsed
+      sourceItems = parsed
         .map((item) => typeof item === 'string' ? item : item.name || item.label || item.content || '')
         .map((item) => String(item).trim())
         .filter(Boolean);
@@ -451,28 +532,75 @@ function parseJobItems(value) {
   } catch {
     // job_position 同时兼容 JSON 数组和普通文本。
   }
-  return String(value)
-    .replace(/\r/g, '')
-    .split(/\n+|[；;]/)
-    .map((item) => item.replace(/^\s*\d+\s*[.、．]\s*/, '').trim())
-    .filter(Boolean);
+
+  if (!sourceItems.length) sourceItems = [String(value)];
+
+  const listMarkerPattern = /^(?:(?:[1-9]|[1-9]\d)[、.．)）]|[（(](?:[1-9]|[1-9]\d)[)）]|[一二三四五六七八九十]+、)\s*/u;
+  const headingPattern = /^[【\[]?\s*(?:工作职责|岗位职责|核心职责|职责描述|工作内容|岗位描述|职位描述|任职要求|岗位要求|职位要求|工作要求|招聘要求|任职资格|能力要求|硬性条件|软件条件|软性条件|加分项)\s*[】\]]?[：:]?\s*$/u;
+
+  const items = sourceItems.flatMap((source) => {
+    let normalized = String(source)
+      .replace(/\r/g, '')
+      .replace(/\u3000/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .trim();
+    const metadataBoundary = normalized.search(/(?:其他信息|行业要求|公司简介\s*[-—]*\s*公司简介|公司简介|公司介绍|关于我们)[：:]?/u);
+    if (metadataBoundary >= 0) normalized = normalized.slice(0, metadataBoundary);
+
+    normalized = normalized
+      .replace(/\s*[●○◆◇■□▪▫▶►•]\s*/gu, '\n')
+      .replace(
+        /[【\[]?\s*(工作职责|岗位职责|核心职责|职责描述|工作内容|岗位描述|职位描述|任职要求|岗位要求|职位要求|工作要求|招聘要求|任职资格|能力要求|硬性条件|软件条件|软性条件|加分项)\s*[】\]]?[：:]?/gu,
+        '\n$1\n'
+      )
+      .replace(
+        /(^|[\s。；;！？!?])((?:(?:[1-9]|1\d|20)[、．]|(?:[1-9]|1\d|20)\.(?!\d)|[一二三四五六七八九十]+、)\s*)/gu,
+        (_, boundary, marker) => `${boundary.trim()}\n${marker}`
+      )
+      .trim();
+
+    if (!normalized) return [];
+
+    return normalized
+      .split(/\n+|[；;]/)
+      .flatMap((line) => {
+        const cleaned = line
+          .replace(listMarkerPattern, '')
+          .replace(/^[\s"'“”‘’\[\]【】（）(){}<>《》「」『』、,，:：;；.．·•\-—–]+|[\s"'“”‘’\[\]【】（）(){}<>《》「」『』、,，:：;；.．·•\-—–]+$/gu, '')
+          .trim();
+        if (!cleaned || headingPattern.test(cleaned)) return [];
+        return (cleaned.match(/[^。！？!?]+[。！？!?]?/gu) || [cleaned])
+          .map((item) => item
+            .replace(/^[\s"'“”‘’\[\]【】（）(){}<>《》「」『』、,，:：;；.．·•\-—–]+|[\s"'“”‘’\[\]【】（）(){}<>《》「」『』、,，:：;；.．·•\-—–]+$/gu, '')
+            .trim())
+          .filter((item) => {
+            const meaningfulText = item.replace(/[^\p{L}\p{N}]/gu, '');
+            return meaningfulText.length >= 2 && !headingPattern.test(item);
+          });
+      });
+  });
+
+  // 过滤重复和残缺内容，并限制异常岗位文本撑满页面。
+  return [...new Set(items)].slice(0, 20);
 }
 
 function parseJobTags(value) {
-  if (Array.isArray(value)) return value.map(String).map((item) => item.trim()).filter(Boolean);
+  if (Array.isArray(value)) {
+    return [...new Set(value.map(String).map((item) => item.trim()).filter(Boolean))].slice(0, 20);
+  }
   if (!value) return [];
   try {
     const parsed = JSON.parse(String(value));
     if (Array.isArray(parsed)) {
-      return parsed.map(String).map((item) => item.trim()).filter(Boolean);
+      return [...new Set(parsed.map(String).map((item) => item.trim()).filter(Boolean))].slice(0, 20);
     }
   } catch {
     // 兼容旧数据中的逗号、顿号或竖线分隔文本。
   }
-  return String(value)
+  return [...new Set(String(value)
     .split(/[,，、|\n]/)
     .map((item) => item.replace(/^[\s"'\[]+|[\s"'\]]+$/g, '').trim())
-    .filter(Boolean);
+    .filter(Boolean))].slice(0, 20);
 }
 
 function parseResumeArray(value) {
@@ -491,8 +619,8 @@ function normalizeSkill(value) {
 }
 
 function applyDatabaseJob(job) {
-  const duties = parseJobItems(job.jd);
-  const requirements = parseJobItems(job.requirements);
+  const duties = parseJobItems(job.jd).map(cleanJobMarkup).filter(Boolean);
+  const requirements = parseJobItems(job.requirements).map(cleanJobMarkup).filter(Boolean);
   const skills = parseJobTags(job.tags);
 
   selectedJob.value = job;
@@ -505,15 +633,9 @@ function applyDatabaseJob(job) {
   result.industry = job.source || '暂无';
   result.scene = [job.company, job.location].filter(Boolean).join(' · ') || '暂无';
   result.duties = duties;
+  result.requirements = requirements;
   result.required = skills;
   result.bonus = [];
-  sourceText.value = [
-    `岗位：${job.name}`,
-    `公司：${job.company || '暂无'}｜地点：${job.location || '暂无'}｜薪资：${job.salary || '面议'}`,
-    job.jd ? `岗位职责：\n${job.jd}` : '',
-    job.requirements ? `岗位要求：\n${job.requirements}` : '',
-    skills.length ? `技能标签：${skills.join('、')}` : '',
-  ].filter(Boolean).join('\n\n');
   originalResult.value = JSON.parse(JSON.stringify(result));
   updateResumeMatch();
 }
@@ -636,101 +758,147 @@ const goToProfile = () => router.push({
   query: { job: result.name },
 });
 
-const profileMatch = ref(86);
-const matchDimensions = reactive([
-  { name: '必备技能', score: 0, available: true, weight: 0.4 },
-  { name: '项目经验', score: 0, available: true, weight: 0.2 },
-  { name: '工作经验', score: 0, available: false, weight: 0.15 },
-  { name: '学历要求', score: 0, available: false, weight: 0.15 },
-  { name: '岗位方向', score: 0, available: false, weight: 0.1 },
-]);
+const profileMatch = ref(0);
+const matchDimensions = reactive([]);
 const matchedSkills = ref([]);
 const missingSkills = ref([]);
+const skillHoverDetails = computed(() => ({
+  required: [...new Set([...matchedSkills.value, ...missingSkills.value])],
+  owned: matchedSkills.value,
+  missing: missingSkills.value,
+}));
 
-function setDimension(index, score, available = true) {
-  matchDimensions[index].score = Math.max(0, Math.min(100, Math.round(score || 0)));
-  matchDimensions[index].available = available;
-}
-
-function extractRequiredYears(value) {
-  const text = String(value || '');
-  const range = text.match(/(\d+(?:\.\d+)?)\s*[-~—至]\s*(\d+(?:\.\d+)?)\s*年/);
-  if (range) return Number(range[1]);
-  const minimum = text.match(/(\d+(?:\.\d+)?)\s*年(?:以上|\+|及以上)/);
-  if (minimum) return Number(minimum[1]);
-  const simple = text.match(/(?:经验|工作)\D{0,8}(\d+(?:\.\d+)?)\s*年/);
-  return simple ? Number(simple[1]) : null;
-}
-
-function educationRank(value) {
-  const text = String(value || '');
-  if (/博士/.test(text)) return 5;
-  if (/硕士|研究生/.test(text)) return 4;
-  if (/本科|学士/.test(text)) return 3;
-  if (/大专|专科/.test(text)) return 2;
-  if (/高中|中专/.test(text)) return 1;
-  return null;
-}
-
-function calculateDirectionScore(job, resume) {
-  const targets = parseResumeArray(resume?.targetPositions);
-  if (!targets.length || !job?.name) return { score: 0, available: false };
-  const jobName = normalizeSkill(job.name);
-  if (targets.some((target) => {
-    const normalized = normalizeSkill(target);
-    return normalized.includes(jobName) || jobName.includes(normalized);
-  })) {
-    return { score: 100, available: true };
-  }
-  const directionWords = [
-    'java', 'python', 'ai', '人工智能', '大模型', '前端', '后端', '数据',
-    '嵌入式', '测试', '产品', '云原生', '架构', '运维', '算法', '物联网',
-  ];
-  const jobWords = directionWords.filter((word) => jobName.includes(normalizeSkill(word)));
-  if (!jobWords.length) return { score: 0, available: false };
-  const targetText = normalizeSkill(targets.join(' '));
-  const matched = jobWords.filter((word) => targetText.includes(normalizeSkill(word))).length;
-  return { score: (matched / jobWords.length) * 100, available: true };
-}
-
-function updateResumeMatch() {
-  const requiredSkills = Array.isArray(result.required) ? result.required : [];
-  const resumeSkills = parseResumeArray(currentResume.value?.skills);
-  const resumeSkillSet = new Set(resumeSkills.map(normalizeSkill));
-  matchedSkills.value = requiredSkills.filter((skill) => resumeSkillSet.has(normalizeSkill(skill)));
-  missingSkills.value = requiredSkills.filter((skill) => !resumeSkillSet.has(normalizeSkill(skill)));
-
-  setDimension(0, requiredSkills.length
-    ? (matchedSkills.value.length / requiredSkills.length) * 100
-    : 0, requiredSkills.length > 0);
-
+function dimensionHoverDetails(item) {
+  const requiredSkills = skillHoverDetails.value.required;
   const projectText = normalizeSkill(currentResume.value?.projectExperience || '');
-  const projectMatched = requiredSkills.filter((skill) => projectText.includes(normalizeSkill(skill)));
-  setDimension(1, requiredSkills.length
-    ? (projectMatched.length / requiredSkills.length) * 100
-    : 0, requiredSkills.length > 0 && Boolean(projectText));
+  const projectCovered = requiredSkills.filter((skill) => projectText.includes(normalizeSkill(skill)));
+  const projectMissing = requiredSkills.filter((skill) => !projectText.includes(normalizeSkill(skill)));
+  const targetPositions = parseJobTags(currentResume.value?.targetPositions);
+  const resumeSkills = parseJobTags(currentResume.value?.skills);
+  const gapPercent = Math.max(0, 100 - Number(item.score || 0));
 
-  const requirementText = selectedJob.value?.requirements || '';
-  const requiredYears = extractRequiredYears(requirementText);
-  const resumeYears = Number(currentResume.value?.workYears);
-  setDimension(2, requiredYears
-    ? (resumeYears / requiredYears) * 100
-    : 0, requiredYears != null && Number.isFinite(resumeYears));
+  switch (item.name) {
+    case '必备技能':
+      return [
+        { label: '岗位需要', values: requiredSkills, text: '岗位暂未提取到技能标签' },
+        { label: '当前已拥有', tone: 'owned', values: matchedSkills.value, text: '暂未匹配到岗位必备技能' },
+        { label: '还需学习', tone: 'missing', values: missingSkills.value, text: '岗位必备技能已全部覆盖' },
+      ];
+    case '项目经验':
+      return [
+        { label: '岗位项目需要', values: requiredSkills, text: '以岗位职责中的项目场景为准' },
+        { label: '项目中已体现', tone: 'owned', values: projectCovered, text: '当前项目经历暂未体现岗位技能' },
+        { label: '建议补充实践', tone: 'missing', values: projectMissing, text: '项目技能覆盖较完整' },
+      ];
+    case '工作经验':
+      return [
+        { label: '岗位要求', values: [], text: result.experience || '以岗位要求为准' },
+        { label: '简历现状', tone: 'owned', values: [], text: `${currentResume.value?.workYears ?? 0} 年工作经验` },
+        { label: '当前差距', tone: 'missing', values: [], text: gapPercent ? `仍需提升约 ${gapPercent}% 的经验匹配度` : '工作经验已满足要求' },
+      ];
+    case '学历要求':
+      return [
+        { label: '岗位要求', values: [], text: result.education || '以岗位要求为准' },
+        { label: '简历现状', tone: 'owned', values: [], text: currentResume.value?.education || '简历未填写学历' },
+        { label: '可补强方向', tone: 'missing', values: [], text: gapPercent ? '可通过认证、作品集和项目成果增强证明' : '学历要求已满足' },
+      ];
+    case '岗位方向':
+      return [
+        { label: '当前岗位方向', values: [currentJobName.value, ...requiredSkills.slice(0, 4)].filter(Boolean), text: '以岗位名称和职责为准' },
+        { label: '个人求职方向', tone: 'owned', values: targetPositions, text: '简历暂未填写目标岗位' },
+        { label: '可迁移能力', tone: 'missing', values: resumeSkills.slice(0, 6), text: '可通过学习计划补充方向技能' },
+      ];
+    default:
+      return [{ label: '当前评估', values: [], text: `当前匹配度 ${item.score}%` }];
+  }
+}
+const currentMatchId = ref(null);
+const backendPlan = ref(null);
+const jobExploreDialog = ref(false);
+const stageJobRecommendations = ref([]);
+let matchRequestSequence = 0;
 
-  const requiredEducation = educationRank(requirementText);
-  const resumeEducation = educationRank(currentResume.value?.education);
-  setDimension(3, requiredEducation
-    ? (resumeEducation / requiredEducation) * 100
-    : 0, requiredEducation != null && resumeEducation != null);
+async function updateResumeMatch(forceRecompute = false) {
+  if (!currentResumeId.value || !currentJobId.value) return;
+  const sequence = ++matchRequestSequence;
+  try {
+    let response = forceRecompute
+      ? null
+      : await getLatestCandidateMatch({
+        resumeId: currentResumeId.value,
+        jobId: currentJobId.value,
+      });
+    if (!response?.data) {
+      response = await computeCandidateMatch({
+        resumeId: currentResumeId.value,
+        jobId: currentJobId.value,
+        regeneratePlan: true,
+      });
+    }
+    if (sequence !== matchRequestSequence) return;
+    const data = response.data || {};
+    currentMatchId.value = data.matchId;
+    profileMatch.value = Number(data.compositeScore || 0);
+    matchedSkills.value = Array.isArray(data.matchedSkills) ? data.matchedSkills : [];
+    missingSkills.value = Array.isArray(data.missingSkills) ? data.missingSkills : [];
+    const comparableDimensions = (data.dimensionScores || [])
+      .filter((item) => item && item.available !== false);
+    matchDimensions.splice(0, matchDimensions.length, ...comparableDimensions);
+    backendPlan.value = data.plan || null;
+    localStorage.setItem('candidate-match-selection', JSON.stringify({
+      jobId: currentJobId.value,
+      resumeId: currentResumeId.value,
+      matchId: currentMatchId.value,
+    }));
+    await showStageJobRecommendations();
+  } catch (error) {
+    if (sequence === matchRequestSequence) ElMessage.error('后端匹配计算失败，请稍后重试');
+  }
+}
 
-  const direction = calculateDirectionScore(selectedJob.value, currentResume.value);
-  setDimension(4, direction.score, direction.available);
+async function showStageJobRecommendations() {
+  if (!currentMatchId.value) return;
+  const planItems = Array.isArray(backendPlan.value?.items) ? backendPlan.value.items : [];
+  const stageGroups = new Map();
+  planItems.forEach((item) => {
+    if (!stageGroups.has(item.stageNo)) stageGroups.set(item.stageNo, []);
+    stageGroups.get(item.stageNo).push(item);
+  });
+  const completedStages = [...stageGroups.entries()]
+    .filter(([, items]) => items.length && items.every((item) => Number(item.progress) >= 100))
+    .map(([stageNo]) => stageNo);
+  if (!completedStages.length) return;
+  const promptKey = `candidate-stage-job-prompt:${currentMatchId.value}:${completedStages.join('-')}`;
+  if (sessionStorage.getItem(promptKey)) return;
 
-  const availableDimensions = matchDimensions.filter((item) => item.available);
-  const totalWeight = availableDimensions.reduce((total, item) => total + item.weight, 0);
-  profileMatch.value = totalWeight
-    ? Math.round(availableDimensions.reduce((total, item) => total + item.score * item.weight, 0) / totalWeight)
-    : 0;
+  const waitingMessage = ElMessage({
+    type: 'info',
+    message: '阶段学习成果已同步，正在重新匹配更适合你的岗位，请耐心等待…',
+    duration: 0,
+    showClose: true,
+  });
+  try {
+    const response = await getStageJobRecommendations(currentMatchId.value, { limit: 5 });
+    const recommendations = Array.isArray(response.data) ? response.data : [];
+    sessionStorage.setItem(promptKey, '1');
+    if (!recommendations.length) return;
+    stageJobRecommendations.value = recommendations;
+    jobExploreDialog.value = true;
+  } catch {
+    // 推荐属于辅助功能，失败时不影响当前匹配结果展示。
+  } finally {
+    waitingMessage.close();
+  }
+}
+
+function switchToRecommendedJob(item) {
+  const job = jobOptions.value.find((option) => String(option.id) === String(item.jobId))
+    || { ...item.job, id: item.jobId, name: item.job?.title || '推荐岗位' };
+  jobExploreDialog.value = false;
+  applyDatabaseJob(job);
+  saveMatchSelection();
+  ElMessage.success(`已切换到「${job.name}」，正在生成新的匹配结果和学习计划`);
+  document.getElementById('match-results')?.scrollIntoView({ behavior: 'smooth' });
 }
 const radarCenter = { x: 160, y: 138 };
 const radarRadius = 92;
@@ -759,7 +927,7 @@ function radarGridPoints(ratio) {
 }
 
 const radarScoreDots = computed(() =>
-  matchDimensions.map((item, index) => radarPoint(index, item.available ? item.score / 100 : 0))
+  matchDimensions.map((item, index) => radarPoint(index, item.score / 100))
 );
 const radarScorePoints = computed(() =>
   radarScoreDots.value.map((point) => `${point.x},${point.y}`).join(' ')
@@ -774,6 +942,46 @@ const matchSummary = computed(() =>
   `「${currentJobName.value}」与「${currentResumeName.value}」的综合匹配度为 ${profileMatch.value}%。岗位技能已匹配 ${matchedSkills.value.length} 项、待补齐 ${missingSkills.value.length} 项；经验和学历仅在岗位明确设置要求时参与计算。`
 );
 const finalMatchPrediction = computed(() => Math.min(95, profileMatch.value + 8));
+const strongestAbilities = computed(() => {
+  const evidenceMap = {
+    必备技能: matchedSkills.value.length
+      ? `简历已覆盖 ${matchedSkills.value.length} 项岗位技能`
+      : '暂未形成明确的技能匹配证据',
+    项目经验: currentResume.value?.projectExperience
+      ? '简历中已有项目经历，可继续补充量化成果'
+      : '需要通过实践项目建立能力证据',
+    工作经验: `${currentResume.value?.workYears ?? 0} 年工作经历已参与岗位评估`,
+    学历要求: currentResume.value?.education || '简历暂未填写学历信息',
+    岗位方向: parseJobTags(currentResume.value?.targetPositions).length
+      ? `求职方向：${parseJobTags(currentResume.value?.targetPositions).join('、')}`
+      : '建议补充明确的目标岗位方向',
+  };
+  return [...matchDimensions]
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 3)
+    .map((item) => ({ ...item, evidence: evidenceMap[item.name] || '该维度具备一定匹配基础' }));
+});
+
+const improvementPriorities = computed(() => {
+  const actionMap = {
+    必备技能: missingSkills.value.length
+      ? `优先学习 ${missingSkills.value.slice(0, 3).join('、')}，并完成对应练习`
+      : '通过进阶练习和项目应用巩固现有技能',
+    项目经验: '完成一个与岗位场景一致的可运行项目，记录难点、方案和量化结果',
+    工作经验: '用完整的需求、开发、测试和复盘流程补充可验证的工程经历',
+    学历要求: '使用专业认证、作品集和项目成果增强岗位胜任证明',
+    岗位方向: `梳理${currentJobName.value}的典型职责、业务场景和面试重点`,
+  };
+  return [...matchDimensions]
+    .sort((left, right) => left.score - right.score)
+    .slice(0, 3)
+    .map((item, index) => ({
+      ...item,
+      targetScore: Math.min(90, Math.max(70, item.score + 20)),
+      action: actionMap[item.name] || '完成对应专项学习并形成可验证成果',
+      impact: index === 0 ? '最高优先级 · 对综合匹配度影响最大' : `第 ${index + 1} 优先级 · 建议阶段性补强`,
+    }));
+});
 const gapSuggestion = computed(() => {
   if (missingSkills.value.length) {
     return `建议优先补齐 ${missingSkills.value.slice(0, 3).join('、')}，并在项目经历中补充对应实践证据。`;
@@ -784,160 +992,57 @@ const gapSuggestion = computed(() => {
   return '当前基础条件与岗位要求较匹配，建议继续完善可量化的项目成果和面试案例。';
 });
 
-function refreshProfileMatch() {
-  updateResumeMatch();
+async function refreshProfileMatch() {
+  await updateResumeMatch(true);
   ElMessage.success(`已重新匹配，当前匹配度为 ${profileMatch.value}%`);
 }
 
-function runMatch() {
+async function runMatch() {
+  await updateResumeMatch(true);
   ElMessage.success(`「${currentJobName.value}」与「${currentResumeName.value}」技能匹配完成，匹配度 ${profileMatch.value}%`);
   document.getElementById('match-results')?.scrollIntoView({ behavior: 'smooth' });
 }
 
-const learningPlanWeeks = computed(() => {
-  const gapCount = missingSkills.value.length
-    + matchDimensions.filter((item) => item.available && item.score < 70).length;
-  return Math.max(6, Math.min(10, 6 + Math.min(4, gapCount)));
+const learningPlanWeeks = computed(() => Number(backendPlan.value?.totalWeeks || 6));
+
+const backendLearningPlan = computed(() => {
+  const items = Array.isArray(backendPlan.value?.items) ? backendPlan.value.items : [];
+  const groups = new Map();
+  items.forEach((item) => {
+    const key = `${item.stageNo}-${item.stageName}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  });
+  return [...groups.values()].map((stageItems) => {
+    const weeks = stageItems.map((item) => Number(item.weekNo || 1));
+    const firstWeek = Math.min(...weeks);
+    const lastWeek = Math.max(...weeks);
+    return {
+      period: firstWeek === lastWeek ? `第 ${firstWeek} 周` : `第 ${firstWeek}-${lastWeek} 周`,
+      title: stageItems[0].stageName,
+      goal: stageItems.map((item) => item.description).filter(Boolean)[0] || '完成本阶段学习任务。',
+      tasks: stageItems.map((item) => item.taskName),
+      resources: stageItems.map((item) => ({
+        id: item.id,
+        title: item.resourceTitle || item.taskName,
+        type: item.resourceType || '课程',
+        description: item.description,
+        status: item.status,
+        progress: item.progress,
+        keyword: item.resourceKeyword,
+        url: item.resourceUrl,
+        cover: item.resourceCover,
+        icon: item.resourceType === '实战' ? 'fas fa-laptop-code'
+          : item.resourceType === '专题' ? 'fas fa-layer-group' : 'fas fa-book-open',
+      })),
+    };
+  });
 });
-
-function dimensionLearningResource(dimension) {
-  const jobName = currentJobName.value || '目标岗位';
-  const resources = {
-    项目经验: {
-      title: `${jobName}项目实战`,
-      type: '实战',
-      description: `围绕岗位技能完成一个可运行项目，并记录架构、难点和量化结果。`,
-      icon: 'fas fa-diagram-project',
-    },
-    工作经验: {
-      title: '工程经验强化专题',
-      type: '专题',
-      description: '通过完整需求、开发、测试和复盘流程补充可证明的工程经验。',
-      icon: 'fas fa-briefcase',
-    },
-    学历要求: {
-      title: '岗位能力证明与认证',
-      type: '课程',
-      description: '针对学历差距补充专业认证、作品集和可验证的项目成果。',
-      icon: 'fas fa-certificate',
-    },
-    岗位方向: {
-      title: `${jobName}岗位认知与核心能力`,
-      type: '课程',
-      description: '理解目标岗位职责、典型业务场景和面试考察重点。',
-      icon: 'fas fa-compass',
-    },
-  };
-  return resources[dimension.name];
-}
-
-const learningPlan = computed(() => {
-  const prioritySkills = missingSkills.value.slice(0, 3);
-  const skillTopics = prioritySkills.length ? prioritySkills : matchedSkills.value.slice(0, 3);
-  const skillResources = skillTopics.map((skill, index) => ({
-    title: `${skill}核心知识与实践`,
-    type: index === skillTopics.length - 1 ? '实战' : '课程',
-    description: prioritySkills.length
-      ? `针对岗位缺失技能 ${skill}，完成基础学习、练习和可验证成果。`
-      : `巩固岗位核心技能 ${skill}，补充进阶用法和工程实践证据。`,
-    icon: index === skillTopics.length - 1 ? 'fas fa-laptop-code' : 'fas fa-book-open',
-  }));
-  if (!skillResources.length) {
-    skillResources.push({
-      title: '岗位技能要求梳理',
-      type: '专题',
-      description: '当前岗位未维护技能标签，先从岗位职责和任职要求提炼学习重点。',
-      icon: 'fas fa-list-check',
-    });
-  }
-
-  const weakDimensions = matchDimensions
-    .filter((item, index) => index > 0 && item.available && item.score < 80)
-    .sort((left, right) => left.score - right.score)
-    .slice(0, 3);
-  const abilityResources = weakDimensions
-    .map(dimensionLearningResource)
-    .filter(Boolean);
-  if (!abilityResources.length) {
-    abilityResources.push({
-      title: `${currentJobName.value || '目标岗位'}综合项目进阶`,
-      type: '实战',
-      description: '将已掌握技能组合到完整项目中，强化工程质量和问题解决能力。',
-      icon: 'fas fa-layer-group',
-    });
-  }
-
-  return [
-    {
-      period: '第 1-2 周',
-      title: prioritySkills.length ? '岗位技能差距补齐' : '核心技能巩固',
-      goal: prioritySkills.length
-        ? `优先掌握 ${prioritySkills.join('、')}。`
-        : '巩固当前岗位核心技能并形成练习成果。',
-      tasks: skillTopics.length
-        ? skillTopics.map((skill) => `${prioritySkills.length ? '学习并实践' : '复习并进阶'} ${skill}`)
-        : ['梳理岗位职责与任职要求', '提炼岗位核心技能', '制定技能学习清单'],
-      resources: skillResources,
-    },
-    {
-      period: `第 3-${Math.max(4, learningPlanWeeks.value - 2)} 周`,
-      title: weakDimensions.length ? '薄弱维度专项提升' : '岗位综合实践',
-      goal: weakDimensions.length
-        ? `重点提升 ${weakDimensions.map((item) => item.name).join('、')}。`
-        : '通过综合项目把技能转化为岗位胜任证据。',
-      tasks: weakDimensions.length
-        ? weakDimensions.map((item) => `完成${item.name}专项提升并记录成果`)
-        : ['完成一个岗位相关综合项目', '记录关键技术决策', '整理项目复盘材料'],
-      resources: abilityResources,
-    },
-    {
-      period: `第 ${Math.max(5, learningPlanWeeks.value - 1)}-${learningPlanWeeks.value} 周`,
-      title: '成果沉淀与求职准备',
-      goal: `把学习成果转化为「${currentJobName.value || '目标岗位'}」的简历和面试证据。`,
-      tasks: ['量化项目成果并更新结构化简历', '整理岗位技能案例与常见问题', '完成目标岗位模拟面试和复盘'],
-      resources: [
-        { title: '项目成果量化表达', type: '专题', description: '将学习成果整理为可验证、可量化的简历内容。', icon: 'fas fa-chart-line' },
-        { title: `${currentJobName.value || '目标岗位'}模拟面试`, type: '实战', description: '围绕当前岗位职责、缺失技能和项目经历进行针对性演练。', icon: 'fas fa-comments' },
-        { title: '技能画像与简历更新', type: '课程', description: '同步新增技能和项目证据，重新进行人岗匹配。', icon: 'fas fa-file-pen' },
-      ],
-    },
-  ];
-});
-const expandedStage = ref(0);
-const taskDone = reactive({});
-const courseProgress = reactive(JSON.parse(localStorage.getItem('candidate-course-progress') || '{}'));
-const totalLearningTasks = computed(() => learningPlan.value.reduce((total, stage) => total + stage.tasks.length, 0));
-const completedTaskTotal = computed(() => Object.values(taskDone).filter(Boolean).length);
-const remainingTaskTotal = computed(() => totalLearningTasks.value - completedTaskTotal.value);
-const profileLearningProgress = computed(() => totalLearningTasks.value
-  ? Math.round(completedTaskTotal.value / totalLearningTasks.value * 100)
-  : 0);
-const ringOffset = computed(() => 326.73 * (1 - profileLearningProgress.value / 100));
-
-function toggleStage(index) {
-  expandedStage.value = expandedStage.value === index ? -1 : index;
-}
-
-function isTaskDone(stageIndex, taskIndex) {
-  return Boolean(taskDone[`${stageIndex}-${taskIndex}`]);
-}
-
-function toggleTask(stageIndex, taskIndex) {
-  const key = `${stageIndex}-${taskIndex}`;
-  taskDone[key] = !taskDone[key];
-}
-
-function learningProgressKey(stageIndex, resourceIndex) {
-  return [
-    currentResumeId.value || 'resume',
-    currentJobId.value || 'job',
-    stageIndex,
-    resourceIndex,
-  ].join('-');
-}
-
 function learningStatus(stageIndex, resourceIndex) {
-  return courseProgress[learningProgressKey(stageIndex, resourceIndex)]?.status || 'new';
+  const status = backendLearningPlan.value[stageIndex]?.resources[resourceIndex]?.status;
+  if (status === 'completed') return 'completed';
+  if (status === 'learning') return 'learning';
+  return 'new';
 }
 
 function learningButtonText(stageIndex, resourceIndex) {
@@ -947,30 +1052,26 @@ function learningButtonText(stageIndex, resourceIndex) {
   return '加入学习';
 }
 
-function enterCourse(stageIndex, resourceIndex, resource) {
-  const key = learningProgressKey(stageIndex, resourceIndex);
-  if (!courseProgress[key]) {
-    courseProgress[key] = { status: 'learning', lessonProgress: 0, bestScore: 0 };
-    localStorage.setItem('candidate-course-progress', JSON.stringify(courseProgress));
+async function enterCourse(stageIndex, resourceIndex, resource) {
+  const key = String(resource.id);
+  if (resource.status === 'not_started') {
+    const response = await updateCandidateLearningItem(resource.id, { status: 'learning', progress: 0 });
+    backendPlan.value = response.data;
   }
   const courseMeta = JSON.parse(localStorage.getItem('candidate-course-meta') || '{}');
   courseMeta[key] = {
     title: resource.title,
     type: resource.type,
-    stage: learningPlan.value[stageIndex].title,
+    stage: backendLearningPlan.value[stageIndex].title,
     description: resource.description,
+    planItemId: resource.id,
+    progress: resource.progress,
+    status: resource.status,
   };
   localStorage.setItem('candidate-course-meta', JSON.stringify(courseMeta));
   router.push({ name: 'CandidateCourseLearning', params: { key } });
 }
 
-function completedCount(stageIndex) {
-  return learningPlan.value[stageIndex].tasks.filter((_, taskIndex) => isTaskDone(stageIndex, taskIndex)).length;
-}
-
-function startLearning() {
-  ElMessage.success('学习计划已启动，第一阶段任务已加入待办');
-}
 </script>
 
 <style scoped>
@@ -1463,14 +1564,33 @@ function startLearning() {
   background: #f7fafb;
 }
 
+.job-content-sections {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-top: 18px;
+}
+
 .result-block {
-  padding-top: 16px;
-  margin-top: 16px;
-  border-top: 1px solid #edf2f3;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
 }
 
 .result-block h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 14px;
   font-size: 16px;
+}
+
+.result-block h3 > span {
+  display: inline-flex;
+  align-items: center;
 }
 
 .result-block h3 button {
@@ -1481,32 +1601,127 @@ function startLearning() {
 }
 
 .result-block ol {
-  padding-left: 22px;
+  display: grid;
+  gap: 9px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
   color: #526b76;
-  line-height: 1.9;
+  line-height: 1.65;
+}
+
+.result-block ol li {
+  position: relative;
+  padding: 11px 14px 11px 38px;
+  background: #fff;
+  border: 1px solid #e7eef0;
+  border-radius: 9px;
+}
+
+.result-block ol li::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 17px;
+  width: 7px;
+  height: 7px;
+  background: #19a0b5;
+  border-radius: 50%;
+}
+
+.narrative-block h3 {
+  justify-content: flex-start;
+}
+
+.narrative-content {
+  padding: 18px 20px 8px;
+  background: #fff;
+  border: 1px solid #dfeaec;
+  border-radius: 14px;
+}
+
+.content-label {
+  display: inline-flex;
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  color: #08778b;
+  font-size: 14px;
+  font-weight: 700;
+  background: #e8f8fa;
+  border-radius: 8px;
+}
+
+.requirement-label {
+  color: #5269a8;
+  background: #eef2ff;
+}
+
+.narrative-block ol {
+  display: block;
+  padding-left: 25px;
+  color: #52647c;
+  line-height: 1.8;
+  list-style: decimal;
+}
+
+.narrative-block ol li {
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.narrative-block ol li::before {
+  content: none;
+}
+
+.empty-content {
+  margin: 0;
+  color: #9aabb2;
+  font-size: 14px;
 }
 
 .tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  gap: 9px;
 }
 
 .tags span {
-  padding: 7px 11px;
-  background: #e8f8fa;
+  position: relative;
+  display: block;
+  padding: 11px 38px 11px 38px;
+  background: #fff;
   color: #08778b;
-  border-radius: 8px;
-  font-size: 13px;
+  border: 1px solid #dcecef;
+  border-radius: 9px;
+  font-size: 14px;
   cursor: pointer;
 }
 
+.tags span::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 17px;
+  width: 7px;
+  height: 7px;
+  background: #19a0b5;
+  border-radius: 50%;
+}
+
 .tags.bonus span {
-  background: #fff6df;
+  background: #fff;
   color: #a76300;
+  border-color: #f0e3c3;
+}
+
+.tags.bonus span::before {
+  background: #e1a42d;
 }
 
 .tags i {
+  position: absolute;
+  right: 14px;
   margin-left: 7px;
   font-style: normal;
 }
@@ -1681,21 +1896,152 @@ function startLearning() {
 
 .ability-analysis {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  gap: 20px;
   margin-top: 20px;
 }
 
+.diagnosis-board {
+  margin-top: 20px;
+  overflow: hidden;
+  border: 1px solid #dce8ec;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.diagnosis-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid #e4edef;
+  background: #f8fbfc;
+}
+
+.diagnosis-summary > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  padding: 18px 22px;
+}
+
+.diagnosis-summary > div:not(:last-child) {
+  border-right: 1px solid #e4edef;
+}
+
+.diagnosis-summary span {
+  color: #607781;
+  font-size: 13px;
+}
+
+.diagnosis-summary strong {
+  grid-row: span 2;
+  color: #0b8298;
+  font-size: 26px;
+}
+
+.diagnosis-summary small {
+  max-width: 220px;
+  overflow: hidden;
+  color: #8a9ba2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diagnosis-table > header,
+.diagnosis-row {
+  display: grid;
+  grid-template-columns: 82px 150px minmax(0, 1fr) 70px;
+  align-items: center;
+  gap: 16px;
+}
+
+.diagnosis-table > header {
+  padding: 11px 22px;
+  color: #87989f;
+  background: #fbfcfd;
+  font-size: 12px;
+}
+
+.diagnosis-row {
+  min-height: 72px;
+  margin: 0 22px;
+  border-top: 1px solid #edf2f3;
+}
+
+.diagnosis-row > span:first-child b {
+  display: inline-block;
+  min-width: 36px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #0b8298;
+  background: #eaf7f9;
+  text-align: center;
+  font-size: 12px;
+}
+
+.diagnosis-row > span:nth-child(2) {
+  display: grid;
+  gap: 4px;
+  color: #2e505c;
+}
+
+.diagnosis-row small {
+  color: #91a0a6;
+}
+
+.diagnosis-row p {
+  margin: 0;
+  color: #5f747d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.target-score {
+  color: #168b72;
+  text-align: right;
+  font-weight: 700;
+}
+
+.diagnosis-note {
+  margin: 0;
+  padding: 12px 22px;
+  color: #70838b;
+  background: #f8fbfc;
+  font-size: 12px;
+}
+
+.diagnosis-note i {
+  margin-right: 6px;
+  color: #0e8fa8;
+}
+
 .ability-analysis > article {
-  padding: 20px;
-  background: #f5fafb;
-  border-radius: 12px;
+  position: relative;
+  padding: 24px;
+  overflow: hidden;
+  border: 1px solid #dce9ed;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(26, 76, 91, 0.06);
+}
+
+.ability-analysis > article::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #16a085, #2fc5b2);
+  content: '';
+}
+
+.ability-analysis > .priority-panel::before {
+  background: linear-gradient(90deg, #0e8fa8, #55b9d1);
 }
 
 .ability-analysis h3 {
-  margin: 0 0 16px;
-  color: #28515d;
-  font-size: 16px;
+  margin: 0 0 20px;
+  color: #173f4d;
+  font-size: 17px;
 }
 
 .match-dimension {
@@ -2189,6 +2535,10 @@ function startLearning() {
     grid-template-columns: 1fr;
   }
 
+  .job-content-sections {
+    grid-template-columns: 1fr;
+  }
+
   .overall-score {
     grid-template-columns: 1fr;
     flex-direction: column;
@@ -2263,5 +2613,321 @@ function startLearning() {
 .reveal .ability-analysis,
 .reveal .plan-layout {
   transition-delay: 0.15s;
+}
+</style>
+
+<style scoped>
+.explore-intro {
+  margin: 0 0 16px;
+  color: #607887;
+  line-height: 1.7;
+}
+
+.resource-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.resource-cover:has(img)::after {
+  display: none;
+}
+
+.ability-analysis h3 i {
+  margin-right: 7px;
+  color: #0e8fa8;
+}
+
+.strength-list {
+  display: grid;
+  gap: 0;
+}
+
+.strength-item {
+  position: relative;
+  min-height: 68px;
+  padding: 13px 62px 13px 4px;
+  border-bottom: 1px solid #e7eff1;
+}
+
+.strength-item > span {
+  color: #294f5d;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.strength-item > strong {
+  position: absolute;
+  top: 17px;
+  right: 4px;
+  color: #159578;
+  font-size: 20px;
+}
+
+.strength-item p {
+  margin: 7px 0 0;
+  color: #758991;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.strength-item:last-child {
+  border-bottom: 0;
+}
+
+.evidence-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.evidence-skills span {
+  padding: 5px 9px;
+  border: 1px solid #ccecdf;
+  border-radius: 7px;
+  color: #168257;
+  background: #f0fbf6;
+  font-size: 12px;
+}
+
+.evidence-skills small {
+  color: #7b8e96;
+  line-height: 1.6;
+}
+
+.priority-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.priority-list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.priority-list li:not(:last-child)::after {
+  position: absolute;
+  top: 31px;
+  bottom: 3px;
+  left: 14px;
+  width: 2px;
+  background: #d8e9ed;
+  content: '';
+}
+
+.priority-list li > b {
+  display: grid;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #e4f5f8;
+  border-radius: 50%;
+  place-items: center;
+  color: #fff;
+  background: #0e8fa8;
+  font-size: 12px;
+}
+
+.priority-list header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #2b505d;
+}
+
+.priority-list header span {
+  color: #0e8297;
+  font-size: 12px;
+}
+
+.priority-list p {
+  margin: 6px 0 5px;
+  color: #607982;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.priority-list small {
+  color: #d67d27;
+  font-size: 11px;
+}
+
+.ability-forecast {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 14px;
+  margin-top: 2px;
+  padding: 16px 18px;
+  border: 1px solid #cce8ee;
+  border-radius: 12px;
+  color: #35606d;
+  background: linear-gradient(135deg, #f1fbfd, #e6f6fa);
+}
+
+.ability-forecast strong {
+  grid-row: span 2;
+  align-self: center;
+  color: #087f96;
+  font-size: 30px;
+}
+
+.ability-forecast small {
+  color: #728991;
+}
+
+.skill-hover-row {
+  cursor: help;
+}
+
+:global(.skill-match-popover) {
+  padding: 16px 18px !important;
+  border: 1px solid #cfe6eb !important;
+  border-radius: 12px !important;
+}
+
+:global(.skill-match-popover .skill-hover-card h4) {
+  margin: 0 0 12px;
+  color: #123f52;
+  font-size: 16px;
+}
+
+:global(.skill-match-popover .skill-hover-card section) {
+  margin-top: 11px;
+}
+
+:global(.skill-match-popover .skill-hover-card section > b) {
+  display: block;
+  margin-bottom: 7px;
+  color: #435f6d;
+  font-size: 13px;
+}
+
+:global(.skill-match-popover .skill-hover-card section div) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:global(.skill-match-popover .skill-hover-card section span) {
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #087d91;
+  background: #e6f7fa;
+  font-size: 12px;
+}
+
+:global(.skill-match-popover .skill-hover-card .owned span) {
+  color: #168257;
+  background: #e8f8f0;
+}
+
+:global(.skill-match-popover .skill-hover-card .missing span) {
+  color: #bd681b;
+  background: #fff2e5;
+}
+
+:global(.skill-match-popover .skill-hover-card small) {
+  color: #81939c;
+}
+
+.explore-jobs {
+  display: grid;
+  gap: 12px;
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.explore-job-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 18px;
+  border: 1px solid #d8e9ed;
+  border-radius: 12px;
+  background: #f8fcfd;
+}
+
+.explore-job-card h3 {
+  margin: 0 0 6px;
+  color: #123d50;
+}
+
+.explore-job-card p,
+.explore-job-card small {
+  display: block;
+  margin: 3px 0;
+  color: #6b818d;
+}
+
+.explore-score {
+  display: grid;
+  flex: 0 0 150px;
+  gap: 5px;
+  text-align: right;
+}
+
+.explore-score strong {
+  color: #0e8fa8;
+  font-size: 25px;
+}
+
+.explore-score span {
+  color: #20a66a;
+  font-size: 12px;
+}
+
+.explore-score button {
+  margin-top: 5px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #0e8fa8;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .diagnosis-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .diagnosis-summary > div:not(:last-child) {
+    border-right: 0;
+    border-bottom: 1px solid #e4edef;
+  }
+
+  .diagnosis-table > header {
+    display: none;
+  }
+
+  .diagnosis-row {
+    grid-template-columns: 48px 1fr auto;
+    gap: 10px;
+    padding: 14px 0;
+  }
+
+  .diagnosis-row p {
+    grid-column: 2 / -1;
+  }
+
+  .explore-job-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .explore-score {
+    width: 100%;
+    text-align: left;
+  }
 }
 </style>

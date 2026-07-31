@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.LearningResourceCacheMapper">
+    <resultMap id="ResourceResult" type="org.iflytek.system.domain.LearningResourceCache">
+        <id property="id" column="id"/>
+        <result property="keyword" column="keyword"/>
+        <result property="resourceTitle" column="resource_title"/>
+        <result property="resourceUrl" column="resource_url"/>
+        <result property="resourceCover" column="resource_cover"/>
+        <result property="resourceBvid" column="resource_bvid"/>
+        <result property="resourceAuthor" column="resource_author"/>
+        <result property="resourceSource" column="resource_source"/>
+        <result property="fetchedAt" column="fetched_at"/>
+    </resultMap>
+
+    <select id="selectByKeyword" resultMap="ResourceResult">
+        select * from learning_resource_cache where keyword = #{keyword} limit 1
+    </select>
+
+    <insert id="upsert">
+        insert into learning_resource_cache(
+          keyword, resource_title, resource_url, resource_cover,
+          resource_bvid, resource_author, resource_source, fetched_at
+        ) values (
+          #{keyword}, #{resourceTitle}, #{resourceUrl}, #{resourceCover},
+          #{resourceBvid}, #{resourceAuthor}, #{resourceSource}, now()
+        )
+        on duplicate key update
+          resource_title = values(resource_title),
+          resource_url = values(resource_url),
+          resource_cover = values(resource_cover),
+          resource_bvid = values(resource_bvid),
+          resource_author = values(resource_author),
+          resource_source = values(resource_source),
+          fetched_at = now()
+    </insert>
+</mapper>

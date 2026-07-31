@@ -143,6 +143,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import { getFirstBilibiliVideo } from '@/api/candidate/learning';
+import { updateCandidateLearningItem } from '@/api/candidate/match';
 import { courseCatalog, defaultCourse } from './courseCatalog';
 import { courseQuestionCatalog } from './courseQuestions';
 
@@ -150,6 +151,7 @@ const route = useRoute();
 const router = useRouter();
 const courseKey = String(route.params.key || route.query.key || '0-0');
 const courseMeta = JSON.parse(localStorage.getItem('candidate-course-meta') || '{}')[courseKey] || {};
+const planItemId = Number(courseMeta.planItemId || courseKey);
 const courseTitle = String(courseMeta.title || 'Kubernetes 核心概念与实操');
 const dynamicCourse = {
   intro: courseMeta.description || `围绕“${courseTitle}”建立基础认知、核心能力与项目实践。`,
@@ -175,7 +177,10 @@ const videoResults = reactive(lessons.map(lesson => ({
   cover: '',
   url: lessonBilibiliUrl(lesson),
 })));
-const savedCompleted = Number(saved.completedLessons || 0);
+const backendProgress = Number(courseMeta.progress || 0);
+const savedCompleted = Number(saved.completedLessons
+  || (courseMeta.status === 'completed' ? lessons.length : Math.floor(backendProgress / 70 * lessons.length))
+  || 0);
 const savedLessonTitles = Array.isArray(saved.completedLessonTitles) ? saved.completedLessonTitles : [];
 lessons.forEach((lesson, index) => {
   lesson.done = savedLessonTitles.length ? savedLessonTitles.includes(lesson.title) : index < savedCompleted;
@@ -185,7 +190,7 @@ const currentLessonIndex = ref(firstUndoneIndex === -1 ? lessons.length - 1 : fi
 const testStarted = ref(false);
 const testSubmitted = ref(false);
 const answers = reactive({});
-const bestScore = ref(Number(saved.bestScore || 0));
+const bestScore = ref(Number(saved.bestScore || (courseMeta.status === 'completed' ? passScore : 0)));
 const lastScore = ref(null);
 const pendingWatchIndex = ref(null);
 const resourceOpenedAt = ref(0);
@@ -237,6 +242,12 @@ function saveProgress() {
     bestScore: bestScore.value,
   };
   localStorage.setItem('candidate-course-progress', JSON.stringify(all));
+  if (Number.isFinite(planItemId)) {
+    updateCandidateLearningItem(planItemId, {
+      status: isCompleted.value ? 'completed' : 'learning',
+      progress: overallProgress.value,
+    }).catch(() => {});
+  }
 }
 
 function markLessonDone(index) {

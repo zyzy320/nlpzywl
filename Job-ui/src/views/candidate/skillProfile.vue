@@ -158,10 +158,10 @@
             <h3><i class="fas fa-arrow-trend-up"></i> 需要补齐</h3>
             <div class="ability-tags"><span v-for="skill in missingProfileSkills" :key="skill" class="gap-missing">{{ skill }}</span></div>
           </article>
-          <article class="gap-suggestion">
-            <h3><i class="fas fa-lightbulb"></i> 提升建议</h3>
-            <p>优先学习 Kubernetes 和系统设计，通过项目实践沉淀可展示的岗位证据。</p>
-            <a href="#learning-plan">进入学习计划 <i class="fas fa-arrow-right"></i></a>
+            <article class="gap-suggestion">
+              <h3><i class="fas fa-lightbulb"></i> 提升建议</h3>
+              <p>{{ profileGapSuggestion }}</p>
+              <router-link :to="{ path: '/candidate/jobParse', query: { jobId: primaryRecommendation.jobId, resumeId: currentResumeId }, hash: '#learning-plan' }">进入学习计划 <i class="fas fa-arrow-right"></i></router-link>
           </article>
         </div>
       </section> -->
@@ -244,19 +244,21 @@ import { useRouter } from 'vue-router';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import { listApprovedJobs } from '@/api/candidate/jobs';
 import { listCandidateResumes } from '@/api/candidate/resume';
+import { getCandidateRecommendations } from '@/api/candidate/match';
 
 const resumeList = ref([]);
 const currentResumeId = ref(null);
 const currentResume = ref(null);
 const resumeTargetText = computed(() => parseJsonArray(currentResume.value?.targetPositions).join(' / ') || '待完善');
 const rawProfileJobs = ref([]);
+const profileRecommendations = ref([]);
 
-function onResumeChange(val) {
+async function onResumeChange(val) {
   const resume = resumeList.value.find((item) => item.id === val);
   if (!resume) return;
   currentResume.value = resume;
   activeCategory.value = '全部';
-  applyJobMatches();
+  await applyJobMatches();
   nextTick(() => initCharts());
   ElMessage.success(`已切换到「${resume.resumeName}」`);
 }
@@ -342,14 +344,13 @@ function normalizeSkill(value) {
   return String(value).toLowerCase().replace(/[\s._-]+/g, '');
 }
 
-function normalizeProfileJob(job) {
+function normalizeProfileJob(recommendation) {
+  const job = recommendation.job || {};
   const emergingScore = Number(job.emergingScore || 0);
   const jobSkills = parseJobTags(job.tags);
   const firstTag = jobSkills[0];
-  const resumeSkills = parseJsonArray(currentResume.value?.skills);
-  const resumeSkillSet = new Set(resumeSkills.map(normalizeSkill));
-  const matchedSkills = jobSkills.filter((skill) => resumeSkillSet.has(normalizeSkill(skill)));
-  const match = jobSkills.length ? Math.round((matchedSkills.length / jobSkills.length) * 100) : null;
+  const matchedSkills = recommendation.matchedSkills || [];
+  const match = recommendation.compositeScore;
   const detail = matchedSkills.length
     ? `已匹配技能：${matchedSkills.join('、')}；岗位要求 ${jobSkills.length} 项，当前命中 ${matchedSkills.length} 项。`
     : summarizeJobText(job.jd || job.requirements);
@@ -363,13 +364,21 @@ function normalizeProfileJob(job) {
   };
 }
 
-function applyJobMatches() {
-  const jobs = rawProfileJobs.value
-    .map(normalizeProfileJob)
-    .sort((left, right) => (right.match ?? -1) - (left.match ?? -1));
+async function applyJobMatches() {
+  if (!currentResumeId.value) return;
+  const response = await getCandidateRecommendations({ resumeId: currentResumeId.value, limit: 100 });
+  profileRecommendations.value = response.data || [];
+  const jobs = profileRecommendations.value.map(normalizeProfileJob);
   regularJobs.value = jobs.filter((job) => job.emergingScore < 70).slice(0, 9);
   emergingJobs.value = jobs.filter((job) => job.emergingScore >= 70).slice(0, 9);
 }
+
+const primaryRecommendation = computed(() => profileRecommendations.value[0] || {});
+const matchedProfileSkills = computed(() => primaryRecommendation.value.matchedSkills || []);
+const missingProfileSkills = computed(() => primaryRecommendation.value.missingSkills || []);
+const profileGapSuggestion = computed(() => missingProfileSkills.value.length
+  ? `建议优先补齐 ${missingProfileSkills.value.slice(0, 3).join('、')}，并通过项目实践沉淀岗位能力证据。`
+  : '当前核心技能覆盖较好，建议继续完成综合项目并量化成果。');
 
 async function loadProfileData() {
   try {
@@ -381,7 +390,7 @@ async function loadProfileData() {
     currentResume.value = resumeList.value.find((resume) => resume.isDefault) || resumeList.value[0] || null;
     currentResumeId.value = currentResume.value?.id || null;
     rawProfileJobs.value = jobResponse.rows || [];
-    applyJobMatches();
+    await applyJobMatches();
     if (!currentResume.value) {
       ElMessage.warning('当前账号暂无结构化简历，岗位匹配度暂不可用');
     }
@@ -577,10 +586,8 @@ const initCharts = () => {
   });
   charts.push(bar);
 
-  const topMatchedJobs = rawProfileJobs.value
+  const topMatchedJobs = profileRecommendations.value
     .map(normalizeProfileJob)
-    .filter((job) => job.match != null)
-    .sort((left, right) => right.match - left.match)
     .slice(0, 6)
     .reverse();
   const trend = echarts.init(trendChart.value);

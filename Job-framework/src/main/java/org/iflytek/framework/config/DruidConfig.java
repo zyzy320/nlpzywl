@@ -10,6 +10,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceBuilder;
 import com.alibaba.druid.spring.boot3.autoconfigure.properties.DruidStatProperties;
@@ -57,6 +58,16 @@ public class DruidConfig
         targetDataSources.put(DataSourceType.MASTER.name(), masterDataSource);
         setDataSource(targetDataSources, DataSourceType.SLAVE.name(), "slaveDataSource");
         return new DynamicDataSource(masterDataSource, targetDataSources);
+    }
+
+    /**
+     * MySQL transaction manager. It is named explicitly because Neo4j also
+     * contributes a transaction manager to the same application context.
+     */
+    @Bean(name = "jdbcTransactionManager")
+    public DataSourceTransactionManager jdbcTransactionManager(DynamicDataSource dynamicDataSource)
+    {
+        return new DataSourceTransactionManager(dynamicDataSource);
     }
     
     /**
