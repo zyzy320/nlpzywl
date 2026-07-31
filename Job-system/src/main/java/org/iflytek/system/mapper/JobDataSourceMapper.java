@@ -27,6 +27,20 @@ public interface JobDataSourceMapper
      */
     public List<Map<String, Object>> selectTodayCrawlTrend(@Param("date") String date);
 
+    public Map<String, Object> selectProcessingOverview();
+
+    public List<Map<String, Object>> selectProcessingSourceTypes();
+
+    public List<Map<String, Object>> selectRawStatusStats();
+
+    public List<Map<String, Object>> selectScoreBandStats();
+
+    public List<Map<String, Object>> selectRecentRawRecords();
+
+    public List<Map<String, Object>> selectCleaningSamples();
+
+    public List<Map<String, Object>> selectKeywordRows();
+
     /**
      * 根据ID查询数据源
      * 

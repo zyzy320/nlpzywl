@@ -72,6 +72,30 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     }
 
     /**
+     * 绠＄悊绔暟鎹潵婧愪笌娓呮礂澶勭悊姒傝銆?
+     */
+    @Override
+    public Map<String, Object> selectProcessingOverview()
+    {
+        Map<String, Object> overview = jobDataSourceMapper.selectProcessingOverview();
+        if (overview == null)
+        {
+            overview = new LinkedHashMap<>();
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("overview", overview);
+        result.put("sourceTypes", jobDataSourceMapper.selectProcessingSourceTypes());
+        result.put("rawStatus", jobDataSourceMapper.selectRawStatusStats());
+        result.put("scoreBands", jobDataSourceMapper.selectScoreBandStats());
+        result.put("recentRaw", jobDataSourceMapper.selectRecentRawRecords());
+        result.put("cleaningSamples", jobDataSourceMapper.selectCleaningSamples());
+        result.put("keywords", buildKeywordStats(jobDataSourceMapper.selectKeywordRows()));
+        result.put("pipeline", buildProcessingPipeline(overview));
+        return result;
+    }
+
+    /**
      * 根据ID查询数据源
      * 
      * @param id 数据源ID
@@ -173,6 +197,70 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
                 error);
             return failedResult(targets, error);
         }
+    }
+
+    private List<Map<String, Object>> buildProcessingPipeline(Map<String, Object> overview)
+    {
+        List<Map<String, Object>> pipeline = new ArrayList<>();
+        pipeline.add(pipelineStep("01", "多源采集", "新闻媒体/政策报告按关键词采趋势，招聘网站/企业官网采岗位原始页。", numberValue(overview.get("enabledSourceCount")), "个启用信源"));
+        pipeline.add(pipelineStep("02", "原始入库", "保留原始标题、原文链接、HTML/JSON 与采集状态，便于追溯来源。", numberValue(overview.get("rawCount")), "条原始记录"));
+        pipeline.add(pipelineStep("03", "清洗解析", "去除失败/无效记录，抽取岗位名称、公司、薪资、职责、要求、标签等字段。", numberValue(overview.get("rawProcessedCount")), "条已处理"));
+        pipeline.add(pipelineStep("04", "结构化可用", "将清洗后的岗位写入 job_position，统一状态、来源、质量分与新兴度分。", numberValue(overview.get("jobCount")), "条岗位"));
+        pipeline.add(pipelineStep("05", "趋势与评分", "结合新闻关键词、岗位标签、标题命中、质量完整度等计算岗位价值。", numberValue(overview.get("trendSignalCount")), "条趋势信号"));
+        return pipeline;
+    }
+
+    private Map<String, Object> pipelineStep(String code, String title, String desc, Number count, String unit)
+    {
+        Map<String, Object> step = new LinkedHashMap<>();
+        step.put("code", code);
+        step.put("title", title);
+        step.put("desc", desc);
+        step.put("count", count);
+        step.put("unit", unit);
+        return step;
+    }
+
+    private List<Map<String, Object>> buildKeywordStats(List<Map<String, Object>> rows)
+    {
+        Map<String, Integer> counter = new LinkedHashMap<>();
+        if (rows != null)
+        {
+            for (Map<String, Object> row : rows)
+            {
+                Object raw = row.get("keywords");
+                if (raw == null)
+                {
+                    continue;
+                }
+                String[] parts = raw.toString().split("[,，;；、\\n\\r\\t/]+");
+                for (String part : parts)
+                {
+                    String keyword = part == null ? "" : part.trim();
+                    if (keyword.length() < 2 || keyword.length() > 24)
+                    {
+                        continue;
+                    }
+                    counter.merge(keyword, 1, Integer::sum);
+                }
+            }
+        }
+
+        return counter.entrySet().stream()
+            .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+            .limit(16)
+            .map(entry -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("name", entry.getKey());
+                item.put("count", entry.getValue());
+                return item;
+            })
+            .collect(Collectors.toList());
+    }
+
+    private Number numberValue(Object value)
+    {
+        return value instanceof Number number ? number : 0;
     }
 
     private JSONObject runJobScraper(List<JobDataSource> targets) throws Exception

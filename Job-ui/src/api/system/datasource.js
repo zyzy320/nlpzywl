@@ -19,6 +19,14 @@ export function getTodayCrawlTrend(date) {
 }
 
 // 查询数据源详细
+// 查询数据来源、清洗处理与评分概览
+export function getDataProcessingOverview() {
+  return request({
+    url: '/system/datasource/processing-overview',
+    method: 'get'
+  })
+}
+
 export function getDataSource(id) {
   return request({
     url: '/system/datasource/' + id,

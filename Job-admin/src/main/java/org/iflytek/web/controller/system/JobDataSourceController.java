@@ -56,6 +56,12 @@ public class JobDataSourceController extends BaseController
         return success(jobDataSourceService.selectTodayCrawlTrend(date));
     }
 
+    @GetMapping("/processing-overview")
+    public AjaxResult processingOverview()
+    {
+        return success(jobDataSourceService.selectProcessingOverview());
+    }
+
     /**
      * 获取数据源详细信息
      */

@@ -382,6 +382,15 @@ export const constantRoutes = [
         },
       },
       {
+        path: "data-governance",
+        component: () => import("@/views/sys-admin/data-governance"),
+        name: "SysAdminDataGovernance",
+        meta: {
+          title: "数据治理流程",
+          roles: ["sys_admin", "admin", "comp_admin"],
+        },
+      },
+      {
         path: "job-data",
         component: () => import("@/views/sys-admin/job-data"),
         name: "SysAdminJobData",

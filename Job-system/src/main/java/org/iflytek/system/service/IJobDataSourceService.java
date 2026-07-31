@@ -26,6 +26,8 @@ public interface IJobDataSourceService
      */
     public List<Map<String, Object>> selectTodayCrawlTrend(String date);
 
+    public Map<String, Object> selectProcessingOverview();
+
     /**
      * 根据ID查询数据源
      * 

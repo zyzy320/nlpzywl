@@ -65,6 +65,7 @@ const route = useRoute();
 const sidebarOpen = ref(false);
 
 const navItems = [
+  { label: "数据治理流程", path: "/sys-admin/data-governance", icon: "fa fa-sitemap" },
   { label: "采集来源管理", path: "/sys-admin/source-management", icon: "fa fa-database" },
   { label: "新兴岗位数据", path: "/sys-admin/job-data", icon: "fa fa-line-chart" },
   { label: "技能图谱", path: "/sys-admin/skill-graph", icon: "fa fa-share-alt" },

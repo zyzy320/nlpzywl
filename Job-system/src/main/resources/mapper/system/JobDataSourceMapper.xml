@@ -133,6 +133,166 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		order by time
 	</select>
 
+	<select id="selectProcessingOverview" resultType="java.util.LinkedHashMap">
+		select
+			(select count(*) from crawl_source) as sourceCount,
+			(select count(*) from crawl_source where enabled = 1) as enabledSourceCount,
+			(select count(*) from crawl_source where source_type in ('recruitment_site', 'company_official')) as jobSourceCount,
+			(select count(*) from crawl_source where source_type in ('news_media', 'policy_report', 'api_data')) as newsSourceCount,
+			(select count(*) from job_position_raw) as rawCount,
+			(select count(*) from job_position_raw where status = 'processed') as rawProcessedCount,
+			(select count(*) from job_position_raw where status = 'failed') as rawFailedCount,
+			(select count(*) from job_position) as jobCount,
+			(select count(*) from job_position where status in ('published', 'approved', 'online', 'active')) as publishedJobCount,
+			(select count(*) from trend_signal) as trendSignalCount,
+			(select count(*) from job_position where emerging_score &gt;= 70) as highEmergingJobCount,
+			(select round(coalesce(avg(emerging_score), 0), 1) from job_position) as avgEmergingScore,
+			(select round(coalesce(avg(quality_score), 0), 1) from job_position) as avgQualityScore,
+			round(coalesce((select count(*) from job_position_raw where status = 'processed') * 100.0 / nullif((select count(*) from job_position_raw), 0), 0), 1) as rawProcessedRate,
+			round(coalesce((select count(*) from job_position) * 100.0 / nullif((select count(*) from job_position_raw where status = 'processed'), 0), 0), 1) as structuredRate,
+			date_format(
+				nullif(
+					greatest(
+						coalesce((select max(crawl_time) from job_position_raw), '1970-01-01 00:00:00'),
+						coalesce((select max(created_at) from trend_signal), '1970-01-01 00:00:00'),
+						coalesce((select max(updated_at) from job_position), '1970-01-01 00:00:00')
+					),
+					'1970-01-01 00:00:00'
+				),
+				'%Y-%m-%d %H:%i'
+			) as lastCrawlTime
+	</select>
+
+	<select id="selectProcessingSourceTypes" resultType="java.util.LinkedHashMap">
+		select
+			cs.source_type as sourceType,
+			count(distinct cs.id) as sourceCount,
+			sum(case when cs.enabled = 1 then 1 else 0 end) as enabledCount,
+			coalesce(raws.rawCount, 0) as rawCount,
+			coalesce(jobs.jobCount, 0) as jobCount,
+			coalesce(signals.signalCount, 0) as signalCount,
+			coalesce(jobs.avgEmergingScore, 0) as avgEmergingScore,
+			date_format(
+				nullif(
+					greatest(
+						coalesce(raws.lastRawTime, '1970-01-01 00:00:00'),
+						coalesce(jobs.lastJobTime, '1970-01-01 00:00:00'),
+						coalesce(signals.lastSignalTime, '1970-01-01 00:00:00')
+					),
+					'1970-01-01 00:00:00'
+				),
+				'%Y-%m-%d %H:%i'
+			) as lastTime
+		from crawl_source cs
+		left join (
+			select c.source_type, count(*) as rawCount, max(r.crawl_time) as lastRawTime
+			from job_position_raw r
+			join crawl_source c on c.id = r.source_id
+			group by c.source_type
+		) raws on raws.source_type = cs.source_type
+		left join (
+			select jp.source_type, count(*) as jobCount, round(coalesce(avg(jp.emerging_score), 0), 1) as avgEmergingScore, max(jp.updated_at) as lastJobTime
+			from job_position jp
+			group by jp.source_type
+		) jobs on jobs.source_type = cs.source_type
+		left join (
+			select c.source_type, count(*) as signalCount, max(ts.created_at) as lastSignalTime
+			from trend_signal ts
+			join crawl_source c on c.id = ts.source_id
+			group by c.source_type
+		) signals on signals.source_type = cs.source_type
+		group by cs.source_type, raws.rawCount, raws.lastRawTime, jobs.jobCount, jobs.avgEmergingScore, jobs.lastJobTime, signals.signalCount, signals.lastSignalTime
+		order by sourceCount desc, rawCount desc, cs.source_type asc
+	</select>
+
+	<select id="selectRawStatusStats" resultType="java.util.LinkedHashMap">
+		select
+			coalesce(status, 'unknown') as status,
+			count(*) as count
+		from job_position_raw
+		group by coalesce(status, 'unknown')
+		order by count desc
+	</select>
+
+	<select id="selectScoreBandStats" resultType="java.util.LinkedHashMap">
+		select band, count(*) as count
+		from (
+			select
+				case
+					when emerging_score &gt;= 80 then '80-100'
+					when emerging_score &gt;= 60 then '60-79'
+					when emerging_score &gt;= 40 then '40-59'
+					else '0-39'
+				end as band,
+				case
+					when emerging_score &gt;= 80 then 4
+					when emerging_score &gt;= 60 then 3
+					when emerging_score &gt;= 40 then 2
+					else 1
+				end as sortNo
+			from job_position
+		) scores
+		group by band, sortNo
+		order by sortNo desc
+	</select>
+
+	<select id="selectRecentRawRecords" resultType="java.util.LinkedHashMap">
+		select
+			r.id,
+			r.raw_title as title,
+			r.source_url as url,
+			r.status,
+			c.source_name as sourceName,
+			c.source_type as sourceType,
+			date_format(r.crawl_time, '%Y-%m-%d %H:%i') as crawlTime
+		from job_position_raw r
+		left join crawl_source c on c.id = r.source_id
+		order by coalesce(r.crawl_time, r.created_at) desc, r.id desc
+		limit 8
+	</select>
+
+	<select id="selectCleaningSamples" resultType="java.util.LinkedHashMap">
+		select
+			r.id as rawId,
+			r.raw_title as rawTitle,
+			r.source_url as url,
+			r.status as rawStatus,
+			date_format(r.crawl_time, '%Y-%m-%d %H:%i') as crawlTime,
+			c.source_name as sourceName,
+			c.source_type as sourceType,
+			left(
+				replace(replace(replace(coalesce(r.raw_json, r.raw_html, ''), '\r', ' '), '\n', ' '), '\t', ' '),
+				260
+			) as rawSnippet,
+			jp.id as jobId,
+			jp.title as jobTitle,
+			jp.company,
+			jp.location,
+			jp.salary,
+			jp.tags,
+			jp.status as jobStatus,
+			jp.emerging_score as emergingScore,
+			jp.quality_score as qualityScore,
+			jp.dedup_key as dedupKey
+		from job_position_raw r
+		join job_position jp on jp.source_url = r.source_url
+		left join crawl_source c on c.id = r.source_id
+		where r.status = 'processed'
+		order by coalesce(r.crawl_time, r.created_at) desc, r.id desc
+		limit 4
+	</select>
+
+	<select id="selectKeywordRows" resultType="java.util.LinkedHashMap">
+		select emerging_keywords as keywords
+		from trend_signal
+		where emerging_keywords is not null and emerging_keywords != ''
+		union all
+		select tags as keywords
+		from job_position
+		where tags is not null and tags != ''
+		limit 500
+	</select>
+
 	<select id="selectJobDataSourceById" parameterType="Long" resultMap="JobDataSourceResult">
 		<include refid="selectJobDataSourceVo"/>
 		where id = #{id}
