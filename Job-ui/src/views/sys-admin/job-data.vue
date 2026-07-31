@@ -232,7 +232,6 @@
                   <span><svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>发现日期：{{ job.discoveryDate }}</span>
                   <span><svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>{{ job.publishDate }}</span>
                 </div>
-                <p class="text-gray-600 mt-3">{{ job.introduction }}</p>
                 <div class="flex flex-wrap gap-2 mt-3">
                   <span 
                     v-for="tag in job.tags" 
@@ -443,17 +442,30 @@
           <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>{{ selectedJob.salary }}</span>
           <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>发现日期：{{ selectedJob.discoveryDate }}</span>
           <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>{{ selectedJob.publishDate }}</span>
-          <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>来源：{{ selectedJob.source }}</span>
+          <span>
+            <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+            来源：
+            <a
+              v-if="getSourceHref(selectedJob)"
+              :href="getSourceHref(selectedJob)"
+              target="_blank"
+              rel="noreferrer"
+              class="source-link"
+            >
+              {{ selectedJob.source || "-" }}
+            </a>
+            <span v-else>{{ selectedJob.source || "-" }}</span>
+          </span>
         </div>
 
         <div class="border-t border-gray-200 pt-4">
           <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
             <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.43 4.398a1 1 0 00.95.69h4.624c.969 0 1.371 1.24.588 1.81l-3.741 2.718a1 1 0 00-.364 1.118l1.43 4.398c.3.921-.755 1.688-1.539 1.118l-3.741-2.718a1 1 0 00-1.176 0l-3.741 2.718c-.784.57-1.838-.197-1.539-1.118l1.43-4.398a1 1 0 00-.364-1.118L3.457 9.825c-.783-.57-.38-1.81.588-1.81H8.67a1 1 0 00.95-.69l1.43-4.398z"></path>
             </svg>
-            岗位介绍
+            新兴度
           </h4>
-          <p class="text-gray-600 leading-relaxed">{{ selectedJob.introduction }}</p>
+          <p class="emerging-score">{{ formatEmergingScore(selectedJob.emergingScore) }}</p>
         </div>
 
         <div class="border-t border-gray-200 pt-4">
@@ -464,35 +476,6 @@
             JD (岗位职责)
           </h4>
           <p class="text-gray-600 leading-relaxed">{{ cleanJdText(selectedJob.jd) }}</p>
-        </div>
-
-        <div>
-          <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
-            </svg>
-            岗位要求
-          </h4>
-          <ul class="space-y-2">
-            <li
-              v-for="(requirement, index) in selectedJob.requirements"
-              :key="index"
-              class="flex items-start gap-2 text-gray-600"
-            >
-              <span class="text-blue-500 mt-1">-</span>
-              <span>{{ requirement }}</span>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h4 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
-            </svg>
-            公司简介
-          </h4>
-          <p class="text-gray-600">{{ selectedJob.companyIntro }}</p>
         </div>
 
         <div>
@@ -573,12 +556,10 @@
               class="w-full"
             />
           </el-form-item>
-          <el-form-item label="岗位介绍">
+          <el-form-item label="新兴度分数">
             <el-input 
-              v-model="formData.introduction" 
-              type="textarea"
-              placeholder="请输入岗位介绍"
-              :rows="3"
+              v-model="formData.emergingScore" 
+              placeholder="请输入新兴度分数"
               class="w-full"
             />
           </el-form-item>
@@ -588,24 +569,6 @@
               type="textarea"
               placeholder="请输入岗位职责"
               :rows="4"
-              class="w-full"
-            />
-          </el-form-item>
-          <el-form-item label="岗位要求">
-            <el-input 
-              v-model="formData.requirementsText" 
-              type="textarea"
-              placeholder="请输入岗位要求，每行一条"
-              :rows="4"
-              class="w-full"
-            />
-          </el-form-item>
-          <el-form-item label="公司简介">
-            <el-input 
-              v-model="formData.companyIntro" 
-              type="textarea"
-              placeholder="请输入公司简介"
-              :rows="3"
               class="w-full"
             />
           </el-form-item>
@@ -686,6 +649,7 @@ const formData = ref({
   jd: "",
   requirementsText: "",
   companyIntro: "",
+  emergingScore: "",
   tagsText: ""
 });
 
@@ -721,6 +685,20 @@ const formatDateValue = (value, withTime = false) => {
   return `${datePart} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 };
 
+const toBackendDateTime = (value) => {
+  if (!value) return "";
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return `${trimmed} 00:00:00`;
+    }
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return formatDateValue(value, true);
+};
+
 const parseRequirements = (requirements) => {
   if (!requirements) return [];
   if (Array.isArray(requirements)) return requirements.filter(Boolean);
@@ -752,6 +730,29 @@ const cleanJdText = (value) => {
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+};
+
+const normalizeExternalUrl = (url) => {
+  const value = String(url ?? "").trim();
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
+};
+
+const getSourceHref = (job) =>
+  normalizeExternalUrl(
+    job?.sourceUrl ||
+      job?.source_url ||
+      job?.originalUrl ||
+      job?.detailUrl ||
+      job?.positionUrl ||
+      job?.jobUrl ||
+      job?.url,
+  );
+
+const formatEmergingScore = (score) => {
+  const value = String(score ?? "").trim();
+  return value ? `${value} 分` : "-";
 };
 
 const parseTags = (tags, job) => {
@@ -800,7 +801,16 @@ const normalizeJob = (job) => {
     location: job.location || job.locationNormalized || "-",
     salary: buildSalary(job),
     status: normalizeStatus(job.status),
-    source: job.source || job.sourceType || job.sourceUrl || "",
+    source: job.source || job.sourceName || job.sourceType || job.sourceUrl || "",
+    sourceUrl:
+      job.sourceUrl ||
+      job.source_url ||
+      job.originalUrl ||
+      job.detailUrl ||
+      job.positionUrl ||
+      job.jobUrl ||
+      job.url ||
+      "",
     introduction: job.introduction || job.jd || "",
     companyIntro: job.companyIntro || "",
     requirements: parseRequirements(job.requirements),
@@ -837,19 +847,7 @@ const getList = async () => {
     
     jobs.value = dataList.map(job => {
       console.log("处理岗位:", job.title, "状态:", job.status);
-      let requirements = [];
-      try {
-        requirements = job.requirements ? JSON.parse(job.requirements) : [];
-      } catch (e) {
-        console.warn("解析requirements失败:", job.title, job.requirements, e);
-        requirements = [];
-      }
-
-      return {
-        ...job,
-        requirements: requirements,
-        tags: parseTags(job.tags, job)
-      };
+      return normalizeJob(job);
     });
     
     total.value = res.total || jobs.value.length;
@@ -1035,6 +1033,7 @@ const openEditModal = (job) => {
     jd: job.jd,
     requirementsText: job.requirements.join("\n"),
     companyIntro: job.companyIntro,
+    emergingScore: job.emergingScore ?? "",
     tagsText: job.tags.join(",")
   };
   editModalVisible.value = true;
@@ -1048,6 +1047,8 @@ const saveJob = async () => {
   
   const jobData = {
     ...formData.value,
+    discoveryDate: toBackendDateTime(formData.value.discoveryDate),
+    publishDate: toBackendDateTime(formData.value.publishDate),
     requirements: JSON.stringify(formData.value.requirementsText.split("\n").filter(r => r.trim())),
     tags: formData.value.tagsText.split(",").map(t => t.trim()).filter(t => t).join(",")
   };
@@ -1158,6 +1159,27 @@ onUnmounted(() => {
 
 .admin-badge {
   @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium;
+}
+
+.source-link {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.source-link:hover {
+  text-decoration: underline;
+}
+
+.emerging-score {
+  display: inline-flex;
+  align-items: baseline;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 20px;
+  font-weight: 800;
 }
 
 .btn-admin-primary {

@@ -2,6 +2,7 @@ package org.iflytek.system.mapper;
 
 import java.util.List;
 import java.util.Map;
+import org.apache.ibatis.annotations.Param;
 import org.iflytek.system.domain.JobDataSource;
 
 /**
@@ -24,7 +25,7 @@ public interface JobDataSourceMapper
      *
      * @return 小时与抓取量
      */
-    public List<Map<String, Object>> selectTodayCrawlTrend();
+    public List<Map<String, Object>> selectTodayCrawlTrend(@Param("date") String date);
 
     /**
      * 根据ID查询数据源

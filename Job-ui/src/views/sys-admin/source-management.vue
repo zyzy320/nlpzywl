@@ -16,7 +16,7 @@
           <i class="fa fa-download"></i>
         </div>
         <div>
-          <p class="stat-card__label">今日抓取数据</p>
+          <p class="stat-card__label">{{ crawlDataLabel }}</p>
           <strong class="stat-card__value">{{ todayData }}</strong>
         </div>
       </article>
@@ -46,7 +46,19 @@
       <div class="panel-card">
         <div class="panel-card__header">
           <div>
-            <h3>今日数据抓取趋势</h3>
+            <h3>{{ trendTitle }}</h3>
+          </div>
+          <div class="trend-date-control">
+            <el-date-picker
+              v-model="selectedTrendDate"
+              class="trend-date-picker"
+              type="date"
+              value-format="YYYY-MM-DD"
+              format="YYYY-MM-DD"
+              :clearable="false"
+              :disabled-date="disableFutureDate"
+              @change="handleTrendDateChange"
+            />
           </div>
         </div>
         <div class="panel-card__body panel-card__body--chart">
@@ -251,7 +263,11 @@
                   </span>
                 </td>
                 <td>{{ item.name }}</td>
-                <td>{{ item.url }}</td>
+                <td class="source-table__url">
+                  <a :href="normalizeUrl(item.url)" target="_blank" rel="noreferrer">
+                    {{ item.url || "-" }}
+                  </a>
+                </td>
                 <td>
                   <span :class="['status-badge', `status-${item.status}`]">
                     <span class="status-badge__dot"></span>
@@ -510,6 +526,7 @@ import {
 import { useRoute, useRouter } from "vue-router";
 import * as echarts from "echarts";
 import { ElMessage } from "element-plus";
+import { parseTime } from "@/utils/ruoyi";
 import {
   addDataSource,
   crawlDataSource,
@@ -558,6 +575,7 @@ const sourceTypes = ref([]);
 const activeSourceType = ref("");
 const selectedSourceIds = ref([]);
 const todayCrawlTrend = ref([]);
+const selectedTrendDate = ref(parseTime(new Date(), "{y}-{m}-{d}"));
 
 let trendChart = null;
 let pieChart = null;
@@ -570,6 +588,15 @@ const todayData = computed(() =>
     (sum, item) => sum + (Number(item.count) || 0),
     0,
   ),
+);
+const currentDate = parseTime(new Date(), "{y}-{m}-{d}");
+const crawlDataLabel = computed(() =>
+  selectedTrendDate.value === currentDate ? "今日抓取数据" : "所选日期抓取数据",
+);
+const trendTitle = computed(() =>
+  selectedTrendDate.value
+    ? `${selectedTrendDate.value} 数据抓取趋势`
+    : "数据抓取趋势",
 );
 const normalSources = computed(
   () => sources.value.filter((item) => item.status === "normal").length,
@@ -625,9 +652,7 @@ const accessLogs = computed(() => {
     return [];
   }
   return sources.value.map((source) => ({
-    time: source.lastCollectTime
-      ? String(source.lastCollectTime).slice(11, 16)
-      : "刚刚",
+    time: formatLastCollectDate(source.lastCollectTime),
     type:
       source.status === "error"
         ? "error"
@@ -655,6 +680,16 @@ function getStatusName(status) {
     error: "异常",
   };
   return statuses[status] || status || "未知";
+}
+
+function formatLastCollectDate(time) {
+  return parseTime(time, "{y}-{m}-{d} {h}:{i}") || "-";
+}
+
+function normalizeUrl(url) {
+  if (!url) return "#";
+  if (/^https?:\/\//i.test(url)) return url;
+  return `https://${url}`;
 }
 
 function getTypeClass(type) {
@@ -812,8 +847,20 @@ async function getList() {
 }
 
 async function loadTodayCrawlTrend() {
-  const res = await getTodayCrawlTrend();
+  const res = await getTodayCrawlTrend(selectedTrendDate.value);
   todayCrawlTrend.value = Array.isArray(res.data) ? res.data : [];
+}
+
+function disableFutureDate(date) {
+  return date.getTime() > Date.now();
+}
+
+async function handleTrendDateChange() {
+  // Prevent the previous date's curve from remaining visible while new data loads.
+  todayCrawlTrend.value = [];
+  await nextTick();
+  initTrendChart();
+  await loadTodayCrawlTrend();
 }
 
 async function refreshSourceTypes() {
@@ -1250,6 +1297,15 @@ onUnmounted(() => {
   align-items: center;
 }
 
+.trend-date-control {
+  width: 166px;
+  flex: 0 0 auto;
+}
+
+.trend-date-control :deep(.trend-date-picker.el-date-editor) {
+  width: 100% !important;
+}
+
 .panel-card__body {
   padding: 0 24px 24px;
 }
@@ -1619,6 +1675,20 @@ onUnmounted(() => {
 .source-table__col--action {
   width: 140px;
   text-align: center;
+}
+
+.source-table__url {
+  max-width: 420px;
+}
+
+.source-table__url a {
+  color: #2563eb;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.source-table__url a:hover {
+  text-decoration: underline;
 }
 
 .status-badge {

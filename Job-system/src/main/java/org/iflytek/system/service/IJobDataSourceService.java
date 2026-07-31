@@ -24,7 +24,7 @@ public interface IJobDataSourceService
      *
      * @return 小时与抓取量
      */
-    public List<Map<String, Object>> selectTodayCrawlTrend();
+    public List<Map<String, Object>> selectTodayCrawlTrend(String date);
 
     /**
      * 根据ID查询数据源

@@ -80,6 +80,9 @@ public class JobPosition extends BaseEntity
     /** 来源ID */
     private Long sourceId;
 
+    /** 来源网站URL */
+    private String sourceUrl;
+
     public Long getId()
     {
         return id;
@@ -278,5 +281,15 @@ public class JobPosition extends BaseEntity
     public void setSourceId(Long sourceId)
     {
         this.sourceId = sourceId;
+    }
+
+    public String getSourceUrl()
+    {
+        return sourceUrl;
+    }
+
+    public void setSourceUrl(String sourceUrl)
+    {
+        this.sourceUrl = sourceUrl;
     }
 }

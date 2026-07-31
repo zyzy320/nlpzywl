@@ -21,42 +21,45 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="discoveryDate"   column="created_at"      />
 		<result property="sourceType"      column="source_type"     />
 		<result property="sourceId"        column="source_id"       />
+		<result property="sourceUrl"       column="source_url"      />
 		<result property="createTime"      column="created_at"      />
 		<result property="updateTime"      column="updated_at"      />
 	</resultMap>
 
 	<sql id="selectJobPositionVo">
-        select id, title, company, location, salary, status, emerging_score, quality_score, publish_date, source, 
-               jd, requirements, tags, created_at, updated_at, source_type, source_id
-		from job_position
+        select jp.id, jp.title, jp.company, jp.location, jp.salary, jp.status, jp.emerging_score, jp.quality_score,
+               jp.publish_date, jp.source, jp.jd, jp.requirements, jp.tags, jp.created_at, jp.updated_at,
+               jp.source_type, jp.source_id, cs.base_url as source_url
+		from job_position jp
+		left join crawl_source cs on cs.id = jp.source_id
     </sql>
 
 	<select id="selectJobPositionList" parameterType="org.iflytek.system.domain.JobPosition" resultMap="JobPositionResult">
 	    <include refid="selectJobPositionVo"/>
 		<where>
 		    <if test="title != null and title != ''">
-				AND title like concat('%', #{title}, '%')
+				AND jp.title like concat('%', #{title}, '%')
 			</if>
 			<if test="company != null and company != ''">
-				AND company like concat('%', #{company}, '%')
+				AND jp.company like concat('%', #{company}, '%')
 			</if>
 			<if test="status != null and status != ''">
-				AND status = #{status}
+				AND jp.status = #{status}
 			</if>
 			<if test="location != null and location != ''">
-				AND location = #{location}
+				AND jp.location = #{location}
 			</if>
 			<if test="source != null and source != ''">
-				AND source like concat('%', #{source}, '%')
+				AND jp.source like concat('%', #{source}, '%')
 			</if>
 		</where>
-		order by publish_date desc, id desc
+		order by jp.publish_date desc, jp.id desc
 	</select>
 
 	<select id="selectApprovedJobPositionList" resultMap="JobPositionResult">
 		<include refid="selectJobPositionVo"/>
-		where status in ('published', 'approved', 'online', 'active')
-		order by publish_date desc, id desc
+		where jp.status in ('published', 'approved', 'online', 'active')
+		order by jp.publish_date desc, jp.id desc
 	</select>
 
 	<select id="countApprovedJobPositionsCreatedThisWeek" resultType="int">
@@ -79,7 +82,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<select id="selectJobPositionById" parameterType="Long" resultMap="JobPositionResult">
 		<include refid="selectJobPositionVo"/>
-		where id = #{id}
+		where jp.id = #{id}
 	</select>
 
 	<select id="countJobPositionByStatus" parameterType="String" resultType="int">
@@ -88,9 +91,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<select id="selectEmergingJobTrends" parameterType="int" resultMap="JobPositionResult">
 		<include refid="selectJobPositionVo"/>
-		where status in ('published', 'approved', 'online', 'active')
-		and emerging_score > 50
-		order by emerging_score desc, publish_date desc
+		where jp.status in ('published', 'approved', 'online', 'active')
+		and jp.emerging_score > 50
+		order by jp.emerging_score desc, jp.publish_date desc
 		limit #{limit}
 	</select>
 

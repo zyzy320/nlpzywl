@@ -66,9 +66,9 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
      * 查询岗位和新闻数据今天的实际入库时间趋势。
      */
     @Override
-    public List<Map<String, Object>> selectTodayCrawlTrend()
+    public List<Map<String, Object>> selectTodayCrawlTrend(String date)
     {
-        return jobDataSourceMapper.selectTodayCrawlTrend();
+        return jobDataSourceMapper.selectTodayCrawlTrend(date);
     }
 
     /**

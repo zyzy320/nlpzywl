@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.iflytek.common.annotation.Log;
 import org.iflytek.common.core.controller.BaseController;
@@ -50,9 +51,9 @@ public class JobDataSourceController extends BaseController
      * 查询数据库中今日实际抓取数据的小时趋势。
      */
     @GetMapping("/trend/today")
-    public AjaxResult todayTrend()
+    public AjaxResult todayTrend(@RequestParam(value = "date", required = false) String date)
     {
-        return success(jobDataSourceService.selectTodayCrawlTrend());
+        return success(jobDataSourceService.selectTodayCrawlTrend(date));
     }
 
     /**

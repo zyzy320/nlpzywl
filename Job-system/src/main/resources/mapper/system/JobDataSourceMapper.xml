@@ -121,13 +121,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		from (
 			select created_at as crawled_at
 			from job_position
-			where created_at &gt;= current_date()
-			  and created_at &lt; current_date() + interval 1 day
+			where created_at &gt;= coalesce(#{date}, current_date())
+			  and created_at &lt; date_add(coalesce(#{date}, current_date()), interval 1 day)
 			union all
 			select created_at as crawled_at
 			from trend_signal
-			where created_at &gt;= current_date()
-			  and created_at &lt; current_date() + interval 1 day
+			where created_at &gt;= coalesce(#{date}, current_date())
+			  and created_at &lt; date_add(coalesce(#{date}, current_date()), interval 1 day)
 		) today_crawl
 		group by date_format(crawled_at, '%H:00')
 		order by time

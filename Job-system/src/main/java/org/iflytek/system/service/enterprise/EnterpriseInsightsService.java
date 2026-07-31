@@ -133,10 +133,8 @@ public class EnterpriseInsightsService {
         // newsFlow：只从 trend_signal 读取真实爬取的资讯，绝不用岗位冒充新闻。若为空返回空数组，前端展示"暂无资讯"。
         List<Map<String, Object>> newsFlow = new ArrayList<>();
         if (hasSignals) {
-            int limit = Math.min(12, signals.size());
-            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd");
-            for (int i = 0; i < limit; i++) {
-                org.iflytek.system.domain.TrendSignal s = signals.get(i);
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm");
+            for (org.iflytek.system.domain.TrendSignal s : signals) {
                 Map<String, Object> news = new LinkedHashMap<>();
                 news.put("id", "news-" + s.getId());
                 news.put("title", emptyIfNull(s.getArticleTitle()));
@@ -151,8 +149,11 @@ public class EnterpriseInsightsService {
                 news.put("newSkills", parseTags(s.getEmergingKeywords()));
                 news.put("relatedJobs", parseTags(s.getRelatedJobs()));
                 news.put("source", s.getSource() != null ? s.getSource() : "资讯采集");
+                news.put("url", emptyIfNull(s.getUrl()));
+                news.put("sourceUrl", emptyIfNull(s.getUrl()));
                 java.util.Date pub = s.getPublishTime() != null ? s.getPublishTime() : s.getCreateTime();
                 news.put("publishedAt", pub != null ? sdf.format(pub) : "");
+                news.put("publishedTimestamp", pub != null ? pub.getTime() : 0L);
                 newsFlow.add(news);
             }
         }
@@ -243,12 +244,7 @@ public class EnterpriseInsightsService {
         m.put("salary", (j.getSalary() != null && !j.getSalary().isBlank()) ? j.getSalary() : "薪资面议");
 
         // ========== 行业：先看管理员填的 source；没有就用标题+真实tags推断（标题优先权重 > tags） ==========
-        String industry;
-        if (j.getSource() != null && !j.getSource().isBlank() && !"通用".equals(j.getSource())) {
-            industry = j.getSource();
-        } else {
-            industry = inferIndustryByTitleFirst(j.getTitle(), onlyRealTags);
-        }
+        String industry = inferIndustryByTitleFirst(j.getTitle(), onlyRealTags);
         m.put("industry", industry);
 
         // ========== 热度 + 可信度：用数据库真实分数 + 标题 hash 做差异化，保证不重复（不再全是 65% / 100%） ==========

@@ -12,6 +12,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="publishTime"       column="publish_time"       />
 		<result property="emergingKeywords"  column="emerging_keywords"  />
 		<result property="signalScore"       column="signal_score"       />
+		<result property="url"               column="source_url"         />
 		<result property="sourceId"          column="source_id"          />
 		<result property="createTime"        column="created_at"         />
 	</resultMap>
@@ -25,6 +26,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			publish_time,
 			emerging_keywords,
 			signal_score,
+			(
+				select r.source_url
+				from job_position_raw r
+				where r.source_id = trend_signal.source_id
+					and r.raw_title = trend_signal.article_title
+				order by coalesce(r.crawl_time, r.created_at) desc, r.id desc
+				limit 1
+			) as source_url,
 			source_id,
 			created_at
 		from trend_signal
@@ -46,7 +55,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 				AND signal_score &gt;= #{signalScore}
 			</if>
 		</where>
-		order by publish_time desc, signal_score desc, id desc
+		order by coalesce(publish_time, created_at) desc, id desc
 	</select>
 
 	<select id="selectTrendSignalById" parameterType="Long" resultMap="TrendSignalResult">

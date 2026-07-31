@@ -29,13 +29,18 @@
                     <small>已收录岗位</small>
                   </div>
                 </div>
-                <div class="opportunity-stat opportunity-stat--green">
+                <el-tooltip
+                  :content="opportunityIndustryTooltip"
+                  placement="bottom"
+                >
+                <div class="opportunity-stat opportunity-stat--green opportunity-stat--industries">
                   <span class="opportunity-stat__icon"><DataLine /></span>
                   <div>
                     <strong>{{ opportunityStats.industries }}</strong>
                     <small>覆盖行业</small>
                   </div>
                 </div>
+                </el-tooltip>
                 <div class="opportunity-stat opportunity-stat--mint">
                   <span class="opportunity-stat__icon"><TrendCharts /></span>
                   <div>
@@ -185,7 +190,12 @@
                     v-for="(n, idx) in filteredNews"
                     :key="n.id"
                     class="news-card reveal-item"
+                    :class="{ 'news-card--link': getNewsUrl(n) }"
                     :style="{ '--i': idx }"
+                    :tabindex="getNewsUrl(n) ? 0 : undefined"
+                    :role="getNewsUrl(n) ? 'link' : undefined"
+                    @click="openNewsLink(n)"
+                    @keydown.enter="openNewsLink(n)"
                   >
                     <div class="news-card__head">
                       <h3 class="news-card__title">{{ n.title }}</h3>
@@ -206,7 +216,30 @@
                         <span class="news-fact__value">{{ n.efficiency }}</span>
                       </div>
                     </div>
-                    <div class="news-card__skills">
+                    <div
+                      v-if="getRelatedJobs(n).length"
+                      class="news-card__related"
+                    >
+                      <span class="news-card__related-label">{{ relatedJobsLabel }}</span>
+                      <div class="news-card__related-actions">
+                        <el-button
+                          v-for="job in getRelatedJobs(n)"
+                          :key="job"
+                          size="small"
+                          type="primary"
+                          plain
+                          @click.stop="viewJob(job)"
+                          @keydown.enter.stop
+                        >
+                          {{ job }}
+                          <el-icon><ArrowRight /></el-icon>
+                        </el-button>
+                      </div>
+                    </div>
+                    <div
+                      v-if="n.newSkills && n.newSkills.length"
+                      class="news-card__skills"
+                    >
                       <label class="news-card__skills-label">新增能力：</label>
                       <div class="news-card__skills-wrap">
                         <span
@@ -229,7 +262,8 @@
                           size="small"
                           type="primary"
                           plain
-                          @click="viewJob(job)"
+                          @click.stop="viewJob(job)"
+                          @keydown.enter.stop
                         >
                           {{ job }}
                           <el-icon><ArrowRight /></el-icon>
@@ -527,6 +561,7 @@ const industryFilter = ref("");
 const rangeDays = ref(30);
 const approvedJobsPage = ref(1);
 const approvedJobsPageSize = ref(8);
+const relatedJobsLabel = "\u5173\u8054\u5c97\u4f4d";
 
 const demandChartRef = ref(null);
 let demandChart = null;
@@ -579,11 +614,30 @@ const trendIndustries = computed(() =>
 );
 const filteredNews = computed(() => {
   if (!trend.value || !trend.value.newsFlow) return [];
-  if (!industryFilter.value) return trend.value.newsFlow;
-  return trend.value.newsFlow.filter(
-    (n) => n.industry === industryFilter.value,
+  const news = industryFilter.value
+    ? trend.value.newsFlow.filter(
+        (n) => n.industry === industryFilter.value,
+      )
+    : trend.value.newsFlow;
+  return [...news].sort(
+    (a, b) => Number(b.publishedTimestamp || 0) - Number(a.publishedTimestamp || 0),
   );
 });
+
+const getNewsUrl = (news) => {
+  const raw = String(news?.url || news?.sourceUrl || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("//")) return `${window.location?.protocol || "https:"}${raw}`;
+  if (/^www\./i.test(raw)) return `https://${raw}`;
+  return "";
+};
+
+const openNewsLink = (news) => {
+  const url = getNewsUrl(news);
+  if (!url) return;
+  window.open(url, "_blank", "noopener,noreferrer");
+};
 
 const emergingIndustries = computed(() => [
   ...new Set(approvedEmerging.value.map((j) => j.industry).filter(Boolean)),
@@ -626,6 +680,35 @@ const opportunityStats = computed(() => {
     growth: jobs.length ? Math.round(totalGrowth / jobs.length) : 0,
   };
 });
+const opportunityIndustryTooltip = computed(() => {
+  const industries = [...new Set(
+    approvedEmerging.value.map((job) => job.industry).filter(Boolean),
+  )].sort();
+  return industries.length
+    ? "\u8986\u76d6\u884c\u4e1a\uff1a" + industries.join("\u3001")
+    : "\u6682\u65e0\u884c\u4e1a\u6570\u636e";
+});
+
+const relatedIndustryGroups = {
+  "\u673a\u5668\u4eba": ["\u667a\u80fd\u5236\u9020"],
+  "\u82af\u7247\u534a\u5bfc\u4f53": ["\u667a\u80fd\u5236\u9020"],
+};
+
+function getRelatedJobs(news) {
+  const directJobs = [...new Set(
+    (Array.isArray(news.relatedJobs) ? news.relatedJobs : []).filter(Boolean),
+  )];
+  if (directJobs.length) return directJobs;
+
+  const matchedIndustries = new Set([
+    news.industry,
+    ...(relatedIndustryGroups[news.industry] || []),
+  ]);
+  return approvedEmerging.value
+    .filter((job) => matchedIndustries.has(job.industry))
+    .slice(0, 3)
+    .map((job) => job.name);
+}
 
 const skillCloudData = ref([]);
 
@@ -1270,6 +1353,10 @@ onBeforeUnmount(() => {
   box-shadow: 0 5px 16px rgba(53, 112, 126, 0.06);
   backdrop-filter: blur(8px);
 }
+
+.opportunity-stat--industries {
+  cursor: help;
+}
 .opportunity-stat__icon {
   flex-shrink: 0;
   width: 34px;
@@ -1749,6 +1836,13 @@ onBeforeUnmount(() => {
     border-color 0.22s,
     background 0.22s;
 }
+.news-card--link {
+  cursor: pointer;
+}
+.news-card--link:focus-visible {
+  outline: 2px solid #409eff;
+  outline-offset: 3px;
+}
 .news-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 26px rgba(31, 45, 61, 0.09);
@@ -1775,13 +1869,7 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 .news-card__facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 14px 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  display: none;
 }
 .news-fact {
   display: flex;
@@ -1796,6 +1884,28 @@ onBeforeUnmount(() => {
   font-size: 14px;
   color: #1f2d3d;
   font-weight: 600;
+}
+
+.news-card__related {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid #dcecf8;
+  border-radius: 8px;
+  background: #f6fbff;
+}
+.news-card__related-label {
+  padding-top: 5px;
+  color: #64748b;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.news-card__related-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .news-card__skills {
@@ -1835,9 +1945,7 @@ onBeforeUnmount(() => {
   color: #94a3b8;
 }
 .news-card__jobs {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: none;
 }
 
 /* ----- 右侧技能卡片（等高） ----- */

@@ -10,10 +10,11 @@ export function listDataSource(query) {
 }
 
 // 查询数据库中今日实际抓取数据的小时趋势
-export function getTodayCrawlTrend() {
+export function getTodayCrawlTrend(date) {
   return request({
     url: '/system/datasource/trend/today',
-    method: 'get'
+    method: 'get',
+    params: { date }
   })
 }
 
