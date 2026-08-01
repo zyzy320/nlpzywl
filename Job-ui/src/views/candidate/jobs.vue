@@ -58,18 +58,16 @@
                   <i class="fas fa-fire"></i>
                 </span>
               </h2>
-              <strong>{{ job.salary }}</strong>
+              <!-- 薪资：值为"未披露"或为空则不显示 -->
+              <strong v-if="job.salary && job.salary !== '未披露'">{{ job.salary }}</strong>
             </div>
             <div v-if="job.skills.length" class="tags">
               <span v-for="s in job.skills.slice(0, 4)" :key="s">{{ s }}</span>
             </div>
+            <!-- 列表卡片：公司名可保留（爬到的真实公司名），行业/规模/logo 不展示 -->
             <div class="company">
-              <span class="logo">{{ job.company[0] }}</span>
-              <div>
-                <b>{{ job.company }}</b>
-                <small>{{ job.industry }} · {{ job.size }}</small>
-              </div>
-              <em>{{ job.city }} · {{ job.district }}</em>
+              <b v-if="job.company">{{ job.company }}</b>
+              <em v-if="job.city">{{ job.city }}<template v-if="job.district"> · {{ job.district }}</template></em>
             </div>
             <footer>
               <span>
@@ -121,6 +119,18 @@
           <ol>
             <li v-for="duty in current.duties" :key="duty">{{ duty }}</li>
           </ol>
+        </section>
+
+        <section v-if="current.requirements.length">
+          <h2>岗位要求</h2>
+          <ol>
+            <li v-for="item in current.requirements" :key="item">{{ item }}</li>
+          </ol>
+        </section>
+
+        <section v-if="current.introduction">
+          <h2>岗位介绍</h2>
+          <p class="company-desc">{{ current.introduction }}</p>
         </section>
 
         <section>
@@ -328,8 +338,9 @@ const filters = computed(() => {
 
 const current = ref({
   id: '', title: '', salary: '', experience: '不限', education: '不限',
-  skills: [], duties: [], company: '', industry: '', size: '', stage: '',
+  skills: [], duties: [], requirements: [], company: '', industry: '', size: '', stage: '',
   city: '', district: '', recruiter: '招聘负责人', position: '招聘负责人', time: '',
+  introduction: '', companyIntro: '', location: '', source: '',
 });
 
 function parseArray(value) {
@@ -406,6 +417,12 @@ function normalizeJob(job) {
     time: publishDate,
     publishDate,
     duties: parseDuties(job.jd || job.requirements),
+    // --- 新增：负责人新模板需要的新字段 ---
+    requirements: parseDuties(job.requirements),
+    introduction: String(job.introduction || '').trim(),
+    companyIntro: String(job.companyIntro || '').trim(),
+    location: job.location || '',
+    source: job.source || '',
   };
 }
 
