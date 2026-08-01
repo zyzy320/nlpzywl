@@ -83,9 +83,9 @@
           class="filter-tag"
           :class="{
             'filter-tag--active': statusFilter === opt.value,
-            'filter-tag--jumped': statusJumpHint === opt.value,
+            'filter-tag--jumped': statusJumpHints.includes(opt.value),
           }"
-          @click="statusFilter = opt.value"
+          @click="handleFilterClick(opt.value)"
         >
           {{ opt.label }}
           <span class="filter-count">{{ countByStatus(opt.value) }}</span>
@@ -168,10 +168,9 @@ const pageSize = ref(6);
 const focusId = ref(route.query.focus || "");
 const changedId = ref("");
 const changedAction = ref("");
-const statusJumpHint = ref(null);
+const statusJumpHints = ref([]); // 改为数组，支持多个状态同时显示红点
 const cardRefs = {};
 let changedTimer = null;
-let statusJumpTimer = null;
 
 const statusOptions = [
   { label: "全部", value: "" },
@@ -249,11 +248,16 @@ const markStatusJump = (action) => {
     close: "closed",
   }[action];
 
-  statusJumpHint.value = targetStatus || null;
-  clearTimeout(statusJumpTimer);
-  statusJumpTimer = setTimeout(() => {
-    statusJumpHint.value = null;
-  }, 2200);
+  if (targetStatus && !statusJumpHints.value.includes(targetStatus)) {
+    statusJumpHints.value.push(targetStatus);
+  }
+  // 不再自动清除，改为点击按钮时手动清除
+};
+
+const handleFilterClick = (value) => {
+  statusFilter.value = value;
+  // 点击时清除该按钮的红点提示
+  statusJumpHints.value = statusJumpHints.value.filter((s) => s !== value);
 };
 
 const changeStatus = async (row, action) => {
@@ -294,7 +298,6 @@ const viewCandidates = (row) => {
 onMounted(loadData);
 onUnmounted(() => {
   clearTimeout(changedTimer);
-  clearTimeout(statusJumpTimer);
 });
 </script>
 
