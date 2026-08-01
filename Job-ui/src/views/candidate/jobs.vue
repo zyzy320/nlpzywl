@@ -89,7 +89,8 @@
                 <i class="fas fa-fire"></i>
               </span>
             </h1>
-            <strong>{{ current.salary }}</strong>
+            <!-- 薪资：值为"未披露"或为空则不显示 -->
+            <strong v-if="current.salary && current.salary !== '未披露'">{{ current.salary }}</strong>
             <p>
               <i class="fas fa-location-dot"></i>
               {{ current.city }} {{ current.district }}
@@ -133,18 +134,9 @@
           <p class="company-desc">{{ current.introduction }}</p>
         </section>
 
-        <section>
+        <section v-if="current.company">
           <h2>公司信息</h2>
-          <div class="company-card">
-            <span class="logo large">{{ current.company[0] }}</span>
-            <div>
-              <h3>{{ current.company }}</h3>
-              <p>{{ current.industry }} · {{ current.size }} · {{ current.stage }}</p>
-            </div>
-          </div>
-          <p class="company-desc">
-            专注于企业数字化与智能化服务，为用户提供稳定、高效的技术产品和行业解决方案。
-          </p>
+          <h3>{{ current.company }}</h3>
         </section>
 
         <section>
@@ -543,8 +535,10 @@ const parseJob = () => {
 async function copyJobDetail() {
   const job = current.value;
   const detail = [
-    `${job.title}｜${job.salary}`,
-    `公司：${job.company}（${job.industry}，${job.size}，${job.stage}）`,
+    job.salary && job.salary !== '未披露'
+      ? `${job.title}｜${job.salary}`
+      : job.title,
+    `公司：${job.company || '未公开'}`,
     `地点：${job.city} ${job.district}`,
     `技能：${job.skills.join('、')}`,
     '职位描述：',
