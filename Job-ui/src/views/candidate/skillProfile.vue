@@ -109,6 +109,13 @@
             <span>按简历技能数量统计</span>
           </header>
           <div ref="radarChart" class="chart"></div>
+          <div class="radar-legend">
+            <div v-for="item in radarLegendItems" :key="item.name" class="radar-legend__item">
+              <b>{{ item.name }}</b>
+              <em>{{ item.desc }}</em>
+              <span class="radar-legend__count">{{ item.value }}项</span>
+            </div>
+          </div>
         </article>
         <article>
           <header>
@@ -419,6 +426,18 @@ function generateResume() {
   });
 }
 
+const categoryDescriptions = {
+  '编程语言': '掌握的编程语言种类',
+  '框架与测试': '使用过的开发框架和测试工具',
+  '数据存储': '数据库与存储相关技能',
+  '中间件': '消息队列等中间件使用经验',
+  '工具与平台': '开发协作工具与平台能力',
+  '嵌入式': '嵌入式开发相关技能',
+  '数据与算法': '数据分析、算法与AI模型',
+  '产品与业务': '产品思维与业务理解',
+  '其他技能': '其他领域的补充技能',
+};
+
 function classifySkill(skill) {
   const value = normalizeSkill(skill);
   if (/java$|python|javascript|typescript|^c$|c\+\+|golang|^go$|kotlin|php|rust/.test(value)) return '编程语言';
@@ -504,6 +523,17 @@ const revealedElements = new WeakSet();
  * 初始化所有 ECharts 图表
  * 包括：雷达图、环形图、柱状图、趋势折线图、关系图谱
  */
+const radarLegendItems = computed(() => {
+  const categoryCounts = skillRows.value.reduce((counts, skill) => {
+    counts.set(skill.category, (counts.get(skill.category) || 0) + 1);
+    return counts;
+  }, new Map());
+  return [...categoryCounts.entries()]
+    .map(([name, value]) => ({ name, value, desc: categoryDescriptions[name] || '' }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 6);
+});
+
 const initCharts = () => {
   charts.splice(0).forEach((chart) => chart.dispose());
   const palette = [
@@ -518,6 +548,13 @@ const initCharts = () => {
     counts.set(skill.category, (counts.get(skill.category) || 0) + 1);
     return counts;
   }, new Map());
+
+  const categorySkillsMap = skillRows.value.reduce((map, skill) => {
+    if (!map.has(skill.category)) map.set(skill.category, []);
+    map.get(skill.category).push(skill.name);
+    return map;
+  }, new Map());
+
   const categoryData = [...categoryCounts.entries()]
     .map(([name, value]) => ({ name, value }))
     .sort((left, right) => right.value - left.value);
@@ -526,6 +563,36 @@ const initCharts = () => {
 
   const radar = echarts.init(radarChart.value);
   radar.setOption({
+    tooltip: {
+      formatter: (params) => {
+        if (!params?.value) return '';
+        const isAxisHover = typeof params.value === 'number';
+        
+        if (isAxisHover) {
+          const indName = params.name;
+          const skills = categorySkillsMap.get(indName) || [];
+          const desc = categoryDescriptions[indName] || '';
+          const skillList = skills.slice(0, 8).map((s) => 
+            `<span style="display:inline-block;background:#e6f7fa;color:#0e8297;padding:1px 6px;margin:2px;font-size:11px;border-radius:3px;">${s}</span>`
+          ).join('');
+          const more = skills.length > 8 ? `<span style="color:#999;font-size:11px;">+${skills.length - 8} 更多...</span>` : '';
+          return `<div style="font-weight:bold;margin-bottom:6px;">${indName}</div>
+            <div style="color:#999;font-size:11px;margin-bottom:8px;">${desc}</div>
+            <div style="margin-bottom:6px;"><b style="color:#0e8297;">${params.value} 项技能</b></div>
+            <div>${skillList}${more}</div>`;
+        }
+        
+        const items = radarData.map((item) => {
+          const skills = categorySkillsMap.get(item.name) || [];
+          const skillPreview = skills.slice(0, 3).join('、') + (skills.length > 3 ? ` 等${skills.length}项` : '');
+          const desc = categoryDescriptions[item.name] ? `<br/><span style="color:#999;font-size:10px;">${categoryDescriptions[item.name]}</span>` : '';
+          return `<div style="margin:3px 0;"><b>${item.name}</b>${desc}<br/>
+            <span style="color:#0e8297;font-size:11px;">${item.value}项</span>
+            <span style="color:#666;font-size:11px;margin-left:6px;">${skillPreview}</span></div>`;
+        });
+        return `<div style="font-weight:bold;margin-bottom:6px;">技能分类概览</div>${items.join('')}`;
+      },
+    },
     radar: {
       indicator: radarData.map((item) => ({ name: item.name, max: radarMax })),
       splitArea: {
@@ -1193,6 +1260,37 @@ onBeforeUnmount(() => {
 .visual-grid header span {
   font-size: 12px;
   color: #82959d;
+}
+
+.radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef4f5;
+}
+.radar-legend__item {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.radar-legend__item b {
+  font-weight: 600;
+  color: #17677d;
+  font-size: 12px;
+}
+.radar-legend__item em {
+  font-style: normal;
+  color: #82959d;
+  font-size: 11px;
+}
+.radar-legend__count {
+  font-size: 11px;
+  color: #0e8297;
+  font-weight: 600;
 }
 
 .chart {

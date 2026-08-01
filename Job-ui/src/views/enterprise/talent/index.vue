@@ -122,6 +122,13 @@
             <div class="chart-cell">
               <p class="chart-cell__title">能力雷达</p>
               <div ref="radarRef" class="chart-h"></div>
+              <div v-if="diagnosis?.radar?.indicators" class="radar-legend">
+                <div v-for="ind in diagnosis.radar.indicators" :key="ind.name" class="radar-legend__item">
+                  <span class="radar-legend__dot"></span>
+                  <b>{{ ind.name }}</b>
+                  <em v-if="ind.desc">{{ ind.desc }}</em>
+                </div>
+              </div>
             </div>
             <div class="chart-cell">
               <p class="chart-cell__title">技能覆盖</p>
@@ -324,9 +331,52 @@ const renderCharts = () => {
 
   // 能力雷达
   if (radarRef.value) {
+    const indicatorDescMap = {};
+    (d.radar.indicators || []).forEach((ind) => {
+      if (ind.desc) indicatorDescMap[ind.name] = ind.desc;
+    });
     const c = echarts.init(radarRef.value);
     c.setOption({
-      tooltip: {},
+      tooltip: {
+        formatter: (params) => {
+          if (!params?.value) return "";
+          const isAxisHover = typeof params.value === "number";
+          
+          if (isAxisHover) {
+            const indName = params.name;
+            const indIndex = d.radar.indicators.findIndex((ind) => ind.name === indName);
+            if (indIndex === -1) return "";
+            const candVal = d.radar.candidate[indIndex];
+            const reqVal = d.radar.requirement[indIndex];
+            const desc = d.radar.indicators[indIndex].desc || "";
+            const gap = candVal - reqVal;
+            const gapText = gap >= 0 
+              ? `<span style="color:#67c23a;">达标 +${gap}</span>` 
+              : `<span style="color:#f56c6c;">缺口 ${gap}</span>`;
+            return `<div style="font-weight:bold;margin-bottom:6px;font-size:13px;">${indName}</div>
+              <div style="color:#999;font-size:11px;margin-bottom:8px;">${desc}</div>
+              <div style="display:flex;gap:12px;margin-bottom:6px;">
+                <div><span style="color:#409eff;font-size:11px;">候选人</span><br/><b style="color:#409eff;font-size:14px;">${candVal}</b></div>
+                <div><span style="color:#13c2c2;font-size:11px;">岗位要求</span><br/><b style="color:#13c2c2;font-size:14px;">${reqVal}</b></div>
+              </div>
+              <div style="font-size:11px;">${gapText}</div>`;
+          }
+          
+          const labels = d.radar.indicators.map((ind, i) => {
+            const candVal = d.radar.candidate[i];
+            const reqVal = d.radar.requirement[i];
+            const gap = candVal - reqVal;
+            const gapColor = gap >= 0 ? "#67c23a" : "#f56c6c";
+            return `<div style="margin:3px 0;">
+              <b>${ind.name}</b>
+              <span style="float:right;color:${gapColor};font-size:11px;">${gap >= 0 ? "+" : ""}${gap}</span><br/>
+              <span style="color:#409eff;font-size:11px;">候选人 ${candVal}</span>　
+              <span style="color:#13c2c2;font-size:11px;">要求 ${reqVal}</span>
+            </div>`;
+          });
+          return `<div style="font-weight:bold;margin-bottom:6px;">能力匹配概览</div>${labels.join("")}`;
+        },
+      },
       legend: { data: ["候选人", "岗位要求"], bottom: 0, textStyle: { fontSize: 11 } },
       radar: { indicator: d.radar.indicators, radius: "62%" },
       series: [{
@@ -573,6 +623,30 @@ onBeforeUnmount(() => {
 .chart-cell { margin-top: 8px; }
 .chart-cell__title { font-weight: 700; margin: 0 0 6px; font-size: 14px; }
 .chart-h { height: 240px; width: 100%; }
+
+.radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #f8fafb;
+  border-radius: 6px;
+}
+.radar-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.radar-legend__item b {
+  font-weight: 600;
+  color: #303133;
+}
+.radar-legend__item em {
+  font-style: normal;
+  color: #909399;
+}
 
 .diag__dims { margin: 16px 0; }
 .dim-row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
