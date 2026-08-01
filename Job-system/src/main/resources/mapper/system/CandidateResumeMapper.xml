@@ -7,11 +7,22 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <id property="id" column="id"/>
         <result property="userId" column="user_id"/>
         <result property="resumeName" column="resume_name"/>
+        <result property="resumeType" column="resume_type"/>
         <result property="realName" column="real_name"/>
+        <result property="phone" column="phone"/>
+        <result property="email" column="email"/>
+        <result property="city" column="city"/>
+        <result property="photoUrl" column="photo_url"/>
+        <result property="photoObjectKey" column="photo_object_key"/>
+        <result property="resumeFileUrl" column="resume_file_url"/>
+        <result property="resumeObjectKey" column="resume_object_key"/>
+        <result property="originalFileName" column="original_file_name"/>
         <result property="targetPositions" column="target_positions"/>
         <result property="education" column="education"/>
+        <result property="educationExperience" column="education_experience"/>
         <result property="workYears" column="work_years"/>
         <result property="skills" column="skills"/>
+        <result property="workExperience" column="work_experience"/>
         <result property="projectExperience" column="project_experience"/>
         <result property="certificates" column="certificates"/>
         <result property="professionalSummary" column="professional_summary"/>
@@ -21,9 +32,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="resumeColumns">
-        id, user_id, resume_name, real_name, target_positions, education, work_years,
-        skills, project_experience, certificates, professional_summary, is_default,
-        created_at, updated_at
+        id, user_id, resume_name, resume_type, real_name, phone, email, city,
+        photo_url, photo_object_key, resume_file_url, resume_object_key, original_file_name,
+        target_positions, education, education_experience, work_years, skills,
+        work_experience, project_experience, certificates,
+        professional_summary, is_default, created_at, updated_at
     </sql>
 
     <select id="selectDefaultByUserId" parameterType="Long" resultMap="CandidateResumeResult">
@@ -50,16 +63,49 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <insert id="insert" parameterType="org.iflytek.system.domain.CandidateResume" useGeneratedKeys="true" keyProperty="id">
         insert into candidate_resume(
-            user_id, resume_name, real_name, target_positions, education, work_years,
-            skills, project_experience, certificates, professional_summary, is_default,
+            user_id, resume_name, resume_type, real_name, phone, email, city,
+            photo_url, photo_object_key, resume_file_url, resume_object_key, original_file_name,
+            target_positions, education, education_experience, work_years, skills,
+            work_experience, project_experience,
+            certificates, professional_summary, is_default,
             created_at, updated_at
         ) values (
-            #{userId}, #{resumeName}, #{realName}, #{targetPositions}, #{education}, #{workYears},
-            #{skills}, #{projectExperience}, #{certificates}, #{professionalSummary},
+            #{userId}, #{resumeName}, COALESCE(#{resumeType}, 'generated'), #{realName},
+            #{phone}, #{email}, #{city}, #{photoUrl}, #{photoObjectKey},
+            #{resumeFileUrl}, #{resumeObjectKey}, #{originalFileName},
+            #{targetPositions}, #{education}, #{educationExperience}, #{workYears}, #{skills},
+            #{workExperience}, #{projectExperience}, #{certificates}, #{professionalSummary},
             COALESCE(#{isDefault}, 0),
             now(), now()
         )
     </insert>
+
+    <update id="updateByIdAndUserId" parameterType="org.iflytek.system.domain.CandidateResume">
+        update candidate_resume
+        set real_name = #{realName},
+            phone = #{phone},
+            email = #{email},
+            city = #{city},
+            photo_url = #{photoUrl},
+            photo_object_key = #{photoObjectKey},
+            target_positions = #{targetPositions},
+            education = #{education},
+            education_experience = #{educationExperience},
+            skills = #{skills},
+            work_experience = #{workExperience},
+            project_experience = #{projectExperience},
+            certificates = #{certificates},
+            professional_summary = #{professionalSummary},
+            updated_at = now()
+        where id = #{id} and user_id = #{userId}
+    </update>
+
+    <update id="setDefaultForUser">
+        update candidate_resume
+        set is_default = case when id = #{id} then 1 else 0 end,
+            updated_at = case when id = #{id} then now() else updated_at end
+        where user_id = #{userId}
+    </update>
 
     <delete id="deleteByIdAndUserId">
         delete from candidate_resume

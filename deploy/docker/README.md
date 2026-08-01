@@ -72,7 +72,7 @@ cp .env.example .env
 然后填写至少这些值：
 
 - `DB_PASSWORD`
-- `MINIO_SECRETKEY`
+- `ZYWL_MINIO_SECRET_KEY`
 
 必要时确认：
 

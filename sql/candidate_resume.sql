@@ -5,11 +5,22 @@ CREATE TABLE IF NOT EXISTS `candidate_resume` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '简历ID',
   `user_id` bigint NOT NULL COMMENT '求职者用户ID',
   `resume_name` varchar(100) NOT NULL COMMENT '简历名称',
+  `resume_type` varchar(20) NOT NULL DEFAULT 'generated' COMMENT '简历类型：generated/uploaded',
   `real_name` varchar(50) DEFAULT NULL COMMENT '姓名',
+  `phone` varchar(30) DEFAULT NULL COMMENT '联系电话',
+  `email` varchar(100) DEFAULT NULL COMMENT '电子邮箱',
+  `city` varchar(80) DEFAULT NULL COMMENT '所在城市',
+  `photo_url` varchar(500) DEFAULT NULL COMMENT '个人照片访问地址',
+  `photo_object_key` varchar(255) DEFAULT NULL COMMENT '个人照片MinIO对象名',
+  `resume_file_url` varchar(500) DEFAULT NULL COMMENT '简历文件访问地址',
+  `resume_object_key` varchar(255) DEFAULT NULL COMMENT '简历文件MinIO对象名',
+  `original_file_name` varchar(255) DEFAULT NULL COMMENT '上传原始文件名',
   `target_positions` json DEFAULT NULL COMMENT '目标岗位(JSON数组)',
   `education` varchar(50) DEFAULT NULL COMMENT '最高学历',
+  `education_experience` text COMMENT '详细教育经历',
   `work_years` decimal(4,1) DEFAULT NULL COMMENT '工作/项目年限',
   `skills` json NOT NULL COMMENT '技能(JSON数组)',
+  `work_experience` text COMMENT '工作经历',
   `project_experience` text COMMENT '项目经历',
   `certificates` json DEFAULT NULL COMMENT '证书(JSON数组)',
   `professional_summary` text COMMENT '个人简介',
@@ -21,6 +32,19 @@ CREATE TABLE IF NOT EXISTS `candidate_resume` (
   KEY `idx_candidate_resume_user_default` (`user_id`, `is_default`),
   CONSTRAINT `fk_candidate_resume_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='求职者结构化简历';
+
+SET @candidate_resume_db = DATABASE();
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `resume_type` varchar(20) NOT NULL DEFAULT ''generated'' COMMENT ''简历类型：generated/uploaded'' AFTER `resume_name`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'resume_type'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `phone` varchar(30) DEFAULT NULL COMMENT ''联系电话'' AFTER `real_name`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'phone'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `email` varchar(100) DEFAULT NULL COMMENT ''电子邮箱'' AFTER `phone`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'email'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `city` varchar(80) DEFAULT NULL COMMENT ''所在城市'' AFTER `email`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'city'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `photo_url` varchar(500) DEFAULT NULL COMMENT ''个人照片访问地址'' AFTER `city`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'photo_url'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `photo_object_key` varchar(255) DEFAULT NULL COMMENT ''个人照片MinIO对象名'' AFTER `photo_url`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'photo_object_key'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `resume_file_url` varchar(500) DEFAULT NULL COMMENT ''简历文件访问地址'' AFTER `photo_object_key`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'resume_file_url'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `resume_object_key` varchar(255) DEFAULT NULL COMMENT ''简历文件MinIO对象名'' AFTER `resume_file_url`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'resume_object_key'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `original_file_name` varchar(255) DEFAULT NULL COMMENT ''上传原始文件名'' AFTER `resume_object_key`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'original_file_name'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `education_experience` text COMMENT ''详细教育经历'' AFTER `education`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'education_experience'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @candidate_resume_sql = (SELECT IF(COUNT(*) = 0, 'ALTER TABLE `candidate_resume` ADD COLUMN `work_experience` text COMMENT ''工作经历'' AFTER `skills`', 'SELECT 1') FROM information_schema.columns WHERE table_schema = @candidate_resume_db AND table_name = 'candidate_resume' AND column_name = 'work_experience'); PREPARE stmt FROM @candidate_resume_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @demo_candidate_user_id = (
   SELECT u.user_id

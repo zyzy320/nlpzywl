@@ -24,15 +24,16 @@
               <i class="fas fa-file-arrow-up"></i>
               <div>
                 <b>上传简历</b>
-                <small>支持 PDF、Word，上传后会自动加入我的简历</small>
+                <small>支持 PDF、Word，上传后自动分析并填写下方信息</small>
               </div>
             </div>
             <el-upload
-              action="/dev-api/common/upload"
-              :limit="1"
+              :action="resumeUploadUrl"
+              :headers="uploadHeaders"
               :show-file-list="false"
               :on-success="handleUploadSuccess"
               :on-error="handleUploadError"
+              accept=".pdf,.doc,.docx"
             >
               <el-button>选择文件</el-button>
             </el-upload>
@@ -41,7 +42,7 @@
           <div v-if="resumeFile" class="compact-file">
             <i class="fas fa-file-circle-check"></i>
             <span>{{ resumeFile.name }}</span>
-            <em>已加入我的简历</em>
+            <em>{{ isUploadedResume ? '已分析并加入我的简历' : '已生成并加入我的简历' }}</em>
           </div>
 
           <el-form
@@ -54,7 +55,8 @@
             <el-form-item label="个人照片">
               <el-upload
                 class="photo-uploader"
-                action="/dev-api/common/upload"
+                :action="photoUploadUrl"
+                :headers="uploadHeaders"
                 :show-file-list="false"
                 :on-success="handlePhotoSuccess"
                 :on-error="handlePhotoError"
@@ -112,7 +114,8 @@
             <el-form-item label="获奖证书">
               <el-upload
                 class="cert-uploader"
-                action="/dev-api/common/upload"
+                :action="certificateUploadUrl"
+                :headers="uploadHeaders"
                 :file-list="profile.certificates"
                 :on-success="handleCertSuccess"
                 :on-error="handleCertError"
@@ -131,8 +134,12 @@
 
           <div class="resume-actions">
             <el-button type="primary" class="generate-btn" @click="generateResume">
-              <i class="fas fa-file-pdf"></i>
-              生成PDF简历
+              <i class="fas fa-file-word"></i>
+              生成简历
+            </el-button>
+            <el-button class="save-btn" @click="saveResume">
+              <i class="fas fa-floppy-disk"></i>
+              保存简历
             </el-button>
             <el-button class="reset-btn" @click="resetProfile">
               <i class="fas fa-rotate-right"></i>
@@ -142,14 +149,49 @@
         </div>
 
         <div class="panel resume-preview-panel">
-          <div class="panel-title">
+          <div class="panel-title preview-title">
             <div>
               <i class="fas fa-eye"></i>
               <h2>简历预览</h2>
             </div>
+            <div v-if="isUploadedResume" class="preview-switch">
+              <button
+                type="button"
+                :class="{ active: previewMode === 'original' }"
+                @click="previewMode = 'original'"
+              >原文件</button>
+              <button
+                type="button"
+                :class="{ active: previewMode === 'form' }"
+                @click="previewMode = 'form'"
+              >解析结果</button>
+              <a :href="resumeFile.url" target="_blank" rel="noopener noreferrer">打开原文件</a>
+            </div>
           </div>
 
-          <article class="resume-paper">
+          <div v-if="showOriginalPreview" class="uploaded-resume-preview">
+            <iframe
+              v-if="isUploadedPdf"
+              :src="resumeFile.url"
+              :title="`${resumeFile.name} 预览`"
+            ></iframe>
+            <div v-else-if="uploadedResumeText" class="word-text-preview">
+              <div>
+                <i class="fas fa-file-word"></i>
+                <strong>{{ resumeFile.name }}</strong>
+                <span>Word 文档正文预览</span>
+              </div>
+              <pre>{{ uploadedResumeText }}</pre>
+            </div>
+            <div v-else class="preview-empty">
+              <i class="fas fa-file-circle-exclamation"></i>
+              <strong>当前文件暂时无法内嵌预览</strong>
+              <span>可以打开原文件，或切换到“解析结果”查看识别内容。</span>
+              <a :href="resumeFile.url" target="_blank" rel="noopener noreferrer">打开原文件</a>
+            </div>
+          </div>
+
+          <article v-else class="resume-paper">
             <header class="preview-header">
               <div class="preview-avatar">
                 <img v-if="profile.photo" :src="profile.photo" alt="个人照片" />
@@ -198,12 +240,12 @@
         <div class="history-list">
           <article v-for="resume in resumeHistory" :key="resume.id" :class="{ current: resume.id === currentResumeId }">
             <div class="resume-icon" :class="resume.type">
-              <i :class="resume.type === 'generated' ? 'fas fa-wand-magic-sparkles' : resume.type === 'uploaded' ? 'fas fa-file-arrow-up' : 'fas fa-file-lines'"></i>
+              <i :class="resumeIconClass(resume.type)"></i>
             </div>
             <div class="resume-info">
               <div>
                 <span :class="['type-tag', resume.type]">
-                  {{ resume.type === 'generated' ? '智能生成' : resume.type === 'uploaded' ? '本地上传' : '原始简历' }}
+                  {{ resumeTypeLabel(resume.type) }}
                 </span>
                 <time>{{ resume.createdAt }}</time>
                 <em v-if="resume.id === currentResumeId" class="current-badge">当前简历</em>
@@ -215,7 +257,7 @@
               <button type="button" @click="showResumeDetail(resume)">查看详情</button>
               <button type="button" @click="downloadResume(resume)">下载到本地</button>
               <button type="button" class="match-button" @click="matchResume(resume)">人岗匹配</button>
-              <template v-if="resume.type === 'generated'">
+              <template v-if="resume.type === 'generated' || resume.type === 'draft'">
                 <button type="button" class="extra" @click="editResume(resume)">继续编辑</button>
               </template>
               <button type="button" class="current-btn" :disabled="resume.id === currentResumeId" @click="setCurrentResume(resume)">
@@ -235,7 +277,7 @@
       <div v-if="selectedResume" class="resume-editor">
         <header>
           <div>
-            <span>{{ selectedResume.type === 'generated' ? '智能生成简历' : selectedResume.type === 'uploaded' ? '上传简历' : '原始简历' }}</span>
+            <span>{{ resumeTypeLabel(selectedResume.type) }}</span>
             <h2>{{ selectedResume.name }}</h2>
           </div>
           <el-switch v-model="detailEditing" active-text="编辑模式" />
@@ -274,26 +316,56 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
-import { listCandidateResumes, createCandidateResume, deleteCandidateResume } from '@/api/candidate/resume';
+import {
+  listCandidateResumes,
+  createCandidateResume,
+  createCandidateResumeDraft,
+  updateCandidateResume,
+  setDefaultCandidateResume,
+  deleteCandidateResume,
+} from '@/api/candidate/resume';
 import useResumeStore from '@/store/modules/resume';
+import { getToken } from '@/utils/auth';
 
 const resumeStore = useResumeStore();
+const uploadApiBase = String(import.meta.env.VITE_APP_BASE_API || '').replace(/\/$/, '');
+const resumeUploadUrl = `${uploadApiBase}/candidate/resume/upload`;
+const photoUploadUrl = `${uploadApiBase}/candidate/resume/photo`;
+const certificateUploadUrl = `${uploadApiBase}/common/upload`;
 const resumeFile = ref(null);
+const workingResumeId = ref(null);
+const workingResumeType = ref('');
+const previewMode = ref('form');
+const uploadedResumeText = ref('');
 const route = useRoute();
 const router = useRouter();
 const detailVisible = ref(false);
 const selectedResume = ref(null);
 const detailEditing = ref(false);
 const currentResumeId = computed(() => resumeStore.currentResumeId);
+const isUploadedResume = computed(() => resumeFile.value?.source === 'uploaded');
+const isUploadedPdf = computed(() => {
+  const name = String(resumeFile.value?.name || '').toLowerCase();
+  const contentType = String(resumeFile.value?.contentType || '').toLowerCase();
+  return name.endsWith('.pdf') || contentType.includes('pdf');
+});
+const showOriginalPreview = computed(() => isUploadedResume.value && previewMode.value === 'original');
+const uploadHeaders = computed(() => {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+});
+const isUploadSuccess = (response) => response && (response.code === 200 || response.code === 0) && response.url;
 const profileFormRef = ref(null);
 
 const profile = reactive({
   photo: '',
-  name: '林晓',
-  jobIntent: '人工智能技术',
-  email: '123@qq.com',
-  phone: '123456',
-  city: '郑州',
+  photoStorageUrl: '',
+  photoObjectKey: '',
+  name: '',
+  jobIntent: '',
+  email: '',
+  phone: '',
+  city: '',
   education: '',
   work: '',
   skills: '',
@@ -328,10 +400,17 @@ function parseResumeArray(value) {
 function calculateDatabaseCompleteness(resume) {
   const fields = [
     resume.realName,
+    resume.phone,
+    resume.email,
+    resume.city,
+    resume.photoUrl,
+    resume.resumeFileUrl,
     parseResumeArray(resume.targetPositions).length,
     resume.education,
+    resume.educationExperience,
     resume.workYears,
     parseResumeArray(resume.skills).length,
+    resume.workExperience,
     resume.projectExperience,
     parseResumeArray(resume.certificates).length,
     resume.professionalSummary,
@@ -345,23 +424,25 @@ function normalizeDatabaseResume(resume) {
   const certificates = parseResumeArray(resume.certificates);
   return {
     id: resume.id,
-    type: 'generated',
+    type: resume.resumeType || 'generated',
     name: resume.resumeName,
     targetJob: targets[0] || '待确定',
-    city: '城市不限',
+    city: resume.city || '城市不限',
     completeness: calculateDatabaseCompleteness(resume),
     createdAt: resume.updatedAt || resume.createdAt || '暂无',
     isDefault: Boolean(resume.isDefault),
+    fileUrl: resume.resumeFileUrl || '',
+    resumeObjectKey: resume.resumeObjectKey || '',
+    originalFileName: resume.originalFileName || '',
+    photoUrl: resume.photoUrl || '',
+    photoObjectKey: resume.photoObjectKey || '',
     content: {
       name: resume.realName || '',
-      phone: '',
-      email: '',
-      educationText: [
-        resume.education ? `最高学历：${resume.education}` : '',
-        resume.workYears != null ? `工作/项目年限：${resume.workYears} 年` : '',
-        resume.professionalSummary || '',
-      ].filter(Boolean).join('\n'),
-      workText: resume.projectExperience || '',
+      phone: resume.phone || '',
+      email: resume.email || '',
+      photo: resume.photoUrl || '',
+      educationText: resume.educationExperience || (resume.education ? `最高学历：${resume.education}` : ''),
+      workText: resume.workExperience || resume.projectExperience || '',
       skillsText: skills.join('、'),
       certificatesText: certificates.join('、'),
     },
@@ -382,12 +463,51 @@ async function loadResumeHistory() {
 
 function createResumeContent() {
   return {
-    name: profile?.name || '林晓',
-    phone: profile?.phone || '123456',
-    email: profile?.email || '123@qq.com',
+    name: profile?.name || '',
+    phone: profile?.phone || '',
+    email: profile?.email || '',
+    photo: profile?.photo || '',
     educationText: profile?.education || '',
     workText: profile?.work || '',
     skillsText: profile?.skills || '',
+  };
+}
+
+function splitTextItems(value) {
+  return String(value || '')
+    .split(/[,，、;；\n]+/)
+    .map((item) => item.replace(/^[\s•·\-*]+/, '').trim())
+    .filter(Boolean);
+}
+
+function inferEducationLevel(value) {
+  const match = String(value || '').match(/博士研究生|博士|硕士研究生|硕士|本科|大专|专科|高中|中专/);
+  return match?.[0] || '';
+}
+
+function buildResumePayload(extra = {}) {
+  return {
+    resumeName: extra.resumeName || `${profile.jobIntent || '求职意向'}_${profile.name || '个人'}_智能生成简历.docx`,
+    resumeType: extra.resumeType || 'generated',
+    realName: profile.name,
+    phone: profile.phone,
+    email: profile.email,
+    city: profile.city,
+    photoUrl: profile.photoStorageUrl || profile.photo,
+    photoObjectKey: profile.photoObjectKey,
+    resumeFileUrl: extra.storageUrl || extra.resumeFileUrl || '',
+    resumeObjectKey: extra.resumeObjectKey || '',
+    originalFileName: extra.originalFileName || '',
+    targetPositions: JSON.stringify([profile.jobIntent].filter(Boolean)),
+    education: inferEducationLevel(profile.education),
+    educationExperience: profile.education,
+    skills: JSON.stringify(splitTextItems(profile.skills)),
+    workExperience: profile.work,
+    projectExperience: '',
+    certificates: JSON.stringify((profile.certificates || [])
+      .map((item) => (typeof item === 'string' ? item : item?.name))
+      .filter(Boolean)),
+    professionalSummary: '',
   };
 }
 
@@ -399,39 +519,53 @@ async function generateResume() {
     return;
   }
 
-  resumeFile.value = {
-    name: `${profile.jobIntent || '求职意向'}_${profile.name || '个人'}_智能生成简历.pdf`,
-    url: '已根据个人资料生成',
-  };
-  // 保存到数据库
   try {
-    await createCandidateResume({
-      resumeName: resumeFile.value.name,
-      realName: profile.name,
-      targetPositions: JSON.stringify([profile.jobIntent]),
-      education: profile.education,
-      skills: JSON.stringify((profile.skills || '').split(/[,，;；、\s]+/).filter(Boolean)),
-      projectExperience: profile.work,
-      professionalSummary: profile.work,
-    });
-  } catch (e) { /* 本地也保留 */ }
-  resumeHistory.value.unshift({
-    id: Date.now(),
-    type: 'generated',
-    name: resumeFile.value.name,
-    targetJob: profile.jobIntent || '待确定',
-    city: profile.city || '城市不限',
-    completeness: calculateCompleteness(),
-    createdAt: new Date().toLocaleString('zh-CN'),
-    content: createResumeContent(),
-  });
-  ElMessage.success('PDF简历已生成并加入我的简历');
-  loadResumeHistory(); // 刷新数据库记录
+    const response = await createCandidateResume(buildResumePayload());
+    const saved = response?.data;
+    resumeFile.value = {
+      name: saved?.resumeName || `${profile.jobIntent || '求职意向'}_${profile.name || '个人'}_智能生成简历.docx`,
+      url: saved?.resumeFileUrl || '',
+      objectKey: saved?.resumeObjectKey || '',
+      source: 'generated',
+    };
+    previewMode.value = 'form';
+    ElMessage.success('简历已生成并存入 MinIO');
+    await loadResumeHistory();
+  } catch (e) {
+    ElMessage.error('简历生成或存储失败，请稍后重试');
+  }
+}
+
+async function saveResume() {
+  const fields = ['name', 'jobIntent', 'email', 'phone', 'city', 'education', 'work', 'skills'];
+  if (!fields.some((field) => String(profile[field] || '').trim())) {
+    ElMessage.warning('请至少填写一项简历信息后再保存');
+    return;
+  }
+
+  const payload = buildResumePayload({ resumeType: 'draft' });
+  delete payload.resumeName;
+  try {
+    let response;
+    if (workingResumeId.value && ['draft', 'uploaded'].includes(workingResumeType.value)) {
+      response = await updateCandidateResume(workingResumeId.value, payload);
+    } else {
+      response = await createCandidateResumeDraft(payload);
+      workingResumeId.value = response.data?.id || null;
+      workingResumeType.value = 'draft';
+    }
+    ElMessage.success(workingResumeType.value === 'uploaded' ? '上传简历的信息已保存' : '简历草稿已保存');
+    await loadResumeHistory();
+  } catch {
+    ElMessage.error('简历保存失败，请稍后重试');
+  }
 }
 
 function resetProfile() {
   Object.assign(profile, {
     photo: '',
+    photoStorageUrl: '',
+    photoObjectKey: '',
     name: '',
     jobIntent: '',
     email: '',
@@ -441,6 +575,11 @@ function resetProfile() {
     work: '',
     skills: '',
   });
+  resumeFile.value = null;
+  workingResumeId.value = null;
+  workingResumeType.value = '';
+  uploadedResumeText.value = '';
+  previewMode.value = 'form';
   profileFormRef.value?.clearValidate();
 }
 
@@ -467,40 +606,95 @@ onMounted(() => {
   loadResumeHistory();
 });
 
-const handleUploadSuccess = (response, file) => {
+const handleUploadSuccess = async (response, file) => {
+  if (!isUploadSuccess(response)) {
+    ElMessage.error(response?.msg || '简历上传失败，未写入 MinIO');
+    return;
+  }
   resumeFile.value = {
     name: response?.originalFilename || file.name,
     url: response?.url || '',
+    storageUrl: response?.storageUrl || response?.url || '',
+    objectKey: response?.objectKey || response?.fileName || '',
+    contentType: response?.contentType || file.raw?.type || '',
+    source: 'uploaded',
   };
-  resumeHistory.value.unshift({
-    id: Date.now(),
-    type: 'uploaded',
-    name: resumeFile.value.name,
-    targetJob: profile.jobIntent || '待确定',
-    city: profile.city || '城市不限',
-    completeness: 75,
-    createdAt: new Date().toLocaleString('zh-CN'),
-    content: createResumeContent(),
-  });
-  ElMessage.success('简历上传成功，已加入我的简历');
+  const parsedCount = applyResumeAnalysis(response?.analysis);
+  workingResumeId.value = response?.resume?.id || null;
+  workingResumeType.value = response?.resume?.resumeType || 'uploaded';
+  uploadedResumeText.value = response?.analysis?.rawText || '';
+  previewMode.value = 'original';
+  if (parsedCount > 0) {
+    ElMessage.success(`简历已上传保存，并自动填写 ${parsedCount} 项信息`);
+  } else {
+    ElMessage.warning(response?.analysisMessage || '简历已上传保存，但未识别到可自动填写的信息');
+  }
+  await loadResumeHistory();
 };
 
-const handleUploadError = () => {
-  ElMessage.error('上传失败，请检查后端服务是否已启动');
+function applyResumeAnalysis(analysis) {
+  if (!analysis || typeof analysis !== 'object') return 0;
+  const fieldMap = {
+    name: 'name',
+    jobIntent: 'jobIntent',
+    email: 'email',
+    phone: 'phone',
+    city: 'city',
+    education: 'education',
+    work: 'work',
+    skills: 'skills',
+  };
+  let filled = 0;
+  Object.entries(fieldMap).forEach(([source, target]) => {
+    const value = String(analysis[source] || '').trim();
+    if (!value) return;
+    profile[target] = value;
+    filled += 1;
+  });
+  profileFormRef.value?.clearValidate();
+  return filled;
+}
+
+function resolveUploadError(error, fallback) {
+  const rawMessage = String(error?.message || '').trim();
+  if (!rawMessage) return fallback;
+  try {
+    const response = JSON.parse(rawMessage);
+    return response?.msg || response?.message || fallback;
+  } catch {
+    const status = error?.status ? `（HTTP ${error.status}）` : '';
+    return rawMessage.startsWith('fail to ') ? `${fallback}${status}` : rawMessage.slice(0, 200);
+  }
+}
+
+const handleUploadError = (error) => {
+  ElMessage.error(resolveUploadError(error, '简历上传失败'));
 };
 
 const handlePhotoSuccess = (response, file) => {
+  if (!isUploadSuccess(response)) {
+    ElMessage.error(response?.msg || '照片上传失败，未写入 MinIO');
+    return;
+  }
   profile.photo = response?.url || URL.createObjectURL(file.raw);
+  profile.photoStorageUrl = response?.storageUrl || response?.url || '';
+  profile.photoObjectKey = response?.objectKey || response?.fileName || '';
+  ElMessage.success('照片已上传并存入 MinIO');
 };
 
-const handlePhotoError = () => {
-  ElMessage.error('照片上传失败，请重试');
+const handlePhotoError = (error) => {
+  ElMessage.error(resolveUploadError(error, '照片上传失败，请重试'));
 };
 
 const handleCertSuccess = (response, file) => {
+  if (!isUploadSuccess(response)) {
+    ElMessage.error(response?.msg || '证书上传失败，未写入文件存储');
+    return;
+  }
   profile.certificates.push({
     name: file.name,
     url: response?.url || URL.createObjectURL(file.raw),
+    objectKey: response?.objectKey || response?.fileName || '',
   });
 };
 
@@ -515,18 +709,24 @@ const handleCertRemove = (file) => {
 
 async function deleteResume(resume) {
   try {
-    await ElMessageBox.confirm(`确定要删除简历「${resume.resumeName || resume.targetJob || '未命名'}」吗？`, '确认删除', { type: 'warning' });
+    await ElMessageBox.confirm(`确定要删除简历「${resume.name || resume.targetJob || '未命名'}」吗？`, '确认删除', { type: 'warning' });
     await deleteCandidateResume(resume.id);
     ElMessage.success('已删除');
-    loadResumeHistory();
+    await loadResumeHistory();
   } catch (e) {
     if (e !== 'cancel') ElMessage.error('删除失败');
   }
 }
 
-function setCurrentResume(resume) {
-  resumeStore.setCurrentResume(resume.id);
-  ElMessage.success(`已将「${resume.name}」设为当前简历`);
+async function setCurrentResume(resume) {
+  try {
+    await setDefaultCandidateResume(resume.id);
+    resumeStore.setCurrentResume(resume.id);
+    resumeHistory.value.forEach((item) => { item.isDefault = item.id === resume.id; });
+    ElMessage.success(`已将「${resume.name}」设为当前简历`);
+  } catch {
+    ElMessage.error('设置当前简历失败');
+  }
 }
 
 function showResumeDetail(resume) {
@@ -536,12 +736,42 @@ function showResumeDetail(resume) {
   detailVisible.value = true;
 }
 
-function saveResumeDetail() {
-  detailEditing.value = false;
-  ElMessage.success('简历修改已保存');
+async function saveResumeDetail() {
+  const resume = selectedResume.value;
+  if (!resume?.id) return;
+  try {
+    const response = await updateCandidateResume(resume.id, {
+      realName: resume.content?.name || '',
+      phone: resume.content?.phone || '',
+      email: resume.content?.email || '',
+      city: resume.city === '城市不限' ? '' : resume.city,
+      photoUrl: resume.photoUrl || resume.content?.photo || '',
+      photoObjectKey: resume.photoObjectKey || '',
+      targetPositions: JSON.stringify([resume.targetJob].filter(Boolean)),
+      education: inferEducationLevel(resume.content?.educationText),
+      educationExperience: resume.content?.educationText || '',
+      skills: JSON.stringify(splitTextItems(resume.content?.skillsText)),
+      workExperience: resume.content?.workText || '',
+      projectExperience: '',
+      certificates: JSON.stringify(splitTextItems(resume.content?.certificatesText)),
+      professionalSummary: '',
+    });
+    const updated = normalizeDatabaseResume(response.data);
+    const index = resumeHistory.value.findIndex((item) => item.id === updated.id);
+    if (index >= 0) resumeHistory.value[index] = updated;
+    selectedResume.value = updated;
+    detailEditing.value = false;
+    ElMessage.success('简历修改已保存到数据库');
+  } catch {
+    ElMessage.error('简历修改保存失败');
+  }
 }
 
 function downloadResume(resume) {
+  if (resume.fileUrl) {
+    window.open(resume.fileUrl, '_blank', 'noopener,noreferrer');
+    return;
+  }
   const content = [
     `简历名称：${resume.name}`,
     `目标岗位：${resume.targetJob}`,
@@ -563,21 +793,43 @@ function downloadResume(resume) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = resume.name.replace(/\.pdf$/i, '.txt');
+  link.download = resume.name.replace(/\.(pdf|docx|doc)$/i, '.txt');
   link.click();
   URL.revokeObjectURL(url);
 }
 
 function editResume(resume) {
+  resumeFile.value = null;
+  uploadedResumeText.value = '';
   profile.name = resume.content?.name || '';
   profile.jobIntent = resume.targetJob || '';
   profile.phone = resume.content?.phone || '';
   profile.email = resume.content?.email || '';
+  profile.photo = resume.photoUrl || resume.content?.photo || '';
+  profile.photoStorageUrl = resume.photoUrl || '';
+  profile.photoObjectKey = resume.photoObjectKey || '';
   profile.city = resume.city === '城市不限' ? '' : resume.city;
   profile.education = resume.content?.educationText || '';
   profile.work = resume.content?.workText || '';
   profile.skills = resume.content?.skillsText || '';
+  workingResumeId.value = resume.type === 'draft' || resume.type === 'uploaded' ? resume.id : null;
+  workingResumeType.value = resume.type === 'draft' || resume.type === 'uploaded' ? resume.type : '';
+  previewMode.value = 'form';
   ElMessage.success('简历内容已载入编辑区');
+}
+
+function resumeTypeLabel(type) {
+  if (type === 'generated') return '智能生成';
+  if (type === 'uploaded') return '本地上传';
+  if (type === 'draft') return '简历草稿';
+  return '原始简历';
+}
+
+function resumeIconClass(type) {
+  if (type === 'generated') return 'fas fa-wand-magic-sparkles';
+  if (type === 'uploaded') return 'fas fa-file-arrow-up';
+  if (type === 'draft') return 'fas fa-file-pen';
+  return 'fas fa-file-lines';
 }
 
 function regenerateResume(resume) {
@@ -659,6 +911,42 @@ function regenerateResume(resume) {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.preview-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.preview-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.preview-switch button,
+.preview-switch a {
+  padding: 6px 10px;
+  color: #58717a;
+  font-size: 12px;
+  cursor: pointer;
+  background: #f3f8f9;
+  border: 1px solid #c9dfe3;
+  border-radius: 5px;
+  text-decoration: none;
+}
+
+.preview-switch button.active {
+  color: #fff;
+  background: #0e8297;
+  border-color: #0e8297;
+}
+
+.preview-switch a {
+  color: #0e7486;
+  background: #fff;
 }
 
 .panel-title i,
@@ -858,6 +1146,12 @@ function regenerateResume(resume) {
   border-color: #0e8297;
 }
 
+.save-btn {
+  color: #fff;
+  background: #4d85a6;
+  border-color: #4d85a6;
+}
+
 .reset-btn {
   color: #fff;
   background: #93a3a6;
@@ -866,6 +1160,96 @@ function regenerateResume(resume) {
 
 .resume-preview-panel .resume-paper {
   flex: 1;
+}
+
+.uploaded-resume-preview {
+  display: flex;
+  flex: 1;
+  min-height: 630px;
+  overflow: hidden;
+  background: #f3f6f8;
+  border: 1px solid #dce7ea;
+  border-radius: 6px;
+}
+
+.uploaded-resume-preview iframe {
+  width: 100%;
+  min-height: 760px;
+  background: #fff;
+  border: 0;
+}
+
+.word-text-preview {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  background: #fff;
+}
+
+.word-text-preview > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 16px;
+  color: #294c58;
+  background: #edf7f9;
+  border-bottom: 1px solid #d7e8eb;
+}
+
+.word-text-preview > div i {
+  color: #2475a9;
+  font-size: 20px;
+}
+
+.word-text-preview > div span {
+  margin-left: auto;
+  color: #789098;
+  font-size: 12px;
+}
+
+.word-text-preview pre {
+  flex: 1;
+  max-height: 1040px;
+  padding: 28px 34px;
+  margin: 0;
+  overflow: auto;
+  color: #354650;
+  font-family: "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.preview-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 30px;
+  color: #71858e;
+  text-align: center;
+}
+
+.preview-empty i {
+  color: #0e8297;
+  font-size: 42px;
+}
+
+.preview-empty strong {
+  color: #294c58;
+  font-size: 17px;
+}
+
+.preview-empty a {
+  padding: 8px 14px;
+  color: #fff;
+  background: #0e8297;
+  border-radius: 5px;
+  text-decoration: none;
 }
 
 .resume-paper {
@@ -1015,6 +1399,10 @@ function regenerateResume(resume) {
   background: #6b7bd6;
 }
 
+.resume-icon.draft {
+  background: #4d85a6;
+}
+
 .resume-icon.original {
   background: #d48806;
 }
@@ -1041,6 +1429,11 @@ function regenerateResume(resume) {
 .type-tag.uploaded {
   color: #5361b6;
   background: #eceeff;
+}
+
+.type-tag.draft {
+  color: #35637c;
+  background: #e7f2f8;
 }
 
 .type-tag.original {
@@ -1226,6 +1619,15 @@ function regenerateResume(resume) {
   .preview-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .preview-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .preview-switch {
+    flex-wrap: wrap;
   }
 
   .resume-actions {

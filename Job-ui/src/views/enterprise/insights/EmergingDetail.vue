@@ -42,52 +42,31 @@
             </p>
           </div>
         </div>
-        <div v-if="job.source || job.updatedAt" class="detail-block ent-card detail-src">
-          <el-icon color="#409eff"><Link /></el-icon>
-          <span>
-            数据来源：{{ job.source || "市场监测" }}
-            <template v-if="job.updatedAt"> · 更新于 {{ job.updatedAt }}</template>
+        <a
+          v-if="sourceJumpUrl"
+          class="detail-block ent-card detail-src detail-src--link"
+          :href="sourceJumpUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="`打开来源网站：${sourceJumpUrl}`"
+        >
+          <span class="detail-src__main">
+            <el-icon color="#409eff"><Link /></el-icon>
+            <span>
+              数据来源：{{ job.source || "市场监测" }}
+              <template v-if="job.updatedAt"> · 更新于 {{ job.updatedAt }}</template>
+            </span>
           </span>
-        </div>
-      </section>
-
-      <section
-        v-if="job.responsibilities?.length || job.requiredSkills?.length || job.preferredSkills?.length"
-        class="detail-section"
-      >
-        <h3 class="detail-section__heading"><el-icon><Medal /></el-icon>能力标准</h3>
-        <div v-if="responsibilityItems.length" class="detail-block ent-card">
-          <h4 class="detail-block__title">
-            <span class="detail-block__dot" style="background: linear-gradient(135deg, #6366f1, #409eff);"></span>
-            核心职责
-          </h4>
-          <ul class="responsibility-list">
-            <li v-for="(item, index) in responsibilityItems" :key="`${job.id || 'responsibility'}-${index}`">
-              <span class="responsibility-index">{{ String(index + 1).padStart(2, "0") }}</span>
-              <div class="responsibility-content">
-                <span v-if="item.keyword" class="responsibility-keyword">{{ item.keyword }}</span>
-                <span class="responsibility-sentence">{{ item.sentence }}</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-        <div v-if="job.requiredSkills?.length" class="detail-block ent-card">
-          <h4 class="detail-block__title">
-            <span class="detail-block__dot" style="background: linear-gradient(135deg, #409eff, #13c2c2);"></span>
-            必备技能
-          </h4>
-          <div class="scene-tags">
-            <span v-for="s in job.requiredSkills" :key="s" class="ent-tag ent-tag--accent">{{ s }}</span>
-          </div>
-        </div>
-        <div v-if="job.preferredSkills?.length" class="detail-block ent-card">
-          <h4 class="detail-block__title">
-            <span class="detail-block__dot" style="background: linear-gradient(135deg, #13c2c2, #67c23a);"></span>
-            加分技能
-          </h4>
-          <div class="scene-tags">
-            <span v-for="s in job.preferredSkills" :key="s" class="ent-tag">{{ s }}</span>
-          </div>
+          <span class="detail-src__open">打开来源</span>
+        </a>
+        <div v-else-if="job.source || job.updatedAt" class="detail-block ent-card detail-src">
+          <span class="detail-src__main">
+            <el-icon color="#409eff"><Link /></el-icon>
+            <span>
+              数据来源：{{ job.source || "市场监测" }}
+              <template v-if="job.updatedAt"> · 更新于 {{ job.updatedAt }}</template>
+            </span>
+          </span>
         </div>
       </section>
 
@@ -185,7 +164,6 @@ import {
   Promotion,
   DataAnalysis,
   Document,
-  Medal,
   User,
   Connection,
   OfficeBuilding,
@@ -273,6 +251,19 @@ const scenarioLines = computed(() => {
   if (lines.length) return lines;
   return ["该岗位的详细说明正在完善中。"];
 });
+
+const normalizeExternalUrl = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^\/\//.test(raw)) return `https:${raw}`;
+  if (/^[a-z0-9][\w.-]*\.[a-z]{2,}(?:[/:?#].*)?$/i.test(raw)) return `https://${raw}`;
+  return "";
+};
+
+const sourceJumpUrl = computed(() => normalizeExternalUrl(
+  props.job?.sourceUrl || props.job?.source_url || props.job?.url || props.job?.link,
+));
 
 const responsibilityItems = computed(() => {
   const source = props.job?.responsibilities;
@@ -746,11 +737,34 @@ onBeforeUnmount(() => {
 .scene-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .detail-src {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
   color: #94a3b8; font-size: 13px;
   padding: 14px 18px;
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
   border-radius: 12px;
+  text-decoration: none;
+}
+.detail-src__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.detail-src--link {
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s, color 0.2s, background 0.2s;
+}
+.detail-src--link:hover {
+  color: #409eff;
+  background: linear-gradient(135deg, #f0f7ff 0%, #ecfeff 100%);
+  border-color: #b8d9ff;
+  box-shadow: 0 10px 24px rgba(64, 158, 255, 0.12);
+  transform: translateY(-1px);
+}
+.detail-src__open {
+  flex: 0 0 auto;
+  color: #409eff;
+  font-weight: 700;
 }
 
 /* ===== 3. 候选人列表 ===== */

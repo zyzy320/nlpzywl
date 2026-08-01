@@ -29,6 +29,29 @@ export function getCandidateResume(resumeId) {
   });
 }
 
+export function createCandidateResumeDraft(data) {
+  return request({
+    url: '/candidate/resume/draft',
+    method: 'post',
+    data,
+  });
+}
+
+export function updateCandidateResume(resumeId, data) {
+  return request({
+    url: `/candidate/resume/${resumeId}`,
+    method: 'put',
+    data,
+  });
+}
+
+export function setDefaultCandidateResume(resumeId) {
+  return request({
+    url: `/candidate/resume/${resumeId}/default`,
+    method: 'put',
+  });
+}
+
 export function deleteCandidateResume(resumeId) {
   return request({
     url: `/candidate/resume/${resumeId}`,

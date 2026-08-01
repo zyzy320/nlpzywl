@@ -12,11 +12,22 @@ public class CandidateResume
     private Long id;
     private Long userId;
     private String resumeName;
+    private String resumeType;
     private String realName;
+    private String phone;
+    private String email;
+    private String city;
+    private String photoUrl;
+    private String photoObjectKey;
+    private String resumeFileUrl;
+    private String resumeObjectKey;
+    private String originalFileName;
     private String targetPositions;
     private String education;
+    private String educationExperience;
     private BigDecimal workYears;
     private String skills;
+    private String workExperience;
     private String projectExperience;
     private String certificates;
     private String professionalSummary;
@@ -34,16 +45,38 @@ public class CandidateResume
     public void setUserId(Long userId) { this.userId = userId; }
     public String getResumeName() { return resumeName; }
     public void setResumeName(String resumeName) { this.resumeName = resumeName; }
+    public String getResumeType() { return resumeType; }
+    public void setResumeType(String resumeType) { this.resumeType = resumeType; }
     public String getRealName() { return realName; }
     public void setRealName(String realName) { this.realName = realName; }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    public String getCity() { return city; }
+    public void setCity(String city) { this.city = city; }
+    public String getPhotoUrl() { return photoUrl; }
+    public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
+    public String getPhotoObjectKey() { return photoObjectKey; }
+    public void setPhotoObjectKey(String photoObjectKey) { this.photoObjectKey = photoObjectKey; }
+    public String getResumeFileUrl() { return resumeFileUrl; }
+    public void setResumeFileUrl(String resumeFileUrl) { this.resumeFileUrl = resumeFileUrl; }
+    public String getResumeObjectKey() { return resumeObjectKey; }
+    public void setResumeObjectKey(String resumeObjectKey) { this.resumeObjectKey = resumeObjectKey; }
+    public String getOriginalFileName() { return originalFileName; }
+    public void setOriginalFileName(String originalFileName) { this.originalFileName = originalFileName; }
     public String getTargetPositions() { return targetPositions; }
     public void setTargetPositions(String targetPositions) { this.targetPositions = targetPositions; }
     public String getEducation() { return education; }
     public void setEducation(String education) { this.education = education; }
+    public String getEducationExperience() { return educationExperience; }
+    public void setEducationExperience(String educationExperience) { this.educationExperience = educationExperience; }
     public BigDecimal getWorkYears() { return workYears; }
     public void setWorkYears(BigDecimal workYears) { this.workYears = workYears; }
     public String getSkills() { return skills; }
     public void setSkills(String skills) { this.skills = skills; }
+    public String getWorkExperience() { return workExperience; }
+    public void setWorkExperience(String workExperience) { this.workExperience = workExperience; }
     public String getProjectExperience() { return projectExperience; }
     public void setProjectExperience(String projectExperience) { this.projectExperience = projectExperience; }
     public String getCertificates() { return certificates; }

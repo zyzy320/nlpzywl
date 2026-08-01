@@ -280,6 +280,9 @@ public class EnterpriseInsightsService {
 
         // ========== 来源 / 更新时间：用数据库真实字段 ==========
         m.put("source", (j.getSourceType() != null && !j.getSourceType().isBlank()) ? j.getSourceType() : "岗位数据采集");
+        String sourceUrl = j.getSourceUrl() != null ? j.getSourceUrl().trim() : "";
+        m.put("sourceUrl", sourceUrl);
+        m.put("url", sourceUrl);
         java.util.Date refDate = j.getPublishDate() != null ? j.getPublishDate()
                 : (j.getUpdateTime() != null ? j.getUpdateTime() : j.getCreateTime());
         m.put("updatedAt", refDate != null ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(refDate) : "");

@@ -29,7 +29,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<sql id="selectJobPositionVo">
         select jp.id, jp.title, jp.company, jp.location, jp.salary, jp.status, jp.emerging_score, jp.quality_score,
                jp.publish_date, jp.source, jp.jd, jp.requirements, jp.tags, jp.created_at, jp.updated_at,
-               jp.source_type, jp.source_id, cs.base_url as source_url
+               jp.source_type, jp.source_id, coalesce(nullif(jp.source_url, ''), cs.base_url) as source_url
 		from job_position jp
 		left join crawl_source cs on cs.id = jp.source_id
     </sql>
@@ -72,7 +72,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<select id="selectJobPositionSummaryList" resultMap="JobPositionResult">
 		select id, title, company, location, salary, status, emerging_score, quality_score,
 		       publish_date, source, left(jd, 240) as jd, null as requirements, tags,
-		       created_at, updated_at, source_type, source_id
+		       created_at, updated_at, source_type, source_id, source_url
 		from job_position
 		where title is not null and title != ''
 		  and (status is null or status = '' or status in ('published', 'approved', 'online', 'active'))

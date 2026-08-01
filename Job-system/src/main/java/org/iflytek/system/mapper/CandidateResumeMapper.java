@@ -14,5 +14,9 @@ public interface CandidateResumeMapper
 
     int insert(CandidateResume resume);
 
+    int updateByIdAndUserId(CandidateResume resume);
+
+    int setDefaultForUser(@Param("id") Long id, @Param("userId") Long userId);
+
     int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 }

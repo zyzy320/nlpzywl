@@ -227,7 +227,8 @@ public class CandidateMatchService
 
         addDimension(dimensions, "必备技能", ratio(matched.size(), requiredSkills.size()), 0.40,
             !requiredSkills.isEmpty());
-        String projectText = normalize(resume.getProjectExperience());
+        String projectText = normalize(String.join(" ", Arrays.asList(
+            resume.getWorkExperience(), resume.getProjectExperience())));
         long projectMatched = requiredSkills.stream()
             .filter(skill -> projectText.contains(normalize(skill))).count();
         addDimension(dimensions, "项目经验", ratio(projectMatched, requiredSkills.size()), 0.20,
@@ -567,7 +568,7 @@ public class CandidateMatchService
             job.getTitle(), job.getTags(), job.getIntroduction(), job.getJd(), job.getRequirements())));
         String resumeText = normalize(String.join(" ", Arrays.asList(
             resume.getTargetPositions(), resume.getSkills(), resume.getProfessionalSummary(),
-            resume.getProjectExperience())));
+            resume.getWorkExperience(), resume.getProjectExperience())));
         List<String> jobWords = DIRECTION_WORDS.stream()
             .filter(word -> jobText.contains(normalize(word))).distinct().collect(Collectors.toList());
         if (!jobWords.isEmpty())

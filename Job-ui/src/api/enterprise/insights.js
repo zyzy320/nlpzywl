@@ -231,6 +231,7 @@ const normalizePublishedPositionStrict = (job, index = 0) => {
     scenarios,
     responsibilities,
     source: job.sourceType || job.source || "岗位数据采集",
+    sourceUrl: job.sourceUrl || job.source_url || job.url || "",
     updatedAt: typeof updatedAt === "string" ? updatedAt.slice(0, 10) : "",
     recruitingCompanies: {
       count: 1,

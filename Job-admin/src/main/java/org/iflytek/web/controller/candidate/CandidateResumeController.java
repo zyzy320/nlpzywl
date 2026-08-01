@@ -1,18 +1,34 @@
 package org.iflytek.web.controller.candidate;
 
+import com.alibaba.fastjson2.JSON;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.common.core.domain.R;
 import org.iflytek.common.utils.SecurityUtils;
+import org.iflytek.common.utils.file.MinioStorageUtils.MinioObject;
 import org.iflytek.system.domain.CandidateResume;
 import org.iflytek.system.mapper.CandidateResumeMapper;
+import org.iflytek.system.service.candidate.CandidateResumeAnalysisService;
+import org.iflytek.system.service.candidate.CandidateResumeStorageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 当前登录求职者的结构化简历查询。
@@ -21,39 +37,242 @@ import org.iflytek.system.mapper.CandidateResumeMapper;
 @RequestMapping("/candidate/resume")
 public class CandidateResumeController
 {
+    private static final Logger log = LoggerFactory.getLogger(CandidateResumeController.class);
+
     @Autowired
     private CandidateResumeMapper candidateResumeMapper;
+
+    @Autowired
+    private CandidateResumeStorageService candidateResumeStorageService;
+
+    @Autowired
+    private CandidateResumeAnalysisService candidateResumeAnalysisService;
 
     @GetMapping("/current")
     public R<CandidateResume> current()
     {
-        return R.ok(candidateResumeMapper.selectDefaultByUserId(SecurityUtils.getUserId()));
+        return R.ok(candidateResumeStorageService.attachPreviewUrls(
+                candidateResumeMapper.selectDefaultByUserId(SecurityUtils.getUserId())));
     }
 
     @PostMapping
-    public R<CandidateResume> create(@RequestBody CandidateResume resume)
+    public R<CandidateResume> create(@RequestBody CandidateResume resume) throws Exception
     {
         resume.setUserId(SecurityUtils.getUserId());
+        resume.setIsDefault(candidateResumeMapper.selectByUserId(resume.getUserId()).isEmpty());
+        String originalObjectKey = resume.getResumeObjectKey();
+        try
+        {
+            candidateResumeStorageService.prepareForInsert(resume);
+            candidateResumeMapper.insert(resume);
+        }
+        catch (Exception e)
+        {
+            if ((originalObjectKey == null || originalObjectKey.isEmpty())
+                    && resume.getResumeObjectKey() != null)
+            {
+                candidateResumeStorageService.deleteResumeFile(resume.getResumeObjectKey());
+            }
+            throw e;
+        }
+        candidateResumeStorageService.attachPreviewUrls(resume);
+        return R.ok(resume);
+    }
+
+    @PostMapping("/draft")
+    public R<CandidateResume> createDraft(@RequestBody CandidateResume resume)
+    {
+        Long userId = SecurityUtils.getUserId();
+        resume.setUserId(userId);
+        resume.setIsDefault(candidateResumeMapper.selectByUserId(userId).isEmpty());
+        candidateResumeStorageService.prepareDraftForInsert(resume);
         candidateResumeMapper.insert(resume);
         return R.ok(resume);
+    }
+
+    @PostMapping("/upload")
+    public ResponseEntity<AjaxResult> uploadResume(MultipartFile file)
+    {
+        if (file == null || file.isEmpty())
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("请选择要上传的简历文件"));
+        }
+        String originalName = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+        String lowerName = originalName.toLowerCase(Locale.ROOT);
+        if (!(lowerName.endsWith(".pdf") || lowerName.endsWith(".doc") || lowerName.endsWith(".docx")))
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("仅支持 PDF、DOC、DOCX 格式的简历"));
+        }
+
+        MinioObject object = null;
+        try
+        {
+            Map<String, String> analysis = Collections.emptyMap();
+            String analysisMessage = "";
+            try
+            {
+                analysis = candidateResumeAnalysisService.analyze(file);
+            }
+            catch (Exception parseException)
+            {
+                analysisMessage = parseException.getMessage();
+            }
+
+            Long userId = SecurityUtils.getUserId();
+            object = candidateResumeStorageService.uploadResumeFile(userId, file);
+            String previewUrl = candidateResumeStorageService.previewUrl(object.getObjectName());
+            CandidateResume resume = buildUploadedResume(userId, object, analysis);
+            resume.setIsDefault(candidateResumeMapper.selectByUserId(userId).isEmpty());
+            candidateResumeStorageService.prepareForInsert(resume);
+            candidateResumeMapper.insert(resume);
+            candidateResumeStorageService.attachPreviewUrls(resume);
+            AjaxResult ajax = AjaxResult.success();
+            ajax.put("url", previewUrl);
+            ajax.put("previewUrl", previewUrl);
+            ajax.put("storageUrl", object.getUrl());
+            ajax.put("fileName", object.getObjectName());
+            ajax.put("objectKey", object.getObjectName());
+            ajax.put("newFileName", object.getObjectName());
+            ajax.put("originalFilename", object.getOriginalName());
+            ajax.put("contentType", object.getContentType());
+            ajax.put("size", object.getSize());
+            ajax.put("analysis", analysis);
+            ajax.put("analysisMessage", analysisMessage);
+            ajax.put("resume", resume);
+            return ResponseEntity.ok(ajax);
+        }
+        catch (Exception e)
+        {
+            log.error("Resume upload failed, originalName={}, objectKey={}", originalName,
+                    object == null ? "" : object.getObjectName(), e);
+            if (object != null)
+            {
+                candidateResumeStorageService.deleteResumeFile(object.getObjectName());
+            }
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(AjaxResult.error("简历上传或保存失败：" + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/photo")
+    public ResponseEntity<AjaxResult> uploadPhoto(MultipartFile file)
+    {
+        try
+        {
+            MinioObject object = candidateResumeStorageService.uploadPhoto(SecurityUtils.getUserId(), file);
+            String previewUrl = candidateResumeStorageService.previewUrl(object.getObjectName());
+            AjaxResult ajax = AjaxResult.success();
+            ajax.put("url", previewUrl);
+            ajax.put("previewUrl", previewUrl);
+            ajax.put("storageUrl", object.getUrl());
+            ajax.put("fileName", object.getObjectName());
+            ajax.put("objectKey", object.getObjectName());
+            ajax.put("newFileName", object.getObjectName());
+            ajax.put("originalFilename", object.getOriginalName());
+            ajax.put("contentType", object.getContentType());
+            ajax.put("size", object.getSize());
+            return ResponseEntity.ok(ajax);
+        }
+        catch (Exception e)
+        {
+            log.error("Candidate photo upload failed", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(AjaxResult.error("MinIO上传失败：" + e.getMessage()));
+        }
     }
 
     @GetMapping("/list")
     public R<List<CandidateResume>> list()
     {
-        return R.ok(candidateResumeMapper.selectByUserId(SecurityUtils.getUserId()));
+        return R.ok(candidateResumeStorageService.attachPreviewUrls(
+                candidateResumeMapper.selectByUserId(SecurityUtils.getUserId())));
     }
 
     @GetMapping("/{id}")
     public R<CandidateResume> detail(@PathVariable Long id)
     {
-        return R.ok(candidateResumeMapper.selectByIdAndUserId(id, SecurityUtils.getUserId()));
+        return R.ok(candidateResumeStorageService.attachPreviewUrls(
+                candidateResumeMapper.selectByIdAndUserId(id, SecurityUtils.getUserId())));
+    }
+
+    @PutMapping("/{id}")
+    public R<CandidateResume> update(@PathVariable Long id, @RequestBody CandidateResume resume)
+    {
+        Long userId = SecurityUtils.getUserId();
+        if (candidateResumeMapper.selectByIdAndUserId(id, userId) == null)
+        {
+            return R.fail("简历不存在或无权修改");
+        }
+        resume.setId(id);
+        resume.setUserId(userId);
+        candidateResumeStorageService.normalizeStructuredFields(resume);
+        candidateResumeMapper.updateByIdAndUserId(resume);
+        return R.ok(candidateResumeStorageService.attachPreviewUrls(
+                candidateResumeMapper.selectByIdAndUserId(id, userId)));
+    }
+
+    @PutMapping("/{id}/default")
+    public R<Void> setDefault(@PathVariable Long id)
+    {
+        Long userId = SecurityUtils.getUserId();
+        if (candidateResumeMapper.selectByIdAndUserId(id, userId) == null)
+        {
+            return R.fail("简历不存在或无权设置");
+        }
+        candidateResumeMapper.setDefaultForUser(id, userId);
+        return R.ok();
     }
 
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id)
     {
-        candidateResumeMapper.deleteByIdAndUserId(id, SecurityUtils.getUserId());
+        Long userId = SecurityUtils.getUserId();
+        CandidateResume resume = candidateResumeMapper.selectByIdAndUserId(id, userId);
+        if (resume == null)
+        {
+            return R.fail("简历不存在或已删除");
+        }
+        candidateResumeMapper.deleteByIdAndUserId(id, userId);
+        if (Boolean.TRUE.equals(resume.getIsDefault()))
+        {
+            List<CandidateResume> remaining = candidateResumeMapper.selectByUserId(userId);
+            if (!remaining.isEmpty()) candidateResumeMapper.setDefaultForUser(remaining.get(0).getId(), userId);
+        }
+        candidateResumeStorageService.deleteResumeFile(resume.getResumeObjectKey());
         return R.ok();
+    }
+
+    private CandidateResume buildUploadedResume(Long userId, MinioObject object, Map<String, String> analysis)
+    {
+        CandidateResume resume = new CandidateResume();
+        resume.setUserId(userId);
+        resume.setResumeName(object.getOriginalName());
+        resume.setResumeType("uploaded");
+        resume.setRealName(analysis.getOrDefault("name", ""));
+        resume.setPhone(analysis.getOrDefault("phone", ""));
+        resume.setEmail(analysis.getOrDefault("email", ""));
+        resume.setCity(analysis.getOrDefault("city", ""));
+        resume.setResumeFileUrl(object.getUrl());
+        resume.setResumeObjectKey(object.getObjectName());
+        resume.setOriginalFileName(object.getOriginalName());
+        resume.setTargetPositions(toJsonArray(analysis.get("jobIntent")));
+        resume.setEducation(analysis.getOrDefault("educationLevel", ""));
+        resume.setEducationExperience(analysis.getOrDefault("education", ""));
+        resume.setSkills(toJsonArray(analysis.get("skills")));
+        resume.setWorkExperience(analysis.getOrDefault("work", ""));
+        resume.setProjectExperience("");
+        resume.setCertificates("[]");
+        resume.setProfessionalSummary("");
+        return resume;
+    }
+
+    private String toJsonArray(String value)
+    {
+        if (value == null || value.trim().isEmpty()) return "[]";
+        List<String> items = Arrays.stream(value.split("[,，、;；\\n]+"))
+                .map(item -> item.replaceFirst("^[\\s•·\\-*]+", "").trim())
+                .filter(item -> !item.isEmpty())
+                .collect(Collectors.toList());
+        return JSON.toJSONString(items);
     }
 }
