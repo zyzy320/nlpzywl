@@ -34,6 +34,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<select id="selectEntJobList" parameterType="EntJob" resultMap="EntJobResult">
 		<include refid="selectEntJobVo"/>
 		<where>
+			status = '0'
+			<if test="isOptimized != null">
+				and is_optimized = #{isOptimized}
+			</if>
 			<if test="status != null and status != ''">
 				and status = #{status}
 			</if>

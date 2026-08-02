@@ -48,12 +48,14 @@ public class JobOptimizationService
     // ==================== 可优化岗位列表 ====================
 
     /**
-     * 查询可优化岗位列表，输出形状与前端 mock 的 getOptimizableJobs() 一致：
+     * 查询可优化岗位列表（仅 is_optimized=0 的原岗位，避免对优化产物重复优化）：
      * { id, name, version, intro, responsibilities[], requirements[], requiredSkills[], preferredSkills[] }
      */
     public List<Map<String, Object>> listOptimizableJobs()
     {
-        List<EntJob> jobs = entJobMapper.selectEntJobList(new EntJob());
+        EntJob query = new EntJob();
+        query.setIsOptimized(0);
+        List<EntJob> jobs = entJobMapper.selectEntJobList(query);
         List<Map<String, Object>> result = new ArrayList<>();
         for (EntJob j : jobs)
         {
@@ -100,6 +102,13 @@ public class JobOptimizationService
     /** 大模型生成：拼提示词 → 调用 → 抽取 JSON → 校验补全字段 */
     private Map<String, Object> generateByLlm(GenerateOptimizedJobRequest req) throws Exception
     {
+        // 通用铁律：保留骨架、保留硬约束、允许精炼删减冗余
+        String ironRules = "【优化原则，四条铁律】\n"
+                + "1. 岗位职责与岗位介绍：保留全部核心职责方向，不得删除或整体替换为新方向；可合并同类项、精简冗余表述（每条建议 30-50 字），允许删减明显重复或与业务方向无关的细节。\n"
+                + "2. 任职要求：经验年限、学历、证书等硬性条件必须保持原值不变；只能追加与业务需求相关的新要求，原必备技能全部保留，不得降级为加分项。\n"
+                + "3. 整体输出：优化后篇幅应更精炼或与原岗位相当，不得为凑数堆砌空话；新增内容应明显对应业务需求（不得无中生有）。\n"
+                + "4. 新增内容占比：与【业务需求】相关的新增职责、技能不得超过总条数的三分之一，原岗位核心职责必须占主导，不得喧宾夺主。\n";
+
         String systemPrompt = "你是资深的人力资源与岗位设计专家，熟悉新兴技术岗位的能力模型与招聘市场趋势。"
                 + "你的回答必须是严格的 JSON 对象，不要输出任何解释性文字、不要用 markdown 代码块包裹。";
 
@@ -107,8 +116,9 @@ public class JobOptimizationService
         if ("existing".equals(req.getMode()) && req.getOriginJob() != null)
         {
             Map<String, Object> o = req.getOriginJob();
-            userPrompt.append("请优化以下已有岗位的内容，使其更贴合行业趋势与业务需求。\n");
-            userPrompt.append("【原岗位信息】\n");
+            userPrompt.append("请对以下已有岗位做\"增强式优化\"——保留岗位骨架、补强薄弱点、精简冗余表述，并贴合下方的【业务需求】。\n\n");
+            userPrompt.append(ironRules);
+            userPrompt.append("\n【原岗位信息】\n");
             userPrompt.append("岗位名称：").append(str(o.get("name"))).append("\n");
             userPrompt.append("岗位简介：").append(str(o.get("intro"))).append("\n");
             userPrompt.append("岗位职责：").append(str(o.get("responsibilities"))).append("\n");
@@ -119,20 +129,24 @@ public class JobOptimizationService
         else
         {
             String desc = req.getNewJob() != null ? str(req.getNewJob().get("desc")) : "";
-            userPrompt.append("请根据以下信息设计一个新岗位。\n");
-            userPrompt.append("【岗位描述】").append(desc).append("\n");
+            userPrompt.append("请根据以下【岗位描述】和【业务需求】设计一个新岗位（精简表达，避免套话堆砌）。\n\n");
+            userPrompt.append(ironRules.replace("保留全部核心职责方向", "聚焦岗位核心方向")
+                    .replace("不得删除或整体替换为新方向", "围绕岗位描述展开")
+                    .replace("允许删减明显重复或与业务方向无关的细节", "避免冗余套话"));
+            userPrompt.append("\n【岗位描述】").append(desc).append("\n");
         }
         if (req.getRequirement() != null && !req.getRequirement().isBlank())
         {
             userPrompt.append("【业务需求】").append(req.getRequirement()).append("\n");
         }
         userPrompt.append("【输出要求】只输出一个 JSON 对象，字段如下：\n")
-                .append("name（岗位名称）、intro（岗位简介，100字左右）、\n")
-                .append("responsibilities（岗位职责，字符串数组，4-6条）、\n")
-                .append("requirements（任职要求，字符串数组，4-6条）、\n")
+                .append("name（岗位名称，如在原基础上增强可加后缀如\"（AI应用）\"）、\n")
+                .append("intro（岗位简介，100-150 字，必须包含岗位所属领域与核心职责方向，可概述 2-3 个主要职责板块）、\n")
+                .append("responsibilities（岗位职责，字符串数组，3-6 条，每条 30-50 字）、\n")
+                .append("requirements（任职要求，字符串数组，3-6 条）、\n")
                 .append("requiredSkills（必备技能，字符串数组）、\n")
                 .append("preferredSkills（加分技能，字符串数组）、\n")
-                .append("sources（参考依据，字符串数组，2-3条）。");
+                .append("sources（参考依据，字符串数组，2-3 条）。");
 
         String content = llmService.chat(systemPrompt, userPrompt.toString());
 
@@ -221,9 +235,9 @@ public class JobOptimizationService
     // ==================== 保存优化版本 ====================
 
     /**
-     * 保存优化结果为一个新版本，并把优化后的岗位回写到 ent_job（负责人要求）：
-     * - existing 模式：按 jobId 更新原岗位的内容与发布状态，并把 is_optimized 置 1
-     * - new 模式（或无原岗位ID）：作为新岗位插入 ent_job，is_optimized=1
+     * 保存优化结果为一个新版本，并把优化后的岗位作为【新行】写入 ent_job：
+     * - existing 模式：新增一行 is_optimized=1（原岗位行保留不变，可再次优化）
+     * - new 模式（或无原岗位ID）：作为新岗位插入 ent_job
      *
      * 不加 @Transactional：本项目里 Neo4jTransactionManager 抢占了默认事务管理器（异常栈确认），
      * 一旦带上 @Transactional 就去连 Neo4j，本地没装就直接回滚。两次写各自原子，
@@ -267,7 +281,9 @@ public class JobOptimizationService
             v.setCreateBy(username);
             versionMapper.insertEntJobOptimizeVersion(v);
 
-            // 2. 回写企业岗位表：优化后的岗位也放进 ent_job；is_optimized 置 1
+            // 2. 回写企业岗位表：优化后的岗位作为新行插入 ent_job（is_optimized=1）
+            //    注意：existing 模式也【不覆盖】原岗位——原岗位行保留（is_optimized=0），
+            //    避免"对优化产物再优化"造成的数据污染；原岗位内容可随时再优化、生成新版本。
             EntJob job = new EntJob();
             job.setName(v.getJobName());
             job.setIntro(content.get("intro") != null ? String.valueOf(content.get("intro")) : null);
@@ -277,17 +293,8 @@ public class JobOptimizationService
             job.setPreferredSkills(writeJsonOrNull(content.get("preferredSkills")));
             job.setPublishStatus(publishStatus);
             job.setIsOptimized(1);
-            if ("existing".equals(v.getMode()) && req.getJobId() != null)
-            {
-                job.setId(req.getJobId());
-                job.setUpdateBy(username);
-                entJobMapper.updateEntJob(job);
-            }
-            else
-            {
-                job.setCreateBy(username);
-                entJobMapper.insertEntJob(job);
-            }
+            job.setCreateBy(username);
+            entJobMapper.insertEntJob(job);
             return v.getId();
         }
         catch (Exception e)
