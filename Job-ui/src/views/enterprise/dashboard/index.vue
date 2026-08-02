@@ -348,9 +348,16 @@ const renderCharts = () => {
       tooltip: { trigger: "item", formatter: "{b}: {c} 人" },
       series: [{
         type: "funnel", orient: "horizontal", funnelAlign: "center",
-        left: 16, right: 16, top: 16, bottom: 16, min: 0,
+        left: 24, right: 24, top: 12, bottom: 56, min: 0,
         max: data.value.recruitment.funnel[0].value,
-        label: { formatter: "{b}\n{c}", fontSize: 13 },
+        label: {
+          formatter: "{b}\n{c}",
+          fontSize: 13,
+          lineHeight: 17,
+          distance: 8,
+        },
+        labelLine: { length: 10 },
+        labelLayout: { hideOverlap: false },
         color: ["#409eff", "#13c2c2", "#67c23a", "#e6a23c"],
         data: data.value.recruitment.funnel.map((f) => ({ name: f.stage, value: f.value })),
       }],
@@ -648,7 +655,7 @@ onBeforeUnmount(() => {
 .data-cell__num.urgent { color: #ffb4b4; }
 .data-cell__label { margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
 .data__funnel-card { position: relative; }
-.data__funnel { height: 280px; }
+.data__funnel { height: 310px; }
 
 /* ===== 6. 三步接入 ===== */
 .steps {

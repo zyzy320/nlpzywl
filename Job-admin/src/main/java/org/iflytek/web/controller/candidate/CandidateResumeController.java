@@ -79,17 +79,6 @@ public class CandidateResumeController
         return R.ok(resume);
     }
 
-    @PostMapping("/draft")
-    public R<CandidateResume> createDraft(@RequestBody CandidateResume resume)
-    {
-        Long userId = SecurityUtils.getUserId();
-        resume.setUserId(userId);
-        resume.setIsDefault(candidateResumeMapper.selectByUserId(userId).isEmpty());
-        candidateResumeStorageService.prepareDraftForInsert(resume);
-        candidateResumeMapper.insert(resume);
-        return R.ok(resume);
-    }
-
     @PostMapping("/upload")
     public ResponseEntity<AjaxResult> uploadResume(MultipartFile file)
     {
@@ -157,6 +146,20 @@ public class CandidateResumeController
     @PostMapping("/photo")
     public ResponseEntity<AjaxResult> uploadPhoto(MultipartFile file)
     {
+        if (file == null || file.isEmpty())
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("请选择要上传的照片"));
+        }
+        String originalName = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+        String lowerName = originalName.toLowerCase(Locale.ROOT);
+        if (!(lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png")))
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("个人照片仅支持 JPG、PNG 格式"));
+        }
+        if (file.getSize() > 5L * 1024 * 1024)
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("个人照片不能超过 5MB"));
+        }
         try
         {
             MinioObject object = candidateResumeStorageService.uploadPhoto(SecurityUtils.getUserId(), file);
@@ -181,6 +184,48 @@ public class CandidateResumeController
         }
     }
 
+    @PostMapping("/certificate")
+    public ResponseEntity<AjaxResult> uploadCertificate(MultipartFile file)
+    {
+        if (file == null || file.isEmpty())
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("请选择要上传的证书"));
+        }
+        String originalName = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+        String lowerName = originalName.toLowerCase(Locale.ROOT);
+        if (!(lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png")
+                || lowerName.endsWith(".pdf") || lowerName.endsWith(".doc") || lowerName.endsWith(".docx")))
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("证书仅支持 JPG、PNG、PDF、DOC、DOCX 格式"));
+        }
+        if (file.getSize() > 20L * 1024 * 1024)
+        {
+            return ResponseEntity.badRequest().body(AjaxResult.error("单个证书文件不能超过 20MB"));
+        }
+        try
+        {
+            MinioObject object = candidateResumeStorageService.uploadCertificate(SecurityUtils.getUserId(), file);
+            String previewUrl = candidateResumeStorageService.previewUrl(object.getObjectName());
+            AjaxResult ajax = AjaxResult.success();
+            ajax.put("url", previewUrl);
+            ajax.put("previewUrl", previewUrl);
+            ajax.put("storageUrl", object.getUrl());
+            ajax.put("fileName", object.getObjectName());
+            ajax.put("objectKey", object.getObjectName());
+            ajax.put("newFileName", object.getObjectName());
+            ajax.put("originalFilename", object.getOriginalName());
+            ajax.put("contentType", object.getContentType());
+            ajax.put("size", object.getSize());
+            return ResponseEntity.ok(ajax);
+        }
+        catch (Exception e)
+        {
+            log.error("Candidate certificate upload failed, originalName={}", originalName, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(AjaxResult.error("证书上传到 MinIO 失败：" + e.getMessage()));
+        }
+    }
+
     @GetMapping("/list")
     public R<List<CandidateResume>> list()
     {
@@ -199,14 +244,44 @@ public class CandidateResumeController
     public R<CandidateResume> update(@PathVariable Long id, @RequestBody CandidateResume resume)
     {
         Long userId = SecurityUtils.getUserId();
-        if (candidateResumeMapper.selectByIdAndUserId(id, userId) == null)
+        CandidateResume existing = candidateResumeMapper.selectByIdAndUserId(id, userId);
+        if (existing == null)
         {
             return R.fail("简历不存在或无权修改");
         }
+
         resume.setId(id);
         resume.setUserId(userId);
-        candidateResumeStorageService.normalizeStructuredFields(resume);
-        candidateResumeMapper.updateByIdAndUserId(resume);
+        resume.setResumeName(existing.getResumeName());
+        resume.setIsDefault(existing.getIsDefault());
+        if (resume.getPhotoUrl() == null) resume.setPhotoUrl(existing.getPhotoUrl());
+        if (resume.getPhotoObjectKey() == null) resume.setPhotoObjectKey(existing.getPhotoObjectKey());
+        if (resume.getWorkYears() == null) resume.setWorkYears(existing.getWorkYears());
+        if (resume.getProjectExperience() == null) resume.setProjectExperience(existing.getProjectExperience());
+        if (resume.getProfessionalSummary() == null) resume.setProfessionalSummary(existing.getProfessionalSummary());
+
+        String replacementObjectKey = null;
+        try
+        {
+            candidateResumeStorageService.prepareForFileUpdate(resume);
+            replacementObjectKey = resume.getResumeObjectKey();
+            if (candidateResumeMapper.updateByIdAndUserId(resume) != 1)
+            {
+                throw new IllegalStateException("简历记录更新失败");
+            }
+        }
+        catch (Exception e)
+        {
+            candidateResumeStorageService.deleteResumeFile(replacementObjectKey);
+            log.error("Resume file update failed, resumeId={}, userId={}", id, userId, e);
+            return R.fail("简历文件更新失败：" + e.getMessage());
+        }
+
+        if (existing.getResumeObjectKey() != null
+                && !existing.getResumeObjectKey().equals(replacementObjectKey))
+        {
+            candidateResumeStorageService.deleteResumeFile(existing.getResumeObjectKey());
+        }
         return R.ok(candidateResumeStorageService.attachPreviewUrls(
                 candidateResumeMapper.selectByIdAndUserId(id, userId)));
     }

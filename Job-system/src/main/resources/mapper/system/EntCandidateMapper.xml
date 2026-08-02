@@ -25,6 +25,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="conclusion"     column="conclusion"      />
 		<result property="resumePath"     column="resume_path"     />
 		<result property="resumeName"     column="resume_name"     />
+		<result property="candidateUserId" column="candidate_user_id" />
+		<result property="candidateResumeId" column="candidate_resume_id" />
+		<result property="resumeObjectKey" column="resume_object_key" />
+		<result property="resumeSource" column="resume_source" />
 		<result property="profileJson"    column="profile_json"    />
 		<result property="diagnosisJson"  column="diagnosis_json"  />
 		<result property="status"         column="status"          />
@@ -39,7 +43,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		select id, candidate_code, name, phone, email, education, experience, location,
 		       expected_salary, current_title, apply_job, apply_job_id, parse_status,
 		       match_score, skill_coverage, gaps, stage, conclusion, resume_path,
-		       resume_name, profile_json, diagnosis_json, status,
+		       resume_name, candidate_user_id, candidate_resume_id, resume_object_key,
+		       resume_source, profile_json, diagnosis_json, status,
 		       create_by, create_time, update_by, update_time, remark
 		from ent_candidate
 	</sql>
@@ -57,6 +62,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="name != null and name != ''">
 				and name like concat('%', #{name}, '%')
 			</if>
+			<if test="createBy != null and createBy != ''">
+				and (create_by = #{createBy} or create_by in ('seed', 'enterprise'))
+			</if>
 		</where>
 		order by id asc
 	</select>
@@ -71,12 +79,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			candidate_code, name, phone, email, education, experience, location,
 			expected_salary, current_title, apply_job, apply_job_id, parse_status,
 			match_score, skill_coverage, gaps, stage, conclusion, resume_path,
-			resume_name, profile_json, diagnosis_json, status, create_by
+			resume_name, candidate_user_id, candidate_resume_id, resume_object_key,
+			resume_source, profile_json, diagnosis_json, status, create_by
 		) values (
 			#{candidateCode}, #{name}, #{phone}, #{email}, #{education}, #{experience}, #{location},
 			#{expectedSalary}, #{currentTitle}, #{applyJob}, #{applyJobId}, #{parseStatus},
 			#{matchScore}, #{skillCoverage}, #{gaps}, #{stage}, #{conclusion}, #{resumePath},
-			#{resumeName}, #{profileJson}, #{diagnosisJson}, '0', #{createBy}
+			#{resumeName}, #{candidateUserId}, #{candidateResumeId}, #{resumeObjectKey},
+			COALESCE(#{resumeSource}, 'legacy'), #{profileJson}, #{diagnosisJson}, '0', #{createBy}
 		)
 	</insert>
 
@@ -90,6 +100,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="skillCoverage != null">skill_coverage = #{skillCoverage},</if>
 			<if test="gaps != null">gaps = #{gaps},</if>
 			<if test="diagnosisJson != null">diagnosis_json = #{diagnosisJson},</if>
+			<if test="candidateUserId != null">candidate_user_id = #{candidateUserId},</if>
+			<if test="candidateResumeId != null">candidate_resume_id = #{candidateResumeId},</if>
+			<if test="resumePath != null">resume_path = #{resumePath},</if>
+			<if test="resumeName != null">resume_name = #{resumeName},</if>
+			<if test="resumeObjectKey != null">resume_object_key = #{resumeObjectKey},</if>
+			<if test="resumeSource != null">resume_source = #{resumeSource},</if>
 			<if test="updateBy != null">update_by = #{updateBy},</if>
 			update_time = now()
 		</set>

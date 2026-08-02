@@ -1,14 +1,11 @@
 package org.iflytek.web.controller.system;
 
-import java.io.File;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
-import org.apache.commons.io.FileUtils;
-import org.iflytek.common.config.RuoYiConfig;
 import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.system.service.enterprise.TalentService;
+import org.iflytek.system.service.enterprise.TalentService.ResumeFile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -72,6 +69,23 @@ public class TalentController extends BaseController
         {
             logger.error("获取诊断详情失败", e);
             return AjaxResult.error("获取诊断详情失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 企业侧简历预览数据。有关联时读取求职者实际提交的简历版本。
+     */
+    @GetMapping("/candidates/{id}/resume/preview")
+    public AjaxResult getResumePreview(@PathVariable("id") Long id)
+    {
+        try
+        {
+            return AjaxResult.success(talentService.getResumePreview(id));
+        }
+        catch (Exception e)
+        {
+            logger.error("获取简历预览失败", e);
+            return AjaxResult.error("获取简历预览失败：" + e.getMessage());
         }
     }
 
@@ -149,20 +163,13 @@ public class TalentController extends BaseController
     {
         try
         {
-            Map<String, String> meta = talentService.getResumeFileMeta(id);
-            String baseDir = RuoYiConfig.getProfile();
-            File file = new File(baseDir + meta.get("path"));
-            if (!file.exists())
-            {
-                return ResponseEntity.notFound().build();
-            }
-            byte[] bytes = FileUtils.readFileToByteArray(file);
-            String encoded = URLEncoder.encode(meta.get("name"), StandardCharsets.UTF_8)
+            ResumeFile file = talentService.getResumeFile(id);
+            String encoded = URLEncoder.encode(file.getFileName(), StandardCharsets.UTF_8)
                     .replace("+", "%20");
             HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentType(MediaType.parseMediaType(file.getContentType()));
             headers.setContentDispositionFormData("attachment", encoded);
-            return new ResponseEntity<>(bytes, headers, org.springframework.http.HttpStatus.OK);
+            return new ResponseEntity<>(file.getBytes(), headers, org.springframework.http.HttpStatus.OK);
         }
         catch (Exception e)
         {

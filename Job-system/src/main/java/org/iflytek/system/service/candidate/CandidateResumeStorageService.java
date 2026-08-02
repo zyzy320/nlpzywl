@@ -1,5 +1,10 @@
 package org.iflytek.system.service.candidate;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -10,6 +15,9 @@ import java.util.Collections;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import javax.imageio.ImageIO;
+import org.apache.poi.util.Units;
+import org.apache.poi.xwpf.usermodel.Document;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
@@ -18,6 +26,8 @@ import org.iflytek.common.utils.StringUtils;
 import org.iflytek.common.utils.file.MinioStorageUtils;
 import org.iflytek.common.utils.file.MinioStorageUtils.MinioObject;
 import org.iflytek.system.domain.CandidateResume;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,6 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class CandidateResumeStorageService
 {
+    private static final Logger log = LoggerFactory.getLogger(CandidateResumeStorageService.class);
     private static final DateTimeFormatter VERSION_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final Pattern EDUCATION_LEVEL = Pattern.compile("博士研究生|博士|硕士研究生|硕士|本科|大专|专科|高中|中专");
 
@@ -42,6 +53,11 @@ public class CandidateResumeStorageService
     public MinioObject uploadPhoto(Long userId, MultipartFile file) throws Exception
     {
         return minioStorageUtils.upload(file, "candidate/" + userId + "/photos");
+    }
+
+    public MinioObject uploadCertificate(Long userId, MultipartFile file) throws Exception
+    {
+        return minioStorageUtils.upload(file, "candidate/" + userId + "/certificates");
     }
 
     public String previewUrl(String objectName) throws Exception
@@ -78,6 +94,7 @@ public class CandidateResumeStorageService
             {
                 resume.setPhotoUrl(minioStorageUtils.presignedGetUrl(resume.getPhotoObjectKey()));
             }
+            resume.setCertificates(attachCertificatePreviewUrls(resume.getCertificates()));
         }
         catch (Exception ignored)
         {
@@ -94,6 +111,29 @@ public class CandidateResumeStorageService
         }
         resumes.forEach(this::attachPreviewUrls);
         return resumes;
+    }
+
+    private String attachCertificatePreviewUrls(String certificates)
+    {
+        if (StringUtils.isEmpty(certificates)) return certificates;
+        try
+        {
+            JSONArray values = JSON.parseArray(certificates);
+            for (Object value : values)
+            {
+                if (!(value instanceof JSONObject certificate)) continue;
+                String objectKey = certificate.getString("objectKey");
+                if (StringUtils.isNotEmpty(objectKey))
+                {
+                    certificate.put("url", minioStorageUtils.presignedGetUrl(objectKey));
+                }
+            }
+            return values.toJSONString();
+        }
+        catch (Exception ignored)
+        {
+            return certificates;
+        }
     }
 
     public void prepareForInsert(CandidateResume resume) throws Exception
@@ -133,20 +173,25 @@ public class CandidateResumeStorageService
         }
     }
 
-    public void prepareDraftForInsert(CandidateResume resume)
+    public void prepareForFileUpdate(CandidateResume resume) throws Exception
     {
         normalizeStructuredFields(resume);
-        resume.setResumeType("draft");
+        if (StringUtils.isEmpty(resume.getTargetPositions())) resume.setTargetPositions("[]");
+        if (StringUtils.isEmpty(resume.getSkills())) resume.setSkills("[]");
+        if (StringUtils.isEmpty(resume.getCertificates())) resume.setCertificates("[]");
         if (StringUtils.isEmpty(resume.getResumeName()))
         {
             String target = firstText(resume.getTargetPositions(), "求职简历");
             String name = StringUtils.isNotEmpty(resume.getRealName()) ? resume.getRealName() : "个人";
-            resume.setResumeName(target + "_" + name + "_简历草稿.txt");
+            resume.setResumeName(target + "_" + name + "_智能生成简历.docx");
         }
-        resume.setResumeName(withVersionSuffix(resume.getResumeName()));
-        resume.setResumeFileUrl("");
-        resume.setResumeObjectKey("");
-        resume.setOriginalFileName("");
+        resume.setResumeName(normalizeDocxName(resume.getResumeName()));
+
+        MinioObject generated = generateResumeFile(resume);
+        resume.setResumeType("generated");
+        resume.setResumeFileUrl(generated.getUrl());
+        resume.setResumeObjectKey(generated.getObjectName());
+        resume.setOriginalFileName(generated.getOriginalName());
     }
 
     private MinioObject generateResumeFile(CandidateResume resume) throws Exception
@@ -160,7 +205,7 @@ public class CandidateResumeStorageService
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     }
 
-    private byte[] buildResumeDocx(CandidateResume resume) throws Exception
+    public byte[] buildResumeDocx(CandidateResume resume) throws Exception
     {
         try (XWPFDocument document = new XWPFDocument();
              ByteArrayOutputStream out = new ByteArrayOutputStream())
@@ -172,6 +217,8 @@ public class CandidateResumeStorageService
             titleRun.setBold(true);
             titleRun.setFontSize(18);
             titleRun.setFontFamily("Microsoft YaHei");
+
+            addPhoto(document, resume);
 
             addLine(document, "求职意向：" + firstText(resume.getTargetPositions(), "待完善"));
             addLine(document, "联系电话：" + defaultText(resume.getPhone()));
@@ -189,11 +236,117 @@ public class CandidateResumeStorageService
             {
                 addSection(document, "项目经历", resume.getProjectExperience());
             }
-            addSection(document, "证书/荣誉", joinJsonLike(resume.getCertificates()));
+            String certificateText = joinJsonLike(resume.getCertificates());
+            if (StringUtils.isNotEmpty(certificateText))
+            {
+                addSection(document, "证书/荣誉", certificateText);
+                addCertificateImages(document, resume.getCertificates());
+            }
 
             document.write(out);
             return out.toByteArray();
         }
+    }
+
+    private void addPhoto(XWPFDocument document, CandidateResume resume)
+    {
+        if (StringUtils.isEmpty(resume.getPhotoObjectKey())) return;
+        try
+        {
+            byte[] imageBytes = minioStorageUtils.readObject(resume.getPhotoObjectKey());
+            if (imageBytes.length == 0) return;
+            int[] size = fitImage(imageBytes, 95, 120);
+            XWPFParagraph paragraph = document.createParagraph();
+            paragraph.setAlignment(ParagraphAlignment.CENTER);
+            paragraph.setSpacingAfter(120);
+            XWPFRun run = paragraph.createRun();
+            run.addPicture(new ByteArrayInputStream(imageBytes),
+                    pictureType(resume.getPhotoObjectKey(), null),
+                    "个人照片",
+                    Units.toEMU(size[0]),
+                    Units.toEMU(size[1]));
+        }
+        catch (Exception e)
+        {
+            log.warn("Unable to embed candidate photo in resume, objectKey={}", resume.getPhotoObjectKey(), e);
+        }
+    }
+
+    private void addCertificateImages(XWPFDocument document, String certificates)
+    {
+        if (StringUtils.isEmpty(certificates)) return;
+        try
+        {
+            JSONArray values = JSON.parseArray(certificates);
+            for (Object value : values)
+            {
+                if (!(value instanceof JSONObject certificate)) continue;
+                String name = certificate.getString("name");
+                String objectKey = certificate.getString("objectKey");
+                String contentType = certificate.getString("contentType");
+                if (StringUtils.isEmpty(objectKey) || !isImage(name, contentType)) continue;
+                try
+                {
+                    byte[] imageBytes = minioStorageUtils.readObject(objectKey);
+                    if (imageBytes.length == 0) continue;
+                    int[] size = fitImage(imageBytes, 420, 300);
+                    XWPFParagraph caption = document.createParagraph();
+                    caption.setSpacingBefore(100);
+                    XWPFRun captionRun = caption.createRun();
+                    captionRun.setText(StringUtils.isNotEmpty(name) ? name : "证书图片");
+                    captionRun.setBold(true);
+                    captionRun.setFontSize(10);
+                    captionRun.setFontFamily("Microsoft YaHei");
+
+                    XWPFParagraph imageParagraph = document.createParagraph();
+                    imageParagraph.setAlignment(ParagraphAlignment.CENTER);
+                    XWPFRun imageRun = imageParagraph.createRun();
+                    imageRun.addPicture(new ByteArrayInputStream(imageBytes),
+                            pictureType(name, contentType),
+                            StringUtils.isNotEmpty(name) ? name : "证书图片",
+                            Units.toEMU(size[0]),
+                            Units.toEMU(size[1]));
+                }
+                catch (Exception imageException)
+                {
+                    log.warn("Unable to embed certificate image in resume, objectKey={}", objectKey, imageException);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            log.warn("Unable to parse certificate metadata when generating resume", e);
+        }
+    }
+
+    private boolean isImage(String fileName, String contentType)
+    {
+        if (StringUtils.isNotEmpty(contentType) && contentType.toLowerCase().startsWith("image/")) return true;
+        return StringUtils.isNotEmpty(fileName) && fileName.toLowerCase().matches(".*\\.(jpg|jpeg|png)$");
+    }
+
+    private int pictureType(String fileName, String contentType)
+    {
+        String type = StringUtils.isNotEmpty(contentType) ? contentType.toLowerCase() : "";
+        String name = StringUtils.isNotEmpty(fileName) ? fileName.toLowerCase() : "";
+        return type.contains("png") || name.endsWith(".png")
+                ? Document.PICTURE_TYPE_PNG
+                : Document.PICTURE_TYPE_JPEG;
+    }
+
+    private int[] fitImage(byte[] imageBytes, int maxWidth, int maxHeight) throws Exception
+    {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(imageBytes));
+        if (image == null || image.getWidth() <= 0 || image.getHeight() <= 0)
+        {
+            return new int[] { maxWidth, maxHeight };
+        }
+        double scale = Math.min((double) maxWidth / image.getWidth(), (double) maxHeight / image.getHeight());
+        scale = Math.min(scale, 1D);
+        return new int[] {
+                Math.max(1, (int) Math.round(image.getWidth() * scale)),
+                Math.max(1, (int) Math.round(image.getHeight() * scale))
+        };
     }
 
     private void addSection(XWPFDocument document, String heading, String content)
@@ -225,7 +378,7 @@ public class CandidateResumeStorageService
     private String normalizeDocxName(String fileName)
     {
         String name = StringUtils.isNotEmpty(fileName) ? fileName.trim() : "智能生成简历.docx";
-        return name.replaceAll("\\.(pdf|txt|doc)$", "") + (name.toLowerCase().endsWith(".docx") ? "" : ".docx");
+        return name.replaceAll("(?i)\\.(pdf|txt|doc)$", "") + (name.toLowerCase().endsWith(".docx") ? "" : ".docx");
     }
 
     public void normalizeStructuredFields(CandidateResume resume)
@@ -295,6 +448,19 @@ public class CandidateResumeStorageService
     private List<String> parseJsonLike(String value)
     {
         if (StringUtils.isEmpty(value)) return List.of();
+        try
+        {
+            JSONArray values = JSON.parseArray(value);
+            return values.stream()
+                    .map(item -> item instanceof JSONObject object ? object.getString("name") : String.valueOf(item))
+                    .map(String::trim)
+                    .filter(StringUtils::isNotEmpty)
+                    .collect(Collectors.toList());
+        }
+        catch (Exception ignored)
+        {
+            // 兼容历史逗号分隔文本。
+        }
         String cleaned = value
                 .replaceAll("^\\s*\\[|]\\s*$", "")
                 .replace("\"", "")

@@ -1,13 +1,10 @@
-/**
- * 企业端 - 人才管理 API
- */
+/** 企业端人才管理 API。 */
 import request from "@/utils/request";
 import { saveAs } from "file-saver";
 import { blobValidate } from "@/utils/ruoyi";
 
 const unwrap = (response) => response?.data ?? null;
 
-// 获取候选人列表
 export function getCandidates(params = {}) {
   return request({
     url: "/enterprise/talent/candidates",
@@ -16,7 +13,6 @@ export function getCandidates(params = {}) {
   }).then((response) => unwrap(response) || []);
 }
 
-// 获取候选人人岗匹配诊断详情
 export function getCandidateDiagnosis(id) {
   return request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/diagnosis`,
@@ -24,7 +20,13 @@ export function getCandidateDiagnosis(id) {
   }).then(unwrap);
 }
 
-// 上传简历并创建待解析候选人；meta 可传 name/applyJob/applyJobId。
+export function getResumePreview(id) {
+  return request({
+    url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/resume/preview`,
+    method: "get",
+  }).then(unwrap);
+}
+
 export function uploadResume(file, meta = {}) {
   const data = new FormData();
   data.append("file", file);
@@ -39,7 +41,6 @@ export function uploadResume(file, meta = {}) {
   }).then(unwrap);
 }
 
-// 更新候选人招聘阶段（stage: screening / interview / candidate / rejected）
 export function updateCandidateStage(id, stage) {
   return request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/stage`,
@@ -48,7 +49,6 @@ export function updateCandidateStage(id, stage) {
   }).then(unwrap);
 }
 
-// 保存面试官备注
 export function saveRemark(id, content) {
   return request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/remarks`,
@@ -57,8 +57,7 @@ export function saveRemark(id, content) {
   }).then(unwrap);
 }
 
-// 下载原始简历文件。
-export async function downloadResume(id, fileName = `候选人简历-${id}.pdf`) {
+export async function downloadResume(id, fileName = `候选人简历_${id}.docx`) {
   const blob = await request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/resume`,
     method: "get",

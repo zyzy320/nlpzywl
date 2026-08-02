@@ -2,6 +2,7 @@ package org.iflytek.common.utils.file;
 
 import io.minio.BucketExistsArgs;
 import io.minio.GetPresignedObjectUrlArgs;
+import io.minio.GetObjectArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
@@ -93,6 +94,21 @@ public class MinioStorageUtils
                 .object(objectName)
                 .expiry(7, TimeUnit.DAYS)
                 .build());
+    }
+
+    public byte[] readObject(String objectName) throws Exception
+    {
+        if (StringUtils.isEmpty(objectName))
+        {
+            return new byte[0];
+        }
+        try (InputStream inputStream = client().getObject(GetObjectArgs.builder()
+                .bucket(minioConfig.getBucket())
+                .object(objectName)
+                .build()))
+        {
+            return inputStream.readAllBytes();
+        }
     }
 
     public void delete(String objectName) throws Exception

@@ -57,7 +57,11 @@
 
       <!-- 右侧：诊断详情 -->
       <section class="ent-card talent-right">
-        <el-empty v-if="!diagnosis" description="请选择候选人查看诊断" />
+        <el-empty v-if="!current" description="请选择候选人查看诊断" />
+        <el-empty
+          v-else-if="!diagnosis"
+          :description="current.parseStatus === 'parsing' ? `${current.name}的简历正在解析，请稍候` : `${current.name}暂无可用的诊断数据`"
+        />
         <div v-else class="diag">
           <!-- 候选人信息 -->
           <div class="diag__head">
@@ -80,8 +84,8 @@
                 <span v-if="diagnosis.profile.expectedSalary"><i class="fa fa-jpy"></i> 期望 {{ diagnosis.profile.expectedSalary }}</span>
               </div>
               <div class="diag__actions">
-                <el-button type="primary" plain size="small" @click="previewResume">
-                  <i class="fa fa-eye"></i> 预览简历
+                <el-button type="primary" plain size="small" :loading="previewLoading" @click="previewResume">
+                  <i class="fa fa-eye"></i> {{ previewLoading ? "加载中…" : "预览简历" }}
                 </el-button>
                 <el-button type="primary" size="small" :loading="downloading" @click="handleDownload">
                   <i class="fa fa-download"></i> {{ downloading ? "下载中…" : "下载简历" }}
@@ -118,7 +122,7 @@
           </div>
 
           <!-- 诊断图表 -->
-          <div class="diag__charts">
+          <div v-if="hasChartData" class="diag__charts">
             <div class="chart-cell">
               <p class="chart-cell__title">能力雷达</p>
               <div ref="radarRef" class="chart-h"></div>
@@ -135,10 +139,11 @@
               <div ref="donutRef" class="chart-h"></div>
             </div>
           </div>
-          <div class="chart-cell">
+          <div v-if="hasChartData" class="chart-cell">
             <p class="chart-cell__title">Top技能匹配对比</p>
             <div ref="barRef" class="chart-h"></div>
           </div>
+          <el-empty v-if="!hasChartData" description="暂无可视化诊断数据" :image-size="90" />
 
           <!-- 分项进度 -->
           <div class="diag__dims">
@@ -188,43 +193,94 @@
     </div>
 
     <!-- 简历预览弹窗 -->
-    <el-dialog v-model="previewVisible" title="简历预览" width="660px" class="resume-preview-dialog" append-to-body>
-      <div v-if="diagnosis" class="resume-paper">
+    <el-dialog v-model="previewVisible" title="简历预览" width="820px" class="resume-preview-dialog" append-to-body>
+      <div v-if="resumePreview" class="resume-preview">
+        <div class="resume-preview__source">
+          <span class="ent-tag ent-tag--primary">{{ resumePreview.sourceLabel }}</span>
+          <span>{{ resumePreview.fileName }}</span>
+          <a v-if="resumePreview.previewUrl" :href="resumePreview.previewUrl" target="_blank" rel="noopener noreferrer">
+            打开原文件
+          </a>
+        </div>
+
+        <iframe
+          v-if="previewIsPdf && resumePreview.previewUrl"
+          :src="resumePreview.previewUrl"
+          class="resume-pdf-frame"
+          title="PDF 简历预览"
+        ></iframe>
+
+        <div v-else class="resume-paper">
         <div class="resume-paper__head">
+          <img v-if="resumeData.photoUrl" :src="resumeData.photoUrl" class="resume-paper__photo" alt="个人照片" />
           <div>
-            <h3>{{ diagnosis.name }}</h3>
-            <p v-if="diagnosis.profile?.currentTitle" class="resume-paper__title">{{ diagnosis.profile.currentTitle }}</p>
+            <h3>{{ resumeData.name || current?.name }}</h3>
+            <p v-if="targetPositionText" class="resume-paper__title">{{ targetPositionText }}</p>
           </div>
-          <div v-if="diagnosis.profile" class="resume-paper__contact">
-            <span v-if="diagnosis.profile.phone"><i class="fa fa-phone"></i> {{ diagnosis.profile.phone }}</span>
-            <span v-if="diagnosis.profile.email"><i class="fa fa-envelope-o"></i> {{ diagnosis.profile.email }}</span>
-            <span v-if="diagnosis.profile.location"><i class="fa fa-map-marker"></i> {{ diagnosis.profile.location }}</span>
-          </div>
-        </div>
-
-        <div v-if="diagnosis.profile" class="resume-paper__basics">
-          <div><label>学历</label><span>{{ diagnosis.profile.education }}</span></div>
-          <div><label>工作经验</label><span>{{ diagnosis.profile.experience }}</span></div>
-          <div><label>应聘岗位</label><span>{{ current.applyJob }}</span></div>
-          <div v-if="diagnosis.profile.expectedSalary"><label>期望薪资</label><span>{{ diagnosis.profile.expectedSalary }}</span></div>
-        </div>
-
-        <div class="resume-paper__section">
-          <h4>技能标签</h4>
-          <div class="resume-paper__skills">
-            <span v-for="t in diagnosis.skillTags" :key="t.name" class="ent-tag ent-tag--primary">{{ t.name }}</span>
+          <div v-if="resumeData.phone || resumeData.email || resumeData.city" class="resume-paper__contact">
+            <span v-if="resumeData.phone"><i class="fa fa-phone"></i> {{ resumeData.phone }}</span>
+            <span v-if="resumeData.email"><i class="fa fa-envelope-o"></i> {{ resumeData.email }}</span>
+            <span v-if="resumeData.city"><i class="fa fa-map-marker"></i> {{ resumeData.city }}</span>
           </div>
         </div>
 
-        <div v-if="diagnosis.projects?.length" class="resume-paper__section">
+        <div v-if="resumeData.education || resumeData.workYears || targetPositionText" class="resume-paper__basics">
+          <div v-if="resumeData.education"><label>学历</label><span>{{ resumeData.education }}</span></div>
+          <div v-if="resumeData.workYears"><label>工作经验</label><span>{{ resumeData.workYears }}</span></div>
+          <div v-if="targetPositionText"><label>求职意向</label><span>{{ targetPositionText }}</span></div>
+        </div>
+
+        <div v-if="resumeData.professionalSummary" class="resume-paper__section">
+          <h4>个人简介</h4>
+          <p class="resume-paper__text">{{ resumeData.professionalSummary }}</p>
+        </div>
+
+        <div v-if="resumeData.educationExperience" class="resume-paper__section">
+          <h4>教育背景</h4>
+          <p class="resume-paper__text">{{ resumeData.educationExperience }}</p>
+        </div>
+
+        <div v-if="resumeData.workExperience" class="resume-paper__section">
+          <h4>工作经历</h4>
+          <p class="resume-paper__text">{{ resumeData.workExperience }}</p>
+        </div>
+
+        <div v-if="resumeData.projectExperience" class="resume-paper__section">
           <h4>项目经历</h4>
-          <div v-for="p in diagnosis.projects" :key="p.name" class="resume-paper__project">
-            <span class="proj-name">{{ p.name }}</span>
-            <span class="proj-match">匹配 {{ p.match }}%</span>
+          <p class="resume-paper__text">{{ resumeData.projectExperience }}</p>
+        </div>
+
+        <div v-if="resumeSkills.length" class="resume-paper__section">
+          <h4>专业技能</h4>
+          <div class="resume-paper__skills">
+            <span v-for="skill in resumeSkills" :key="skill" class="ent-tag ent-tag--primary">{{ skill }}</span>
           </div>
         </div>
 
-        <p class="resume-paper__tip">* 在线预览为结构化摘要，完整版请下载 PDF 查看。</p>
+        <div v-if="resumeCertificates.length" class="resume-paper__section">
+          <h4>获奖证书</h4>
+          <div class="resume-paper__certificates">
+            <div v-for="(certificate, index) in resumeCertificates" :key="certificateName(certificate, index)" class="resume-certificate">
+              <img
+                v-if="certificateImage(certificate)"
+                :src="certificateUrl(certificate)"
+                :alt="certificateName(certificate, index)"
+              />
+              <a
+                v-else-if="certificateUrl(certificate)"
+                :href="certificateUrl(certificate)"
+                target="_blank"
+                rel="noopener noreferrer"
+              >{{ certificateName(certificate, index) }}</a>
+              <span v-else>{{ certificateName(certificate, index) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <p v-if="!resumePreview.hasOriginalFile" class="resume-paper__tip">
+          该历史人才没有保留原始文件，下载时将生成 Word 简历摘要。
+        </p>
+        </div>
       </div>
       <template #footer>
         <el-button @click="previewVisible = false">关闭</el-button>
@@ -242,7 +298,7 @@ import { useRoute, useRouter } from "vue-router";
 import * as echarts from "echarts";
 import { ElMessage } from "element-plus";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
-import { getCandidates, getCandidateDiagnosis, saveRemark, downloadResume } from "@/api/enterprise/talent";
+import { getCandidates, getCandidateDiagnosis, getResumePreview, saveRemark, downloadResume } from "@/api/enterprise/talent";
 
 const route = useRoute();
 const router = useRouter();
@@ -255,6 +311,8 @@ const newRemark = ref("");
 const remarks = ref([]);
 const downloading = ref(false);
 const previewVisible = ref(false);
+const previewLoading = ref(false);
+const resumePreview = ref(null);
 
 const jobFilter = ref("");
 const stageFilter = ref("");
@@ -267,6 +325,17 @@ const charts = [];
 
 const jobOptions = computed(() => [...new Set(candidates.value.map((c) => c.applyJob))]);
 const currentScore = computed(() => current.value?.matchScore || 0);
+const resumeData = computed(() => resumePreview.value?.resume || {});
+const resumeSkills = computed(() => normalizeTextList(resumeData.value.skills));
+const resumeCertificates = computed(() => Array.isArray(resumeData.value.certificates) ? resumeData.value.certificates : []);
+const targetPositionText = computed(() => normalizeTextList(resumeData.value.targetPositions).join("、"));
+const previewIsPdf = computed(() => resumePreview.value?.fileType === "pdf");
+const hasChartData = computed(() => Boolean(
+  diagnosis.value?.radar?.indicators?.length &&
+  diagnosis.value?.radar?.candidate?.length &&
+  diagnosis.value?.coverage &&
+  diagnosis.value?.topSkills?.length
+));
 
 const filteredCandidates = computed(() => {
   let list = candidates.value.filter((c) => {
@@ -306,6 +375,8 @@ const loadData = async () => {
 
 const selectCandidate = async (c) => {
   current.value = c;
+  resumePreview.value = null;
+  previewVisible.value = false;
   router.replace({ path: `/enterprise/talent/${c.id}` }).catch(() => {});
   if (c.parseStatus !== "success") {
     diagnosis.value = null;
@@ -330,7 +401,7 @@ const renderCharts = () => {
   if (!d) return;
 
   // 能力雷达
-  if (radarRef.value) {
+  if (radarRef.value && d.radar?.indicators?.length && d.radar?.candidate?.length) {
     const indicatorDescMap = {};
     (d.radar.indicators || []).forEach((ind) => {
       if (ind.desc) indicatorDescMap[ind.name] = ind.desc;
@@ -390,7 +461,7 @@ const renderCharts = () => {
     charts.push(c);
   }
   // 技能覆盖环形
-  if (donutRef.value) {
+  if (donutRef.value && d.coverage) {
     const c = echarts.init(donutRef.value);
     c.setOption({
       tooltip: { trigger: "item", formatter: "{b}: {c}%" },
@@ -409,7 +480,7 @@ const renderCharts = () => {
     charts.push(c);
   }
   // Top技能对比
-  if (barRef.value) {
+  if (barRef.value && d.topSkills?.length) {
     const c = echarts.init(barRef.value);
     c.setOption({
       tooltip: { trigger: "axis" },
@@ -437,16 +508,34 @@ const resetSelection = () => {
   diagnosis.value = null;
   remarks.value = [];
   previewVisible.value = false;
+  resumePreview.value = null;
   disposeCharts();
 };
 watch([jobFilter, stageFilter, sortBy], resetSelection);
 
-const previewResume = () => {
-  if (!diagnosis.value) {
-    ElMessage.warning("暂无可预览的简历");
-    return;
+const loadResumePreview = async () => {
+  if (!current.value) return null;
+  if (resumePreview.value) return resumePreview.value;
+  previewLoading.value = true;
+  try {
+    resumePreview.value = await getResumePreview(current.value.id);
+    return resumePreview.value;
+  } finally {
+    previewLoading.value = false;
   }
-  previewVisible.value = true;
+};
+
+const previewResume = async () => {
+  try {
+    const preview = await loadResumePreview();
+    if (!preview) {
+      ElMessage.warning("暂无可预览的简历");
+      return;
+    }
+    previewVisible.value = true;
+  } catch (e) {
+    ElMessage.error(e?.message || "简历预览加载失败");
+  }
 };
 
 const handleDownload = async () => {
@@ -454,16 +543,41 @@ const handleDownload = async () => {
   downloading.value = true;
   const msg = ElMessage({ message: "正在准备简历下载…", type: "info", duration: 0 });
   try {
-    await downloadResume(current.value.id);
+    const preview = await loadResumePreview();
+    await downloadResume(current.value.id, preview?.fileName);
     msg.close();
     ElMessage.success(`${diagnosis.value?.name || "候选人"} 的简历已开始下载`);
   } catch (e) {
     msg.close();
-    ElMessage.error("简历下载失败，请稍后重试");
+    ElMessage.error(e?.message || "简历下载失败，请稍后重试");
   } finally {
     downloading.value = false;
   }
 };
+
+function normalizeTextList(value) {
+  if (!Array.isArray(value)) return value ? [String(value)] : [];
+  return value
+    .map((item) => (typeof item === "object" && item !== null ? item.name : item))
+    .filter(Boolean)
+    .map(String);
+}
+
+function certificateName(certificate, index) {
+  if (typeof certificate === "string") return certificate;
+  return certificate?.name || `证书 ${index + 1}`;
+}
+
+function certificateUrl(certificate) {
+  return typeof certificate === "object" && certificate !== null ? certificate.url || "" : "";
+}
+
+function certificateImage(certificate) {
+  const url = certificateUrl(certificate);
+  const type = certificate?.contentType || "";
+  const name = certificateName(certificate, 0);
+  return Boolean(url && (type.startsWith("image/") || /\.(png|jpe?g)$/i.test(name)));
+}
 
 const addRemark = async () => {
   const content = newRemark.value.trim();
@@ -661,7 +775,34 @@ onBeforeUnmount(() => {
 .diag__remark h4 { margin: 0 0 10px; font-size: 15px; }
 
 /* 简历预览弹窗 */
+.resume-preview__source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f6faff;
+  color: #64748b;
+  font-size: 12px;
+
+  a { margin-left: auto; color: #409eff; text-decoration: none; }
+}
+.resume-pdf-frame {
+  width: 100%;
+  height: 68vh;
+  border: 1px solid #dbe4ee;
+  border-radius: 8px;
+  background: #fff;
+}
 .resume-paper {
+  max-height: 68vh;
+  overflow-y: auto;
+  padding: 30px 38px;
+  border: 1px solid #dbe4ee;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
   font-size: 13px;
   color: #334155;
 }
@@ -673,6 +814,14 @@ onBeforeUnmount(() => {
   padding-bottom: 14px;
   border-bottom: 2px solid #409eff;
   h3 { margin: 0; font-size: 20px; color: #1e293b; }
+}
+.resume-paper__photo {
+  width: 78px;
+  height: 98px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #dbe4ee;
 }
 .resume-paper__title { margin: 4px 0 0; color: #64748b; font-size: 13px; }
 .resume-paper__contact {
@@ -693,6 +842,30 @@ onBeforeUnmount(() => {
   padding-left: 8px; border-left: 3px solid #409eff;
 }
 .resume-paper__skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.resume-paper__text {
+  margin: 0;
+  color: #475569;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.resume-paper__certificates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.resume-certificate {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+
+  img { width: 100%; max-height: 220px; object-fit: contain; }
+  a { color: #409eff; text-decoration: none; overflow-wrap: anywhere; }
+}
 .resume-paper__project {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 12px; margin-bottom: 6px;

@@ -82,15 +82,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <update id="updateByIdAndUserId" parameterType="org.iflytek.system.domain.CandidateResume">
         update candidate_resume
-        set real_name = #{realName},
+        set resume_name = #{resumeName},
+            resume_type = #{resumeType},
+            real_name = #{realName},
             phone = #{phone},
             email = #{email},
             city = #{city},
             photo_url = #{photoUrl},
             photo_object_key = #{photoObjectKey},
+            resume_file_url = #{resumeFileUrl},
+            resume_object_key = #{resumeObjectKey},
+            original_file_name = #{originalFileName},
             target_positions = #{targetPositions},
             education = #{education},
             education_experience = #{educationExperience},
+            work_years = #{workYears},
             skills = #{skills},
             work_experience = #{workExperience},
             project_experience = #{projectExperience},

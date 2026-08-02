@@ -74,6 +74,18 @@ public class EntCandidate extends BaseEntity
     /** 简历文件名（下载时显示） */
     private String resumeName;
 
+    /** 关联的求职者用户ID */
+    private Long candidateUserId;
+
+    /** 关联的求职者简历版本ID */
+    private Long candidateResumeId;
+
+    /** MinIO 中的简历对象名 */
+    private String resumeObjectKey;
+
+    /** 简历来源：candidate / enterprise / legacy */
+    private String resumeSource;
+
     /** 候选人基础信息（JSON） */
     private String profileJson;
 
@@ -142,6 +154,18 @@ public class EntCandidate extends BaseEntity
 
     public String getResumeName() { return resumeName; }
     public void setResumeName(String v) { this.resumeName = v; }
+
+    public Long getCandidateUserId() { return candidateUserId; }
+    public void setCandidateUserId(Long v) { this.candidateUserId = v; }
+
+    public Long getCandidateResumeId() { return candidateResumeId; }
+    public void setCandidateResumeId(Long v) { this.candidateResumeId = v; }
+
+    public String getResumeObjectKey() { return resumeObjectKey; }
+    public void setResumeObjectKey(String v) { this.resumeObjectKey = v; }
+
+    public String getResumeSource() { return resumeSource; }
+    public void setResumeSource(String v) { this.resumeSource = v; }
 
     public String getProfileJson() { return profileJson; }
     public void setProfileJson(String v) { this.profileJson = v; }

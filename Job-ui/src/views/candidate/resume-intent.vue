@@ -24,7 +24,7 @@
               <i class="fas fa-file-arrow-up"></i>
               <div>
                 <b>上传简历</b>
-                <small>支持 PDF、Word，上传后自动分析并填写下方信息</small>
+                <small>支持 PDF、Word，上传成功后自动加入“我的简历”</small>
               </div>
             </div>
             <el-upload
@@ -42,7 +42,7 @@
           <div v-if="resumeFile" class="compact-file">
             <i class="fas fa-file-circle-check"></i>
             <span>{{ resumeFile.name }}</span>
-            <em>{{ isUploadedResume ? '已分析并加入我的简历' : '已生成并加入我的简历' }}</em>
+            <em>{{ resumeFile.source === 'uploaded' ? '已上传并加入我的简历' : '已生成并加入我的简历' }}</em>
           </div>
 
           <el-form
@@ -53,23 +53,37 @@
             class="profile-form"
           >
             <el-form-item label="个人照片">
-              <el-upload
-                class="photo-uploader"
-                :action="photoUploadUrl"
-                :headers="uploadHeaders"
-                :show-file-list="false"
-                :on-success="handlePhotoSuccess"
-                :on-error="handlePhotoError"
-              >
-                <div class="photo-drop">
+              <div class="photo-upload-card">
+                <div class="photo-preview" :class="{ filled: profile.photo }">
                   <img v-if="profile.photo" :src="profile.photo" alt="个人照片" />
-                  <template v-else>
-                    <i class="fas fa-cloud-arrow-up"></i>
-                    <span>点击或拖放图片到此处上传</span>
-                    <small>建议尺寸：200x200像素</small>
-                  </template>
+                  <i v-else class="fas fa-user"></i>
                 </div>
-              </el-upload>
+                <div class="photo-upload-info">
+                  <strong>{{ profile.photo ? '照片已上传' : '上传个人照片' }}</strong>
+                  <p>{{ profile.photo ? '将用于简历头像，可随时替换' : '建议使用清晰、端正的正方形证件照' }}</p>
+                  <small>JPG、PNG，最大 5MB，建议 400×400 像素</small>
+                  <div class="photo-actions">
+                    <el-upload
+                      class="photo-uploader"
+                      :action="photoUploadUrl"
+                      :headers="uploadHeaders"
+                      :show-file-list="false"
+                      :before-upload="beforePhotoUpload"
+                      :on-success="handlePhotoSuccess"
+                      :on-error="handlePhotoError"
+                      accept="image/jpeg,image/png"
+                    >
+                      <el-button type="primary" plain>
+                        <i class="fas fa-camera"></i>
+                        {{ profile.photo ? '替换照片' : '选择照片' }}
+                      </el-button>
+                    </el-upload>
+                    <el-button v-if="profile.photo" class="remove-photo-btn" @click="removePhoto">
+                      <i class="fas fa-trash-can"></i> 移除
+                    </el-button>
+                  </div>
+                </div>
+              </div>
             </el-form-item>
 
             <el-form-item label="姓名" prop="name">
@@ -112,34 +126,58 @@
               />
             </el-form-item>
             <el-form-item label="获奖证书">
-              <el-upload
-                class="cert-uploader"
-                :action="certificateUploadUrl"
-                :headers="uploadHeaders"
-                :file-list="profile.certificates"
-                :on-success="handleCertSuccess"
-                :on-error="handleCertError"
-                :on-remove="handleCertRemove"
-                accept="image/*,.pdf,.doc,.docx"
-                multiple
-              >
-                <div class="cert-drop">
-                  <i class="fas fa-cloud-arrow-up"></i>
-                  <span>点击或拖放证书到此处上传</span>
-                  <small>支持图片、PDF、Word</small>
+              <div class="certificate-field">
+                <el-upload
+                  class="cert-uploader"
+                  drag
+                  :action="certificateUploadUrl"
+                  :headers="uploadHeaders"
+                  :show-file-list="false"
+                  :before-upload="beforeCertificateUpload"
+                  :on-success="handleCertSuccess"
+                  :on-error="handleCertError"
+                  accept="image/jpeg,image/png,.pdf,.doc,.docx"
+                  multiple
+                >
+                  <div class="cert-drop">
+                    <span class="cert-upload-icon"><i class="fas fa-award"></i></span>
+                    <div>
+                      <strong>上传获奖证书</strong>
+                      <p>拖放文件到此处，或点击选择文件</p>
+                      <small>支持 JPG、PNG、PDF、Word，单个文件不超过 20MB</small>
+                    </div>
+                    <span class="cert-upload-action"><i class="fas fa-plus"></i> 添加证书</span>
+                  </div>
+                </el-upload>
+
+                <div v-if="profile.certificates.length" class="certificate-file-list">
+                  <article
+                    v-for="(cert, index) in profile.certificates"
+                    :key="cert.uid || cert.objectKey || `${cert.name}-${index}`"
+                    class="certificate-file-card"
+                  >
+                    <span class="certificate-type-icon" :class="certificateType(cert.name)">
+                      <i :class="certificateIconClass(cert.name)"></i>
+                    </span>
+                    <div>
+                      <strong :title="cert.name">{{ cert.name }}</strong>
+                      <small>{{ certificateTypeLabel(cert.name) }}<template v-if="cert.size"> · {{ formatFileSize(cert.size) }}</template></small>
+                    </div>
+                    <span class="certificate-status"><i class="fas fa-circle-check"></i> 已上传</span>
+                    <a v-if="cert.url" :href="cert.url" target="_blank" rel="noopener noreferrer" @click.stop>查看</a>
+                    <button type="button" title="移除证书" @click="removeCertificate(index)">
+                      <i class="fas fa-trash-can"></i>
+                    </button>
+                  </article>
                 </div>
-              </el-upload>
+              </div>
             </el-form-item>
           </el-form>
 
           <div class="resume-actions">
             <el-button type="primary" class="generate-btn" @click="generateResume">
               <i class="fas fa-file-word"></i>
-              生成简历
-            </el-button>
-            <el-button class="save-btn" @click="saveResume">
-              <i class="fas fa-floppy-disk"></i>
-              保存简历
+              生成并保存简历
             </el-button>
             <el-button class="reset-btn" @click="resetProfile">
               <i class="fas fa-rotate-right"></i>
@@ -151,47 +189,14 @@
         <div class="panel resume-preview-panel">
           <div class="panel-title preview-title">
             <div>
-              <i class="fas fa-eye"></i>
-              <h2>简历预览</h2>
+              <i class="fas fa-file-word"></i>
+              <h2>Word 简历预览</h2>
             </div>
-            <div v-if="isUploadedResume" class="preview-switch">
-              <button
-                type="button"
-                :class="{ active: previewMode === 'original' }"
-                @click="previewMode = 'original'"
-              >原文件</button>
-              <button
-                type="button"
-                :class="{ active: previewMode === 'form' }"
-                @click="previewMode = 'form'"
-              >解析结果</button>
-              <a :href="resumeFile.url" target="_blank" rel="noopener noreferrer">打开原文件</a>
-            </div>
+            <span class="word-preview-badge"><i class="fas fa-file-word"></i> DOCX</span>
           </div>
 
-          <div v-if="showOriginalPreview" class="uploaded-resume-preview">
-            <iframe
-              v-if="isUploadedPdf"
-              :src="resumeFile.url"
-              :title="`${resumeFile.name} 预览`"
-            ></iframe>
-            <div v-else-if="uploadedResumeText" class="word-text-preview">
-              <div>
-                <i class="fas fa-file-word"></i>
-                <strong>{{ resumeFile.name }}</strong>
-                <span>Word 文档正文预览</span>
-              </div>
-              <pre>{{ uploadedResumeText }}</pre>
-            </div>
-            <div v-else class="preview-empty">
-              <i class="fas fa-file-circle-exclamation"></i>
-              <strong>当前文件暂时无法内嵌预览</strong>
-              <span>可以打开原文件，或切换到“解析结果”查看识别内容。</span>
-              <a :href="resumeFile.url" target="_blank" rel="noopener noreferrer">打开原文件</a>
-            </div>
-          </div>
-
-          <article v-else class="resume-paper">
+          <div class="word-preview-workspace">
+            <article class="resume-paper">
             <header class="preview-header">
               <div class="preview-avatar">
                 <img v-if="profile.photo" :src="profile.photo" alt="个人照片" />
@@ -224,11 +229,12 @@
                 <span v-for="cert in profile.certificates" :key="cert.name">{{ cert.name }}</span>
               </div>
             </section>
-          </article>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section class="history-section">
+      <section ref="historySectionRef" class="history-section">
         <div class="history-head">
           <div>
             <span>MY RESUMES</span>
@@ -257,9 +263,6 @@
               <button type="button" @click="showResumeDetail(resume)">查看详情</button>
               <button type="button" @click="downloadResume(resume)">下载到本地</button>
               <button type="button" class="match-button" @click="matchResume(resume)">人岗匹配</button>
-              <template v-if="resume.type === 'generated' || resume.type === 'draft'">
-                <button type="button" class="extra" @click="editResume(resume)">继续编辑</button>
-              </template>
               <button type="button" class="current-btn" :disabled="resume.id === currentResumeId" @click="setCurrentResume(resume)">
                 {{ resume.id === currentResumeId ? '已设为当前' : '设为当前简历' }}
               </button>
@@ -282,8 +285,44 @@
           </div>
           <el-switch v-model="detailEditing" active-text="编辑模式" />
         </header>
+        <section
+          v-if="detailEditing || selectedResume.photoUrl || selectedResume.content.photo"
+          class="detail-photo-section"
+        >
+          <h3><i class="fas fa-id-card"></i> 个人照片</h3>
+          <div class="detail-photo-card">
+            <div class="detail-photo-preview">
+              <img v-if="selectedResume.photoUrl || selectedResume.content.photo" :src="selectedResume.photoUrl || selectedResume.content.photo" alt="个人照片" />
+              <i v-else class="fas fa-user"></i>
+            </div>
+            <div>
+              <strong>{{ selectedResume.photoUrl || selectedResume.content.photo ? '简历照片' : '暂未上传照片' }}</strong>
+              <p>照片会保存在简历信息中，并展示在简历预览里。</p>
+              <div v-if="detailEditing" class="detail-photo-actions">
+                <el-upload
+                  :action="photoUploadUrl"
+                  :headers="uploadHeaders"
+                  :show-file-list="false"
+                  :before-upload="beforePhotoUpload"
+                  :on-success="handleDetailPhotoSuccess"
+                  :on-error="handlePhotoError"
+                  accept="image/jpeg,image/png"
+                >
+                  <el-button type="primary" plain size="small">
+                    {{ selectedResume.photoUrl || selectedResume.content.photo ? '替换照片' : '上传照片' }}
+                  </el-button>
+                </el-upload>
+                <el-button
+                  v-if="selectedResume.photoUrl || selectedResume.content.photo"
+                  size="small"
+                  @click="removeDetailPhoto"
+                >移除照片</el-button>
+              </div>
+            </div>
+          </div>
+        </section>
         <section>
-          <h3>基本信息</h3>
+          <h3><i class="fas fa-address-card"></i> 基本信息</h3>
           <div class="editor-grid">
             <label>姓名<input v-model="selectedResume.content.name" :disabled="!detailEditing"></label>
             <label>求职意向<input v-model="selectedResume.targetJob" :disabled="!detailEditing"></label>
@@ -301,6 +340,51 @@
         <section>
           <textarea v-model="selectedResume.content.skillsText" :disabled="!detailEditing" placeholder="专业技能"></textarea>
         </section>
+        <section
+          v-if="detailEditing || selectedResume.content.certificates?.length"
+          class="detail-certificate-section"
+        >
+          <div class="detail-section-title">
+            <h3><i class="fas fa-award"></i> 获奖证书</h3>
+            <span>{{ selectedResume.content.certificates?.length || 0 }} 份</span>
+          </div>
+          <div v-if="selectedResume.content.certificates?.length" class="detail-certificate-list">
+            <article
+              v-for="(cert, index) in selectedResume.content.certificates"
+              :key="cert.objectKey || `${cert.name}-${index}`"
+            >
+              <span class="certificate-type-icon" :class="certificateType(cert.name)">
+                <i :class="certificateIconClass(cert.name)"></i>
+              </span>
+              <div>
+                <strong :title="cert.name">{{ cert.name }}</strong>
+                <small>{{ certificateTypeLabel(cert.name) }}<template v-if="cert.size"> · {{ formatFileSize(cert.size) }}</template></small>
+              </div>
+              <a v-if="cert.url" :href="cert.url" target="_blank" rel="noopener noreferrer">查看文件</a>
+              <button v-if="detailEditing" type="button" title="移除证书" @click="removeDetailCertificate(index)">
+                <i class="fas fa-trash-can"></i>
+              </button>
+            </article>
+          </div>
+          <div v-else class="detail-certificate-empty">
+            <i class="fas fa-award"></i>
+            <span>暂未添加获奖证书</span>
+          </div>
+          <el-upload
+            v-if="detailEditing"
+            class="detail-certificate-upload"
+            :action="certificateUploadUrl"
+            :headers="uploadHeaders"
+            :show-file-list="false"
+            :before-upload="beforeCertificateUpload"
+            :on-success="handleDetailCertSuccess"
+            :on-error="handleCertError"
+            accept="image/jpeg,image/png,.pdf,.doc,.docx"
+            multiple
+          >
+            <div><i class="fas fa-plus"></i> 添加证书文件</div>
+          </el-upload>
+        </section>
       </div>
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
@@ -311,7 +395,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -319,7 +403,6 @@ import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import {
   listCandidateResumes,
   createCandidateResume,
-  createCandidateResumeDraft,
   updateCandidateResume,
   setDefaultCandidateResume,
   deleteCandidateResume,
@@ -331,25 +414,15 @@ const resumeStore = useResumeStore();
 const uploadApiBase = String(import.meta.env.VITE_APP_BASE_API || '').replace(/\/$/, '');
 const resumeUploadUrl = `${uploadApiBase}/candidate/resume/upload`;
 const photoUploadUrl = `${uploadApiBase}/candidate/resume/photo`;
-const certificateUploadUrl = `${uploadApiBase}/common/upload`;
+const certificateUploadUrl = `${uploadApiBase}/candidate/resume/certificate`;
 const resumeFile = ref(null);
-const workingResumeId = ref(null);
-const workingResumeType = ref('');
-const previewMode = ref('form');
-const uploadedResumeText = ref('');
+const historySectionRef = ref(null);
 const route = useRoute();
 const router = useRouter();
 const detailVisible = ref(false);
 const selectedResume = ref(null);
 const detailEditing = ref(false);
 const currentResumeId = computed(() => resumeStore.currentResumeId);
-const isUploadedResume = computed(() => resumeFile.value?.source === 'uploaded');
-const isUploadedPdf = computed(() => {
-  const name = String(resumeFile.value?.name || '').toLowerCase();
-  const contentType = String(resumeFile.value?.contentType || '').toLowerCase();
-  return name.endsWith('.pdf') || contentType.includes('pdf');
-});
-const showOriginalPreview = computed(() => isUploadedResume.value && previewMode.value === 'original');
 const uploadHeaders = computed(() => {
   const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -387,14 +460,39 @@ const profileRules = {
 const resumeHistory = ref([]);
 
 function parseResumeArray(value) {
-  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (Array.isArray(value)) return value.filter(Boolean);
   if (!value) return [];
   try {
     const parsed = JSON.parse(String(value));
-    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
   } catch {
     return String(value).split(/[,，、|\n]/).map((item) => item.trim()).filter(Boolean);
   }
+}
+
+function resumeItemName(item) {
+  if (item && typeof item === 'object') return String(item.name || '').trim();
+  return String(item || '').trim();
+}
+
+function normalizeCertificate(item) {
+  if (item && typeof item === 'object') {
+    return {
+      name: resumeItemName(item),
+      url: item.url || '',
+      objectKey: item.objectKey || '',
+      size: Number(item.size || 0),
+      contentType: item.contentType || '',
+    };
+  }
+  return { name: resumeItemName(item), url: '', objectKey: '', size: 0, contentType: '' };
+}
+
+function serializeCertificates(certificates) {
+  return JSON.stringify((certificates || [])
+    .map(normalizeCertificate)
+    .filter((item) => item.name)
+    .map(({ name, objectKey, size, contentType }) => ({ name, objectKey, size, contentType })));
 }
 
 function calculateDatabaseCompleteness(resume) {
@@ -419,9 +517,9 @@ function calculateDatabaseCompleteness(resume) {
 }
 
 function normalizeDatabaseResume(resume) {
-  const targets = parseResumeArray(resume.targetPositions);
-  const skills = parseResumeArray(resume.skills);
-  const certificates = parseResumeArray(resume.certificates);
+  const targets = parseResumeArray(resume.targetPositions).map(resumeItemName).filter(Boolean);
+  const skills = parseResumeArray(resume.skills).map(resumeItemName).filter(Boolean);
+  const certificates = parseResumeArray(resume.certificates).map(normalizeCertificate).filter((item) => item.name);
   return {
     id: resume.id,
     type: resume.resumeType || 'generated',
@@ -444,7 +542,8 @@ function normalizeDatabaseResume(resume) {
       educationText: resume.educationExperience || (resume.education ? `最高学历：${resume.education}` : ''),
       workText: resume.workExperience || resume.projectExperience || '',
       skillsText: skills.join('、'),
-      certificatesText: certificates.join('、'),
+      certificates,
+      certificatesText: certificates.map((item) => item.name).join('、'),
     },
   };
 }
@@ -470,6 +569,10 @@ function createResumeContent() {
     educationText: profile?.education || '',
     workText: profile?.work || '',
     skillsText: profile?.skills || '',
+    certificatesText: (profile?.certificates || [])
+      .map((item) => (typeof item === 'string' ? item : item?.name))
+      .filter(Boolean)
+      .join('、'),
   };
 }
 
@@ -504,9 +607,7 @@ function buildResumePayload(extra = {}) {
     skills: JSON.stringify(splitTextItems(profile.skills)),
     workExperience: profile.work,
     projectExperience: '',
-    certificates: JSON.stringify((profile.certificates || [])
-      .map((item) => (typeof item === 'string' ? item : item?.name))
-      .filter(Boolean)),
+    certificates: serializeCertificates(profile.certificates),
     professionalSummary: '',
   };
 }
@@ -528,36 +629,10 @@ async function generateResume() {
       objectKey: saved?.resumeObjectKey || '',
       source: 'generated',
     };
-    previewMode.value = 'form';
     ElMessage.success('简历已生成并存入 MinIO');
     await loadResumeHistory();
   } catch (e) {
     ElMessage.error('简历生成或存储失败，请稍后重试');
-  }
-}
-
-async function saveResume() {
-  const fields = ['name', 'jobIntent', 'email', 'phone', 'city', 'education', 'work', 'skills'];
-  if (!fields.some((field) => String(profile[field] || '').trim())) {
-    ElMessage.warning('请至少填写一项简历信息后再保存');
-    return;
-  }
-
-  const payload = buildResumePayload({ resumeType: 'draft' });
-  delete payload.resumeName;
-  try {
-    let response;
-    if (workingResumeId.value && ['draft', 'uploaded'].includes(workingResumeType.value)) {
-      response = await updateCandidateResume(workingResumeId.value, payload);
-    } else {
-      response = await createCandidateResumeDraft(payload);
-      workingResumeId.value = response.data?.id || null;
-      workingResumeType.value = 'draft';
-    }
-    ElMessage.success(workingResumeType.value === 'uploaded' ? '上传简历的信息已保存' : '简历草稿已保存');
-    await loadResumeHistory();
-  } catch {
-    ElMessage.error('简历保存失败，请稍后重试');
   }
 }
 
@@ -574,12 +649,9 @@ function resetProfile() {
     education: '',
     work: '',
     skills: '',
+    certificates: [],
   });
   resumeFile.value = null;
-  workingResumeId.value = null;
-  workingResumeType.value = '';
-  uploadedResumeText.value = '';
-  previewMode.value = 'form';
   profileFormRef.value?.clearValidate();
 }
 
@@ -619,41 +691,11 @@ const handleUploadSuccess = async (response, file) => {
     contentType: response?.contentType || file.raw?.type || '',
     source: 'uploaded',
   };
-  const parsedCount = applyResumeAnalysis(response?.analysis);
-  workingResumeId.value = response?.resume?.id || null;
-  workingResumeType.value = response?.resume?.resumeType || 'uploaded';
-  uploadedResumeText.value = response?.analysis?.rawText || '';
-  previewMode.value = 'original';
-  if (parsedCount > 0) {
-    ElMessage.success(`简历已上传保存，并自动填写 ${parsedCount} 项信息`);
-  } else {
-    ElMessage.warning(response?.analysisMessage || '简历已上传保存，但未识别到可自动填写的信息');
-  }
+  ElMessage.success('简历已上传并加入“我的简历”');
   await loadResumeHistory();
+  await nextTick();
+  historySectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
-
-function applyResumeAnalysis(analysis) {
-  if (!analysis || typeof analysis !== 'object') return 0;
-  const fieldMap = {
-    name: 'name',
-    jobIntent: 'jobIntent',
-    email: 'email',
-    phone: 'phone',
-    city: 'city',
-    education: 'education',
-    work: 'work',
-    skills: 'skills',
-  };
-  let filled = 0;
-  Object.entries(fieldMap).forEach(([source, target]) => {
-    const value = String(analysis[source] || '').trim();
-    if (!value) return;
-    profile[target] = value;
-    filled += 1;
-  });
-  profileFormRef.value?.clearValidate();
-  return filled;
-}
 
 function resolveUploadError(error, fallback) {
   const rawMessage = String(error?.message || '').trim();
@@ -671,6 +713,20 @@ const handleUploadError = (error) => {
   ElMessage.error(resolveUploadError(error, '简历上传失败'));
 };
 
+const beforePhotoUpload = (file) => {
+  const isSupported = ['image/jpeg', 'image/png'].includes(file.type)
+    || /\.(jpe?g|png)$/i.test(file.name || '');
+  if (!isSupported) {
+    ElMessage.warning('个人照片仅支持 JPG、PNG 格式');
+    return false;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('个人照片不能超过 5MB');
+    return false;
+  }
+  return true;
+};
+
 const handlePhotoSuccess = (response, file) => {
   if (!isUploadSuccess(response)) {
     ElMessage.error(response?.msg || '照片上传失败，未写入 MinIO');
@@ -686,6 +742,26 @@ const handlePhotoError = (error) => {
   ElMessage.error(resolveUploadError(error, '照片上传失败，请重试'));
 };
 
+const removePhoto = () => {
+  profile.photo = '';
+  profile.photoStorageUrl = '';
+  profile.photoObjectKey = '';
+  ElMessage.success('已移除个人照片');
+};
+
+const beforeCertificateUpload = (file) => {
+  const isSupported = /\.(jpe?g|png|pdf|docx?)$/i.test(file.name || '');
+  if (!isSupported) {
+    ElMessage.warning('证书仅支持 JPG、PNG、PDF、Word 格式');
+    return false;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning('单个证书文件不能超过 20MB');
+    return false;
+  }
+  return true;
+};
+
 const handleCertSuccess = (response, file) => {
   if (!isUploadSuccess(response)) {
     ElMessage.error(response?.msg || '证书上传失败，未写入文件存储');
@@ -695,17 +771,48 @@ const handleCertSuccess = (response, file) => {
     name: file.name,
     url: response?.url || URL.createObjectURL(file.raw),
     objectKey: response?.objectKey || response?.fileName || '',
+    size: file.raw?.size || file.size || 0,
+    contentType: response?.contentType || file.raw?.type || '',
+    uid: file.uid,
   });
+  ElMessage.success(`证书“${file.name}”已上传`);
 };
 
-const handleCertError = () => {
-  ElMessage.error('证书上传失败，请重试');
+const handleCertError = (error) => {
+  ElMessage.error(resolveUploadError(error, '证书上传失败，请重试'));
 };
 
-const handleCertRemove = (file) => {
-  const idx = profile.certificates.findIndex(f => f.name === file.name);
-  if (idx > -1) profile.certificates.splice(idx, 1);
+const removeCertificate = (index) => {
+  profile.certificates.splice(index, 1);
 };
+
+function certificateType(fileName) {
+  const extension = String(fileName || '').split('.').pop()?.toLowerCase();
+  if (extension === 'pdf') return 'pdf';
+  if (extension === 'doc' || extension === 'docx') return 'word';
+  return 'image';
+}
+
+function certificateIconClass(fileName) {
+  const type = certificateType(fileName);
+  if (type === 'pdf') return 'fas fa-file-pdf';
+  if (type === 'word') return 'fas fa-file-word';
+  return 'fas fa-file-image';
+}
+
+function certificateTypeLabel(fileName) {
+  const type = certificateType(fileName);
+  if (type === 'pdf') return 'PDF 文件';
+  if (type === 'word') return 'Word 文档';
+  return '图片文件';
+}
+
+function formatFileSize(size) {
+  const bytes = Number(size || 0);
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
 
 async function deleteResume(resume) {
   try {
@@ -731,10 +838,51 @@ async function setCurrentResume(resume) {
 
 function showResumeDetail(resume) {
   if (!resume.content) resume.content = createResumeContent();
-  selectedResume.value = resume;
+  selectedResume.value = JSON.parse(JSON.stringify(resume));
+  if (!Array.isArray(selectedResume.value.content.certificates)) {
+    selectedResume.value.content.certificates = splitTextItems(selectedResume.value.content.certificatesText)
+      .map(normalizeCertificate);
+  }
   detailEditing.value = false;
   detailVisible.value = true;
 }
+
+const handleDetailPhotoSuccess = (response, file) => {
+  if (!isUploadSuccess(response)) {
+    ElMessage.error(response?.msg || '照片上传失败，未写入 MinIO');
+    return;
+  }
+  selectedResume.value.photoUrl = response?.url || URL.createObjectURL(file.raw);
+  selectedResume.value.photoObjectKey = response?.objectKey || response?.fileName || '';
+  selectedResume.value.content.photo = selectedResume.value.photoUrl;
+  ElMessage.success('照片已上传到 MinIO，保存修改后生效');
+};
+
+const removeDetailPhoto = () => {
+  selectedResume.value.photoUrl = '';
+  selectedResume.value.photoObjectKey = '';
+  selectedResume.value.content.photo = '';
+};
+
+const handleDetailCertSuccess = (response, file) => {
+  if (!isUploadSuccess(response)) {
+    ElMessage.error(response?.msg || '证书上传失败，未写入 MinIO');
+    return;
+  }
+  selectedResume.value.content.certificates.push({
+    name: file.name,
+    url: response?.url || URL.createObjectURL(file.raw),
+    objectKey: response?.objectKey || response?.fileName || '',
+    size: response?.size || file.raw?.size || file.size || 0,
+    contentType: response?.contentType || file.raw?.type || '',
+    uid: file.uid,
+  });
+  ElMessage.success(`证书“${file.name}”已上传到 MinIO`);
+};
+
+const removeDetailCertificate = (index) => {
+  selectedResume.value.content.certificates.splice(index, 1);
+};
 
 async function saveResumeDetail() {
   const resume = selectedResume.value;
@@ -752,18 +900,16 @@ async function saveResumeDetail() {
       educationExperience: resume.content?.educationText || '',
       skills: JSON.stringify(splitTextItems(resume.content?.skillsText)),
       workExperience: resume.content?.workText || '',
-      projectExperience: '',
-      certificates: JSON.stringify(splitTextItems(resume.content?.certificatesText)),
-      professionalSummary: '',
+      certificates: serializeCertificates(resume.content?.certificates),
     });
     const updated = normalizeDatabaseResume(response.data);
     const index = resumeHistory.value.findIndex((item) => item.id === updated.id);
     if (index >= 0) resumeHistory.value[index] = updated;
     selectedResume.value = updated;
     detailEditing.value = false;
-    ElMessage.success('简历修改已保存到数据库');
-  } catch {
-    ElMessage.error('简历修改保存失败');
+    ElMessage.success('修改已保存，并已重新生成 Word 简历文件');
+  } catch (error) {
+    ElMessage.error(error?.msg || error?.message || '简历文件更新失败');
   }
 }
 
@@ -772,70 +918,19 @@ function downloadResume(resume) {
     window.open(resume.fileUrl, '_blank', 'noopener,noreferrer');
     return;
   }
-  const content = [
-    `简历名称：${resume.name}`,
-    `目标岗位：${resume.targetJob}`,
-    `所在城市：${resume.city}`,
-    `姓名：${resume.content?.name || ''}`,
-    `电话：${resume.content?.phone || ''}`,
-    `邮箱：${resume.content?.email || ''}`,
-    '',
-    '教育背景',
-    resume.content?.educationText || '',
-    '',
-    '工作经历',
-    resume.content?.workText || '',
-    '',
-    '专业技能',
-    resume.content?.skillsText || '',
-  ].join('\n');
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = resume.name.replace(/\.(pdf|docx|doc)$/i, '.txt');
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function editResume(resume) {
-  resumeFile.value = null;
-  uploadedResumeText.value = '';
-  profile.name = resume.content?.name || '';
-  profile.jobIntent = resume.targetJob || '';
-  profile.phone = resume.content?.phone || '';
-  profile.email = resume.content?.email || '';
-  profile.photo = resume.photoUrl || resume.content?.photo || '';
-  profile.photoStorageUrl = resume.photoUrl || '';
-  profile.photoObjectKey = resume.photoObjectKey || '';
-  profile.city = resume.city === '城市不限' ? '' : resume.city;
-  profile.education = resume.content?.educationText || '';
-  profile.work = resume.content?.workText || '';
-  profile.skills = resume.content?.skillsText || '';
-  workingResumeId.value = resume.type === 'draft' || resume.type === 'uploaded' ? resume.id : null;
-  workingResumeType.value = resume.type === 'draft' || resume.type === 'uploaded' ? resume.type : '';
-  previewMode.value = 'form';
-  ElMessage.success('简历内容已载入编辑区');
+  ElMessage.warning('该历史简历暂无 Word 或 PDF 文件，请在“查看详情”中编辑并保存后再下载');
 }
 
 function resumeTypeLabel(type) {
   if (type === 'generated') return '智能生成';
   if (type === 'uploaded') return '本地上传';
-  if (type === 'draft') return '简历草稿';
   return '原始简历';
 }
 
 function resumeIconClass(type) {
   if (type === 'generated') return 'fas fa-wand-magic-sparkles';
   if (type === 'uploaded') return 'fas fa-file-arrow-up';
-  if (type === 'draft') return 'fas fa-file-pen';
   return 'fas fa-file-lines';
-}
-
-function regenerateResume(resume) {
-  resume.createdAt = new Date().toLocaleString('zh-CN');
-  resume.completeness = Math.min(100, resume.completeness + 2);
-  ElMessage.success('简历已重新生成');
 }
 </script>
 
@@ -920,33 +1015,22 @@ function regenerateResume(resume) {
   gap: 12px;
 }
 
-.preview-switch {
-  display: flex;
+.word-preview-badge {
+  display: inline-flex;
   align-items: center;
-  gap: 6px !important;
-}
-
-.preview-switch button,
-.preview-switch a {
+  gap: 6px;
   padding: 6px 10px;
-  color: #58717a;
+  color: #1f6f43;
   font-size: 12px;
-  cursor: pointer;
-  background: #f3f8f9;
-  border: 1px solid #c9dfe3;
+  font-weight: 800;
+  background: #eaf7ef;
+  border: 1px solid #b9dec8;
   border-radius: 5px;
-  text-decoration: none;
 }
 
-.preview-switch button.active {
-  color: #fff;
-  background: #0e8297;
-  border-color: #0e8297;
-}
-
-.preview-switch a {
-  color: #0e7486;
-  background: #fff;
+.word-preview-badge i {
+  color: #227447;
+  font-size: 14px;
 }
 
 .panel-title i,
@@ -1038,79 +1122,296 @@ function regenerateResume(resume) {
   height: 42px;
 }
 
-.photo-uploader,
-.photo-uploader :deep(.el-upload) {
-  width: 100%;
-}
-
-.photo-drop {
+.photo-upload-card {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 22px;
   width: 100%;
-  min-height: 180px;
-  padding: 24px;
-  color: #8a98a5;
-  background: #f5fbff;
-  border: 2px dashed #7ec7d0;
-  border-radius: 8px;
-  text-align: center;
+  min-height: 148px;
+  padding: 20px 22px;
+  background: linear-gradient(135deg, #f2fafb 0%, #fff 72%);
+  border: 1px solid #cce3e7;
+  border-radius: 10px;
   box-sizing: border-box;
 }
 
-.photo-drop i {
-  margin-bottom: 18px;
-  color: #0e8297;
-  font-size: 38px;
+.photo-preview {
+  position: relative;
+  display: grid;
+  flex: 0 0 112px;
+  width: 112px;
+  height: 132px;
+  place-items: center;
+  overflow: hidden;
+  color: #78aeb8;
+  font-size: 42px;
+  background: #e5f4f6;
+  border: 1px solid #b9dce1;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(53, 108, 120, 0.1);
 }
 
-.photo-drop span,
-.photo-drop small {
+.photo-preview::after {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  width: 25px;
+  height: 25px;
+  color: #fff;
+  font-family: "Font Awesome 7 Free";
+  font-size: 11px;
+  font-weight: 900;
+  content: "\f030";
+  background: #0e8297;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  place-items: center;
+}
+
+.photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-upload-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.photo-upload-info strong,
+.photo-upload-info p,
+.photo-upload-info small {
   display: block;
 }
 
-.photo-drop img {
-  width: 118px;
-  height: 118px;
-  object-fit: cover;
-  border-radius: 50%;
+.photo-upload-info strong {
+  color: #243746;
+  font-size: 16px;
+}
+
+.photo-upload-info p {
+  margin: 5px 0 3px;
+  color: #5f7580;
+  font-size: 13px;
+}
+
+.photo-upload-info small {
+  color: #93a2aa;
+  font-size: 11px;
+}
+
+.photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.photo-actions .el-button {
+  height: 34px;
+  margin: 0;
+}
+
+.photo-actions .el-button i {
+  margin-right: 5px;
+}
+
+.remove-photo-btn {
+  color: #d45b5b;
+  border-color: #efc4c4;
 }
 
 .cert-uploader,
-.cert-uploader :deep(.el-upload) {
+.cert-uploader :deep(.el-upload),
+.cert-uploader :deep(.el-upload-dragger) {
+  width: 100%;
+}
+
+.cert-uploader :deep(.el-upload-dragger) {
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+
+.certificate-field {
   width: 100%;
 }
 
 .cert-drop {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
+  gap: 14px;
   width: 100%;
-  min-height: 80px;
-  padding: 10px;
-  color: #8a98a5;
-  background: #f5fbff;
-  border: 2px dashed #7ec7d0;
-  border-radius: 8px;
-  text-align: center;
+  min-height: 104px;
+  padding: 16px 18px;
+  color: #71858e;
+  background: #f4fafb;
+  border: 1px dashed #72bdc8;
+  border-radius: 9px;
+  text-align: left;
   box-sizing: border-box;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.cert-drop i {
+.cert-drop:hover {
+  background: #edf8fa;
+  border-color: #0e8297;
+}
+
+.cert-upload-icon {
+  display: grid;
+  flex: 0 0 50px;
+  width: 50px;
+  height: 50px;
   color: #0e8297;
+  background: #dff2f5;
+  border-radius: 10px;
+  place-items: center;
+}
+
+.cert-upload-icon i {
   font-size: 24px;
 }
 
-.cert-drop span {
-  font-size: 13px;
+.cert-drop > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.cert-drop strong {
+  display: block;
+  color: #263b47;
+  font-size: 14px;
+}
+
+.cert-drop p {
+  margin: 3px 0;
+  color: #637a84;
+  font-size: 12px;
 }
 
 .cert-drop small {
+  color: #91a1a8;
   font-size: 11px;
+}
+
+.cert-upload-action {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  background: #0e8297;
+  border-radius: 6px;
+}
+
+.cert-upload-action i {
+  margin-right: 4px;
+}
+
+.certificate-file-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.certificate-file-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto auto 30px;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 9px 10px;
+  background: #fff;
+  border: 1px solid #dbe7e9;
+  border-radius: 8px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.certificate-file-card:hover {
+  border-color: #9ccfd6;
+  box-shadow: 0 4px 12px rgba(47, 105, 117, 0.08);
+}
+
+.certificate-type-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  color: #3588a7;
+  background: #e8f4f8;
+  border-radius: 7px;
+  place-items: center;
+}
+
+.certificate-type-icon.pdf {
+  color: #d65454;
+  background: #fff0f0;
+}
+
+.certificate-type-icon.word {
+  color: #356eb0;
+  background: #edf4ff;
+}
+
+.certificate-type-icon i {
+  font-size: 17px;
+}
+
+.certificate-file-card > div {
+  min-width: 0;
+}
+
+.certificate-file-card strong,
+.certificate-file-card small {
+  display: block;
+}
+
+.certificate-file-card strong {
+  overflow: hidden;
+  color: #2c3f49;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.certificate-file-card small {
+  margin-top: 2px;
+  color: #91a0a7;
+  font-size: 11px;
+}
+
+.certificate-status {
+  color: #3c9b70;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.certificate-file-card a {
+  color: #0e8297;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.certificate-file-card button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #b46b6b;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  place-items: center;
+}
+
+.certificate-file-card button:hover {
+  color: #d64242;
+  background: #fff0f0;
 }
 
 .cert-list {
@@ -1146,12 +1447,6 @@ function regenerateResume(resume) {
   border-color: #0e8297;
 }
 
-.save-btn {
-  color: #fff;
-  background: #4d85a6;
-  border-color: #4d85a6;
-}
-
 .reset-btn {
   color: #fff;
   background: #93a3a6;
@@ -1160,6 +1455,15 @@ function regenerateResume(resume) {
 
 .resume-preview-panel .resume-paper {
   flex: 1;
+}
+
+.word-preview-workspace {
+  flex: 1;
+  padding: 22px;
+  overflow: auto;
+  background: #e9edf1;
+  border: 1px solid #d5dce2;
+  border-radius: 6px;
 }
 
 .uploaded-resume-preview {
@@ -1253,14 +1557,17 @@ function regenerateResume(resume) {
 }
 
 .resume-paper {
-  min-height: 630px;
-  padding: 34px 28px;
+  width: 100%;
+  min-height: 842px;
+  padding: 46px 42px;
+  margin: 0 auto;
   color: #273746;
   white-space: pre-line;
   background: #fff;
-  border: 1px solid #e8edf2;
-  border-radius: 6px;
-  box-shadow: 0 8px 18px rgba(70, 92, 112, 0.08);
+  border: 1px solid #d8dde2;
+  border-radius: 0;
+  box-shadow: 0 6px 22px rgba(35, 49, 61, 0.16);
+  box-sizing: border-box;
 }
 
 .preview-header {
@@ -1399,10 +1706,6 @@ function regenerateResume(resume) {
   background: #6b7bd6;
 }
 
-.resume-icon.draft {
-  background: #4d85a6;
-}
-
 .resume-icon.original {
   background: #d48806;
 }
@@ -1429,11 +1732,6 @@ function regenerateResume(resume) {
 .type-tag.uploaded {
   color: #5361b6;
   background: #eceeff;
-}
-
-.type-tag.draft {
-  color: #35637c;
-  background: #e7f2f8;
 }
 
 .type-tag.original {
@@ -1558,6 +1856,183 @@ function regenerateResume(resume) {
   color: #28515d;
 }
 
+.resume-editor section h3 i {
+  width: 18px;
+  margin-right: 5px;
+  color: #0e8297;
+}
+
+.detail-photo-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  background: linear-gradient(135deg, #eef8fa, #fff);
+  border: 1px solid #cfe4e8;
+  border-radius: 10px;
+}
+
+.detail-photo-preview {
+  display: grid;
+  flex: 0 0 84px;
+  width: 84px;
+  height: 100px;
+  place-items: center;
+  overflow: hidden;
+  color: #75a9b4;
+  font-size: 32px;
+  background: #deeff2;
+  border: 1px solid #b9d8de;
+  border-radius: 8px;
+}
+
+.detail-photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detail-photo-card > div:last-child {
+  flex: 1;
+}
+
+.detail-photo-card strong {
+  color: #29414c;
+  font-size: 15px;
+}
+
+.detail-photo-card p {
+  margin: 5px 0 0;
+  color: #71858e;
+  font-size: 12px;
+}
+
+.detail-photo-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.detail-photo-actions .el-button {
+  margin: 0;
+}
+
+.detail-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.detail-section-title h3 {
+  margin: 0 !important;
+}
+
+.detail-section-title > span {
+  padding: 3px 8px;
+  color: #0e8297;
+  font-size: 11px;
+  font-weight: 700;
+  background: #e7f5f7;
+  border-radius: 10px;
+}
+
+.detail-certificate-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.detail-certificate-list article {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto 28px;
+  align-items: center;
+  gap: 9px;
+  min-height: 58px;
+  padding: 9px;
+  background: #f8fbfc;
+  border: 1px solid #dce8ea;
+  border-radius: 8px;
+}
+
+.detail-certificate-list article > div {
+  min-width: 0;
+}
+
+.detail-certificate-list strong,
+.detail-certificate-list small {
+  display: block;
+}
+
+.detail-certificate-list strong {
+  overflow: hidden;
+  color: #2c3f49;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-certificate-list small {
+  color: #91a0a7;
+  font-size: 10px;
+}
+
+.detail-certificate-list a {
+  color: #0e8297;
+  font-size: 11px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.detail-certificate-list button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #c06464;
+  cursor: pointer;
+  background: #fff0f0;
+  border: 0;
+  border-radius: 5px;
+  place-items: center;
+}
+
+.detail-certificate-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 92px;
+  color: #93a3aa;
+  background: #f7fafb;
+  border: 1px dashed #cfdee1;
+  border-radius: 8px;
+}
+
+.detail-certificate-empty i {
+  color: #a8c6cc;
+  font-size: 24px;
+}
+
+.detail-certificate-upload,
+.detail-certificate-upload :deep(.el-upload) {
+  width: 100%;
+}
+
+.detail-certificate-upload > :deep(.el-upload) > div {
+  width: 100%;
+  padding: 9px;
+  margin-top: 9px;
+  color: #0e8297;
+  cursor: pointer;
+  background: #eff9fa;
+  border: 1px dashed #8bc7d0;
+  border-radius: 7px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
 .editor-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1613,6 +2088,33 @@ function regenerateResume(resume) {
   }
 
   .editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-upload-card,
+  .detail-photo-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .cert-drop {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .cert-upload-action {
+    margin-left: 64px;
+  }
+
+  .certificate-file-card {
+    grid-template-columns: 38px minmax(0, 1fr) auto 30px;
+  }
+
+  .certificate-status {
+    display: none;
+  }
+
+  .detail-certificate-list {
     grid-template-columns: 1fr;
   }
 
