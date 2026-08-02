@@ -2,21 +2,21 @@ FROM maven:3.9.9-eclipse-temurin-17 AS builder
 WORKDIR /build
 
 COPY pom.xml ./
-COPY compserve-admin/pom.xml compserve-admin/pom.xml
-COPY compserve-common/pom.xml compserve-common/pom.xml
-COPY compserve-framework/pom.xml compserve-framework/pom.xml
-COPY compserve-generator/pom.xml compserve-generator/pom.xml
-COPY compserve-quartz/pom.xml compserve-quartz/pom.xml
-COPY compserve-system/pom.xml compserve-system/pom.xml
+COPY Job-admin/pom.xml Job-admin/pom.xml
+COPY Job-common/pom.xml Job-common/pom.xml
+COPY Job-framework/pom.xml Job-framework/pom.xml
+COPY Job-generator/pom.xml Job-generator/pom.xml
+COPY Job-quartz/pom.xml Job-quartz/pom.xml
+COPY Job-system/pom.xml Job-system/pom.xml
 
-COPY compserve-admin/src compserve-admin/src
-COPY compserve-common/src compserve-common/src
-COPY compserve-framework/src compserve-framework/src
-COPY compserve-generator/src compserve-generator/src
-COPY compserve-quartz/src compserve-quartz/src
-COPY compserve-system/src compserve-system/src
+COPY Job-admin/src Job-admin/src
+COPY Job-common/src Job-common/src
+COPY Job-framework/src Job-framework/src
+COPY Job-generator/src Job-generator/src
+COPY Job-quartz/src Job-quartz/src
+COPY Job-system/src Job-system/src
 
-RUN mvn -pl compserve-admin -am clean package -DskipTests
+RUN mvn -pl Job-admin -am clean package -DskipTests
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
@@ -27,9 +27,8 @@ ENV RUOYI_PROFILE=/data/uploadPath
 
 RUN mkdir -p /data/uploadPath /app/logs
 
-COPY --from=builder /build/compserve-admin/target/compserve-admin.jar /app/app.jar
+COPY --from=builder /build/Job-admin/target/Job-admin.jar /app/app.jar
 
 EXPOSE 8080
 
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
-

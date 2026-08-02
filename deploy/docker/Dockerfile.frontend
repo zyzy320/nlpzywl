@@ -5,10 +5,10 @@ ARG VITE_APP_BASE_API=/prod-api
 ARG VITE_APP_ONLYOFFICE_API=http://117.72.79.75:8080/web-apps/apps/api/documents/api.js
 ARG VITE_APP_MINIO_URL=http://117.72.79.75:9001
 
-COPY compserve-ui/package.json compserve-ui/package-lock.json ./
+COPY Job-ui/package.json Job-ui/package-lock.json ./
 RUN npm ci
 
-COPY compserve-ui/ ./
+COPY Job-ui/ ./
 
 ENV VITE_APP_BASE_API=${VITE_APP_BASE_API}
 ENV VITE_APP_ONLYOFFICE_API=${VITE_APP_ONLYOFFICE_API}
@@ -23,4 +23,3 @@ COPY --from=builder /build/dist /usr/share/nginx/html
 EXPOSE 80
 
 CMD ["nginx", "-g", "daemon off;"]
-

@@ -1,7 +1,7 @@
 services:
-  compserve-admin:
-    container_name: ${BACKEND_CONTAINER_NAME:-compserve-admin}
-    image: ${BACKEND_IMAGE:-compserve-admin:latest}
+  zywl-admin:
+    container_name: ${BACKEND_CONTAINER_NAME:-zywl-admin}
+    image: ${BACKEND_IMAGE:-zywl-admin:latest}
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.backend
@@ -26,16 +26,16 @@ services:
       SPRING_NEO4J_AUTHENTICATION_PASSWORD: ${NEO4J_PASSWORD:-neo4j123456}
       JAVA_OPTS: "${JAVA_OPTS:--Xms512m -Xmx1024m}"
     volumes:
-      - ${BACKEND_UPLOAD_DIR:-/opt/compserve/uploadPath}:${RUOYI_PROFILE:-/data/uploadPath}
-      - ${BACKEND_LOG_DIR:-/opt/compserve/logs}:/app/logs
+      - ${BACKEND_UPLOAD_DIR:-/opt/zywl/uploadPath}:${RUOYI_PROFILE:-/data/uploadPath}
+      - ${BACKEND_LOG_DIR:-/opt/zywl/logs}:/app/logs
     expose:
       - "8080"
     networks:
-      - compserve-net
+      - zywl-net
 
-  compserve-ui:
-    container_name: ${FRONTEND_CONTAINER_NAME:-compserve-ui}
-    image: ${FRONTEND_IMAGE:-compserve-ui:latest}
+  zywl-ui:
+    container_name: ${FRONTEND_CONTAINER_NAME:-zywl-ui}
+    image: ${FRONTEND_IMAGE:-zywl-ui:latest}
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.frontend
@@ -45,14 +45,14 @@ services:
         VITE_APP_MINIO_URL: ${VITE_APP_MINIO_URL:-http://47.238.103.50:9000}
     restart: unless-stopped
     depends_on:
-      - compserve-admin
+      - zywl-admin
     ports:
       - "${HTTP_PORT:-80}:80"
     networks:
-      - compserve-net
+      - zywl-net
 
   neo4j:
-    container_name: ${NEO4J_CONTAINER_NAME:-compserve-neo4j}
+    container_name: ${NEO4J_CONTAINER_NAME:-zywl-neo4j}
     image: neo4j:5.28-community
     restart: unless-stopped
     environment:
@@ -64,11 +64,11 @@ services:
       - "${NEO4J_HTTP_PORT:-7474}:7474"
       - "${NEO4J_BOLT_PORT:-7687}:7687"
     volumes:
-      - ${NEO4J_DATA_DIR:-/opt/compserve/neo4j/data}:/data
-      - ${NEO4J_LOG_DIR:-/opt/compserve/neo4j/logs}:/logs
+      - ${NEO4J_DATA_DIR:-/opt/zywl/neo4j/data}:/data
+      - ${NEO4J_LOG_DIR:-/opt/zywl/neo4j/logs}:/logs
     networks:
-      - compserve-net
+      - zywl-net
 
 networks:
-  compserve-net:
+  zywl-net:
     driver: bridge
