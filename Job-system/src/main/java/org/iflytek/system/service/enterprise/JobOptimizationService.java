@@ -135,6 +135,18 @@ public class JobOptimizationService
                     .replace("允许删减明显重复或与业务方向无关的细节", "避免冗余套话"));
             userPrompt.append("\n【岗位描述】").append(desc).append("\n");
         }
+        // 迭代优化：传入上一次优化结果
+        if (req.getPreviousResult() != null && !req.getPreviousResult().isEmpty())
+        {
+            Map<String, Object> prev = req.getPreviousResult();
+            userPrompt.append("\n【上一次优化结果（请在此基础上继续优化，保持已有优点的同时根据新的业务需求调整）】\n");
+            userPrompt.append("岗位名称：").append(str(prev.get("name"))).append("\n");
+            userPrompt.append("岗位简介：").append(str(prev.get("intro"))).append("\n");
+            userPrompt.append("岗位职责：").append(str(prev.get("responsibilities"))).append("\n");
+            userPrompt.append("任职要求：").append(str(prev.get("requirements"))).append("\n");
+            userPrompt.append("必备技能：").append(str(prev.get("requiredSkills"))).append("\n");
+            userPrompt.append("加分技能：").append(str(prev.get("preferredSkills"))).append("\n");
+        }
         if (req.getRequirement() != null && !req.getRequirement().isBlank())
         {
             userPrompt.append("【业务需求】").append(req.getRequirement()).append("\n");

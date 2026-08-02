@@ -25,6 +25,9 @@ public class GenerateOptimizedJobRequest
     /** 新建岗位信息（new 模式，含 desc 岗位描述） */
     private Map<String, Object> newJob;
 
+    /** 上一次优化结果（迭代优化时传入） */
+    private Map<String, Object> previousResult;
+
     public String getMode() { return mode; }
     public void setMode(String mode) { this.mode = mode; }
 
@@ -39,4 +42,7 @@ public class GenerateOptimizedJobRequest
 
     public Map<String, Object> getNewJob() { return newJob; }
     public void setNewJob(Map<String, Object> newJob) { this.newJob = newJob; }
+
+    public Map<String, Object> getPreviousResult() { return previousResult; }
+    public void setPreviousResult(Map<String, Object> previousResult) { this.previousResult = previousResult; }
 }

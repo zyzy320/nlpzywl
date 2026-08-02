@@ -96,7 +96,23 @@
               <el-icon><EditPen /></el-icon> {{ editMode ? "完成编辑" : "编辑" }}
             </el-button>
             <el-button size="small" round @click="copyResult"><el-icon><CopyDocument /></el-icon> 复制内容</el-button>
+            <el-button size="small" round type="warning" @click="continueOptimize"><el-icon><Refresh /></el-icon> 继续优化</el-button>
           </div>
+        </div>
+
+        <!-- 版本历史 -->
+        <div v-if="versionHistory.length > 0" class="opt-version-bar">
+          <span class="opt-version-bar__label">优化历史：</span>
+          <el-tag
+            v-for="(v, i) in versionHistory"
+            :key="i"
+            :type="i === activeVersionIndex ? 'primary' : 'info'"
+            class="opt-version-tag"
+            @click="switchVersion(i)"
+          >
+            V{{ v.index }} {{ v.time }}
+          </el-tag>
+          <span class="opt-version-bar__count">共 {{ versionHistory.length }} 个版本</span>
         </div>
 
         <div class="opt-panel__body">
@@ -440,6 +456,9 @@ const jobOptions = ref([]);
 const result = ref(null);
 // 生成时对「原岗位」的快照，作为优化前对比基准
 const before = ref(null);
+// 迭代优化版本历史
+const versionHistory = ref([]);
+const activeVersionIndex = ref(-1);
 
 const newRequiredSkill = ref("");
 const newPreferredSkill = ref("");
@@ -478,12 +497,15 @@ const requirementsText = computed({
   },
 });
 
-// 切换「已有岗位 / 新建岗位」时，清空右侧 AI 优化结果，避免跨模式残留
-watch(inputMode, () => {
+// 切换「已有岗位 / 新建岗位」时，清空右侧结果和版本历史
+const resetResult = () => {
   result.value = null;
   before.value = null;
-  editMode.value = false;
-});
+  versionHistory.value = [];
+  activeVersionIndex.value = -1;
+};
+watch(inputMode, resetResult);
+watch(selectedJobId, resetResult);
 
 // 初始化可优化岗位下拉
 getOptimizableJobs().then((list) => {
@@ -510,27 +532,52 @@ const generate = async () => {
   generating.value = true;
   editMode.value = false;
   try {
+    // 迭代优化：把当前结果作为 previousResult 传入
+    const previous = activeVersionIndex.value >= 0 && versionHistory.value.length > 0
+      ? versionHistory.value[activeVersionIndex.value].content : null;
     result.value = await generateOptimizedJob({
       mode: inputMode.value,
       jobId: selectedJobId.value,
-      // 关联左侧信息：已有岗位带上原岗位内容，新建岗位带上描述
       originJob: origin,
       requirement: activeRequirement.value,
       newJob: { ...newJob.value },
+      previousResult: previous,
     });
-    // 已有岗位：固化优化前快照用于对比（深拷贝，避免编辑联动）
-    before.value = origin
-      ? {
-          name: origin.name || "",
-          intro: origin.intro || "",
-          responsibilities: [...(origin.responsibilities || [])],
-          requirements: [...(origin.requirements || [])],
-          requiredSkills: [...(origin.requiredSkills || [])],
-          preferredSkills: [...(origin.preferredSkills || [])],
-        }
-      : null;
+    // 存入版本历史
+    versionHistory.value.push({
+      index: versionHistory.value.length + 1,
+      requirement: activeRequirement.value,
+      content: JSON.parse(JSON.stringify(result.value)),
+      time: new Date().toLocaleString('zh-CN'),
+    });
+    activeVersionIndex.value = versionHistory.value.length - 1;
+    // 首次生成：固化优化前快照
+    if (!before.value && origin) {
+      before.value = {
+        name: origin.name || "",
+        intro: origin.intro || "",
+        responsibilities: [...(origin.responsibilities || [])],
+        requirements: [...(origin.requirements || [])],
+        requiredSkills: [...(origin.requiredSkills || [])],
+        preferredSkills: [...(origin.preferredSkills || [])],
+      };
+    }
   } finally {
     generating.value = false;
+  }
+};
+
+// 继续优化（基于当前版本）
+const continueOptimize = () => {
+  activeRequirement.value = "";
+  ElMessage.info("请输入新的优化意见后点击生成，系统将在当前版本基础上继续优化");
+};
+
+// 切换历史版本
+const switchVersion = (i) => {
+  if (versionHistory.value[i]) {
+    activeVersionIndex.value = i;
+    result.value = JSON.parse(JSON.stringify(versionHistory.value[i].content));
   }
 };
 
@@ -705,6 +752,21 @@ const saveAndPublish = () => {
 }
 .opt-panel__foot--actions { justify-content: flex-end; }
 .opt-hint { display: inline-flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 12px; }
+
+/* 版本历史 */
+.opt-version-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e8eef3;
+  flex-wrap: wrap;
+}
+.opt-version-bar__label { font-size: 12px; color: #94a3b8; }
+.opt-version-bar__count { font-size: 12px; color: #94a3b8; margin-left: auto; }
+.opt-version-tag { cursor: pointer; transition: transform 0.15s; }
+.opt-version-tag:hover { transform: scale(1.05); }
 
 /* ============ 左侧输入 ============ */
 .opt-seg { margin-bottom: 18px; border-radius: 14px; flex-shrink: 0; }
