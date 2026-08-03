@@ -2,7 +2,7 @@ const chapter = (title, description, duration, page = 1) => ({ title, descriptio
 
 export const courseCatalog = {
   'Kubernetes 核心概念与实操': {
-    bvid: 'BV19K411T7Ty', cover: '/bilibili-kubernetes-cover.png',
+    bvid: 'BV19K411T7Ty',
     intro: '从容器编排基础出发，理解 Kubernetes 核心对象、集群组件、服务发布与运维排障。',
     chapters: [
       chapter('Kubernetes 前世今生与核心概念', '了解 Kubernetes 的应用场景，并建立容器编排的整体认知。', '12 分钟', 1),
@@ -12,7 +12,7 @@ export const courseCatalog = {
     ],
   },
   'Spring Boot 微服务部署专题': {
-    bvid: 'BV1kt411N7mw', cover: '/course-covers/spring-boot.jpg',
+    bvid: 'BV1kt411N7mw',
     intro: '围绕 Spring Boot 工程搭建、Web 开发、缓存与健康监控，补齐微服务部署所需基础。',
     chapters: [
       chapter('Spring Boot 入门与工程搭建', '理解自动配置机制，快速创建可运行的 Spring Boot 服务。', '6 分钟', 1),
@@ -22,7 +22,7 @@ export const courseCatalog = {
     ],
   },
   '云原生服务上线实战': {
-    bvid: 'BV1v34y187MM', cover: '/course-covers/cloud-native.jpg',
+    bvid: 'BV1v34y187MM',
     intro: '以微服务项目为主线，完成服务拆分、领域设计、异步通信与数据一致性方案设计。',
     chapters: [
       chapter('云原生实战路线与项目拆解', '明确从需求到上线的实践路线，梳理服务边界与交付目标。', '11 分钟', 1),
@@ -32,7 +32,7 @@ export const courseCatalog = {
     ],
   },
   '高可用系统设计基础': {
-    bvid: 'BV1vV4y1C7GU', cover: '/course-covers/high-availability.png',
+    bvid: 'BV1vV4y1C7GU',
     intro: '从链路追踪、服务治理到限流熔断，建立高可用系统的观测、保护与恢复能力。',
     chapters: [
       chapter('为什么需要链路追踪', '理解分布式系统中请求链路不可见带来的排障难题。', '11 分钟', 1),
@@ -42,7 +42,7 @@ export const courseCatalog = {
     ],
   },
   '消息队列性能调优': {
-    bvid: 'BV1Xt411g7Fi', cover: '/course-covers/kafka.jpg',
+    bvid: 'BV1Xt411g7Fi',
     intro: '系统认识 Kafka 的消息模型、持久化机制、消费参数及与数据采集组件的协同方式。',
     chapters: [
       chapter('Kafka 课程导入与核心概念', '认识 Topic、Partition、Producer 与 Consumer 的职责。', '6 分钟', 1),
@@ -52,7 +52,7 @@ export const courseCatalog = {
     ],
   },
   '电商核心链路架构改造': {
-    bvid: 'BV1PY411r7Si', cover: '/course-covers/ecommerce.png',
+    bvid: 'BV1PY411r7Si',
     intro: '以高并发电商项目为案例，学习微服务拆分、规格中心、搜索链路与权限体系改造。',
     chapters: [
       chapter('电商业务与项目架构', '从业务模块出发理解电商系统的服务划分和技术选型。', '8 分钟', 1),
@@ -62,7 +62,7 @@ export const courseCatalog = {
     ],
   },
   '项目成果量化表达': {
-    bvid: 'BV1Ue411o7kA', cover: '/course-covers/project-result.jpg',
+    bvid: 'BV1Ue411o7kA',
     intro: '用结果导向和 STAR 结构重写项目经历，把技术动作转化成招聘方能快速理解的成果。',
     chapters: [
       chapter('识别“只有过程、没有结果”', '找出项目描述中职责罗列、重点不清等常见问题。', '6 分钟', 1),
@@ -72,7 +72,7 @@ export const courseCatalog = {
     ],
   },
   '高级 Java 岗位模拟面试': {
-    bvid: 'BV13T421k794', cover: '/course-covers/java-interview.png',
+    bvid: 'BV13T421k794',
     intro: '按真实面试节奏复习 Java 核心原理、并发、数据库和项目设计，训练结构化作答能力。',
     chapters: [
       chapter('高级 Java 面试准备与答题框架', '明确知识范围，学习先结论、再原理、后场景的表达方式。', '8 分钟', 1),
@@ -82,7 +82,7 @@ export const courseCatalog = {
     ],
   },
   '技能画像与简历优化': {
-    bvid: 'BV1h1tbzpEbf', cover: '/course-covers/resume.jpg',
+    bvid: 'BV1h1tbzpEbf',
     intro: '从招聘经理视角梳理个人简介、技能矩阵和项目经历，提升简历与目标岗位的匹配度。',
     chapters: [
       chapter('招聘经理如何筛选简历', '理解招聘方的阅读顺序和首轮筛选关注点。', '5 分钟', 2),

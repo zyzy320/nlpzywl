@@ -340,7 +340,9 @@ public class CandidateMatchService
     {
         for (CandidateLearningPlanItem item : items)
         {
-            if (item.getResourceUrl() != null && !item.getResourceUrl().isBlank()) continue;
+            if (hasText(item.getResourceUrl())
+                && hasText(item.getResourceCover())
+                && hasText(item.getResourceTitle())) continue;
             LearningResourceCache resource = bilibiliResourceService.findFirst(item.getResourceKeyword());
             if (resource == null) continue;
             item.setResourceTitle(resource.getResourceTitle());
@@ -350,6 +352,11 @@ public class CandidateMatchService
             planMapper.updateItemResource(item);
         }
         return items;
+    }
+
+    private boolean hasText(String value)
+    {
+        return value != null && !value.isBlank();
     }
 
     private CandidateLearningPlanItem item(Long planId, int stageNo, String stageName, int week,

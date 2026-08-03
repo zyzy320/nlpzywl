@@ -42,7 +42,9 @@ public class BilibiliResourceService
         String normalized = keyword == null ? "" : keyword.trim();
         if (normalized.isEmpty()) return null;
         LearningResourceCache cached = cacheMapper.selectByKeyword(normalized);
-        if (cached != null && cached.getResourceUrl() != null) return cached;
+        if (hasText(cached == null ? null : cached.getResourceUrl())
+            && hasText(cached.getResourceCover())
+            && hasText(cached.getResourceTitle())) return cached;
         try
         {
             LearningResourceCache fetched = fetch(normalized);
@@ -53,6 +55,11 @@ public class BilibiliResourceService
         {
             return null;
         }
+    }
+
+    private boolean hasText(String value)
+    {
+        return value != null && !value.isBlank();
     }
 
     private LearningResourceCache fetch(String keyword) throws Exception

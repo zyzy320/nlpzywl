@@ -56,6 +56,7 @@
                     :src="videoResults[index].cover"
                     :alt="videoResults[index].title"
                     referrerpolicy="no-referrer"
+                    @error="handleCoverError(index)"
                   >
                   <span class="cover-index">0{{ index + 1 }}</span>
                   <i v-if="!videoResults[index]?.cover" :class="lessonIcons[index]"></i>
@@ -144,7 +145,7 @@ import { useRoute, useRouter } from 'vue-router';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import { getFirstBilibiliVideo } from '@/api/candidate/learning';
 import { updateCandidateLearningItem } from '@/api/candidate/match';
-import { courseCatalog, defaultCourse } from './courseCatalog';
+import { courseCatalog } from './courseCatalog';
 import { courseQuestionCatalog } from './courseQuestions';
 
 const route = useRoute();
@@ -172,10 +173,10 @@ const saved = store[courseKey] || {};
 
 const lessons = reactive(currentCourse.chapters.map(item => ({ ...item, done: false })));
 const lessonIcons = ['fas fa-compass', 'fas fa-cubes-stacked', 'fas fa-laptop-code', 'fas fa-lightbulb'];
-const videoResults = reactive(lessons.map(lesson => ({
-  title: lesson.title,
-  cover: '',
-  url: lessonBilibiliUrl(lesson),
+const videoResults = reactive(lessons.map((lesson, index) => ({
+  title: index === 0 ? String(courseMeta.resourceTitle || lesson.title) : lesson.title,
+  cover: index === 0 ? String(courseMeta.resourceCover || '') : '',
+  url: index === 0 ? String(courseMeta.resourceUrl || lessonBilibiliUrl(lesson)) : lessonBilibiliUrl(lesson),
 })));
 const backendProgress = Number(courseMeta.progress || 0);
 const savedCompleted = Number(saved.completedLessons
@@ -248,6 +249,10 @@ function saveProgress() {
       progress: overallProgress.value,
     }).catch(() => {});
   }
+}
+
+function handleCoverError(index) {
+  videoResults[index].cover = '';
 }
 
 function markLessonDone(index) {

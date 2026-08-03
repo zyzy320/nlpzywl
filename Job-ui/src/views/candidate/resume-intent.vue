@@ -5,44 +5,18 @@
       <section class="page-head">
         <div>
           <p>RESUME BUILDER</p>
-          <h1>生成简历</h1>
+          <h1>我的简历</h1>
           <span>上传简历素材并填写相关信息，一键生成完整的个人简历</span>
         </div>
       </section>
 
-      <section class="content-grid">
+      <section ref="resumeFormSectionRef" class="content-grid">
         <div class="panel profile-form-panel">
           <div class="panel-title">
             <div>
               <i class="fas fa-pen-to-square"></i>
               <h2>填写简历信息</h2>
             </div>
-          </div>
-
-          <div class="compact-upload">
-            <div class="upload-copy">
-              <i class="fas fa-file-arrow-up"></i>
-              <div>
-                <b>上传简历</b>
-                <small>支持 PDF、Word，上传成功后自动加入“我的简历”</small>
-              </div>
-            </div>
-            <el-upload
-              :action="resumeUploadUrl"
-              :headers="uploadHeaders"
-              :show-file-list="false"
-              :on-success="handleUploadSuccess"
-              :on-error="handleUploadError"
-              accept=".pdf,.doc,.docx"
-            >
-              <el-button>选择文件</el-button>
-            </el-upload>
-          </div>
-
-          <div v-if="resumeFile" class="compact-file">
-            <i class="fas fa-file-circle-check"></i>
-            <span>{{ resumeFile.name }}</span>
-            <em>{{ resumeFile.source === 'uploaded' ? '已上传并加入我的简历' : '已生成并加入我的简历' }}</em>
           </div>
 
           <el-form
@@ -241,7 +215,25 @@
             <h2>我的简历</h2>
             <p>统一管理简历版本，并选择任意简历进行人岗匹配。</p>
           </div>
-          <em>共 {{ resumeHistory.length }} 份</em>
+          <div class="history-head-actions">
+            <em>共 {{ resumeHistory.length }} 份</em>
+            <el-upload
+              class="history-upload"
+              :action="resumeUploadUrl"
+              :headers="uploadHeaders"
+              :show-file-list="false"
+              :on-success="handleUploadSuccess"
+              :on-error="handleUploadError"
+              accept=".pdf,.doc,.docx"
+            >
+              <el-button class="history-action-btn">
+                <i class="fas fa-file-arrow-up"></i> 上传简历
+              </el-button>
+            </el-upload>
+            <el-button type="primary" class="history-action-btn generate-entry-btn" @click="scrollToResumeForm">
+              <i class="fas fa-file-circle-plus"></i> 生成简历
+            </el-button>
+          </div>
         </div>
         <div class="history-list">
           <article v-for="resume in resumeHistory" :key="resume.id" :class="{ current: resume.id === currentResumeId }">
@@ -415,8 +407,8 @@ const uploadApiBase = String(import.meta.env.VITE_APP_BASE_API || '').replace(/\
 const resumeUploadUrl = `${uploadApiBase}/candidate/resume/upload`;
 const photoUploadUrl = `${uploadApiBase}/candidate/resume/photo`;
 const certificateUploadUrl = `${uploadApiBase}/candidate/resume/certificate`;
-const resumeFile = ref(null);
 const historySectionRef = ref(null);
+const resumeFormSectionRef = ref(null);
 const route = useRoute();
 const router = useRouter();
 const detailVisible = ref(false);
@@ -429,6 +421,10 @@ const uploadHeaders = computed(() => {
 });
 const isUploadSuccess = (response) => response && (response.code === 200 || response.code === 0) && response.url;
 const profileFormRef = ref(null);
+
+function scrollToResumeForm() {
+  resumeFormSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 const profile = reactive({
   photo: '',
@@ -621,16 +617,11 @@ async function generateResume() {
   }
 
   try {
-    const response = await createCandidateResume(buildResumePayload());
-    const saved = response?.data;
-    resumeFile.value = {
-      name: saved?.resumeName || `${profile.jobIntent || '求职意向'}_${profile.name || '个人'}_智能生成简历.docx`,
-      url: saved?.resumeFileUrl || '',
-      objectKey: saved?.resumeObjectKey || '',
-      source: 'generated',
-    };
-    ElMessage.success('简历已生成并存入 MinIO');
+    await createCandidateResume(buildResumePayload());
+    ElMessage({ message: '简历已生成并加入“我的简历”', type: 'success', offset: 72 });
     await loadResumeHistory();
+    await nextTick();
+    historySectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     ElMessage.error('简历生成或存储失败，请稍后重试');
   }
@@ -651,7 +642,6 @@ function resetProfile() {
     skills: '',
     certificates: [],
   });
-  resumeFile.value = null;
   profileFormRef.value?.clearValidate();
 }
 
@@ -678,20 +668,12 @@ onMounted(() => {
   loadResumeHistory();
 });
 
-const handleUploadSuccess = async (response, file) => {
+const handleUploadSuccess = async (response) => {
   if (!isUploadSuccess(response)) {
     ElMessage.error(response?.msg || '简历上传失败，未写入 MinIO');
     return;
   }
-  resumeFile.value = {
-    name: response?.originalFilename || file.name,
-    url: response?.url || '',
-    storageUrl: response?.storageUrl || response?.url || '',
-    objectKey: response?.objectKey || response?.fileName || '',
-    contentType: response?.contentType || file.raw?.type || '',
-    source: 'uploaded',
-  };
-  ElMessage.success('简历已上传并加入“我的简历”');
+  ElMessage({ message: '简历已上传并加入“我的简历”', type: 'success', offset: 72 });
   await loadResumeHistory();
   await nextTick();
   historySectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -941,6 +923,8 @@ function resumeIconClass(type) {
 }
 
 .tool-shell {
+  display: flex;
+  flex-direction: column;
   width: min(1280px, calc(100% - 40px));
   margin: 0 auto;
   padding: 34px 0 48px;
@@ -976,8 +960,10 @@ function resumeIconClass(type) {
 }
 
 .content-grid {
+  order: 2;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
   gap: 24px;
   align-items: stretch;
 }
@@ -993,10 +979,16 @@ function resumeIconClass(type) {
 .content-grid > .panel {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
   min-height: 720px;
 }
 
 .panel-title {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 50px;
   padding-bottom: 12px;
   margin-bottom: 20px;
   border-bottom: 2px solid #0e8297;
@@ -1083,24 +1075,6 @@ function resumeIconClass(type) {
   margin-top: 3px;
   color: #7a8b99;
   font-size: 12px;
-}
-
-.compact-file {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  margin-bottom: 14px;
-  color: #27705e;
-  font-size: 12px;
-  background: #e8f8ef;
-  border-radius: 7px;
-}
-
-.compact-file em {
-  margin-left: auto;
-  color: #4f8c72;
-  font-style: normal;
 }
 
 .profile-form {
@@ -1458,7 +1432,10 @@ function resumeIconClass(type) {
 }
 
 .word-preview-workspace {
+  display: flex;
+  flex-direction: column;
   flex: 1;
+  min-height: 0;
   padding: 22px;
   overflow: auto;
   background: #e9edf1;
@@ -1557,8 +1534,10 @@ function resumeIconClass(type) {
 }
 
 .resume-paper {
+  box-sizing: border-box;
+  flex: 1;
   width: 100%;
-  min-height: 842px;
+  min-height: 100%;
   padding: 46px 42px;
   margin: 0 auto;
   color: #273746;
@@ -1643,8 +1622,9 @@ function resumeIconClass(type) {
 }
 
 .history-section {
+  order: 1;
   padding: 24px;
-  margin-top: 22px;
+  margin: 0 0 22px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid #c8e3e7;
   border-radius: 8px;
@@ -1674,6 +1654,34 @@ function resumeIconClass(type) {
   margin: 0;
   color: #71858e;
   font-style: normal;
+}
+
+.history-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.history-head-actions em {
+  margin-right: 4px;
+}
+
+.history-action-btn {
+  min-width: 112px;
+  height: 38px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.history-action-btn i {
+  margin-right: 7px;
+}
+
+.generate-entry-btn {
+  background: #0e8297;
+  border-color: #0e8297;
 }
 
 .history-list {
@@ -2074,11 +2082,27 @@ function resumeIconClass(type) {
 
   .content-grid {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+
+  .content-grid > .panel {
+    height: auto;
   }
 
   .history-list article {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .history-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .history-head-actions {
+    justify-content: flex-start;
+    width: 100%;
   }
 
   .resume-actions-list {

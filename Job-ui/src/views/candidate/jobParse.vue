@@ -111,13 +111,13 @@
           </dl>
 
           <div class="job-detail-block">
-            <div class="form-grid">
-              <label>岗位名称<input v-model="result.name" :disabled="!editing"></label>
-              <label>岗位级别<input v-model="result.level" :disabled="!editing"></label>
-              <label>工作经验<input v-model="result.experience" :disabled="!editing"></label>
-              <label>学历要求<input v-model="result.education" :disabled="!editing"></label>
-              <label>行业领域<input v-model="result.industry" :disabled="!editing"></label>
-              <label>应用场景<input v-model="result.scene" :disabled="!editing"></label>
+            <div class="job-overview" aria-label="岗位概况">
+              <span>岗位：{{ result.name || '未命名岗位' }}</span>
+              <span>级别：{{ result.level || '不限' }}</span>
+              <span>经验：{{ result.experience || '不限' }}</span>
+              <span>学历：{{ result.education || '不限' }}</span>
+              <span>行业：{{ result.industry || '不限' }}</span>
+              <span>场景：{{ result.scene || '不限' }}</span>
             </div>
             <div class="job-content-sections">
               <section v-if="result.duties.length" class="result-block narrative-block">
@@ -208,44 +208,79 @@
               </g>
             </svg>
           </div>
-          <div class="score-summary score-module-card">
-            <small class="module-kicker">MATCH OVERVIEW</small>
-            <h3>{{ matchVerdict }}</h3>
-            <p>{{ matchSummary }}</p>
-            <div class="score-module-list">
-              <el-popover
-                v-for="item in matchDimensions"
-                :key="item.name"
-                placement="left"
-                :width="390"
-                trigger="hover"
-                popper-class="skill-match-popover"
-              >
-                <template #reference>
-                  <div class="skill-hover-row">
-                    <span><b>{{ item.name }}</b><em>{{ item.score }}%</em></span>
-                    <i><u :style="{ width: `${item.score}%` }"></u></i>
-                  </div>
-                </template>
-                <div class="skill-hover-card">
-                  <h4>{{ item.name }}匹配明细</h4>
-                  <section
-                    v-for="detail in dimensionHoverDetails(item)"
-                    :key="detail.label"
-                    :class="detail.tone"
-                  >
-                    <b>{{ detail.label }}</b>
-                    <div v-if="detail.values?.length">
-                      <span v-for="value in detail.values" :key="`${detail.label}-${value}`">{{ value }}</span>
-                    </div>
-                    <small v-else>{{ detail.text }}</small>
-                  </section>
-                </div>
-              </el-popover>
+          <div class="skill-matrix-card score-module-card">
+            <div class="evaluation-card-head">
+              <div><small>SKILL MATRIX</small><h3>技能匹配矩阵</h3></div>
+              <span>{{ matchedSkills.length }}/{{ skillMatrixRows.length }} 项覆盖</span>
             </div>
-            <button type="button" class="rematch-btn" @click="refreshProfileMatch">
-              <i class="fas fa-rotate"></i> 重新匹配
-            </button>
+            <div class="skill-matrix-table">
+              <header><span>技能</span><span>岗位要求</span><span>简历体现</span><span>差距</span><span>状态</span></header>
+              <div v-for="item in skillMatrixRows" :key="item.skill" class="skill-matrix-row">
+                <strong>{{ item.skill }}</strong>
+                <span>必备</span>
+                <span>{{ item.matched ? '已体现' : '未体现' }}</span>
+                <span>{{ item.matched ? '—' : '待补齐' }}</span>
+                <em :class="item.matched ? 'matched' : 'missing'"><i></i>{{ item.matched ? '匹配' : '待提升' }}</em>
+              </div>
+              <p v-if="!skillMatrixRows.length" class="matrix-empty">当前岗位暂未提取到明确的技能要求</p>
+            </div>
+          </div>
+
+          <div class="skill-coverage-card score-module-card">
+            <div class="evaluation-card-head">
+              <div><small>SKILL COVERAGE</small><h3>岗位技能覆盖</h3></div>
+            </div>
+            <div class="coverage-content">
+              <div class="coverage-chart-stage">
+                <div
+                  class="coverage-donut"
+                  @mousemove="handleCoverageHover"
+                  @mouseleave="coverageHoverType = ''"
+                >
+                  <svg viewBox="0 0 200 200" aria-label="岗位技能覆盖率">
+                    <circle
+                      class="coverage-segment matched"
+                      cx="100" cy="100" r="72" pathLength="100"
+                      :style="{ strokeDasharray: `${skillCoveragePercent} ${100 - skillCoveragePercent}` }"
+                    />
+                    <circle
+                      class="coverage-segment missing"
+                      cx="100" cy="100" r="72" pathLength="100"
+                      :style="{ strokeDasharray: `${100 - skillCoveragePercent} ${skillCoveragePercent}`, strokeDashoffset: `${-skillCoveragePercent}` }"
+                    />
+                  </svg>
+                  <div><strong>{{ skillCoveragePercent }}%</strong><span>技能覆盖率</span><small>悬浮扇区查看详情</small></div>
+                </div>
+                <div
+                  v-if="coverageHoverType"
+                  class="coverage-segment-tooltip"
+                  :class="coverageHoverType"
+                  :style="{ left: `${coverageTooltipPosition.x}px`, top: `${coverageTooltipPosition.y}px` }"
+                >
+                  <header><i></i><strong>{{ coverageHoverType === 'matched' ? `已匹配 ${matchedSkills.length} 项` : `待补齐 ${missingSkills.length} 项` }}</strong></header>
+                  <div v-if="coverageTooltipSkills.length">
+                    <span v-for="skill in coverageTooltipSkills" :key="`${coverageHoverType}-${skill}`">{{ skill }}</span>
+                  </div>
+                  <p v-else>{{ coverageHoverType === 'matched' ? '暂未识别到已匹配技能' : '岗位技能已全部覆盖' }}</p>
+                  <footer v-if="coverageHoverType === 'missing'"><i class="fas fa-lightbulb"></i>{{ gapSuggestion }}</footer>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="match-insight-card score-module-card">
+            <div class="evaluation-card-head">
+              <div><small>MATCH INSIGHT</small><h3>匹配结论</h3></div>
+              <b>{{ profileMatch }} 分</b>
+            </div>
+            <h4>{{ matchVerdict }}</h4>
+            <p>{{ matchSummary }}</p>
+            <div class="insight-rows">
+              <div><span>当前优势</span><strong>{{ matchedSkills.slice(0, 3).join('、') || '学历与基础条件' }}</strong></div>
+              <div><span>优先补强</span><strong>{{ missingSkills.slice(0, 3).join('、') || '项目成果表达' }}</strong></div>
+              <div><span>建议行动</span><strong>{{ gapSuggestion }}</strong></div>
+            </div>
+            <button type="button" class="rematch-btn" @click="refreshProfileMatch"><i class="fas fa-rotate"></i> 重新匹配</button>
           </div>
         </div>
       </section>
@@ -762,6 +797,38 @@ const profileMatch = ref(0);
 const matchDimensions = reactive([]);
 const matchedSkills = ref([]);
 const missingSkills = ref([]);
+const skillMatrixRows = computed(() => {
+  const matched = new Set(matchedSkills.value.map(normalizeSkill));
+  return [...new Set([...matchedSkills.value, ...missingSkills.value])]
+    .filter(Boolean)
+    .map((skill) => ({ skill, matched: matched.has(normalizeSkill(skill)) }));
+});
+const skillCoveragePercent = computed(() => {
+  const total = skillMatrixRows.value.length;
+  return total ? Math.round(matchedSkills.value.length / total * 100) : 0;
+});
+const coverageHoverType = ref('');
+const coverageTooltipPosition = reactive({ x: 0, y: 0 });
+const coverageTooltipSkills = computed(() => (
+  coverageHoverType.value === 'matched' ? matchedSkills.value : missingSkills.value
+));
+
+function handleCoverageHover(event) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const offsetX = event.clientX - rect.left;
+  const offsetY = event.clientY - rect.top;
+  const centerX = rect.width / 2;
+  const centerY = rect.height / 2;
+  const distance = Math.hypot(offsetX - centerX, offsetY - centerY);
+  if (distance < rect.width * .31) {
+    coverageHoverType.value = '';
+    return;
+  }
+  const clockwiseAngleFromTop = (Math.atan2(offsetY - centerY, offsetX - centerX) * 180 / Math.PI + 450) % 360;
+  coverageHoverType.value = clockwiseAngleFromTop < skillCoveragePercent.value * 3.6 ? 'matched' : 'missing';
+  coverageTooltipPosition.x = Math.min(rect.width + 12, offsetX + 18);
+  coverageTooltipPosition.y = Math.max(8, Math.min(rect.height - 92, offsetY - 42));
+}
 const skillHoverDetails = computed(() => ({
   required: [...new Set([...matchedSkills.value, ...missingSkills.value])],
   owned: matchedSkills.value,
@@ -1067,6 +1134,10 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
     planItemId: resource.id,
     progress: resource.progress,
     status: resource.status,
+    resourceKeyword: resource.keyword,
+    resourceTitle: resource.title,
+    resourceUrl: resource.url,
+    resourceCover: resource.cover,
   };
   localStorage.setItem('candidate-course-meta', JSON.stringify(courseMeta));
   router.push({ name: 'CandidateCourseLearning', params: { key } });
@@ -1536,32 +1607,39 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   color: #fff;
 }
 
-.form-grid {
+.job-overview {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.form-grid label {
-  font-size: 14px;
-  color: #71848e;
-}
-
-.form-grid input {
-  display: block;
-  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(58px, 1fr));
   box-sizing: border-box;
-  margin-top: 6px;
-  padding: 10px;
-  border: 1px solid #dce7e9;
-  border-radius: 8px;
-  font-size: 15px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
   color: #294957;
-  background: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  background: #f6fafb;
+  border: 1px solid #dce9ec;
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-.form-grid input:disabled {
-  background: #f7fafb;
+.job-overview span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 12px 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.job-overview span:not(:nth-child(3n + 1)) {
+  border-left: 1px solid #dce9ec;
+}
+
+.job-overview span:nth-child(n + 4) {
+  border-top: 1px solid #dce9ec;
 }
 
 .job-content-sections {
@@ -2191,6 +2269,11 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
 .overall-score {
   display: grid;
   grid-template-columns: minmax(360px, 0.9fr) minmax(420px, 1.1fr);
+  grid-template-areas:
+    "radar matrix"
+    "coverage insight";
+  grid-template-rows: minmax(350px, auto) minmax(300px, auto);
+  align-items: stretch;
   gap: 26px;
   padding: 24px;
   background: linear-gradient(135deg, #f4fbfc, #edf8f9);
@@ -2199,6 +2282,8 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
 
 .score-radar-card,
 .score-module-card {
+  box-sizing: border-box;
+  height: 100%;
   min-width: 0;
   padding: 20px;
   background: rgba(255, 255, 255, 0.9);
@@ -2317,6 +2402,208 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   border-radius: inherit;
   text-decoration: none;
 }
+
+.score-radar-card { grid-area: radar; }
+.skill-matrix-card { grid-area: matrix; }
+.skill-coverage-card { grid-area: coverage; }
+.match-insight-card { grid-area: insight; }
+
+.skill-matrix-card,
+.skill-coverage-card,
+.match-insight-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.evaluation-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 15px;
+}
+
+.evaluation-card-head small {
+  color: #0e8297;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.evaluation-card-head h3 {
+  margin: 3px 0 0;
+  color: #17485b;
+  font-size: 18px;
+}
+
+.evaluation-card-head > span {
+  padding: 5px 9px;
+  color: #58717b;
+  font-size: 12px;
+  background: #eef7f8;
+  border-radius: 6px;
+}
+
+.skill-matrix-table {
+  flex: 1;
+  max-height: 286px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid #e2ecee;
+  border-radius: 9px;
+}
+
+.skill-matrix-table header,
+.skill-matrix-row {
+  display: grid;
+  grid-template-columns: 1.25fr .85fr 1fr .8fr 1fr;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  column-gap: 8px;
+}
+
+.skill-matrix-table header {
+  color: #617781;
+  font-size: 11px;
+  font-weight: 700;
+  background: #f3f8f9;
+}
+
+.skill-matrix-row {
+  color: #5a7079;
+  font-size: 12px;
+  border-top: 1px solid #edf2f3;
+}
+
+.skill-matrix-row strong { color: #294d5b; }
+.skill-matrix-row em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-weight: 700; }
+.skill-matrix-row em i { width: 8px; height: 8px; border-radius: 50%; }
+.skill-matrix-row em.matched { color: #236d8f; }
+.skill-matrix-row em.matched i { background: #3b8fb8; }
+.skill-matrix-row em.missing { color: #6759a8; }
+.skill-matrix-row em.missing i { background: #8878cf; }
+.matrix-empty { padding: 28px 16px; margin: 0; color: #82939a; text-align: center; }
+
+.coverage-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 210px;
+  padding: 8px 4px 2px;
+}
+
+.coverage-chart-stage {
+  position: relative;
+  width: 220px;
+}
+
+.coverage-donut {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 220px;
+  margin: auto;
+  border-radius: 50%;
+  cursor: help;
+}
+
+.coverage-donut svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.coverage-segment {
+  fill: none;
+  stroke-width: 40;
+  transform: rotate(-90deg);
+  transform-origin: 100px 100px;
+  transition: stroke-width .18s ease, filter .18s ease;
+  pointer-events: stroke;
+}
+
+.coverage-segment.matched { stroke: #3b8fb8; }
+.coverage-segment.missing { stroke: #8878cf; }
+.coverage-segment:hover { stroke-width: 47; filter: drop-shadow(0 5px 5px rgba(30, 76, 90, .18)); }
+
+.coverage-donut > div { position: relative; z-index: 1; display: flex; align-items: center; flex-direction: column; pointer-events: none; }
+.coverage-donut strong { color: #17485b; font-size: 32px; }
+.coverage-donut span { color: #758991; font-size: 11px; }
+.coverage-donut small { margin-top: 5px; color: #91a0a6; font-size: 9px; }
+.coverage-legend { display: grid; gap: 10px; }
+.coverage-legend p { display: grid; grid-template-columns: 11px 1fr; align-items: start; gap: 10px; padding: 12px; margin: 0; background: #f7fafb; border: 1px solid #e4edef; border-radius: 8px; }
+.coverage-legend > p > i { width: 11px; height: 11px; margin-top: 4px; border-radius: 50%; }
+.coverage-legend > p > i.matched { background: #3b8fb8; }
+.coverage-legend > p > i.missing { background: #8878cf; }
+.coverage-legend p span { display: grid; gap: 4px; min-width: 0; }
+.coverage-legend b { color: #294d5b; font-size: 13px; }
+.coverage-legend small { overflow: hidden; color: #778b93; font-size: 11px; line-height: 1.5; text-overflow: ellipsis; }
+
+.coverage-segment-tooltip {
+  position: absolute;
+  z-index: 8;
+  width: 250px;
+  box-sizing: border-box;
+  padding: 13px;
+  color: #49636e;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #dce8eb;
+  border-radius: 9px;
+  box-shadow: 0 12px 30px rgba(30, 76, 90, 0.16);
+  pointer-events: none;
+}
+
+.coverage-segment-tooltip header { display: flex; align-items: center; gap: 8px; }
+.coverage-segment-tooltip header i { width: 9px; height: 9px; border-radius: 50%; }
+.coverage-segment-tooltip.matched header i { background: #3b8fb8; }
+.coverage-segment-tooltip.missing header i { background: #8878cf; }
+.coverage-segment-tooltip header strong { color: #294d5b; font-size: 13px; }
+.coverage-segment-tooltip > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.coverage-segment-tooltip > div span { padding: 4px 7px; font-size: 11px; background: #f1f7f8; border-radius: 5px; }
+.coverage-segment-tooltip > p { margin: 9px 0 0; color: #7b8d94; font-size: 11px; }
+.coverage-segment-tooltip footer { display: flex; align-items: flex-start; gap: 7px; padding-top: 9px; margin-top: 10px; font-size: 10px; line-height: 1.55; border-top: 1px solid #e8eff1; }
+.coverage-segment-tooltip footer i { margin-top: 2px; color: #d89435; }
+
+.match-insight-card .evaluation-card-head > b { color: #0e8297; font-size: 20px; }
+.match-insight-card > h4 { margin: 2px 0 8px; color: #173f50; font-size: 17px; }
+.match-insight-card > p { margin: 0 0 14px; color: #637b85; font-size: 12px; line-height: 1.7; }
+.insight-rows { flex: 1; overflow: hidden; background: #f7fafb; border: 1px solid #e2ecee; border-radius: 9px; }
+.insight-rows div { position: relative; display: grid; grid-template-columns: 82px 1fr; align-items: start; gap: 10px; min-height: 48px; padding: 11px 12px 11px 16px; border-top: 1px solid #e7eff1; }
+.insight-rows div:first-child { border-top: 0; }
+.insight-rows div::before { position: absolute; top: 12px; bottom: 12px; left: 0; width: 3px; content: ''; background: #3b8fb8; border-radius: 0 3px 3px 0; }
+.insight-rows div:nth-child(2)::before { background: #8878cf; }
+.insight-rows div:nth-child(3)::before { background: #3f7cac; }
+.insight-rows span { color: #71858e; font-size: 11px; }
+.insight-rows strong { color: #365964; font-size: 12px; line-height: 1.55; }
+.match-insight-card .rematch-btn { margin-top: 14px; }
+
+.coverage-hover-detail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #e6edef;
+}
+
+.coverage-hover-detail header small { color: #0e8297; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+.coverage-hover-detail header h4 { margin: 3px 0 0; color: #244a58; font-size: 15px; }
+.coverage-hover-detail header > strong { color: #0e8297; font-size: 23px; }
+.coverage-hover-detail section { padding: 11px 0 2px; }
+.coverage-hover-detail section b { display: flex; align-items: center; gap: 7px; color: #365963; font-size: 12px; }
+.coverage-hover-detail section b i { width: 8px; height: 8px; border-radius: 50%; }
+.coverage-hover-detail section.matched b i { background: #3b8fb8; }
+.coverage-hover-detail section.missing b i { background: #8878cf; }
+.coverage-hover-detail section div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.coverage-hover-detail section span { padding: 4px 7px; color: #496772; font-size: 11px; background: #f2f7f8; border-radius: 5px; }
+.coverage-hover-detail section p { margin: 7px 0 0; color: #819198; font-size: 11px; }
+.coverage-hover-detail footer { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; margin-top: 10px; color: #637780; font-size: 11px; line-height: 1.55; background: #fff8eb; border-radius: 7px; }
+.coverage-hover-detail footer i { margin-top: 2px; color: #d89435; }
 
 .learning-roadmap {
   position: relative;
@@ -2531,8 +2818,18 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
 }
 
 @media (max-width: 900px) {
-  .form-grid {
+  .job-overview {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-rows: minmax(52px, auto);
+  }
+
+  .job-overview span:not(:first-child) {
+    border-top: 1px solid #dce9ec;
+  }
+
+  .job-overview span:not(:nth-child(3n + 1)) {
+    border-left: 0;
   }
 
   .job-content-sections {
@@ -2541,6 +2838,13 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
 
   .overall-score {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "radar"
+      "matrix"
+      "coverage"
+      "insight";
+    grid-template-rows: none;
+    grid-auto-rows: auto;
     flex-direction: column;
     text-align: center;
   }
