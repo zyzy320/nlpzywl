@@ -154,6 +154,20 @@ export const constantRoutes = [
     meta: { roles: ["student"], title: "性格测试/岗位推荐" },
   },
   {
+    path: "/candidate/agents",
+    component: () => import("@/views/candidate/agents/index.vue"),
+    name: "CandidateAgents",
+    hidden: true,
+    meta: { roles: ["student"], title: "AI 智能体" },
+  },
+  {
+    path: "/candidate/agents/career-planner",
+    component: () => import("@/views/candidate/agents/career-planner.vue"),
+    name: "CandidateCareerPlannerAgent",
+    hidden: true,
+    meta: { roles: ["student"], title: "职业规划 Agent" },
+  },
+  {
     path: "/ai-assistant/mock-defense",
     component: () => import("@/views/candidate/ai-assistant/mock-defense.vue"),
     hidden: true,
@@ -241,6 +255,24 @@ export const constantRoutes = [
         component: () => import("@/views/enterprise/job-optimization/index.vue"),
         name: "EnterpriseJobOptimization",
         meta: { title: "岗位智能优化", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "agents",
+        component: () => import("@/views/enterprise/agents/index.vue"),
+        name: "EnterpriseAgents",
+        meta: { title: "智能招聘助手", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "agents/recruitment-advisor",
+        component: () => import("@/views/enterprise/agents/recruitment-advisor.vue"),
+        name: "EnterpriseRecruitmentAdvisorAgent",
+        meta: { title: "企业招聘顾问 Agent", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "agents/trend-research",
+        component: () => import("@/views/enterprise/agents/trend-research.vue"),
+        name: "EnterpriseTrendResearchAgent",
+        meta: { title: "趋势洞察研究 Agent", roles: ["teacher", "enterprise"] },
       },
       {
         path: "jobs",

@@ -98,6 +98,7 @@ const hasUnread = ref(true);
 const navItems = [
   { key: "dashboard", label: "工作台首页", icon: HomeFilled, path: "/enterprise" },
   { key: "emerging", label: "新兴岗位", icon: TrendCharts, path: "/enterprise/insights?tab=trends" },
+  { key: "agents", label: "智能招聘助手", icon: MagicStick, path: "/enterprise/agents" },
   { key: "optimize", label: "岗位智能优化", icon: MagicStick, path: "/enterprise/job-optimization" },
   { key: "jobs", label: "岗位发布", icon: Briefcase, path: "/enterprise/jobs" },
   { key: "talent", label: "人才管理", icon: UserFilled, path: "/enterprise/talent" },
@@ -110,6 +111,7 @@ const matchGroup = () => {
   if (path.startsWith("/enterprise/insights")) {
     return "emerging";
   }
+  if (path.startsWith("/enterprise/agents")) return "agents";
   if (path.startsWith("/enterprise/job-optimization")) return "optimize";
   if (path.startsWith("/enterprise/jobs")) return "jobs";
   if (path.startsWith("/enterprise/talent")) return "talent";

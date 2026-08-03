@@ -113,6 +113,11 @@ const navItems = [
     path: '/candidate/jobParse',
     match: ['/candidate/jobParse'],
   },
+  {
+    label: 'AI 智能体',
+    path: '/candidate/agents',
+    match: ['/candidate/agents'],
+  },
 ];
 
 watch(avatarSrc, () => {
