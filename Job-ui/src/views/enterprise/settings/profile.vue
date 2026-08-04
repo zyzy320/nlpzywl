@@ -32,10 +32,10 @@
             </div>
             <div class="overview-stat">
               <div class="overview-stat__icon">
-                <i class="fas fa-bullseye"></i>
+                <i class="fas fa-layer-group"></i>
               </div>
-              <strong>{{ settings.matching.minMatchScore }}%</strong>
-              <span>最低匹配分</span>
+              <strong>{{ levelOptions.length }}</strong>
+              <span>职级数量</span>
             </div>
           </div>
         </div>
@@ -424,27 +424,17 @@
                 <span class="section-title__badge">03</span>
                 <div>
                   <h3>筛选与匹配</h3>
-                  <p>
-                    配置简历筛选门槛和人岗匹配权重，让候选人排序更符合企业判断。
-                  </p>
+                  <p>配置简历推荐门槛和优先技能，让候选人排序更符合企业判断。</p>
                 </div>
               </div>
               <span
                 class="section-state"
-                :class="{ complete: weightTotal === 100 }"
+                :class="{ complete: matchingComplete }"
               >
                 <el-icon><ScaleToOriginal /></el-icon>
-                权重合计 {{ weightTotal }}%
+                {{ matchingComplete ? "已配置" : "待补充" }}
               </span>
             </div>
-
-            <el-alert
-              v-if="weightTotal !== 100"
-              type="warning"
-              :closable="false"
-              show-icon
-              title="建议将匹配权重合计调整为 100%，便于后续诊断和排序解释。"
-            />
 
             <el-form
               :model="settings.matching"
@@ -463,26 +453,6 @@
                     <strong>{{ settings.matching.minMatchScore }}%</strong>
                   </div>
                 </el-form-item>
-                <el-form-item label="简历优先级">
-                  <el-segmented
-                    v-model="settings.matching.resumePriority"
-                    :options="resumePriorityOptions"
-                  />
-                </el-form-item>
-              </div>
-
-              <div class="form-grid form-grid--two">
-                <el-form-item label="硬性筛选条件">
-                  <el-select
-                    v-model="settings.matching.hardRules"
-                    multiple
-                    filterable
-                    allow-create
-                    default-first-option
-                    placeholder="如：必须有项目经历、接受出差"
-                    style="width: 100%"
-                  />
-                </el-form-item>
                 <el-form-item label="优先技能">
                   <el-select
                     v-model="settings.matching.prioritySkills"
@@ -495,137 +465,6 @@
                   />
                 </el-form-item>
               </div>
-
-              <div class="weight-panel">
-                <div class="weight-panel__head">
-                  <h4>匹配权重设置</h4>
-                  <span>建议总和保持 100%</span>
-                </div>
-                <div
-                  v-for="item in weightItems"
-                  :key="item.key"
-                  class="weight-row"
-                >
-                  <span class="weight-row__label">{{ item.label }}</span>
-                  <el-slider
-                    v-model="settings.matching.weights[item.key]"
-                    :min="0"
-                    :max="60"
-                    :step="5"
-                  />
-                  <strong>{{ settings.matching.weights[item.key] }}%</strong>
-                </div>
-              </div>
-            </el-form>
-          </section>
-
-          <section
-            :ref="(el) => setSectionRef('recruitment', el)"
-            class="ent-card settings-section"
-            data-section="recruitment"
-          >
-            <div class="settings-section__head">
-              <div class="section-title">
-                <span class="section-title__badge">04</span>
-                <div>
-                  <h3>招聘默认项</h3>
-                  <p>
-                    采用新兴岗位或手动创建岗位时自动带入，仍可在发布前单独修改。
-                  </p>
-                </div>
-              </div>
-              <span class="section-state complete">
-                <el-icon><Briefcase /></el-icon>
-                草稿默认值
-              </span>
-            </div>
-
-            <el-form
-              :model="settings.recruitment"
-              label-position="top"
-              class="settings-form recruitment-form"
-            >
-              <div class="form-grid form-grid--three">
-                <el-form-item label="默认部门">
-                  <el-select
-                    v-model="settings.recruitment.defaultDepartment"
-                    filterable
-                    clearable
-                    placeholder="选择部门"
-                    style="width: 100%"
-                  >
-                    <el-option
-                      v-for="item in departmentOptions"
-                      :key="item"
-                      :label="item"
-                      :value="item"
-                    />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="默认职级">
-                  <el-select
-                    v-model="settings.recruitment.defaultLevel"
-                    clearable
-                    placeholder="选择职级"
-                    style="width: 100%"
-                  >
-                    <el-option
-                      v-for="item in levelOptions"
-                      :key="item"
-                      :label="item"
-                      :value="item"
-                    />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="默认工作城市">
-                  <el-input
-                    v-model="settings.recruitment.defaultCity"
-                    placeholder="如：杭州"
-                    clearable
-                  />
-                </el-form-item>
-                <el-form-item label="默认招聘人数">
-                  <el-input-number
-                    v-model="settings.recruitment.defaultHeadcount"
-                    class="recruitment-headcount"
-                    :min="1"
-                    :max="99"
-                    controls-position="right"
-                    style="width: 100%"
-                  />
-                </el-form-item>
-                <el-form-item label="默认学历">
-                  <el-select
-                    v-model="settings.recruitment.defaultEducation"
-                    clearable
-                    style="width: 100%"
-                  >
-                    <el-option
-                      v-for="item in educationOptions"
-                      :key="item"
-                      :label="item"
-                      :value="item"
-                    />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="参考薪资范围">
-                  <el-input
-                    v-model="settings.recruitment.defaultSalary"
-                    placeholder="如：20-35K"
-                    clearable
-                  />
-                </el-form-item>
-              </div>
-
-              <div class="switch-row">
-                <div>
-                  <strong>岗位发布前需要审核</strong>
-                  <span
-                    >采用新兴岗位后先进入草稿，由招聘负责人确认后再发布。</span
-                  >
-                </div>
-                <el-switch v-model="settings.recruitment.requireApproval" />
-              </div>
             </el-form>
           </section>
 
@@ -636,7 +475,7 @@
           >
             <div class="settings-section__head">
               <div class="section-title">
-                <span class="section-title__badge">05</span>
+                <span class="section-title__badge">04</span>
                 <div>
                   <h3>组织职级</h3>
                   <p>
@@ -695,28 +534,24 @@
 
             <div class="org-kpis">
               <article class="org-kpi">
-                <strong>{{ departmentOptions.length }}</strong>
-                <span>部门数量</span>
+                <strong>{{ orgStats.total }}</strong>
+                <span>部门总数</span>
+              </article>
+              <article class="org-kpi">
+                <strong>{{ orgStats.roots }}</strong>
+                <span>一级部门</span>
+              </article>
+              <article class="org-kpi">
+                <strong>{{ orgStats.depth }}</strong>
+                <span>组织层级</span>
+              </article>
+              <article class="org-kpi">
+                <strong>{{ orgStats.ownerRate }}%</strong>
+                <span>负责人覆盖</span>
               </article>
               <article class="org-kpi">
                 <strong>{{ levelOptions.length }}</strong>
                 <span>职级数量</span>
-              </article>
-              <article class="org-kpi org-kpi--wide">
-                <strong>{{
-                  settings.recruitment.defaultDepartment ||
-                  departmentOptions[0] ||
-                  "未设置"
-                }}</strong>
-                <span>默认部门</span>
-              </article>
-              <article class="org-kpi org-kpi--wide">
-                <strong>{{
-                  settings.recruitment.defaultLevel ||
-                  levelOptions[0] ||
-                  "未设置"
-                }}</strong>
-                <span>默认职级</span>
               </article>
             </div>
 
@@ -729,7 +564,7 @@
                   <div class="org-workbench__copy">
                     <h4>部门结构</h4>
                     <p>
-                      先搭好一级部门，再补子部门与负责人，默认部门会同步到招聘默认项。
+                      以组织树的形式维护部门与负责人，支持逐级展开、新增子部门。
                     </p>
                   </div>
                   <div class="org-workbench__actions">
@@ -746,88 +581,48 @@
                     </el-button>
                   </div>
                 </div>
-                <div class="org-workbench__body">
+                <div class="org-workbench__body org-workbench__body--tree">
                   <div
                     v-if="!(organization.departments || []).length"
                     class="org-empty"
                   >
                     <p>还没有部门结构，点击右上角先新增一个一级部门。</p>
                   </div>
-                  <div v-else class="org-dept-list">
-                    <article
-                      v-for="(root, index) in organization.departments"
-                      :key="root.id || `root-${index}`"
-                      class="org-dept-item"
-                    >
-                      <div class="org-dept-item__top">
-                        <div class="org-dept-item__identity">
-                          <span class="org-dept-item__index">
-                            {{ String(index + 1).padStart(2, "0") }}
-                          </span>
-                          <div class="org-dept-item__field">
-                            <span class="org-dept-item__label">部门名称</span>
-                            <el-input
-                              v-model="root.label"
-                              class="org-dept-item__input"
-                              maxlength="30"
-                              placeholder="例如 研发中心 / 人力行政中心"
-                              @blur="root.label = root.label?.trim?.() || ''"
-                            />
-                          </div>
-                        </div>
-                        <div class="org-dept-item__meta">
-                          <span
-                            v-if="
-                              root.label?.trim() ===
-                              settings.recruitment.defaultDepartment
-                            "
-                            class="org-dept-item__badge"
-                          >
-                            默认部门
-                          </span>
-                          <el-button
-                            v-if="root.label?.trim()"
-                            class="org-dept-item__action"
-                            text
-                            @click="setDefaultDepartment(root.label.trim())"
-                          >
-                            <el-icon><Star /></el-icon>
-                            设为默认
-                          </el-button>
-                          <el-button
-                            class="org-dept-item__delete"
-                            text
-                            @click="removeOrgDept([index], root)"
-                          >
-                            <el-icon><Delete /></el-icon>
-                            删除
-                          </el-button>
-                        </div>
-                      </div>
-                      <div class="org-dept-item__body">
-                        <div class="org-dept-item__field">
-                          <span class="org-dept-item__label">负责人</span>
-                          <el-input
-                            v-model="root.owner"
-                            class="org-dept-item__input"
-                            maxlength="20"
-                            placeholder="例如 张伟"
-                            @blur="root.owner = root.owner?.trim?.() || ''"
-                          />
-                        </div>
-                        <div class="org-dept-item__field">
-                          <span class="org-dept-item__label">下属小组</span>
-                          <el-input
-                            :model-value="getDepartmentChildrenText(root)"
-                            class="org-dept-item__input"
-                            placeholder="例如 后端组、前端组、AI创新组"
-                            @update:model-value="
-                              updateDepartmentChildren(root, $event)
-                            "
-                          />
-                        </div>
-                      </div>
-                    </article>
+                  <div v-else class="org-tree">
+                    <div class="org-tree__legend">
+                      <span class="org-tree__legend-item">
+                        <i class="org-tree__dot org-tree__dot--l1"></i>
+                        一级部门
+                      </span>
+                      <span class="org-tree__legend-item">
+                        <i class="org-tree__dot org-tree__dot--l2"></i>
+                        二级部门
+                      </span>
+                      <span class="org-tree__legend-item">
+                        <i class="org-tree__dot org-tree__dot--l3"></i>
+                        三级及以下
+                      </span>
+                      <span class="org-tree__legend-hint">
+                        鼠标悬停节点可编辑、新增子部门或删除
+                      </span>
+                    </div>
+                    <div class="org-tree__body">
+                      <DeptTreeNode
+                        v-for="(root, index) in organization.departments"
+                        :key="root.id || `root-${index}`"
+                        :data="root"
+                        :level="1"
+                        :path="[index]"
+                        :is-last="index === organization.departments.length - 1"
+                        :default-dept="settings.recruitment.defaultDepartment"
+                        :collapsed-map="collapsedDeptMap"
+                        @toggle="toggleDeptCollapse"
+                        @edit="openDeptEditDialog"
+                        @add-child="openDeptChildDialog"
+                        @set-default="setDefaultDepartment"
+                        @remove="removeOrgDept"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -948,12 +743,20 @@
 
             <el-dialog
               v-model="departmentDialogVisible"
-              title="新增部门"
+              :title="departmentDialogTitle"
               width="520px"
               class="org-create-dialog"
+              append-to-body
+              align-center
               destroy-on-close
             >
               <div class="org-create-form">
+                <p
+                  v-if="departmentDraft.parentLabel"
+                  class="org-create-form__hint"
+                >
+                  上级部门：{{ departmentDraft.parentLabel }}
+                </p>
                 <div class="org-create-form__field">
                   <span class="org-create-form__label">部门名称</span>
                   <el-input
@@ -993,7 +796,7 @@
                     取消
                   </el-button>
                   <el-button type="primary" @click="submitDepartmentDialog">
-                    确认新增
+                    {{ departmentDraft.mode === "edit" ? "保存修改" : "确认新增" }}
                   </el-button>
                 </div>
               </template>
@@ -1004,6 +807,8 @@
               title="新增职级"
               width="560px"
               class="org-create-dialog"
+              append-to-body
+              align-center
               destroy-on-close
             >
               <div class="org-create-form">
@@ -1059,14 +864,19 @@
             </el-dialog>
           </section>
 
+          <!--
+            消息提醒模块：按需求暂不对企业端展示，代码整体保留。
+            如需恢复，将 NOTIFICATIONS_VISIBLE 置为 true 即可。
+          -->
           <section
+            v-if="NOTIFICATIONS_VISIBLE"
             :ref="(el) => setSectionRef('notifications', el)"
             class="ent-card settings-section"
             data-section="notifications"
           >
             <div class="settings-section__head">
               <div class="section-title">
-                <span class="section-title__badge">06</span>
+                <span class="section-title__badge">05</span>
                 <div>
                   <h3>消息提醒</h3>
                 </div>
@@ -1221,7 +1031,6 @@
 <script setup>
 import {
   computed,
-  defineComponent,
   nextTick,
   onActivated,
   onBeforeUnmount,
@@ -1234,7 +1043,6 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import {
   Aim,
   Bell,
-  Briefcase,
   Check,
   CircleCheck,
   Clock,
@@ -1256,6 +1064,7 @@ import {
   UploadFilled,
 } from "@element-plus/icons-vue";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
+import DeptTreeNode from "./DeptTreeNode.vue";
 import {
   getIndustryOptions,
   getManagementSettings,
@@ -1275,11 +1084,15 @@ const organizationView = ref("departments");
 const departmentDialogVisible = ref(false);
 const levelDialogVisible = ref(false);
 const departmentDraft = ref({
+  mode: "create",
+  path: [],
+  parentLabel: "",
   label: "",
   owner: "",
   childrenText: "",
   setAsDefault: false,
 });
+const collapsedDeptMap = ref({});
 const levelDraft = ref({
   level: "",
   requirement: "",
@@ -1310,7 +1123,6 @@ const scaleOptions = [
   "1000-5000人",
   "5000人以上",
 ];
-const educationOptions = ["不限", "大专", "本科", "硕士", "博士"];
 
 // === 行业选项（丰富版） ===
 const defaultIndustryOptions = [
@@ -1449,108 +1261,18 @@ const levelModeOptions = [
   { label: "按岗位复杂度", value: "complexity" },
   { label: "人工维护", value: "manual" },
 ];
-const resumePriorityOptions = [
-  { label: "匹配优先", value: "match" },
-  { label: "近期活跃", value: "recent" },
-  { label: "反馈优先", value: "feedback" },
-];
 const standardLevelOptions = ["初级", "中级", "高级", "专家"];
-const weightItems = [
-  { key: "skill", label: "技能匹配" },
-  { key: "experience", label: "工作经验" },
-  { key: "project", label: "项目经历" },
-  { key: "education", label: "学历证书" },
-  { key: "level", label: "岗位级别" },
-];
+// 消息提醒模块暂不展示（代码保留，置为 true 即可恢复）
+const NOTIFICATIONS_VISIBLE = false;
 const sectionItems = [
   { key: "profile", label: "企业画像", icon: OfficeBuilding },
   { key: "discovery", label: "发现偏好", icon: Aim },
   { key: "matching", label: "筛选与匹配", icon: Filter },
-  { key: "recruitment", label: "招聘默认项", icon: Briefcase },
   { key: "organization", label: "组织职级", icon: Operation },
-  { key: "notifications", label: "消息提醒", icon: Bell },
+  ...(NOTIFICATIONS_VISIBLE
+    ? [{ key: "notifications", label: "消息提醒", icon: Bell }]
+    : []),
 ];
-
-const DeptInlineItem = defineComponent({
-  name: "DeptInlineItem",
-  components: { Delete, Folder, Plus, Star },
-  props: {
-    data: { type: Object, required: true },
-    level: { type: Number, default: 1 },
-    path: { type: Array, default: () => [] },
-    defaultDept: { type: String, default: "" },
-  },
-  emits: ["add-child", "remove", "set-default"],
-  computed: {
-    isDefault() {
-      return this.data.label?.trim() === this.defaultDept;
-    },
-    indent() {
-      return Math.min(this.level - 1, 5) * 22;
-    },
-  },
-  template: `
-    <div class="dept-item" :class="{ 'dept-item--default': isDefault }">
-      <div class="dept-item__row" :style="{ paddingLeft: indent + 'px' }">
-        <span class="dept-item__level">L{{ level }}</span>
-        <span class="dept-item__icon">
-          <el-icon><Folder /></el-icon>
-        </span>
-        <el-input
-          v-model="data.label"
-          maxlength="30"
-          placeholder="部门名称，如 研发中心"
-          class="dept-item__name"
-          @blur="data.label = data.label?.trim?.() || ''"
-        />
-        <el-input
-          v-model="data.owner"
-          maxlength="20"
-          placeholder="负责人（选填）"
-          class="dept-item__owner"
-          @blur="data.owner = data.owner?.trim?.() || ''"
-        />
-        <span v-if="isDefault" class="dept-item__badge">
-          <el-icon><Star /></el-icon>
-          默认
-        </span>
-        <div class="dept-item__actions">
-          <el-button link type="primary" size="small" @click="$emit('add-child', data)">
-            <el-icon><Plus /></el-icon>
-            子部门
-          </el-button>
-          <el-button
-            v-if="data.label?.trim()"
-            link
-            type="warning"
-            size="small"
-            @click="$emit('set-default', data.label.trim())"
-          >
-            <el-icon><Star /></el-icon>
-            设为默认
-          </el-button>
-          <el-button link type="danger" size="small" @click="$emit('remove', path, data)">
-            <el-icon><Delete /></el-icon>
-            删除
-          </el-button>
-        </div>
-      </div>
-      <template v-if="data.children?.length">
-        <DeptInlineItem
-          v-for="(child, index) in data.children"
-          :key="child.id || path.join('-') + '-' + index"
-          :data="child"
-          :level="level + 1"
-          :path="[...path, index]"
-          :default-dept="defaultDept"
-          @add-child="(payload) => $emit('add-child', payload)"
-          @remove="(...args) => $emit('remove', ...args)"
-          @set-default="(label) => $emit('set-default', label)"
-        />
-      </template>
-    </div>
-  `,
-});
 
 const ensureSettingsShape = (data = {}) => ({
   profile: {
@@ -1652,6 +1374,40 @@ const updateDepartmentChildren = (dept, value) => {
   }));
 };
 
+const departmentDialogTitle = computed(() => {
+  if (departmentDraft.value.mode === "edit") return "编辑部门";
+  if (departmentDraft.value.mode === "child") return "新增子部门";
+  return "新增部门";
+});
+
+const orgStats = computed(() => {
+  const roots = organization.value.departments || [];
+  let total = 0;
+  let withOwner = 0;
+  let depth = 0;
+
+  const visit = (list, level) => {
+    (list || []).forEach((item) => {
+      total += 1;
+      if (item.owner?.trim()) withOwner += 1;
+      depth = Math.max(depth, level);
+      if (item.children?.length) visit(item.children, level + 1);
+    });
+  };
+  visit(roots, 1);
+
+  return {
+    total,
+    roots: roots.length,
+    depth,
+    ownerRate: total ? Math.round((withOwner / total) * 100) : 0,
+  };
+});
+
+const matchingComplete = computed(() =>
+  Boolean(settings.value?.matching?.prioritySkills?.length),
+);
+
 const profileComplete = computed(() =>
   Boolean(
     settings.value?.profile?.name?.trim() &&
@@ -1668,20 +1424,11 @@ const completion = computed(() => {
     !settings.value.discovery.enabled ||
       settings.value.discovery.focusIndustries?.length,
     settings.value.matching.prioritySkills?.length,
-    settings.value.recruitment.defaultDepartment ||
-      departmentOptions.value.length,
-    settings.value.recruitment.defaultLevel || levelOptions.value.length,
-    !settings.value.notifications.enabled ||
-      settings.value.notifications.channels?.length,
+    departmentOptions.value.length,
+    levelOptions.value.length,
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 });
-const weightTotal = computed(() =>
-  Object.values(settings.value?.matching?.weights || {}).reduce(
-    (sum, value) => sum + Number(value || 0),
-    0,
-  ),
-);
 const profileSourceSummary = computed(() => {
   const textLength = profileSourceText.value.trim().length;
   if (profileSourceFileName.value && textLength) {
@@ -2127,6 +1874,9 @@ const replaceProfileSourceFile = () => {
 
 const resetDepartmentDraft = () => {
   departmentDraft.value = {
+    mode: "create",
+    path: [],
+    parentLabel: "",
     label: "",
     owner: "",
     childrenText: "",
@@ -2149,15 +1899,55 @@ const addOrgRootDept = () => {
   departmentDialogVisible.value = true;
 };
 
-const addOrgChildDept = (parent) => {
-  if (!parent.children) parent.children = [];
-  parent.children.push(createDept());
+const openDeptChildDialog = (path, parent) => {
+  resetDepartmentDraft();
+  departmentDraft.value.mode = "child";
+  departmentDraft.value.path = [...path];
+  departmentDraft.value.parentLabel = parent.label?.trim() || "未命名部门";
+  departmentDialogVisible.value = true;
+};
+
+const openDeptEditDialog = (path, data) => {
+  resetDepartmentDraft();
+  departmentDraft.value.mode = "edit";
+  departmentDraft.value.path = [...path];
+  departmentDraft.value.label = data.label?.trim() || "";
+  departmentDraft.value.owner = data.owner?.trim() || "";
+  departmentDraft.value.childrenText = getDepartmentChildrenText(data);
+  departmentDraft.value.setAsDefault =
+    Boolean(data.label?.trim()) &&
+    data.label.trim() === settings.value.recruitment.defaultDepartment;
+  departmentDialogVisible.value = true;
+};
+
+const toggleDeptCollapse = (key) => {
+  collapsedDeptMap.value = {
+    ...collapsedDeptMap.value,
+    [key]: !collapsedDeptMap.value[key],
+  };
+};
+
+const getDeptByPath = (path) => {
+  let current = { children: organization.value.departments };
+  for (const index of path) {
+    current = current.children?.[index];
+    if (!current) return null;
+  }
+  return current;
 };
 
 const removeOrgDept = async (path, data) => {
   const name = data.label?.trim() || "未命名部门";
+  const countDescendants = (list) =>
+    (list || []).reduce(
+      (sum, item) => sum + 1 + countDescendants(item.children),
+      0,
+    );
+  const descendants = countDescendants(data.children);
   const confirmed = await ElMessageBox.confirm(
-    `确认删除部门“${name}”吗？`,
+    descendants
+      ? `确认删除部门“${name}”吗？其下 ${descendants} 个子部门也会一并删除。`
+      : `确认删除部门“${name}”吗？`,
     "删除确认",
     {
       type: "warning",
@@ -2174,6 +1964,8 @@ const removeOrgDept = async (path, data) => {
   let current = organization.value.departments;
   for (const index of parentPath) current = current[index].children;
   current.splice(path[path.length - 1], 1);
+  // 折叠状态以路径为键，删除后索引会整体前移，直接重置避免错位
+  collapsedDeptMap.value = {};
 };
 
 const addOrgLevel = () => {
@@ -2191,28 +1983,76 @@ const setDefaultDepartment = (label) => {
 };
 
 const submitDepartmentDialog = () => {
-  const label = departmentDraft.value.label?.trim();
+  const draft = departmentDraft.value;
+  const label = draft.label?.trim();
   if (!label) {
     ElMessage.warning("请先填写部门名称");
     return;
   }
 
-  if (!organization.value.departments) organization.value.departments = [];
-  organization.value.departments.push(
-    createDept(
-      label,
-      departmentDraft.value.owner?.trim?.() || "",
-      parseDepartmentChildren(departmentDraft.value.childrenText).map((name) =>
-        createDept(name),
-      ),
-    ),
-  );
+  const owner = draft.owner?.trim?.() || "";
+  const childNames = parseDepartmentChildren(draft.childrenText);
 
-  if (
-    departmentDraft.value.setAsDefault ||
-    !settings.value.recruitment.defaultDepartment
-  ) {
-    settings.value.recruitment.defaultDepartment = label;
+  if (draft.mode === "edit") {
+    const target = getDeptByPath(draft.path);
+    if (!target) {
+      ElMessage.error("目标部门已不存在，请刷新后重试");
+      departmentDialogVisible.value = false;
+      return;
+    }
+    const previousLabel = target.label?.trim();
+    target.label = label;
+    target.owner = owner;
+    updateDepartmentChildren(target, draft.childrenText);
+    // 部门更名后同步默认部门，避免默认值指向已不存在的名称
+    if (
+      previousLabel &&
+      previousLabel === settings.value.recruitment.defaultDepartment
+    ) {
+      settings.value.recruitment.defaultDepartment = label;
+    }
+    if (draft.setAsDefault) {
+      settings.value.recruitment.defaultDepartment = label;
+    }
+    ElMessage.success("部门信息已更新");
+  } else if (draft.mode === "child") {
+    const parent = getDeptByPath(draft.path);
+    if (!parent) {
+      ElMessage.error("上级部门已不存在，请刷新后重试");
+      departmentDialogVisible.value = false;
+      return;
+    }
+    if (!parent.children) parent.children = [];
+    parent.children.push(
+      createDept(
+        label,
+        owner,
+        childNames.map((name) => createDept(name)),
+      ),
+    );
+    // 新增子部门后展开父节点，保证新节点可见
+    collapsedDeptMap.value = {
+      ...collapsedDeptMap.value,
+      [draft.path.join("-")]: false,
+    };
+    if (draft.setAsDefault) {
+      settings.value.recruitment.defaultDepartment = label;
+    }
+  } else {
+    if (!organization.value.departments) organization.value.departments = [];
+    organization.value.departments.push(
+      createDept(
+        label,
+        owner,
+        childNames.map((name) => createDept(name)),
+      ),
+    );
+    if (
+      draft.setAsDefault ||
+      !settings.value.recruitment.defaultDepartment
+    ) {
+      settings.value.recruitment.defaultDepartment = label;
+    }
   }
 
   departmentDialogVisible.value = false;
@@ -2252,6 +2092,14 @@ const isOrgLevelComplete = (row) =>
     row.level?.trim() && row.requirement?.trim() && row.standardLevel?.trim(),
   );
 
+// 默认部门存在管理设置里、部门树存在组织体系里，分属两个存储。
+// 部门被改名或删除后，默认部门可能指向一个已不存在的名称，保存前先对齐。
+const reconcileDefaultDepartment = () => {
+  const current = settings.value.recruitment.defaultDepartment;
+  if (current && departmentOptions.value.includes(current)) return;
+  settings.value.recruitment.defaultDepartment = departmentOptions.value[0] || "";
+};
+
 const saveOrganizationInline = async () => {
   const emptyDepartments = [];
   const visit = (list) => {
@@ -2276,7 +2124,12 @@ const saveOrganizationInline = async () => {
 
   organizationSaving.value = true;
   try {
-    await saveOrganization(organization.value);
+    reconcileDefaultDepartment();
+    // 默认部门是在部门树里设置的，必须连同管理设置一起写入，否则刷新后会丢失
+    await Promise.all([
+      saveOrganization(organization.value),
+      saveManagementSettings(settings.value),
+    ]);
     lastSavedAt.value = new Date().toLocaleTimeString("zh-CN", {
       hour: "2-digit",
       minute: "2-digit",
@@ -2379,7 +2232,9 @@ const saveSettings = async () => {
     return;
   }
 
+  // 消息提醒模块隐藏时跳过校验，避免不可见的字段阻塞保存
   if (
+    NOTIFICATIONS_VISIBLE &&
     settings.value.notifications.enabled &&
     !settings.value.notifications.channels?.length
   ) {
@@ -2389,7 +2244,12 @@ const saveSettings = async () => {
 
   saving.value = true;
   try {
-    await saveManagementSettings(settings.value);
+    reconcileDefaultDepartment();
+    // 部门树在本页直接编辑，一并落库，避免只存了默认部门名却丢了部门本身
+    await Promise.all([
+      saveManagementSettings(settings.value),
+      saveOrganization(organization.value),
+    ]);
     lastSavedAt.value = new Date().toLocaleTimeString("zh-CN", {
       hour: "2-digit",
       minute: "2-digit",
@@ -5350,6 +5210,15 @@ onBeforeUnmount(() => {
   box-shadow: 0 14px 30px rgba(16, 185, 129, 0.07);
 }
 
+.matching-form
+  > .form-grid--two:first-of-type
+  .el-form-item:nth-child(2)
+  :deep(.el-select__wrapper) {
+  min-height: 58px !important;
+  padding: 8px 16px !important;
+  border-radius: 18px !important;
+}
+
 .matching-form > .form-grid--two:nth-of-type(2) {
   gap: 24px;
   margin-top: 6px;
@@ -7215,9 +7084,21 @@ onBeforeUnmount(() => {
 
 .org-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 18px;
+}
+
+@media (max-width: 1180px) {
+  .org-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .org-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .org-kpi {
@@ -7337,227 +7218,77 @@ onBeforeUnmount(() => {
   line-height: 1.8;
 }
 
-.org-dept-list,
 .org-level-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.org-dept-list :deep(.dept-item + .dept-item) {
-  margin-top: 0;
+/* === 组织树 === */
+.org-workbench__body--tree {
+  padding: 0;
 }
 
-.org-dept-list :deep(.dept-item__row) {
-  gap: 10px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: #ffffff;
-  border: 1px solid #e4edf2;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.03);
-}
-
-.org-dept-list :deep(.dept-item__row:hover) {
-  border-color: #d6e6ed;
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.05);
-}
-
-.org-dept-list :deep(.dept-item__row::before) {
-  width: 3px;
-  background: linear-gradient(180deg, #82aebf 0%, #0e8297 100%);
-}
-
-.org-dept-list :deep(.dept-item__level) {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: #eef5f8;
-  color: #5d8ea8;
-  font-size: 11.5px;
-}
-
-.org-dept-list :deep(.dept-item__icon) {
-  color: #86a0ad;
-}
-
-.org-dept-list :deep(.dept-item__name .el-input__wrapper),
-.org-dept-list :deep(.dept-item__owner .el-input__wrapper) {
-  min-height: 42px;
-  border-radius: 14px;
-  background: #f8fbfd;
-  box-shadow: inset 0 0 0 1px #dde8ee;
-}
-
-.org-dept-list :deep(.dept-item__badge) {
-  min-height: 30px;
-  padding: 0 12px;
-  background: linear-gradient(135deg, #fff9ec 0%, #fffdf7 100%);
-  border-color: #f4d79f;
-  color: #c98913;
-}
-
-.org-dept-list :deep(.dept-item__actions) {
-  gap: 8px;
-}
-
-.org-dept-list :deep(.dept-item__actions .el-button) {
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: transparent;
-}
-
-.org-dept-item {
+.org-tree {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfdfe 100%);
-  border: 1px solid #e4edf2;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
 }
 
-.org-dept-item__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.org-dept-item__identity {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  min-width: 0;
-  flex: 1;
-}
-
-.org-dept-item__index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
-  background: #eef5f8;
-  color: #5d8ea8;
-  font-size: 11.5px;
-  font-weight: 800;
-  font-family: "SF Mono", "Consolas", monospace;
-}
-
-.org-dept-item__field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.org-dept-item__label {
-  color: #7a8c99;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-}
-
-.org-dept-item__meta {
+.org-tree__legend {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
+  gap: 18px;
   flex-wrap: wrap;
+  padding: 14px 22px;
+  border-bottom: 1px solid #edf3f6;
+  background: linear-gradient(180deg, #fbfdfe 0%, #f7fbfd 100%);
 }
 
-.org-dept-item__body {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.org-dept-item__input :deep(.el-input__wrapper) {
-  min-height: 46px !important;
-  border-radius: 14px !important;
-  background: #f8fbfd !important;
-  box-shadow: 0 0 0 1px #dce8ef inset !important;
-  transition:
-    box-shadow 0.22s ease,
-    transform 0.22s ease !important;
-}
-
-.org-dept-item__input :deep(.el-input__wrapper:hover) {
-  box-shadow:
-    0 0 0 1px #c7dce7 inset,
-    0 8px 18px rgba(15, 23, 42, 0.05) !important;
-}
-
-.org-dept-item__input :deep(.el-input__wrapper.is-focus) {
-  box-shadow:
-    0 0 0 1px #bfd7e3 inset,
-    0 10px 18px rgba(15, 23, 42, 0.05) !important;
-}
-
-.org-dept-item__badge {
+.org-tree__legend-item {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #eefcf7 0%, #f8fffd 100%);
-  border: 1px solid #caeadb;
-  color: #13795b;
+  gap: 7px;
+  color: #6c8190;
   font-size: 11.5px;
   font-weight: 700;
 }
 
-.org-dept-item__action.el-button,
-:deep(.org-dept-item__action.el-button) {
-  min-height: 30px !important;
-  padding: 0 10px !important;
-  border-radius: 999px !important;
-  color: #167a8e !important;
+.org-tree__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
 }
 
-.org-dept-item__delete.el-button,
-:deep(.org-dept-item__delete.el-button) {
-  min-height: 30px !important;
-  padding: 0 10px !important;
-  border-radius: 999px !important;
-  color: #c76868 !important;
+.org-tree__dot--l1 {
+  background: linear-gradient(135deg, #0e8297 0%, #38bdf8 100%);
 }
 
-.org-dept-item__action:hover,
-.org-dept-item__delete:hover {
-  background: transparent !important;
+.org-tree__dot--l2 {
+  background: linear-gradient(135deg, #0d9488 0%, #5eead4 100%);
 }
 
-@media (max-width: 1180px) {
-  .org-dept-item__top {
-    flex-direction: column;
-  }
+.org-tree__dot--l3 {
+  background: linear-gradient(135deg, #b45309 0%, #f59e0b 100%);
+}
 
-  .org-dept-item__body {
-    grid-template-columns: 1fr;
-  }
+.org-tree__legend-hint {
+  margin-left: auto;
+  color: #93a5b1;
+  font-size: 11.5px;
+  font-weight: 600;
+}
 
-  .org-dept-item__meta {
-    justify-content: flex-start;
-  }
+.org-tree__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px 24px;
 }
 
 @media (max-width: 760px) {
-  .org-dept-item {
-    padding: 16px;
-  }
-
-  .org-dept-item__identity {
-    grid-template-columns: 38px minmax(0, 1fr);
-  }
-
-  .org-dept-item__index {
-    width: 38px;
-    height: 38px;
+  .org-tree__body {
+    padding: 16px 14px 20px;
   }
 }
 
