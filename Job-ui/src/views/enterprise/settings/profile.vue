@@ -603,25 +603,31 @@
                         三级及以下
                       </span>
                       <span class="org-tree__legend-hint">
-                        鼠标悬停节点可编辑、新增子部门或删除
+                        鼠标悬停节点可编辑、新增子部门或删除；点击节点下方
+                        +/− 可折叠下级
                       </span>
                     </div>
-                    <div class="org-tree__body">
-                      <DeptTreeNode
-                        v-for="(root, index) in organization.departments"
-                        :key="root.id || `root-${index}`"
-                        :data="root"
-                        :level="1"
-                        :path="[index]"
-                        :is-last="index === organization.departments.length - 1"
-                        :default-dept="settings.recruitment.defaultDepartment"
-                        :collapsed-map="collapsedDeptMap"
-                        @toggle="toggleDeptCollapse"
-                        @edit="openDeptEditDialog"
-                        @add-child="openDeptChildDialog"
-                        @set-default="setDefaultDepartment"
-                        @remove="removeOrgDept"
-                      />
+                    <div class="org-tree__scroll">
+                      <div class="org-tree__body">
+                        <div
+                          v-for="(root, index) in organization.departments"
+                          :key="root.id || `root-${index}`"
+                          class="org-tree__root"
+                        >
+                          <DeptTreeNode
+                            :data="root"
+                            :level="1"
+                            :path="[index]"
+                            :default-dept="settings.recruitment.defaultDepartment"
+                            :collapsed-map="collapsedDeptMap"
+                            @toggle="toggleDeptCollapse"
+                            @edit="openDeptEditDialog"
+                            @add-child="openDeptChildDialog"
+                            @set-default="setDefaultDepartment"
+                            @remove="removeOrgDept"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -7279,16 +7285,50 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+/* 架构图可能很宽，容器内横向滚动，不撑破页面 */
+.org-tree__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
 .org-tree__body {
   display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 40px;
+  width: max-content;
+  min-width: 100%;
+  padding: 32px 24px 36px;
+}
+
+/* 多个一级部门时并排展示，各自成树 */
+.org-tree__root {
+  display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 20px 22px 24px;
+  align-items: center;
+}
+
+.org-tree__scroll::-webkit-scrollbar {
+  height: 8px;
+}
+
+.org-tree__scroll::-webkit-scrollbar-track {
+  background: #f4f8fa;
+}
+
+.org-tree__scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #cfdde5;
+}
+
+.org-tree__scroll::-webkit-scrollbar-thumb:hover {
+  background: #b6ccd7;
 }
 
 @media (max-width: 760px) {
   .org-tree__body {
-    padding: 16px 14px 20px;
+    gap: 24px;
+    padding: 24px 14px 28px;
   }
 }
 
