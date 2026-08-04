@@ -253,33 +253,107 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<select id="selectCleaningSamples" resultType="java.util.LinkedHashMap">
 		select
-			r.id as rawId,
-			r.raw_title as rawTitle,
-			r.source_url as url,
-			r.status as rawStatus,
-			date_format(r.crawl_time, '%Y-%m-%d %H:%i') as crawlTime,
-			c.source_name as sourceName,
-			c.source_type as sourceType,
-			left(
-				replace(replace(replace(coalesce(r.raw_json, r.raw_html, ''), '\r', ' '), '\n', ' '), '\t', ' '),
-				260
-			) as rawSnippet,
-			jp.id as jobId,
-			jp.title as jobTitle,
-			jp.company,
-			jp.location,
-			jp.salary,
-			jp.tags,
-			jp.status as jobStatus,
-			jp.emerging_score as emergingScore,
-			jp.quality_score as qualityScore,
-			jp.dedup_key as dedupKey
-		from job_position_raw r
-		join job_position jp on jp.source_url = r.source_url
-		left join crawl_source c on c.id = r.source_id
-		where r.status = 'processed'
-		order by coalesce(r.crawl_time, r.created_at) desc, r.id desc
-		limit 4
+			sample.rawId,
+			sample.rawTitle,
+			sample.url,
+			sample.rawStatus,
+			sample.crawlTime,
+			sample.sourceName,
+			sample.sourceType,
+			sample.rawFormat,
+			sample.rawSnippet,
+			sample.jobId,
+			sample.jobTitle,
+			sample.company,
+			sample.location,
+			sample.salary,
+			sample.tags,
+			sample.jobStatus,
+			sample.emergingScore,
+			sample.qualityScore,
+			sample.dedupKey
+		from (
+			select
+				payload.*,
+				row_number() over (
+					partition by payload.sourceType, payload.sourceName, payload.rawFormat
+					order by payload.sortTime desc, payload.rawId desc
+				) as channelFormatRank
+			from (
+				select
+					r.id as rawId,
+					r.raw_title as rawTitle,
+					r.source_url as url,
+					r.status as rawStatus,
+					date_format(r.crawl_time, '%Y-%m-%d %H:%i') as crawlTime,
+					c.source_name as sourceName,
+					coalesce(c.source_type, 'unknown') as sourceType,
+					'json' as rawFormat,
+					left(r.raw_json, 1600) as rawSnippet,
+					jp.id as jobId,
+					jp.title as jobTitle,
+					jp.company,
+					jp.location,
+					jp.salary,
+					jp.tags,
+					jp.status as jobStatus,
+					jp.emerging_score as emergingScore,
+					jp.quality_score as qualityScore,
+					jp.dedup_key as dedupKey,
+					coalesce(r.crawl_time, r.created_at) as sortTime
+				from job_position_raw r
+				join job_position jp on jp.source_url = r.source_url
+				left join crawl_source c on c.id = r.source_id
+				where r.status = 'processed'
+					and r.raw_json is not null
+					and trim(r.raw_json) != ''
+
+				union all
+
+				select
+					r.id as rawId,
+					r.raw_title as rawTitle,
+					r.source_url as url,
+					r.status as rawStatus,
+					date_format(r.crawl_time, '%Y-%m-%d %H:%i') as crawlTime,
+					c.source_name as sourceName,
+					coalesce(c.source_type, 'unknown') as sourceType,
+					'html' as rawFormat,
+					left(r.raw_html, 1600) as rawSnippet,
+					jp.id as jobId,
+					jp.title as jobTitle,
+					jp.company,
+					jp.location,
+					jp.salary,
+					jp.tags,
+					jp.status as jobStatus,
+					jp.emerging_score as emergingScore,
+					jp.quality_score as qualityScore,
+					jp.dedup_key as dedupKey,
+					coalesce(r.crawl_time, r.created_at) as sortTime
+				from job_position_raw r
+				join job_position jp on jp.source_url = r.source_url
+				left join crawl_source c on c.id = r.source_id
+				where r.status = 'processed'
+					and r.raw_html is not null
+					and trim(r.raw_html) != ''
+			) payload
+		) sample
+		where sample.channelFormatRank = 1
+		order by
+			case sample.rawFormat
+				when 'json' then 1
+				when 'html' then 2
+				else 9
+			end,
+			case sample.sourceType
+				when 'recruitment_site' then 1
+				when 'company_official' then 2
+				when 'api_data' then 3
+				else 9
+			end,
+			sample.sortTime desc
+		limit 100
 	</select>
 
 	<select id="selectKeywordRows" resultType="java.util.LinkedHashMap">

@@ -73,6 +73,14 @@ const DEFAULT_SOURCE_TYPES = [
     description: "结构化文件与接口同步数据",
     theme: "orange",
     sortNum: 8
+  },
+  {
+    id: null,
+    type: "government_public_recruitment",
+    label: "政务公共招聘平台",
+    description: "各地人社局、人事考试网等公共招聘平台",
+    theme: "purple",
+    sortNum: 9
   }
 ]
 

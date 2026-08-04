@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -78,7 +77,7 @@ public class JobDataSourceController extends BaseController
     @PostMapping
     public AjaxResult add(@Validated @RequestBody JobDataSource jobDataSource)
     {
-        jobDataSource.setCreateBy(getUsername());
+        jobDataSource.setCreateBy(safeGetUsername());
         return toAjax(jobDataSourceService.insertJobDataSource(jobDataSource));
     }
 
@@ -89,7 +88,7 @@ public class JobDataSourceController extends BaseController
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody JobDataSource jobDataSource)
     {
-        jobDataSource.setUpdateBy(getUsername());
+        jobDataSource.setUpdateBy(safeGetUsername());
         return toAjax(jobDataSourceService.updateJobDataSource(jobDataSource));
     }
 
@@ -133,5 +132,17 @@ public class JobDataSourceController extends BaseController
     private String value(Object value)
     {
         return value == null ? null : value.toString().trim();
+    }
+
+    private String safeGetUsername()
+    {
+        try
+        {
+            return getUsername();
+        }
+        catch (Exception e)
+        {
+            return "system";
+        }
     }
 }

@@ -89,10 +89,61 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
         result.put("rawStatus", jobDataSourceMapper.selectRawStatusStats());
         result.put("scoreBands", jobDataSourceMapper.selectScoreBandStats());
         result.put("recentRaw", jobDataSourceMapper.selectRecentRawRecords());
-        result.put("cleaningSamples", jobDataSourceMapper.selectCleaningSamples());
+        result.put("cleaningSamples", buildDiverseCleaningSamples(jobDataSourceMapper.selectCleaningSamples()));
         result.put("keywords", buildKeywordStats(jobDataSourceMapper.selectKeywordRows()));
         result.put("pipeline", buildProcessingPipeline(overview));
         return result;
+    }
+
+    /**
+     * 清洗对照最多展示十条真实记录：先覆盖不同原始载荷格式，再用尚未展示的渠道补足。
+     * 格式和渠道都没有新增信息时不重复凑数。
+     */
+    private List<Map<String, Object>> buildDiverseCleaningSamples(List<Map<String, Object>> rows)
+    {
+        if (rows == null || rows.isEmpty()) return new ArrayList<>();
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        Set<String> selectedFormats = new java.util.LinkedHashSet<>();
+        Set<String> selectedSources = new java.util.LinkedHashSet<>();
+        Set<String> selectedSamples = new java.util.LinkedHashSet<>();
+
+        // 第一轮：每种真实原始格式先取一条。
+        for (Map<String, Object> row : rows)
+        {
+            String format = String.valueOf(row.get("rawFormat"));
+            if (selectedFormats.add(format))
+            {
+                result.add(row);
+                selectedSources.add(cleaningChannelKey(row));
+                selectedSamples.add(cleaningSampleKey(row));
+            }
+            if (result.size() >= 10) return result;
+        }
+
+        // 第二轮：不足十条时，仅用尚未展示的真实渠道补充。
+        for (Map<String, Object> row : rows)
+        {
+            if (result.size() >= 10) break;
+            String channelKey = cleaningChannelKey(row);
+            String sampleKey = cleaningSampleKey(row);
+            if (!selectedSamples.contains(sampleKey) && selectedSources.add(channelKey))
+            {
+                result.add(row);
+                selectedSamples.add(sampleKey);
+            }
+        }
+        return result;
+    }
+
+    private String cleaningChannelKey(Map<String, Object> row)
+    {
+        return String.valueOf(row.get("sourceType")) + "|" + String.valueOf(row.get("sourceName"));
+    }
+
+    private String cleaningSampleKey(Map<String, Object> row)
+    {
+        return String.valueOf(row.get("rawFormat")) + "|" + String.valueOf(row.get("rawId"));
     }
 
     /**

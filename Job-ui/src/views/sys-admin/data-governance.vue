@@ -35,7 +35,7 @@
     <section class="panel pipeline-panel">
       <div class="panel-head">
         <div>
-          <h2>从乱数据到可用数据</h2>
+          <h2>从原始数据到可用数据</h2>
           <p>每一步都保留来源追溯，便于检查原始页面、清洗结果和评分依据。</p>
         </div>
         <span class="time-badge">最近入库：{{ overview.lastCrawlTime || "暂无" }}</span>
@@ -53,41 +53,58 @@
           <p>{{ step.desc }}</p>
         </article>
       </div>
+      <figure class="governance-loop">
+        <div class="governance-loop__head">
+          <div>
+            <h3>数据治理全流程流转</h3>
+          </div>
+        </div>
+        <img
+          :src="dataGovernanceLoopGif"
+          alt="岗位数据从新闻关键词趋势采集、招聘网站和企业官网岗位爬取、原始入库、清洗结构化、趋势质量评分、岗位库写入到管理员审核发布的动态闭环"
+          loading="lazy"
+        />
+<!--        <figcaption>节点顺序与上方数据治理流程保持一致，每轮开始前短暂停顿，审核发布是岗位治理链路的最终节点。</figcaption>-->
+      </figure>
       <div class="cleaning-compare">
         <div class="compare-head">
           <div>
-            <h3>清洗前后对照</h3>
-            <p>左边是原始爬取的乱数据，右边是清洗、抽取、去重、评分后的可用岗位。</p>
+            <h3>不同原始格式清洗前后对照</h3>
           </div>
         </div>
         <div
-          v-if="data.cleaningSamples.length"
+          v-if="displayCleaningSamples.length"
           class="compare-scrollbox"
         >
           <article
-            v-for="item in data.cleaningSamples"
-            :key="item.rawId"
-            class="compare-card"
+            v-for="item in displayCleaningSamples"
+            :key="`${item.rawFormat}-${item.rawId}`"
+            :class="['compare-card', `compare-card--${item.sourceType}`]"
           >
             <div class="compare-side compare-side--raw">
               <div class="compare-side__head">
-                <span>原始乱数据</span>
-                <small>{{ sourceTypeLabel(item.sourceType) }}</small>
+                <span>真实原始载荷 · {{ rawFormatLabel(item.rawFormat) }}</span>
+                <small>
+                  <i :class="sourceTypeIcon(item.sourceType)"></i>
+                  {{ sourceTypeLabel(item.sourceType) }} · {{ item.sourceName || "未知信源" }}
+                </small>
               </div>
               <h4>{{ item.rawTitle || "未命名原始标题" }}</h4>
-              <p class="raw-snippet">{{ item.rawSnippet || "暂无原始内容片段" }}</p>
+              <pre class="raw-snippet">{{ item.rawSnippet || "暂无原始内容片段" }}</pre>
               <div class="compare-meta">
+                <span>真实清洗记录</span>
                 <span>{{ statusLabel(item.rawStatus) }}</span>
                 <span>{{ item.crawlTime || "暂无时间" }}</span>
               </div>
             </div>
             <div class="compare-arrow">
               <i class="fa fa-long-arrow-right"></i>
-              <span>清洗解析</span>
+              <span>清洗转换</span>
+              <small v-for="step in cleanSteps(item)" :key="step">{{ step }}</small>
             </div>
             <div class="compare-side compare-side--clean">
               <div class="compare-side__head">
-                <span>可用岗位数据</span>
+                <span>标准化岗位数据</span>
                 <small>新兴度 {{ item.emergingScore || 0 }} / 质量 {{ item.qualityScore || 0 }}</small>
               </div>
               <h4>{{ item.jobTitle || "未命名岗位" }}</h4>
@@ -109,8 +126,8 @@
             </div>
           </article>
         </div>
-        <p v-if="!data.cleaningSamples.length" class="empty-text">
-          暂无可对照的清洗样例
+        <p v-if="!displayCleaningSamples.length" class="empty-text">
+          当前暂无真实的岗位清洗对照记录
         </p>
       </div>
     </section>
@@ -227,31 +244,37 @@
         </div>
       </div>
       <div class="detail-grid">
-        <div class="keyword-cloud">
-          <span
-            v-for="item in data.keywords"
-            :key="item.name"
-            :style="{ '--size': keywordSize(item.count) }"
-          >
-            {{ item.name }}
-            <small>{{ item.count }}</small>
-          </span>
-          <p v-if="!data.keywords.length" class="empty-text">暂无关键词数据</p>
+        <div>
+          <div class="col-title">热点关键词</div>
+          <div class="keyword-cloud">
+            <span
+              v-for="item in data.keywords"
+              :key="item.name"
+              :style="{ '--size': keywordSize(item.count) }"
+            >
+              {{ item.name }}
+              <small>{{ item.count }}</small>
+            </span>
+            <p v-if="!data.keywords.length" class="empty-text">暂无关键词数据</p>
+          </div>
         </div>
-        <div class="raw-list">
-          <article
-            v-for="item in data.recentRaw"
-            :key="item.id"
-            :class="['raw-item', item.url ? 'raw-item--link' : '']"
-            @click="openRawLink(item)"
-          >
-            <div>
-              <h3>{{ item.title || "未命名原始数据" }}</h3>
-              <p>{{ sourceTypeLabel(item.sourceType) }} · {{ item.sourceName || "未知来源" }}</p>
-            </div>
-            <span>{{ item.crawlTime || "暂无时间" }}</span>
-          </article>
-          <p v-if="!data.recentRaw.length" class="empty-text">暂无原始数据</p>
+        <div>
+          <div class="col-title">最近原始数据</div>
+          <div class="raw-list">
+            <article
+              v-for="item in data.recentRaw"
+              :key="item.id"
+              :class="['raw-item', item.url ? 'raw-item--link' : '']"
+              @click="openRawLink(item)"
+            >
+              <div>
+                <h3>{{ item.title || "未命名原始数据" }}</h3>
+                <p>{{ sourceTypeLabel(item.sourceType) }} · {{ item.sourceName || "未知来源" }}</p>
+              </div>
+              <span>{{ item.crawlTime || "暂无时间" }}</span>
+            </article>
+            <p v-if="!data.recentRaw.length" class="empty-text">暂无原始数据</p>
+          </div>
         </div>
       </div>
     </section>
@@ -262,6 +285,7 @@
 import { computed, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { getDataProcessingOverview } from "@/api/system/datasource";
+import dataGovernanceLoopGif from "@/assets/images/data-governance-loop.gif";
 
 const loading = ref(false);
 const data = ref({
@@ -276,6 +300,64 @@ const data = ref({
 });
 
 const overview = computed(() => data.value.overview || {});
+
+// 页面端保持与后端相同的优先级：先覆盖格式，再用未展示渠道补足，最多十条。
+const displayCleaningSamples = computed(() => {
+  const candidates = (data.value.cleaningSamples || []).map((item) => ({
+    ...item,
+    rawFormat: resolveRawFormat(item),
+  }));
+  const selected = [];
+  const selectedFormats = new Set();
+  const selectedChannels = new Set();
+  const selectedSamples = new Set();
+
+  const append = (item) => {
+    const sampleKey = `${item.rawFormat}|${item.rawId}`;
+    if (selectedSamples.has(sampleKey) || selected.length >= 10) return false;
+    selected.push(item);
+    selectedSamples.add(sampleKey);
+    selectedFormats.add(item.rawFormat);
+    selectedChannels.add(`${item.sourceType || "unknown"}|${item.sourceName || "未知信源"}`);
+    return true;
+  };
+
+  candidates.forEach((item) => {
+    if (!selectedFormats.has(item.rawFormat)) append(item);
+  });
+  candidates.forEach((item) => {
+    const channelKey = `${item.sourceType || "unknown"}|${item.sourceName || "未知信源"}`;
+    if (!selectedChannels.has(channelKey)) append(item);
+  });
+  return selected;
+});
+
+const displayedChannels = computed(() =>
+  displayCleaningSamples.value.map((item) => ({
+    key: `${item.rawFormat}-${item.rawId}`,
+    type: item.sourceType || "unknown",
+    format: item.rawFormat,
+    label: `${sourceTypeLabel(item.sourceType)} · ${item.sourceName || "未知信源"}`,
+  })),
+);
+
+function resolveRawFormat(item) {
+  const declared = String(item?.rawFormat || "").toLowerCase();
+  if (["json", "html"].includes(declared)) return declared;
+
+  const snippet = String(item?.rawSnippet || "").trim();
+  if (snippet.startsWith("{") || snippet.startsWith("[")) return "json";
+  if (snippet.startsWith("<")) return "html";
+  return "text";
+}
+
+function rawFormatLabel(format) {
+  return {
+    json: "原始 JSON",
+    html: "原始 HTML",
+    text: "原始文本",
+  }[format] || "未知格式";
+}
 
 const typeLabels = {
   recruitment_site: "招聘网站",
@@ -401,6 +483,24 @@ function formatNumber(value) {
 
 function sourceTypeLabel(type) {
   return typeLabels[type] || type || "未知类型";
+}
+
+function sourceTypeIcon(type) {
+  return {
+    recruitment_site: "fa fa-users",
+    company_official: "fa fa-building",
+    api_data: "fa fa-code",
+    news_media: "fa fa-newspaper-o",
+    policy_report: "fa fa-file-text-o",
+  }[type] || "fa fa-database";
+}
+
+function cleanSteps(item) {
+  const steps = ["噪声清理", "字段抽取"];
+  if (item?.company || item?.location || item?.salary) steps.push("字段规范");
+  if (item?.dedupKey) steps.push("岗位去重");
+  if (item?.qualityScore != null || item?.emergingScore != null) steps.push("质量评分");
+  return steps;
 }
 
 function sourceTypeHint(item) {
@@ -645,6 +745,64 @@ onMounted(loadOverview);
   line-height: 1.65;
 }
 
+.governance-loop {
+  margin: 18px 0 0;
+  padding: 16px;
+  border: 1px solid #dcebf1;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fbfeff 0%, #f5fafc 100%);
+}
+
+.governance-loop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.governance-loop__head span {
+  color: #0e7490;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.governance-loop__head h3 {
+  margin: 4px 0 0;
+  color: #0f172a;
+  font-size: 17px;
+}
+
+.governance-loop__head small {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 999px;
+  color: #0f766e;
+  background: #e9fbf7;
+  font-weight: 800;
+}
+
+.governance-loop__head small i {
+  margin-right: 5px;
+}
+
+.governance-loop img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #d9edf1;
+  border-radius: 10px;
+  background: #f8fbfe;
+}
+
+.governance-loop figcaption {
+  margin-top: 9px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .cleaning-compare {
   margin-top: 20px;
   padding-top: 18px;
@@ -652,6 +810,10 @@ onMounted(loadOverview);
 }
 
 .compare-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
   margin-bottom: 14px;
 }
 
@@ -665,6 +827,44 @@ onMounted(loadOverview);
   margin: 5px 0 0;
   color: #718096;
   font-size: 13px;
+}
+
+.channel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.channel-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #dce6ee;
+  border-radius: 999px;
+  color: #526477;
+  background: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.channel-legend .channel-tone--recruitment_site {
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.channel-legend .channel-tone--company_official {
+  color: #0f766e;
+  border-color: #bfe9df;
+  background: #effaf7;
+}
+
+.channel-legend .channel-tone--api_data {
+  color: #7c3aed;
+  border-color: #ddd0fa;
+  background: #f6f2ff;
 }
 
 .compare-scrollbox {
@@ -706,6 +906,18 @@ onMounted(loadOverview);
   margin-bottom: 0;
 }
 
+.compare-card--recruitment_site .compare-side--raw {
+  border-left: 4px solid #3b82f6;
+}
+
+.compare-card--company_official .compare-side--raw {
+  border-left: 4px solid #14b8a6;
+}
+
+.compare-card--api_data .compare-side--raw {
+  border-left: 4px solid #8b5cf6;
+}
+
 .compare-side {
   min-width: 0;
   padding: 16px;
@@ -738,6 +950,10 @@ onMounted(loadOverview);
   color: #0f766e;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.compare-side__head small i {
+  margin-right: 4px;
 }
 
 .compare-side h4 {
@@ -800,6 +1016,16 @@ onMounted(loadOverview);
   border-radius: 50%;
   color: #fff;
   background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+}
+
+.compare-arrow small {
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: #587181;
+  background: #edf4f7;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .clean-fields {
@@ -980,6 +1206,18 @@ onMounted(loadOverview);
   gap: 18px;
 }
 
+.col-title {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  color: #0f766e;
+  background: #ecfdf5;
+  font-size: 13px;
+  font-weight: 800;
+}
+
 .keyword-cloud {
   align-content: start;
   display: flex;
@@ -1072,8 +1310,20 @@ onMounted(loadOverview);
 
 @media (max-width: 760px) {
   .governance-hero,
-  .panel-head {
+  .panel-head,
+  .compare-head,
+  .governance-loop__head {
     display: block;
+  }
+
+  .governance-loop__head small {
+    display: inline-block;
+    margin-top: 10px;
+  }
+
+  .channel-legend {
+    justify-content: flex-start;
+    margin-top: 12px;
   }
 
   .refresh-btn,

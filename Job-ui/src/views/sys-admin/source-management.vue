@@ -842,8 +842,49 @@ function createSourceTypeKey(label) {
 }
 
 async function getList() {
-  const res = await listDataSource({});
+  const res = await listDataSource({ pageNum: 1, pageSize: 1000 });
   sources.value = res.rows || res.data || [];
+  syncSourceTypesFromSources();
+}
+
+function syncSourceTypesFromSources() {
+  const existingTypeSet = new Set(sourceTypes.value.map((item) => item.type));
+  const typeLabelFallbackMap = {
+    recruitment_site: "招聘网站",
+    company_official: "企业官方招聘",
+    news_media: "新闻媒体",
+    government_public_recruitment: "政务公共招聘平台",
+    policy_report: "政策与行业报告",
+    tech_community: "技术与开源社区",
+    api_data: "Excel CSV JSON API",
+    job_site: "招聘网站 JD",
+    company_site: "企业招聘官网",
+  };
+  const missingTypes = [];
+  sources.value.forEach((source) => {
+    const typeKey = source.type;
+    if (!typeKey) return;
+    if (existingTypeSet.has(typeKey)) return;
+    existingTypeSet.add(typeKey);
+    missingTypes.push({
+      id: null,
+      type: typeKey,
+      label: typeLabelFallbackMap[typeKey] || source.type,
+      description: "从数据源自动识别的类型",
+      theme: "blue",
+      sortNum: sourceTypes.value.length + missingTypes.length + 1,
+      isDeletable: false,
+      typeClass: "type-default",
+      cardClass: "source-type-card--default",
+      heroClass: "",
+    });
+  });
+  if (missingTypes.length) {
+    sourceTypes.value = [...sourceTypes.value, ...missingTypes];
+  }
+  if (activeSourceType.value && !existingTypeSet.has(activeSourceType.value)) {
+    activeSourceType.value = "";
+  }
 }
 
 async function loadTodayCrawlTrend() {

@@ -475,7 +475,12 @@
             </svg>
             JD (岗位职责)
           </h4>
-          <p class="text-gray-600 leading-relaxed">{{ cleanJdText(selectedJob.jd) }}</p>
+          <div v-if="formatJdLines(selectedJob.jd).length > 0" class="text-gray-600 leading-relaxed space-y-2 list-none p-0 m-0">
+            <div v-for="(line, idx) in formatJdLines(selectedJob.jd)" :key="idx">
+              {{ line }}
+            </div>
+          </div>
+          <p v-else class="text-gray-600 leading-relaxed">-</p>
         </div>
 
         <div>
@@ -730,6 +735,23 @@ const cleanJdText = (value) => {
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+};
+
+const formatJdLines = (value) => {
+  const text = cleanJdText(value);
+  if (!text) return [];
+  const normalized = text
+    .replace(/(^|[\s。；;！？!?])((?:(?:[1-9]|1\d|20)[，,、.．)）]|[（(](?:[1-9]|1\d|20)[)）]|[一二三四五六七八九十]+、)\s*)/gu,
+      (_, boundary, marker) => `${boundary.trim()}\n${marker}`)
+    .replace(/\s{2,}/g, " ");
+  const lines = normalized
+    .split(/\n+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (lines.length > 1) return lines;
+  const fallbackRegex = /(?=\d+[，,、.．)）])/g;
+  const parts = normalized.split(fallbackRegex).map(s => s.trim()).filter(Boolean);
+  return parts.length > 1 ? parts : [normalized];
 };
 
 const normalizeExternalUrl = (url) => {
