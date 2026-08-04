@@ -28,6 +28,9 @@ public class GenerateOptimizedJobRequest
     /** 上一次优化结果（迭代优化时传入） */
     private Map<String, Object> previousResult;
 
+    /** 字段级优化：focus responsibilities/requirements/requiredSkills/preferredSkills/intro */
+    private String focusField;
+
     public String getMode() { return mode; }
     public void setMode(String mode) { this.mode = mode; }
 
@@ -45,4 +48,7 @@ public class GenerateOptimizedJobRequest
 
     public Map<String, Object> getPreviousResult() { return previousResult; }
     public void setPreviousResult(Map<String, Object> previousResult) { this.previousResult = previousResult; }
+
+    public String getFocusField() { return focusField; }
+    public void setFocusField(String focusField) { this.focusField = focusField; }
 }

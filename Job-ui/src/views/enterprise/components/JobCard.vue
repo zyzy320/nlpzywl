@@ -82,40 +82,43 @@
 
       <!-- 底部图标式操作按钮 -->
       <div class="job-card__actions">
-        <button class="act-btn" @click="$emit('detail', job)">
+        <button class="act-btn" @click.stop="$emit('detail', job)">
           <el-icon><View /></el-icon><span>详情</span>
+        </button>
+        <button class="act-btn act-btn--accent" @click.stop="$emit('optimize', job)">
+          <el-icon><MagicStick /></el-icon><span>优化</span>
         </button>
         <button
           v-if="job.status === 'draft' || job.status === 'paused' || job.status === 'closed'"
           class="act-btn act-btn--success"
-          @click="$emit('publish', job)"
+          @click.stop="$emit('publish', job)"
         >
           <el-icon><Promotion /></el-icon><span>{{ job.status === 'closed' ? '重新发布' : '发布' }}</span>
         </button>
         <button
           v-if="job.status === 'recruiting'"
           class="act-btn act-btn--warning"
-          @click="$emit('pause', job)"
+          @click.stop="$emit('pause', job)"
         >
           <el-icon><VideoPause /></el-icon><span>暂停</span>
         </button>
         <button
           v-if="job.status === 'recruiting' || job.status === 'paused'"
           class="act-btn act-btn--info"
-          @click="$emit('close', job)"
+          @click.stop="$emit('close', job)"
         >
           <el-icon><CircleClose /></el-icon><span>关闭</span>
         </button>
         <button
           v-if="job.status !== 'draft'"
           class="act-btn act-btn--primary"
-          @click="$emit('candidates', job)"
+          @click.stop="$emit('candidates', job)"
         >
           <el-icon><User /></el-icon><span>候选人</span>
         </button>
         <button
           class="act-btn act-btn--danger"
-          @click="$emit('delete', job)"
+          @click.stop="$emit('delete', job)"
         >
           <el-icon><Delete /></el-icon><span>删除</span>
         </button>
@@ -145,7 +148,7 @@ const props = defineProps({
   changed: { type: String, default: "" },
 });
 
-defineEmits(["detail", "publish", "pause", "close", "candidates", "delete"]);
+defineEmits(["detail", "publish", "pause", "close", "candidates", "delete", "optimize"]);
 
 const MAX_SKILLS = 4;
 const expanded = ref(false);
@@ -541,4 +544,5 @@ const hiddenCount = computed(() =>
 .act-btn--info:hover { background: #f8fafc; color: #475569; }
 .act-btn--primary:hover { background: #ecf5ff; color: #409eff; }
 .act-btn--danger:hover { background: #fef2f2; color: #ef4444; }
+.act-btn--accent:hover { background: #fdf6ec; color: #e6a23c; }
 </style>

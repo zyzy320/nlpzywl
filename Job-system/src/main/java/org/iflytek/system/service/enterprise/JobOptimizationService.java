@@ -2,6 +2,7 @@ package org.iflytek.system.service.enterprise;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Arrays;
 import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.system.domain.EntJob;
 import org.iflytek.system.domain.EntJobOptimizeVersion;
@@ -151,6 +152,23 @@ public class JobOptimizationService
         {
             userPrompt.append("【业务需求】").append(req.getRequirement()).append("\n");
         }
+        // 字段级优化：只改特定字段，去掉铁律，给模型更大自由度
+        if (req.getFocusField() != null && !req.getFocusField().isBlank())
+        {
+            String fieldLabel = switch (req.getFocusField()) {
+                case "responsibilities" -> "岗位职责";
+                case "requirements" -> "任职要求";
+                case "requiredSkills" -> "必备技能";
+                case "preferredSkills" -> "加分技能";
+                case "intro" -> "岗位简介";
+                default -> req.getFocusField();
+            };
+            userPrompt.append("【最重要】请只输出优化后的「").append(fieldLabel)
+                    .append("」字段，其他字段保持原样。严格遵循【业务需求】来修改这个字段，"
+                            + "可以大胆增删改，不需要保留原文。\n");
+            // 字段级优化时去掉铁律，让模型自由发挥
+            userPrompt = new StringBuilder(userPrompt.toString().replace(ironRules, ""));
+        }
         userPrompt.append("【输出要求】只输出一个 JSON 对象，字段如下：\n")
                 .append("name（岗位名称，如在原基础上增强可加后缀如\"（AI应用）\"）、\n")
                 .append("intro（岗位简介，100-150 字，必须包含岗位所属领域与核心职责方向，可概述 2-3 个主要职责板块）、\n")
@@ -190,29 +208,40 @@ public class JobOptimizationService
     private Map<String, Object> generateByRule(GenerateOptimizedJobRequest req)
     {
         Map<String, Object> base = defaultResult();
+        Map<String, Object> source = req.getPreviousResult() != null ? req.getPreviousResult()
+                : (req.getOriginJob() != null ? req.getOriginJob() : defaultResult());
+        base.putAll(source);
 
-        if (req.getMode() != null && "existing".equals(req.getMode()) && req.getOriginJob() != null)
+        // 字段级优化：只改指定字段
+        String focus = req.getFocusField();
+        String need = req.getRequirement() != null ? req.getRequirement().trim() : "";
+
+        if (focus != null && !focus.isBlank())
         {
-            Map<String, Object> o = req.getOriginJob();
-            base.put("name", str(o.get("name")) + "（AI优化）");
-            String intro = str(o.get("intro"));
-            if (!intro.isBlank())
+            switch (focus)
             {
-                base.put("intro", intro + " 结合业务需求，进一步强化大模型应用与工程落地能力。");
+                case "responsibilities":
+                    List<String> resp = new ArrayList<>(toStrList(source.get("responsibilities")));
+                    if (!need.isEmpty()) resp.add(need);
+                    base.put("responsibilities", resp);
+                    break;
+                case "requirements":
+                    List<String> reqs = new ArrayList<>(toStrList(source.get("requirements")));
+                    if (!need.isEmpty()) reqs.add(need);
+                    base.put("requirements", reqs);
+                    break;
+                case "requiredSkills":
+                    base.put("requiredSkills", mergeUnique(toStrList(source.get("requiredSkills")), parseSkillsFromText(need)));
+                    break;
+                case "preferredSkills":
+                    base.put("preferredSkills", mergeUnique(toStrList(source.get("preferredSkills")), parseSkillsFromText(need)));
+                    break;
+                case "intro":
+                    String cur = str(source.get("intro"));
+                    base.put("intro", cur + (need.isEmpty() ? "" : " 同时，" + need));
+                    break;
             }
-            List<String> responsibilities = new ArrayList<>(toStrList(o.get("responsibilities")));
-            responsibilities.add("结合大模型能力优化现有业务流程，落地知识库与智能体应用场景");
-            base.put("responsibilities", responsibilities);
-
-            List<String> requirements = new ArrayList<>(toStrList(o.get("requirements")));
-            requirements.add("了解大模型应用与 RAG 检索增强，有相关落地经验者优先");
-            base.put("requirements", requirements);
-
-            base.put("requiredSkills", mergeUnique(toStrList(o.get("requiredSkills")),
-                    List.of("大模型应用(LLM)", "RAG检索增强")));
-            base.put("preferredSkills", mergeUnique(toStrList(o.get("preferredSkills")),
-                    List.of("向量数据库", "智能体(Agent)开发")));
-            base.put("sources", List.of("原岗位：" + str(o.get("name")), "AI 行业招聘趋势报告 2026"));
+            return base;
         }
         else if ("new".equals(req.getMode()))
         {
@@ -408,6 +437,12 @@ public class JobOptimizationService
         {
             result.put(key, val);
         }
+    }
+
+    private List<String> parseSkillsFromText(String text) {
+        if (text == null || text.isBlank()) return List.of();
+        return Arrays.stream(text.split("[,，;；、\\s]+"))
+                .map(String::trim).filter(s -> !s.isEmpty()).toList();
     }
 
     private String str(Object o)
