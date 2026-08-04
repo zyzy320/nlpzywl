@@ -91,13 +91,19 @@ const navItems = [
   },
   {
     label: '个人画像',
-    match: ['/candidate/skillProfile', '/ability-profile', '/candidate/personality'],
+    match: ['/candidate/skillProfile', '/candidate/profile-beta', '/ability-profile', '/candidate/personality'],
     children: [
       {
         label: '个人技能画像',
         path: '/candidate/skillProfile',
         icon: 'fas fa-user',
         description: '查看技能结构、熟练度与新兴岗位推荐',
+      },
+      {
+        label: '个人画像（测试版）',
+        path: '/candidate/profile-beta',
+        icon: 'fas fa-flask',
+        description: '体验新版个人画像与全部简历技能汇总',
       },
       {
         label: '性格测试/岗位推荐',

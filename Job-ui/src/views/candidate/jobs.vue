@@ -394,6 +394,7 @@ function normalizeJob(job) {
   const publishDate = job.publishDate || job.createTime || '';
   return {
     id: job.id,
+    emergingScore: Number(job.emergingScore || 0),
     hot: Number(job.emergingScore || 0) >= 80,
     title: job.title || '未命名岗位',
     salary: job.salary || '薪资面议',
@@ -446,6 +447,8 @@ async function selectJobFromRoute(jobId) {
   if (!selectedJob) return;
 
   current.value = selectedJob;
+  if (route.query.from === 'profile-beta') return;
+
   await nextTick();
   detailPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -463,7 +466,7 @@ watch(
  * @returns {Array} 过滤后的职位数组
  */
 const filteredJobs = computed(() => {
-  return jobs.value.filter((j) => {
+  const result = jobs.value.filter((j) => {
     const keywordMatch = (
       !keyword.value ||
       [j.title, j.company, ...j.skills]
@@ -490,6 +493,34 @@ const filteredJobs = computed(() => {
 
     return keywordMatch && cityMatch && skillMatch && publishTimeMatch && emergingLevelMatch;
   });
+
+  if (sort.value !== '推荐排序' || route.query.from !== 'profile-beta') return result;
+
+  const rawOrder = Array.isArray(route.query.recommendationOrder)
+    ? route.query.recommendationOrder[0]
+    : route.query.recommendationOrder;
+  const order = String(rawOrder || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .slice(0, 9);
+  if (!order.length) return result;
+
+  const rank = new Map(order.map((id, index) => [id, index]));
+  return result
+    .map((job, index) => ({ job, index }))
+    .sort((left, right) => {
+      const leftRank = rank.get(String(left.job.id));
+      const rightRank = rank.get(String(right.job.id));
+      const leftRecommended = leftRank !== undefined;
+      const rightRecommended = rightRank !== undefined;
+
+      if (leftRecommended && rightRecommended) return leftRank - rightRank;
+      if (leftRecommended) return -1;
+      if (rightRecommended) return 1;
+      return left.index - right.index;
+    })
+    .map(({ job }) => job);
 });
 
 /**

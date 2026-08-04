@@ -142,6 +142,13 @@ export const constantRoutes = [
     meta: { roles: ["student"], title: "个人技能画像" },
   },
   {
+    path: "/candidate/profile-beta",
+    name: "CandidateProfileBeta",
+    component: () => import("@/views/candidate/profile-beta/index.vue"),
+    hidden: true,
+    meta: { roles: ["student"], title: "个人画像（测试版）" },
+  },
+  {
     path: "/candidate/emergingJobDetail/:id",
     component: () => import("@/views/candidate/emergingJobDetail.vue"),
     hidden: true,
