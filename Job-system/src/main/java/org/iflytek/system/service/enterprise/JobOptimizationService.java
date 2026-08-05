@@ -322,9 +322,7 @@ public class JobOptimizationService
             v.setCreateBy(username);
             versionMapper.insertEntJobOptimizeVersion(v);
 
-            // 2. 回写企业岗位表：优化后的岗位作为新行插入 ent_job（is_optimized=1）
-            //    注意：existing 模式也【不覆盖】原岗位——原岗位行保留（is_optimized=0），
-            //    避免"对优化产物再优化"造成的数据污染；原岗位内容可随时再优化、生成新版本。
+            // 2. 回写企业岗位表
             EntJob job = new EntJob();
             job.setName(v.getJobName());
             job.setIntro(content.get("intro") != null ? String.valueOf(content.get("intro")) : null);
@@ -335,7 +333,12 @@ public class JobOptimizationService
             job.setPublishStatus(publishStatus);
             job.setIsOptimized(1);
             job.setCreateBy(username);
-            entJobMapper.insertEntJob(job);
+            if (req.getJobId() != null) {
+                job.setId(req.getJobId());
+                entJobMapper.updateEntJob(job);
+            } else {
+                entJobMapper.insertEntJob(job);
+            }
             return v.getId();
         }
         catch (Exception e)
