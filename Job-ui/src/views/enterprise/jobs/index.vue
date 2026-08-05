@@ -114,24 +114,19 @@
 
     <!-- 岗位卡片网格 -->
     <div v-loading="loading" class="jobs-grid">
-      <div
-        v-for="job in pagedJobs"
-        :key="job.id"
-        class="job-card-wrapper"
-        @click="selectWbJob(job)"
-      >
+      <div v-for="job in pagedJobs" :key="job.id" class="job-card-wrap" @click="wbJob = job">
         <JobCard
           :ref="(el) => setCardRef(job.id, el)"
           :job="job"
           :focus="focusId === job.id"
           :changed="changedId === job.id ? changedAction : ''"
-          @detail="(j) => router.push(`/enterprise/jobs/${j.id}`)"
+          @detail="(j) => wbJob = j"
           @publish="(j) => changeStatus(j, 'publish')"
           @pause="(j) => changeStatus(j, 'pause')"
           @close="(j) => changeStatus(j, 'close')"
           @candidates="viewCandidates"
           @delete="removeJob"
-          @optimize="selectWbJob"
+          @optimize="(j) => wbJob = j"
         />
       </div>
       <div v-if="!loading && !filteredJobs.length" class="jobs-empty">
@@ -151,181 +146,17 @@
       />
     </div>
   </div>
-
-  <!-- ==================== 岗位优化工作台 ==================== -->
-  <div ref="optWorkbenchRef" class="opt-workbench ent-card">
-    <div class="opt-workbench__header">
-      <h2><el-icon><MagicStick /></el-icon> 岗位智能优化工作台</h2>
-      <span class="opt-workbench__tip">选择左侧岗位 → 输入优化需求 → AI 生成优化方案 → 可多次迭代</span>
-    </div>
-
-    <div class="opt-workbench__body">
-      <!-- 左侧：岗位列表（卡片式） -->
-      <div class="opt-wb-left">
-        <el-input v-model="wbKeyword" placeholder="搜索岗位" clearable class="wb-search" size="small">
-          <template #prefix><el-icon><Search /></el-icon></template>
-        </el-input>
-        <div class="wb-job-list">
-          <div
-            v-for="j in filteredWbJobs"
-            :key="j.id"
-            class="opt-jobcard"
-            :class="{ 'is-active': wbSelectedId === j.id }"
-            @click="selectWbJob(j)"
-          >
-            <div class="opt-jobcard__top">
-              <strong class="opt-jobcard__name">{{ j.name }}</strong>
-              <span class="opt-jobcard__ver">{{ j.version || j.publishStatus || '-' }}</span>
-            </div>
-            <p class="opt-jobcard__intro">{{ j.intro }}</p>
-            <div class="opt-jobcard__skills">
-              <span v-for="s in (j.requiredSkills || []).slice(0, 4)" :key="'r-'+s" class="opt-chip opt-chip--blue">{{ s }}</span>
-              <span v-for="s in (j.preferredSkills || []).slice(0, 3)" :key="'p-'+s" class="opt-chip opt-chip--teal">{{ s }}</span>
-              <span v-if="(j.requiredSkills || []).length + (j.preferredSkills || []).length > 7" class="opt-chip opt-chip--more">+{{ (j.requiredSkills || []).length + (j.preferredSkills || []).length - 7 }}</span>
-            </div>
-            <el-icon v-if="wbSelectedId === j.id" class="opt-jobcard__check"><CircleCheckFilled /></el-icon>
-          </div>
-          <el-empty v-if="!filteredWbJobs.length" description="暂无岗位" :image-size="40" />
-        </div>
-      </div>
-
-      <!-- 右侧：优化区 -->
-      <div class="opt-wb-right">
-        <template v-if="!wbSelectedJob">
-          <div class="wb-placeholder">
-            <el-icon><ArrowLeft /></el-icon>
-            <p>请从左侧列表中选择一个岗位开始优化</p>
-          </div>
-        </template>
-
-        <template v-else>
-          <!-- 结果区滚动容器 -->
-          <div class="wb-result-scroll">
-
-            <!-- 原始岗位：Hero 风格 -->
-            <div class="wb-hero">
-              <div class="wb-hero__inner">
-                <div class="wb-hero__main">
-                  <span class="wb-hero__eyebrow"><el-icon><Briefcase /></el-icon> 岗位优化工作台</span>
-                  <h2 class="wb-hero__title">{{ wbDisplayJob.name }}</h2>
-                  <span class="wb-hero__ver">{{ wbSelectedJob.version || '-' }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 优化需求 -->
-            <section class="wb-section">
-              <h3 class="wb-section__heading"><el-icon><EditPen /></el-icon> 优化需求</h3>
-              <el-input v-model="wbRequirement" type="textarea" :rows="3" placeholder="描述优化方向，如：增加大模型和智能体相关技能，强化云原生能力" />
-              <div class="wb-section__actions">
-                <el-button type="primary" size="large" :loading="wbGenerating" @click="wbGenerate">
-                  <el-icon><MagicStick /></el-icon> {{ wbGenerating ? 'AI 分析中...' : '生成优化方案' }}
-                </el-button>
-                <el-button v-if="wbResult" size="large" @click="wbContinueOptimize">
-                  <el-icon><Refresh /></el-icon> 继续优化
-                </el-button>
-                <div v-if="wbVersionHistory.length > 0" class="wb-inline-versions">
-                  <span class="wb-inline-versions__label">版本历史：</span>
-                  <el-tag
-                    v-for="(v, i) in wbVersionHistory"
-                    :key="i"
-                    :type="i === wbActiveVersion ? 'primary' : 'info'"
-                    size="default"
-                    class="wb-version-tag"
-                    @click="wbSwitchVersion(i)"
-                  >V{{ v.index }}</el-tag>
-                </div>
-              </div>
-            </section>
-
-            <!-- 岗位信息展示（优化后自动覆盖原岗位） -->
-            <section class="wb-section">
-              <h3 class="wb-section__heading">
-                <el-icon><Document /></el-icon> {{ wbActiveVersion >= 0 ? '优化后岗位' : '岗位详情' }}
-                <el-button v-if="wbActiveVersion >= 0" size="small" plain class="wb-copy-btn" @click="wbCopyResult"><el-icon><CopyDocument /></el-icon> 复制</el-button>
-              </h3>
-              <div class="detail-block">
-                <h4 class="detail-block__title">
-                  <span class="detail-block__dot" style="background:linear-gradient(135deg,#409eff,#13c2c2)"></span> 岗位简介
-                  <button class="opt-btn--mini" @click="openFieldDialog('intro')"><el-icon><MagicStick /></el-icon></button>
-                </h4>
-                <p>{{ wbDisplayJob.intro || '暂无' }}</p>
-              </div>
-              <div v-if="wbDisplayJob.responsibilities?.length" class="detail-block">
-                <h4 class="detail-block__title">
-                  <span class="detail-block__dot" style="background:linear-gradient(135deg,#6366f1,#409eff)"></span> 岗位职责
-                  <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')"><el-icon><MagicStick /></el-icon></button>
-                </h4>
-                <ul class="detail-list"><li v-for="(r,i) in wbDisplayJob.responsibilities" :key="'r-'+i">{{ r }}</li></ul>
-              </div>
-              <div v-if="wbDisplayJob.requirements?.length" class="detail-block">
-                <h4 class="detail-block__title">
-                  <span class="detail-block__dot" style="background:linear-gradient(135deg,#13c2c2,#67c23a)"></span> 任职要求
-                  <button class="opt-btn--mini" @click="openFieldDialog('requirements')"><el-icon><MagicStick /></el-icon></button>
-                </h4>
-                <ul class="detail-list"><li v-for="(r,i) in wbDisplayJob.requirements" :key="'q-'+i">{{ r }}</li></ul>
-              </div>
-              <div class="detail-block">
-                <h4 class="detail-block__title">
-                  <span class="detail-block__dot" style="background:linear-gradient(135deg,#409eff,#13c2c2)"></span> 必备技能
-                  <button class="opt-btn--mini" @click="openFieldDialog('requiredSkills')"><el-icon><MagicStick /></el-icon></button>
-                </h4>
-                <div class="scene-tags"><span v-for="s in wbDisplayJob.requiredSkills" :key="'rs-'+s" class="ent-tag ent-tag--accent">{{ s }}</span></div>
-              </div>
-              <div v-if="wbDisplayJob.preferredSkills?.length" class="detail-block">
-                <h4 class="detail-block__title">
-                  <span class="detail-block__dot" style="background:linear-gradient(135deg,#13c2c2,#67c23a)"></span> 加分技能
-                  <button class="opt-btn--mini" @click="openFieldDialog('preferredSkills')"><el-icon><MagicStick /></el-icon></button>
-                </h4>
-                <div class="scene-tags"><span v-for="s in wbDisplayJob.preferredSkills" :key="'ps-'+s" class="ent-tag">{{ s }}</span></div>
-              </div>
-            </section>
-          </div>
-
-          <!-- 字段优化弹窗 -->
-          <el-dialog v-model="fieldDialog.visible" :title="'自动优化 — ' + fieldDialog.label" width="600px" align-center destroy-on-close>
-            <!-- AI 优化结果 -->
-            <div v-if="fieldDialog.result" class="field-dialog__section">
-              <span class="field-dialog__label">AI 优化结果</span>
-              <div class="field-dialog__content field-dialog__content--new">{{ fieldDialog.result }}</div>
-            </div>
-            <!-- 输入区 -->
-            <div v-if="!fieldDialog.result" class="field-dialog__section">
-              <span class="field-dialog__label">描述你要怎么优化「{{ fieldDialog.label }}」</span>
-              <el-input v-model="fieldDialog.requirement" type="textarea" :rows="4" placeholder="例如：增加XX技能、把描述改得更简洁、加入数字安全相关内容" />
-            </div>
-            <template #footer>
-              <template v-if="!fieldDialog.result">
-                <el-button @click="fieldDialog.visible = false">取消</el-button>
-                <el-button type="primary" :loading="fieldDialog.loading" @click="executeFieldOptimize">
-                  <el-icon><MagicStick /></el-icon> 自动优化
-                </el-button>
-              </template>
-              <template v-else>
-                <el-button @click="fieldDialog.visible = false">取消</el-button>
-                <el-button type="primary" @click="applyFieldOptimize">
-                  <el-icon><Check /></el-icon> 确定替换
-                </el-button>
-                <el-button @click="redoFieldOptimize">
-                  <el-icon><Refresh /></el-icon> 重新优化
-                </el-button>
-              </template>
-            </template>
-          </el-dialog>
-        </template>
-      </div>
-    </div>
-  </div>
+<JobOptimizationWorkbench :externalSelectedJob="wbJob" :externalJobs="jobs" />
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Plus, Search, MagicStick, Refresh, CopyDocument, ArrowLeft, CircleCheckFilled, Briefcase, Document, EditPen, Check } from "@element-plus/icons-vue";
+import { Plus, Search } from "@element-plus/icons-vue";
 import JobCard from "@/views/enterprise/components/JobCard.vue";
+import JobOptimizationWorkbench from "@/views/enterprise/components/JobOptimizationWorkbench.vue";
 import { getEnterpriseJobs, updateJobStatus, deleteJob } from "@/api/enterprise/jobs";
-import { generateOptimizedJob } from "@/api/enterprise/jobOptimization";
 
 const route = useRoute();
 const router = useRouter();
@@ -335,6 +166,7 @@ const jobs = ref([]);
 const keyword = ref(route.query.q || "");
 const statusFilter = ref(route.query.status || "");
 const deptFilter = ref("");
+const wbJob = ref(null);
 const currentPage = ref(1);
 const pageSize = ref(6);
 const focusId = ref(route.query.focus || "");
@@ -465,149 +297,6 @@ const removeJob = async (row) => {
 
 const viewCandidates = (row) => {
   router.push({ path: "/enterprise/talent", query: { job: row.name } });
-};
-
-// ==================== 优化工作台 ====================
-const optWorkbenchRef = ref(null);
-const wbKeyword = ref("");
-const wbSelectedId = ref(null);
-const wbSelectedJob = ref(null);
-const wbRequirement = ref("");
-const wbGenerating = ref(false);
-const wbResult = ref(null);
-const wbVersionHistory = ref([]);
-const wbActiveVersion = ref(-1);
-const wbDisplayJob = computed(() => (wbActiveVersion.value >= 0 && wbResult.value) ? wbResult.value : wbSelectedJob.value || {});
-
-// 字段优化弹窗
-const fieldDialog = reactive({ visible: false, field: '', label: '', requirement: '', loading: false, original: '', result: '' });
-const fieldLabels = { intro: '岗位简介', responsibilities: '岗位职责', requirements: '任职要求', requiredSkills: '必备技能', preferredSkills: '加分技能' };
-const openFieldDialog = (field) => {
-  fieldDialog.field = field;
-  fieldDialog.label = fieldLabels[field] || field;
-  fieldDialog.requirement = wbRequirement.value;
-  fieldDialog.result = '';
-  fieldDialog.loading = false;
-  // 获取当前字段的原始内容
-  const job = wbDisplayJob.value;
-  const val = job[field];
-  fieldDialog.original = Array.isArray(val) ? val.join('\n') : (typeof val === 'string' ? val : JSON.stringify(val || ''));
-  fieldDialog.visible = true;
-};
-
-const filteredWbJobs = computed(() => {
-  const kw = wbKeyword.value.trim().toLowerCase();
-  if (!kw) return jobs.value;
-  return jobs.value.filter(j =>
-    (j.name || "").toLowerCase().includes(kw) ||
-    (j.intro || "").toLowerCase().includes(kw)
-  );
-});
-
-const selectWbJob = (job) => {
-  wbSelectedId.value = job.id;
-  wbSelectedJob.value = job;
-  wbResult.value = null;
-  wbVersionHistory.value = [];
-  wbActiveVersion.value = -1;
-  wbRequirement.value = "";
-  // 滚动到工作台
-  nextTick(() => optWorkbenchRef.value?.scrollIntoView({ behavior: "smooth", block: "center" }));
-};
-
-const wbGenerate = async () => {
-  if (!wbSelectedJob.value || wbGenerating.value) return;
-  if (!wbRequirement.value.trim()) { ElMessage.warning("请输入优化需求"); return; }
-  wbGenerating.value = true;
-  try {
-    const prev = wbActiveVersion.value >= 0 ? wbVersionHistory.value[wbActiveVersion.value]?.content : null;
-    wbResult.value = await generateOptimizedJob({
-      mode: "existing",
-      jobId: wbSelectedJob.value.id,
-      originJob: wbSelectedJob.value,
-      requirement: wbRequirement.value,
-      previousResult: prev,
-    });
-    wbVersionHistory.value.push({
-      index: wbVersionHistory.value.length + 1,
-      requirement: wbRequirement.value,
-      content: JSON.parse(JSON.stringify(wbResult.value)),
-      time: new Date().toLocaleString("zh-CN"),
-    });
-    wbActiveVersion.value = wbVersionHistory.value.length - 1;
-  } finally { wbGenerating.value = false; }
-};
-
-const wbContinueOptimize = () => {
-  wbRequirement.value = "";
-  ElMessage.info("请在上方输入新的优化意见后再点击生成");
-};
-
-// 字段级优化：生成预览结果
-const executeFieldOptimize = async () => {
-  const field = fieldDialog.field;
-  if (!wbSelectedJob.value) return;
-  fieldDialog.loading = true;
-  try {
-    const prev = wbActiveVersion.value >= 0 ? { ...(wbResult.value || {}) } : { ...(wbSelectedJob.value || {}) };
-    const req = fieldDialog.requirement.trim() || '请优化此字段内容';
-    const res = await generateOptimizedJob({
-      mode: "existing",
-      jobId: wbSelectedJob.value.id,
-      originJob: wbSelectedJob.value,
-      requirement: req,
-      previousResult: Object.keys(prev).length > 0 ? prev : null,
-      focusField: field,
-    });
-    const val = res[field];
-    fieldDialog.result = Array.isArray(val) ? val.join('\n') : (typeof val === 'string' ? val : JSON.stringify(val || ''));
-  } catch (e) {
-    ElMessage.error("优化失败");
-  } finally {
-    fieldDialog.loading = false;
-  }
-};
-
-// 确认替换
-const applyFieldOptimize = () => {
-  const field = fieldDialog.field;
-  const val = fieldDialog.result;
-  if (!wbResult.value) wbResult.value = { ...wbSelectedJob.value };
-  // 按字段类型还原
-  if (['responsibilities', 'requirements', 'requiredSkills', 'preferredSkills'].includes(field)) {
-    wbResult.value[field] = val.split('\n').map(s => s.trim()).filter(Boolean);
-  } else {
-    wbResult.value[field] = val;
-  }
-  if (wbActiveVersion.value < 0) wbActiveVersion.value = 0;
-  ElMessage.success(`「${fieldDialog.label}」已替换`);
-  fieldDialog.visible = false;
-};
-
-// 重新优化
-const redoFieldOptimize = () => {
-  fieldDialog.result = '';
-  fieldDialog.requirement = '';
-};
-
-const wbSwitchVersion = (i) => {
-  if (wbVersionHistory.value[i]) {
-    wbActiveVersion.value = i;
-    wbResult.value = JSON.parse(JSON.stringify(wbVersionHistory.value[i].content));
-  }
-};
-
-const wbCopyResult = () => {
-  if (!wbResult.value) return;
-  const text = [
-    wbResult.value.name,
-    wbResult.value.intro,
-    "【岗位职责】", ...(wbResult.value.responsibilities || []).map(r => "· " + r),
-    "【任职要求】", ...(wbResult.value.requirements || []).map(r => "· " + r),
-    "【必备技能】" + (wbResult.value.requiredSkills || []).join("、"),
-    "【加分技能】" + (wbResult.value.preferredSkills || []).join("、"),
-  ].join("\n");
-  navigator.clipboard.writeText(text).then(() => ElMessage.success("已复制")).catch(() => ElMessage.error("复制失败"));
 };
 
 onMounted(loadData);
@@ -950,131 +639,5 @@ onUnmounted(() => {
   .jobs-hero__stats { flex-wrap: wrap; gap: 16px; }
   .hero-stat-sep { display: none; }
 }
-
-/* ==================== 优化工作台 ==================== */
-.opt-workbench { margin-top: 32px; overflow: hidden; }
-.opt-workbench__header {
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%);
-  border-bottom: 1px solid #d8ede9;
-}
-.opt-workbench__header h2 {
-  margin: 0 0 6px;
-  font-size: 20px;
-  display: flex; align-items: center; gap: 8px;
-}
-.opt-workbench__tip { color: #64748b; font-size: 13px; }
-.opt-workbench__body { display: grid; grid-template-columns: 360px 1fr; height: 600px; }
-
-/* 左侧 */
-.opt-wb-left { border-right: 1px solid #e8eef3; display: flex; flex-direction: column; overflow: hidden; }
-.wb-search { margin: 12px; flex-shrink: 0; }
-.wb-job-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
-
-/* 岗位卡片 */
-.opt-jobcard {
-  position: relative;
-  border: 1px solid #e6ebf2;
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: all .2s;
-}
-.opt-jobcard:hover { border-color: #409eff; background: #f6faff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(64,158,255,.08); }
-.opt-jobcard.is-active { border-color: #409eff; box-shadow: 0 0 0 2px rgba(64,158,255,.15); background: #f6faff; }
-.opt-jobcard__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.opt-jobcard__name { font-size: 15px; font-weight: 800; color: #1f2d3d; }
-.opt-jobcard__ver { font-size: 11px; color: #94a3b8; padding: 2px 8px; background: #f0f3f9; border-radius: 4px; }
-.opt-jobcard__intro { color: #64748b; font-size: 13px; line-height: 1.5; margin: 0 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.opt-jobcard__skills { display: flex; flex-wrap: wrap; gap: 6px; }
-.opt-jobcard__check { position: absolute; top: 10px; right: 10px; color: #409eff; font-size: 20px; }
-.opt-jobcard.is-active .opt-jobcard__ver { display: none; }
-
-/* 技能标签 */
-.opt-chip { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
-.opt-chip--blue { background: #ecf5ff; color: #409eff; }
-.opt-chip--teal { background: #e6fffb; color: #13c2c2; }
-.opt-chip--gray { background: #f0f3f9; color: #64748b; }
-.opt-chip--more { background: #f0f3f9; color: #94a3b8; }
-
-/* 右侧 */
-.opt-wb-right { padding: 0; overflow: hidden; display: flex; flex-direction: column; height: 100%; }
-.wb-result-scroll { flex: 1; overflow-y: auto; padding: 20px 24px; min-height: 0; }
-.wb-placeholder {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  height: 300px; color: #94a3b8; gap: 12px;
-}
-.wb-placeholder .el-icon { font-size: 36px; }
-
-/* Hero */
-.wb-hero {
-  background: linear-gradient(120deg, #f5fbff 0%, #eefafa 52%, #f4fcf7 100%);
-  border: 1px solid #d8ede9;
-  border-radius: 12px;
-  padding: 16px 20px;
-  margin-bottom: 20px;
-}
-.wb-hero__eyebrow { font-size: 11px; letter-spacing: 1px; color: #2f858b; background: rgba(231,248,245,.9); border: 1px solid #bfe6df; padding: 3px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; margin-bottom: 8px; }
-.wb-hero__title { font-size: 22px; font-weight: 800; margin: 0; }
-.wb-hero__ver { font-size: 12px; color: #94a3b8; margin-top: 4px; display: inline-block; padding: 2px 8px; background: #f0f3f9; border-radius: 4px; }
-
-/* Section */
-.wb-section { padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid #e8eef3; }
-.wb-section__heading { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; color: #334155; font-size: 17px; font-weight: 700; }
-.wb-section__heading .el-icon { color: #409eff; font-size: 19px; }
-.wb-section__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
-
-/* 行内版本 */
-.wb-inline-versions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: 8px; }
-.wb-inline-versions__label { font-size: 12px; color: #94a3b8; }
-.wb-version-tag { cursor: pointer; }
-
-/* 详情块 */
-.detail-block {
-  padding: 16px 18px;
-  background: #fff;
-  border: 1px solid #e8eef3;
-  border-radius: 10px;
-  margin-bottom: 12px;
-}
-.detail-block p { color: #475569; font-size: 14px; line-height: 1.8; margin: 0; }
-.detail-block__title { font-size: 15px; font-weight: 700; color: #1f2d3d; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
-.detail-block__dot { width: 9px; height: 9px; border-radius: 4px; flex-shrink: 0; }
-
-/* 列表 */
-.detail-list { margin: 0; padding: 0; list-style: none; color: #475569; font-size: 14px; }
-.detail-list li { padding-left: 18px; position: relative; margin-bottom: 6px; line-height: 1.7; }
-.detail-list li::before { content:''; position: absolute; left: 2px; top: 10px; width: 8px; height: 2px; background: linear-gradient(90deg,#409eff,#13c2c2); border-radius: 2px; }
-
-/* 标签 */
-.scene-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.ent-tag { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #f0f3f9; color: #64748b; }
-.ent-tag--accent { background: #ecf5ff; color: #409eff; }
-
-.wb-opt-name { font-size: 18px; font-weight: 700; color: #1f2d3d; }
-.wb-copy-btn { margin-left: auto; }
-.job-card-wrapper { cursor: pointer; }
-
-/* 字段优化迷你按钮 */
-.opt-btn--mini {
-  margin-left: auto;
-  border: 1px solid #e5e7eb;
-  background: #fff;
-  border-radius: 6px;
-  width: 28px; height: 28px;
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  color: #94a3b8;
-  font-size: 13px;
-  transition: all .15s;
-}
-.opt-btn--mini:hover { border-color: #13c2c2; color: #13c2c2; background: #e6fffb; }
-
-/* 字段优化弹窗 */
-.field-dialog__section { margin-bottom: 16px; }
-.field-dialog__label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
-.field-dialog__content { padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.8; max-height: 200px; overflow-y: auto; white-space: pre-wrap; }
-.field-dialog__content--old { background: #f8fafc; border: 1px solid #e8eef3; color: #64748b; }
-.field-dialog__content--new { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
 </style>
+.job-card-wrap { cursor: pointer; }
