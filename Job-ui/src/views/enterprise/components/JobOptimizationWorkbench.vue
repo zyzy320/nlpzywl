@@ -88,12 +88,12 @@
       <div class="opt-panel opt-panel--output">
         <div class="opt-panel__bar opt-panel__bar--output">
           <span class="opt-panel__bar-title"><el-icon><MagicStick /></el-icon> AI 优化结果</span>
-          <div v-if="result" class="opt-panel__bar-ops">
+          <div v-if="result||currentJob" class="opt-panel__bar-ops">
             <el-button size="small" :type="editMode ? 'primary' : 'default'" round @click="editMode = !editMode">
               <el-icon><EditPen /></el-icon> {{ editMode ? "完成编辑" : "编辑" }}
             </el-button>
-            <el-button size="small" round @click="copyResult"><el-icon><CopyDocument /></el-icon> 复制内容</el-button>
-            <el-button size="small" round type="warning" @click="continueOptimize"><el-icon><Refresh /></el-icon> 继续优化</el-button>
+            <el-button v-if="result" size="small" round @click="copyResult"><el-icon><CopyDocument /></el-icon> 复制内容</el-button>
+            <el-button v-if="result" size="small" round type="warning" @click="continueOptimize"><el-icon><Refresh /></el-icon> 继续优化</el-button>
           </div>
         </div>
 
@@ -483,6 +483,12 @@ const activeRequirement = computed(() =>
 );
 const generating = ref(false);
 const editMode = ref(false);
+// 编辑模式打开时，如果没有 result 则从 currentJob 创建
+watch(editMode, (val) => {
+  if (val && !result.value && currentJob.value) {
+    result.value = { ...currentJob.value, confidence: 85, sources: ['手动编辑'] };
+  }
+});
 const jobOptions = ref([]);
 const result = ref(null);
 // 生成时对「原岗位」的快照，作为优化前对比基准
