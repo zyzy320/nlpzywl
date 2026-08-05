@@ -439,6 +439,7 @@ const props = defineProps({
   externalSelectedJob: { type: Object, default: null },
   externalJobs: { type: Array, default: () => [] },
 });
+const emit = defineEmits(['saved']);
 import {
   InfoFilled,
   MagicStick,
@@ -545,13 +546,15 @@ watch(inputMode, resetResult);
 watch(selectedJobId, resetResult);
 
 // 初始化可优化岗位下拉
+const mapJobs = (list) => list.map(j => ({
+  id: j.id, name: j.name, version: j.version || j.publishStatus || '-',
+  intro: j.intro || '', responsibilities: j.responsibilities || [],
+  requirements: j.requirements || [], requiredSkills: j.requiredSkills || [],
+  preferredSkills: j.preferredSkills || [],
+}));
+
 if (props.externalJobs && props.externalJobs.length > 0) {
-  jobOptions.value = props.externalJobs.map(j => ({
-    id: j.id, name: j.name, version: j.version || j.publishStatus || '-',
-    intro: j.intro || '', responsibilities: j.responsibilities || [],
-    requirements: j.requirements || [], requiredSkills: j.requiredSkills || [],
-    preferredSkills: j.preferredSkills || [],
-  }));
+  jobOptions.value = mapJobs(props.externalJobs);
   if (jobOptions.value.length) selectedJobId.value = String(jobOptions.value[0].id);
 } else {
   getOptimizableJobs().then((list) => {
@@ -559,6 +562,13 @@ if (props.externalJobs && props.externalJobs.length > 0) {
     if (list.length) selectedJobId.value = String(list[0].id);
   });
 }
+
+// 外部岗位列表变化时同步更新
+watch(() => props.externalJobs, (newList) => {
+  if (newList && newList.length > 0) {
+    jobOptions.value = mapJobs(newList);
+  }
+});
 
 // 外部传入岗位时自动选中
 watch(() => props.externalSelectedJob, (job) => {
@@ -743,7 +753,7 @@ const buildSavePayload = (publishStatus) => ({
 const saveDraft = () => {
   const draftId = draftStore.saveDraft(buildDraft("draft"));
   saveOptimizedVersion(buildSavePayload("draft"));
-  ElMessage.success("已保存为岗位草稿，正在前往岗位发布");
+  emit('saved');
   router.push({ path: "/enterprise/jobs", query: { status: "draft", focus: draftId } });
 };
 
@@ -751,7 +761,7 @@ const saveDraft = () => {
 const saveAndPublish = () => {
   const jobId = draftStore.saveDraft(buildDraft("recruiting"));
   saveOptimizedVersion(buildSavePayload("published"));
-  ElMessage.success("岗位已发布，正在前往岗位发布");
+  emit('saved');
   router.push({ path: "/enterprise/jobs", query: { status: "recruiting", focus: jobId } });
 };
 </script>

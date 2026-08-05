@@ -146,7 +146,7 @@
       />
     </div>
   </div>
-<JobOptimizationWorkbench :externalSelectedJob="wbJob" :externalJobs="jobs" />
+<JobOptimizationWorkbench :externalSelectedJob="wbJob" :externalJobs="filteredJobs" @saved="loadData" />
 </template>
 
 <script setup>
@@ -165,6 +165,7 @@ const loading = ref(true);
 const jobs = ref([]);
 const keyword = ref(route.query.q || "");
 const statusFilter = ref(route.query.status || "");
+watch(() => route.query.status, (s) => { statusFilter.value = s || ""; });
 const deptFilter = ref("");
 const wbJob = ref(null);
 const currentPage = ref(1);
