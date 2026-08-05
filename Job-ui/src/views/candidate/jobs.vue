@@ -447,7 +447,7 @@ async function selectJobFromRoute(jobId) {
   if (!selectedJob) return;
 
   current.value = selectedJob;
-  if (route.query.from === 'profile-beta') return;
+  if (['profile-beta', 'personality'].includes(String(route.query.from || ''))) return;
 
   await nextTick();
   detailPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -494,7 +494,8 @@ const filteredJobs = computed(() => {
     return keywordMatch && cityMatch && skillMatch && publishTimeMatch && emergingLevelMatch;
   });
 
-  if (sort.value !== '推荐排序' || route.query.from !== 'profile-beta') return result;
+  const recommendationSources = ['profile-beta', 'personality'];
+  if (sort.value !== '推荐排序' || !recommendationSources.includes(String(route.query.from || ''))) return result;
 
   const rawOrder = Array.isArray(route.query.recommendationOrder)
     ? route.query.recommendationOrder[0]
@@ -503,7 +504,7 @@ const filteredJobs = computed(() => {
     .split(',')
     .map((id) => id.trim())
     .filter(Boolean)
-    .slice(0, 9);
+    .slice(0, route.query.from === 'personality' ? 6 : 9);
   if (!order.length) return result;
 
   const rank = new Map(order.map((id, index) => [id, index]));
