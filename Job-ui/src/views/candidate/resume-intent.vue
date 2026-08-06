@@ -5,7 +5,7 @@
       <section class="page-head">
         <div>
           <p>RESUME BUILDER</p>
-          <h1>我的简历</h1>
+          <h1>简历中心</h1>
           <span>上传简历素材并填写相关信息，一键生成完整的个人简历</span>
         </div>
       </section>
@@ -61,26 +61,26 @@
             </el-form-item>
 
             <el-form-item label="姓名" prop="name">
-              <el-input v-model="profile.name" placeholder="例如：张三" />
+              <el-input v-model="profile.name" placeholder="请输入姓名" />
             </el-form-item>
             <el-form-item label="求职意向" prop="jobIntent">
-              <el-input v-model="profile.jobIntent" placeholder="例如：前端开发工程师" />
+              <el-input v-model="profile.jobIntent" placeholder="请输入求职意向" />
             </el-form-item>
             <el-form-item label="电子邮箱" prop="email">
-              <el-input v-model="profile.email" placeholder="例如：example@email.com" />
+              <el-input v-model="profile.email" placeholder="请输入电子邮箱" />
             </el-form-item>
             <el-form-item label="联系电话" prop="phone">
-              <el-input v-model="profile.phone" placeholder="例如：13800138000" />
+              <el-input v-model="profile.phone" placeholder="请输入联系电话" />
             </el-form-item>
             <el-form-item label="所在城市">
-              <el-input v-model="profile.city" placeholder="例如：河南郑州" />
+              <el-input v-model="profile.city" placeholder="请输入所在城市" />
             </el-form-item>
             <el-form-item label="教育背景" prop="education">
               <el-input
                 v-model="profile.education"
                 type="textarea"
                 :rows="4"
-                placeholder="例如：北京大学 · 计算机科学与技术 · 本科 (2016-2020)"
+                placeholder="请输入教育背景"
               />
             </el-form-item>
             <el-form-item label="工作经历">
@@ -88,7 +88,7 @@
                 v-model="profile.work"
                 type="textarea"
                 :rows="4"
-                placeholder="例如：腾讯 · 前端开发工程师 (2020-至今)&#10;- 负责公司产品的前端开发&#10;- 优化网站性能，提升用户体验"
+                placeholder="请输入工作经历"
               />
             </el-form-item>
             <el-form-item label="专业技能" prop="skills">
@@ -96,7 +96,7 @@
                 v-model="profile.skills"
                 type="textarea"
                 :rows="5"
-                placeholder="例如：&#10;- HTML5, CSS3, JavaScript&#10;- React, Vue.js&#10;- Node.js, Express&#10;- Git, Webpack"
+                placeholder="请输入专业技能"
               />
             </el-form-item>
             <el-form-item label="获奖证书">
@@ -177,25 +177,25 @@
                 <i v-else class="fas fa-user"></i>
               </div>
               <div class="preview-basic">
-                <h2>{{ profile.name || '您的姓名' }}</h2>
-                <p>{{ profile.jobIntent || '求职意向' }}</p>
-                <span><i class="fas fa-envelope"></i>{{ profile.email || '电子邮箱' }}</span>
-                <span><i class="fas fa-phone"></i>{{ profile.phone || '联系电话' }}</span>
-                <span><i class="fas fa-location-dot"></i>{{ profile.city || '所在城市' }}</span>
+                <h2>{{ profile.name || '张三' }}</h2>
+                <p>{{ profile.jobIntent || '前端开发工程师' }}</p>
+                <span><i class="fas fa-envelope"></i>{{ profile.email || 'example@email.com' }}</span>
+                <span><i class="fas fa-phone"></i>{{ profile.phone || '13800138000' }}</span>
+                <span><i class="fas fa-location-dot"></i>{{ profile.city || '河南郑州' }}</span>
               </div>
             </header>
 
             <section>
               <h3><i class="fas fa-graduation-cap"></i>教育背景</h3>
-              <p>{{ profile.education || '在这里填写您的教育背景信息' }}</p>
+              <p>{{ profile.education || '北京大学 · 计算机科学与技术 · 本科 (2016-2020)' }}</p>
             </section>
             <section>
               <h3><i class="fas fa-briefcase"></i>工作经历</h3>
-              <p>{{ profile.work || '在这里填写您的工作经历信息' }}</p>
+              <p>{{ profile.work || '腾讯 · 前端开发工程师 (2020-至今)\n- 负责公司产品的前端开发\n- 优化网站性能，提升用户体验' }}</p>
             </section>
             <section>
               <h3><i class="fas fa-code"></i>专业技能</h3>
-              <p>{{ profile.skills || '在这里填写您的专业技能信息' }}</p>
+              <p>{{ profile.skills || '- HTML5, CSS3, JavaScript\n- React, Vue.js\n- Node.js, Express\n- Git, Webpack' }}</p>
             </section>
             <section v-if="profile.certificates.length">
               <h3><i class="fas fa-award"></i>获奖证书</h3>

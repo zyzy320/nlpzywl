@@ -34,6 +34,19 @@
 
         <aside class="panel result-card">
           <div class="result-head"><div><small>MY PERSONALITY</small><h2>我的人格画像</h2></div><span :class="{ completed: resultType }">{{ resultType ? '已生成' : '待测评' }}</span></div>
+          <div class="import-card">
+            <div><i class="fas fa-id-card"></i><span><b>已有 MBTI 结果？</b><small>可直接录入已有测试结果，无需重复答题</small></span></div>
+            <div class="import-actions">
+              <el-select v-model="importedType" placeholder="选择人格类型" filterable>
+                <el-option v-for="type in mbtiTypes" :key="type" :label="`${type} · ${typeNames[type]}`" :value="type" />
+              </el-select>
+              <el-button class="save-personality-btn" @click="saveImportedType">
+                <i class="fas fa-check"></i>
+                保存人格
+              </el-button>
+            </div>
+          </div>
+
           <div class="mbti-hero">
             <div class="mbti-code">{{ resultType || '----' }}</div>
             <h3>{{ resultType ? personalityProfile.name : '完成左侧题目后查看结果' }}</h3>
@@ -52,18 +65,6 @@
             <span v-for="trait in personalityProfile.tags" :key="trait">{{ trait }}</span>
           </div>
 
-          <div class="import-card">
-            <div><i class="fas fa-id-card"></i><span><b>已有 MBTI 结果？</b><small>可直接录入已有测试结果，无需重复答题</small></span></div>
-            <div class="import-actions">
-              <el-select v-model="importedType" placeholder="选择人格类型" filterable>
-                <el-option v-for="type in mbtiTypes" :key="type" :label="`${type} · ${typeNames[type]}`" :value="type" />
-              </el-select>
-              <el-button class="save-personality-btn" @click="saveImportedType">
-                <i class="fas fa-check"></i>
-                保存人格
-              </el-button>
-            </div>
-          </div>
         </aside>
       </section>
 
@@ -74,14 +75,23 @@
         </header>
         <div v-if="jobsLoading" class="job-loading"><i class="fas fa-spinner fa-spin"></i> 正在分析岗位工作环境…</div>
         <div v-else-if="personalityRecommendations.length" class="recommend-grid">
-          <article v-for="job in personalityRecommendations" :key="job.id">
-            <div class="recommend-score"><strong>{{ job.score }}</strong><span>偏好适配</span></div>
-            <div class="recommend-main">
-              <header><div><h3>{{ job.title }}</h3><p>{{ job.company }} · {{ job.location }}</p></div><span :class="job.confidence">{{ job.confidenceLabel }}</span></header>
-              <p class="recommend-reason">{{ job.reason }}</p>
-              <div class="evidence-tags"><span v-for="item in job.evidence" :key="item">{{ item }}</span></div>
+          <article v-for="job in personalityRecommendations" :key="job.id" :class="['recommend-card', job.confidence]">
+            <header class="recommend-card-head">
+              <div class="recommend-title">
+                <h3>{{ job.title }}</h3>
+                <p>{{ job.company }} · {{ job.location }}</p>
+              </div>
+              <div class="recommend-score">
+                <strong>+{{ job.score }}%</strong>
+                <span>偏好适配</span>
+              </div>
+            </header>
+            <p class="recommend-reason">{{ job.reason }}</p>
+            <div class="evidence-tags"><span v-for="item in job.evidence" :key="item">{{ item }}</span></div>
+            <footer class="recommend-card-foot">
+              <span :class="job.confidence">{{ job.confidenceLabel }}</span>
               <router-link :to="personalityJobRoute(job)">查看岗位详情 <i class="fas fa-arrow-right"></i></router-link>
-            </div>
+            </footer>
           </article>
         </div>
         <div v-else class="job-loading">当前岗位描述中缺少足够的工作环境信息，暂时无法形成推荐。</div>
@@ -293,16 +303,17 @@ onMounted(loadDatabaseJobs);
 .test-progress strong { color: #0e8297; font-size: 22px; }.test-progress span { color: #7a8c94; font-size: 11px; }
 .quick-test-notice { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 16px; margin-bottom: 18px; background: #edf7f9; border: 1px solid #cfe5e9; border-radius: 8px; }
 .quick-test-notice > div { display: flex; align-items: center; gap: 11px; min-width: 0; }.quick-test-notice > div > i { color: #0e8297; font-size: 18px; }.quick-test-notice p { display: grid; gap: 2px; margin: 0; }.quick-test-notice b { color: #315461; font-size: 12px; }.quick-test-notice span { color: #71868f; font-size: 11px; }.quick-test-notice a { flex: 0 0 auto; padding: 9px 12px; color: #fff; font-size: 11px; font-weight: 700; text-decoration: none; background: #0e8297; border-radius: 6px; }.quick-test-notice a i { margin-left: 5px; font-size: 9px; }
-.content-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, .75fr); align-items: start; gap: 20px; }
+.content-grid { display: grid; grid-template-columns: minmax(360px, .75fr) minmax(0, 1.25fr); align-items: start; gap: 20px; }
 .panel { padding: 24px; background: #fff; border: 1px solid #d7e7ea; border-radius: 10px; box-shadow: 0 10px 28px rgba(47, 80, 92, .06); }
 .panel-title, .result-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding-bottom: 16px; border-bottom: 1px solid #e2ecee; }
 .panel-title h2, .result-head h2 { margin: 0; color: #173f50; font-size: 20px; }.panel-title > span { color: #819198; font-size: 11px; }
+.question-panel { grid-column: 2; }
 .question-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
 .question-item { padding: 15px; background: #f7fafb; border: 1px solid #e3ecee; border-radius: 8px; }
 .question-item header { display: flex; align-items: flex-start; gap: 9px; min-height: 44px; }.question-item header > span { color: #0e8297; font-size: 11px; font-weight: 800; }.question-item h3 { margin: 0; color: #294d5b; font-size: 14px; line-height: 1.5; }
 .question-item :deep(.el-radio-group) { display: grid; gap: 7px; }.question-item :deep(.el-radio) { width: 100%; height: auto; min-height: 38px; margin: 0; padding: 8px 10px; white-space: normal; background: #fff; }.question-item :deep(.el-radio__label) { font-size: 12px; line-height: 1.45; white-space: normal; }
 .submit-btn { width: 100%; height: 42px; margin-top: 18px; background: #0e8297; border-color: #0e8297; }.submit-btn i { margin-right: 7px; }
-.result-card { position: sticky; top: 88px; }.result-head > span { padding: 5px 8px; color: #84949b; font-size: 10px; background: #f0f4f5; border-radius: 5px; }.result-head > span.completed { color: #247268; background: #e5f5f2; }
+.result-card { position: sticky; top: 88px; grid-column: 1; grid-row: 1; }.result-head > span { padding: 5px 8px; color: #84949b; font-size: 10px; background: #f0f4f5; border-radius: 5px; }.result-head > span.completed { color: #247268; background: #e5f5f2; }
 .mbti-hero { padding: 24px 8px 18px; text-align: center; }.mbti-code { color: #0e8297; font-family: Georgia, serif; font-size: 52px; font-weight: 800; letter-spacing: 5px; }.mbti-hero h3 { margin: 5px 0 8px; color: #173f50; font-size: 19px; }.mbti-hero p { margin: 0; color: #70858e; font-size: 12px; line-height: 1.7; }
 .dimension-list { display: grid; gap: 12px; }.dimension-list header { display: grid; grid-template-columns: 24px 1fr 24px; align-items: center; text-align: center; }.dimension-list header span { color: #0e8297; font-weight: 800; }.dimension-list header b { color: #647b85; font-size: 11px; }.dimension-list > div > i { display: block; height: 7px; margin: 5px 0; overflow: hidden; background: #d9d8f0; border-radius: 10px; }.dimension-list u { display: block; height: 100%; background: #3b8fb8; border-radius: inherit; text-decoration: none; transition: width .35s ease; }.dimension-list small { display: block; color: #819198; font-size: 10px; text-align: center; }
 .trait-list { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin-top: 18px; }.trait-list span { padding: 5px 9px; color: #426471; font-size: 11px; background: #edf6f8; border-radius: 6px; }
@@ -310,7 +321,25 @@ onMounted(loadDatabaseJobs);
 .save-personality-btn.el-button { align-self: center; min-width: 116px; height: 40px; margin: 0; padding: 0 17px; color: #fff; background: #0e8297; border: 1px solid #0e8297; border-radius: 8px; font-size: 14px; font-weight: 700; box-shadow: none; transition: background .2s ease, border-color .2s ease, transform .2s ease; }.save-personality-btn.el-button i { margin-right: 7px; font-size: 12px; }.save-personality-btn.el-button:hover, .save-personality-btn.el-button:focus { color: #fff; background: #0b7285; border-color: #0b7285; transform: translateY(-1px); }.save-personality-btn.el-button:active { transform: translateY(0); }
 .job-recommend-section { padding: 24px; margin-top: 20px; background: #fff; border: 1px solid #d7e7ea; border-radius: 10px; box-shadow: 0 10px 28px rgba(47, 80, 92, .06); }
 .job-recommend-section > header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding-bottom: 16px; border-bottom: 1px solid #e2ecee; }.job-recommend-section > header small { color: #0e8297; font-size: 11px; font-weight: 800; letter-spacing: 1.3px; }.job-recommend-section > header h2 { margin: 4px 0; color: #173f50; font-size: 22px; }.job-recommend-section > header p { margin: 0; color: #748991; font-size: 13px; }.job-recommend-section > header > span { color: #748991; font-size: 12px; white-space: nowrap; }
-.recommend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }.recommend-grid > article { display: grid; grid-template-columns: 82px minmax(0, 1fr); overflow: hidden; background: #f7fafb; border: 1px solid #e1ebed; border-radius: 8px; }.recommend-score { display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; background: linear-gradient(150deg, #227c96, #4a8fba); }.recommend-score strong { font-size: 28px; }.recommend-score span { font-size: 11px; }.recommend-main { padding: 16px; }.recommend-main > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }.recommend-main h3 { margin: 0 0 4px; color: #274b59; font-size: 17px; }.recommend-main header p { margin: 0; color: #83939a; font-size: 12px; }.recommend-main header > span { padding: 5px 7px; font-size: 11px; white-space: nowrap; border-radius: 4px; }.recommend-main header > span.high { color: #226f66; background: #e3f3f0; }.recommend-main header > span.medium { color: #356b8b; background: #e7f1f7; }.recommend-main header > span.low { color: #7b6c55; background: #f3efe8; }.recommend-reason { min-height: 40px; margin: 11px 0; color: #637983; font-size: 13px; line-height: 1.6; }.evidence-tags { display: flex; flex-wrap: wrap; gap: 6px; }.evidence-tags span { padding: 5px 7px; color: #466875; font-size: 11px; background: #eaf3f5; border-radius: 4px; }.recommend-main > a { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; color: #0e8297; font-size: 12px; font-weight: 700; text-decoration: none; }.job-loading { padding: 34px; margin-top: 18px; color: #788b93; font-size: 13px; text-align: center; background: #f7fafb; border-radius: 8px; }.job-loading i { margin-right: 7px; color: #0e8297; }
-@media (max-width: 960px) { .content-grid, .recommend-grid { grid-template-columns: 1fr; }.result-card { position: static; }.question-list { grid-template-columns: 1fr; } }
+.recommend-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+.recommend-card { position: relative; display: flex; flex-direction: column; min-height: 238px; padding: 18px; overflow: hidden; background: #fff; border: 1px solid #e1ebed; border-top: 4px solid #3b8fb8; border-radius: 10px; box-shadow: 0 8px 20px rgba(47, 80, 92, .07); }
+.recommend-card::before { position: absolute; top: -46px; right: -30px; width: 150px; height: 90px; content: ''; background: #eef7f8; border-radius: 50%; }
+.recommend-card.high { border-top-color: #238f82; }.recommend-card.high::before { background: #e6f6f1; }
+.recommend-card.medium { border-top-color: #4f86bd; }.recommend-card.medium::before { background: #edf3fb; }
+.recommend-card.low { border-top-color: #d28a45; }.recommend-card.low::before { background: #fff4e7; }
+.recommend-card:nth-child(4n + 1) { border-top-color: #238f82; }.recommend-card:nth-child(4n + 1)::before { background: #e6f6f1; }
+.recommend-card:nth-child(4n + 2) { border-top-color: #4f86bd; }.recommend-card:nth-child(4n + 2)::before { background: #edf3fb; }
+.recommend-card:nth-child(4n + 3) { border-top-color: #8c6bb1; }.recommend-card:nth-child(4n + 3)::before { background: #f3edfb; }
+.recommend-card:nth-child(4n) { border-top-color: #d28a45; }.recommend-card:nth-child(4n)::before { background: #fff4e7; }
+.recommend-card-head { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 58px; }
+.recommend-title { min-width: 0; }.recommend-title h3 { margin: 0 0 6px; color: #244a59; font-size: 17px; line-height: 1.35; }.recommend-title p { margin: 0; overflow: hidden; color: #82949c; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.recommend-score { display: flex; align-items: flex-end; flex-direction: column; flex: 0 0 auto; padding: 6px 8px; color: #1f786e; background: #e7f6f1; border-radius: 6px; }.recommend-card.medium .recommend-score { color: #356b8b; background: #eaf2fb; }.recommend-card.low .recommend-score { color: #a86c32; background: #fff1df; }.recommend-score strong { font-size: 18px; line-height: 1; }.recommend-score span { margin-top: 4px; font-size: 10px; }
+.recommend-card:nth-child(4n + 1) .recommend-score { color: #1f786e; background: #e7f6f1; }.recommend-card:nth-child(4n + 2) .recommend-score { color: #356b8b; background: #eaf2fb; }.recommend-card:nth-child(4n + 3) .recommend-score { color: #76559b; background: #f0e8fa; }.recommend-card:nth-child(4n) .recommend-score { color: #a86c32; background: #fff1df; }
+.recommend-reason { position: relative; z-index: 1; min-height: 58px; margin: 16px 0 12px; color: #637983; font-size: 13px; line-height: 1.65; }
+.evidence-tags { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; }.evidence-tags span { padding: 5px 7px; color: #466875; font-size: 11px; background: #edf5f6; border-radius: 4px; }
+.recommend-card-foot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px solid #edf1f2; }.recommend-card-foot > span { padding: 5px 7px; font-size: 10px; white-space: nowrap; border-radius: 4px; }.recommend-card-foot > span.high { color: #226f66; background: #e3f3f0; }.recommend-card-foot > span.medium { color: #356b8b; background: #e7f1f7; }.recommend-card-foot > span.low { color: #7b6c55; background: #f3efe8; }.recommend-card-foot a { display: inline-flex; align-items: center; gap: 6px; color: #0e8297; font-size: 12px; font-weight: 700; text-decoration: none; }.recommend-card-foot a i { transition: transform .2s ease; }.recommend-card-foot a:hover i { transform: translateX(3px); }
+.job-loading { padding: 34px; margin-top: 18px; color: #788b93; font-size: 13px; text-align: center; background: #f7fafb; border-radius: 8px; }.job-loading i { margin-right: 7px; color: #0e8297; }
+@media (max-width: 1100px) { .recommend-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .content-grid { grid-template-columns: 1fr; }.question-panel, .result-card { grid-column: auto; grid-row: auto; }.result-card { position: static; }.question-list, .recommend-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .personality-shell { width: min(100% - 24px, 560px); }.page-head, .quick-test-notice { align-items: flex-start; flex-direction: column; }.quick-test-notice a { width: 100%; box-sizing: border-box; text-align: center; }.panel-title { align-items: flex-start; flex-direction: column; }.import-actions { grid-template-columns: 1fr; } }
 </style>

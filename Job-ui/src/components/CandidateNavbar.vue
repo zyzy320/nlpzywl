@@ -85,25 +85,19 @@ const avatarSrc = computed(() => userStore.avatar || '');
 const navItems = [
   { label: '首页', path: '/candidate', match: ['/candidate'] },
   {
-    label: '生成简历',
+    label: '简历中心',
     path: '/candidate/resume-intent',
     match: ['/candidate/resume-intent', '/candidate/jobUpload'],
   },
   {
     label: '个人画像',
-    match: ['/candidate/skillProfile', '/candidate/profile-beta', '/ability-profile', '/candidate/personality'],
+    match: ['/candidate/profile-beta', '/ability-profile', '/candidate/personality'],
     children: [
       {
-        label: '个人技能画像',
-        path: '/candidate/skillProfile',
-        icon: 'fas fa-user',
-        description: '查看技能结构、熟练度与新兴岗位推荐',
-      },
-      {
-        label: '个人画像（测试版）',
+        label: '个人画像',
         path: '/candidate/profile-beta',
-        icon: 'fas fa-flask',
-        description: '体验新版个人画像与全部简历技能汇总',
+        icon: 'fas fa-user',
+        description: '查看个人经历、技能结构与岗位推荐',
       },
       {
         label: '性格测试/岗位推荐',

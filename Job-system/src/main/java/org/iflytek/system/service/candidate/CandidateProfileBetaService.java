@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -63,14 +65,15 @@ public class CandidateProfileBetaService
         basicInfo.setPhone(firstValue(context.resumes, CandidateResume::getPhone));
         basicInfo.setEmail(firstValue(context.resumes, CandidateResume::getEmail));
         basicInfo.setCity(firstValue(context.resumes, CandidateResume::getCity));
-        basicInfo.setWorkYears(maxWorkYears(context.resumes));
-        basicInfo.setEmploymentStatus("待完善");
-        result.setBasicInfo(basicInfo);
+        basicInfo.setWorkYears(calculatedWorkYears(context.resumes));
 
         List<TimelineItem> timeline = aggregateTimeline(context.resumes);
+        basicInfo.setEmploymentStatus(employmentStatus(timeline));
+        result.setBasicInfo(basicInfo);
+
         Metrics metrics = new Metrics();
-        metrics.setWorkYears(maxWorkYears(context.resumes));
-        metrics.setExperienceCount(timeline.size());
+        metrics.setWorkYears(calculatedWorkYears(context.resumes));
+        metrics.setExperienceCount((int) timeline.stream().filter(item -> !"PROJECT".equals(item.getEntryType())).count());
         metrics.setProjectCount(projectCount(context.resumes));
         result.setMetrics(metrics);
         result.setTimeline(timeline);
@@ -139,7 +142,7 @@ public class CandidateProfileBetaService
         result.setEmail(firstValue(context.resumes, CandidateResume::getEmail));
         result.setCity(firstValue(context.resumes, CandidateResume::getCity));
         result.setEducation(highestEducation(context.resumes));
-        result.setWorkYears(maxWorkYears(context.resumes));
+        result.setWorkYears(calculatedWorkYears(context.resumes));
         result.setSkills(writeJson(aggregateSkills(context.resumes).stream()
             .map(skill -> skill.name).collect(Collectors.toList())));
         result.setTargetPositions(writeJson(uniqueValues(context.resumes, CandidateResume::getTargetPositions)));
@@ -199,29 +202,51 @@ public class CandidateProfileBetaService
         {
             for (TimelineItem item : timelineParser.parse(resume.getWorkExperience(), safeResumeName(resume)))
             {
-                String key = normalizeText(String.join("|", safe(item.getStartDate()), safe(item.getEndDate()),
-                    safe(item.getCompany()), safe(item.getPosition())));
-                if (key.replace("|", "").isBlank()) key = normalizeText(item.getDescription());
-                TimelineItem existing = values.get(key);
-                if (existing == null)
-                {
-                    values.put(key, item);
-                }
-                else
-                {
-                    item.getSourceResumeNames().forEach(name -> {
-                        if (!existing.getSourceResumeNames().contains(name)) existing.getSourceResumeNames().add(name);
-                    });
-                    if (safe(existing.getDescription()).length() < safe(item.getDescription()).length())
-                    {
-                        existing.setDescription(item.getDescription());
-                    }
-                }
+                item.setEntryType(isProjectEntry(item) ? "PROJECT" : "WORK");
+                mergeTimelineItem(values, item);
+            }
+            for (TimelineItem item : timelineParser.parse(resume.getProjectExperience(), safeResumeName(resume)))
+            {
+                item.setEntryType("PROJECT");
+                mergeTimelineItem(values, item);
             }
         }
         return values.values().stream()
             .sorted(Comparator.comparing((TimelineItem item) -> safe(item.getStartDate()), Comparator.reverseOrder()))
             .collect(Collectors.toList());
+    }
+
+    private void mergeTimelineItem(Map<String, TimelineItem> values, TimelineItem item)
+    {
+        String key = normalizeText(String.join("|", safe(item.getEntryType()), safe(item.getStartDate()),
+            safe(item.getEndDate()), safe(item.getCompany()), safe(item.getPosition())));
+        if (key.replace("|", "").isBlank()) key = normalizeText(item.getEntryType() + safe(item.getDescription()));
+        TimelineItem existing = values.get(key);
+        if (existing == null)
+        {
+            values.put(key, item);
+            return;
+        }
+        item.getSourceResumeNames().forEach(name -> {
+            if (!existing.getSourceResumeNames().contains(name)) existing.getSourceResumeNames().add(name);
+        });
+        if (safe(existing.getDescription()).length() < safe(item.getDescription()).length())
+        {
+            existing.setDescription(item.getDescription());
+        }
+    }
+
+    private String employmentStatus(List<TimelineItem> timeline)
+    {
+        List<TimelineItem> workItems = timeline.stream()
+            .filter(item -> !"PROJECT".equals(item.getEntryType()))
+            .collect(Collectors.toList());
+        if (workItems.isEmpty()) return "求职中";
+        boolean currentlyEmployed = workItems.stream().anyMatch(item -> {
+            String endDate = safe(item.getEndDate()).trim();
+            return "至今".equals(endDate) || "现在".equals(endDate) || "今".equals(endDate);
+        });
+        return currentlyEmployed ? "在职" : "离职";
     }
 
     private List<EducationItem> education(List<CandidateResume> resumes)
@@ -282,12 +307,49 @@ public class CandidateProfileBetaService
         for (CandidateResume resume : resumes)
         {
             String value = safe(resume.getProjectExperience()).trim();
-            if (value.isEmpty()) continue;
-            String[] blocks = value.split("(?:\\r?\\n){2,}|(?=\\d{4}[./年-]\\d{1,2})");
-            Arrays.stream(blocks).map(String::trim).filter(item -> !item.isEmpty())
-                .map(this::normalizeText).forEach(entries::add);
+            if (!value.isEmpty())
+            {
+                String[] blocks = value.split("(?:\\r?\\n){2,}|(?=\\d{4}[./年-]\\d{1,2})");
+                List<String> candidates = Arrays.stream(blocks).map(String::trim)
+                    .filter(item -> !item.isEmpty()).collect(Collectors.toList());
+                if (candidates.size() == 1)
+                {
+                    String[] numbered = candidates.get(0).split("(?m)(?=^\\s*(?:项目(?:名称|经历)?\\s*[:：]?|\\d+[、.．)]\\s*))");
+                    if (numbered.length > 1) candidates = Arrays.stream(numbered)
+                        .map(String::trim).filter(item -> !item.isEmpty()).collect(Collectors.toList());
+                }
+                candidates.stream().map(this::normalizeText).forEach(entries::add);
+            }
+
+            for (TimelineItem item : timelineParser.parse(resume.getWorkExperience(), safeResumeName(resume)))
+            {
+                if (isProjectEntry(item))
+                {
+                    String project = normalizeText(joinNonBlank(item.getCompany(), item.getPosition(), item.getDescription()));
+                    if (!project.isBlank()) entries.add(project);
+                }
+            }
         }
         return entries.size();
+    }
+
+    private boolean isProjectEntry(TimelineItem item)
+    {
+        String rawText = joinNonBlank(item.getCompany(), item.getPosition(), item.getDescription());
+        String text = normalizeText(rawText);
+        if (text.isBlank()) return false;
+        return rawText.matches("(?s).*项目(?:[一二三四五六七八九十\\d]+|名称|经历|[:：]).*")
+            || text.contains("毕业设计")
+            || text.contains("课程设计")
+            || text.contains("课程项目")
+            || text.contains("校园项目")
+            || text.contains("校内项目")
+            || text.contains("学生项目")
+            || text.contains("大学生项目")
+            || text.contains("实验室")
+            || text.contains("研究课题")
+            || text.contains("实训项目")
+            || text.contains("项目实践");
     }
 
     private SkillItem skillItem(AggregatedSkill skill, int resumeTotal)
@@ -352,10 +414,73 @@ public class CandidateProfileBetaService
         return value.contains("高中") || value.contains("中专") ? 1 : 0;
     }
 
-    private BigDecimal maxWorkYears(List<CandidateResume> resumes)
+    private BigDecimal calculatedWorkYears(List<CandidateResume> resumes)
     {
-        return resumes.stream().map(CandidateResume::getWorkYears).filter(java.util.Objects::nonNull)
-            .max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+        List<WorkPeriod> periods = new ArrayList<>();
+        for (CandidateResume resume : resumes)
+        {
+            for (TimelineItem item : timelineParser.parse(resume.getWorkExperience(), safeResumeName(resume)))
+            {
+                if (isProjectEntry(item)) continue;
+                YearMonth start = parseYearMonth(item.getStartDate());
+                if (start == null) continue;
+                YearMonth end = "至今".equals(item.getEndDate()) || "现在".equals(item.getEndDate()) || "今".equals(item.getEndDate())
+                    ? YearMonth.now() : parseYearMonth(item.getEndDate());
+                if (end != null && !end.isBefore(start)) periods.add(new WorkPeriod(start, end));
+            }
+        }
+        if (periods.isEmpty())
+        {
+            return resumes.stream().map(CandidateResume::getWorkYears).filter(java.util.Objects::nonNull)
+                .max(BigDecimal::compareTo).orElse(BigDecimal.ZERO).setScale(0, RoundingMode.DOWN);
+        }
+
+        periods.sort(Comparator.comparing((WorkPeriod period) -> period.start));
+        YearMonth currentStart = periods.get(0).start;
+        YearMonth currentEnd = periods.get(0).end;
+        long totalMonths = 0;
+        for (int index = 1; index < periods.size(); index++)
+        {
+            WorkPeriod next = periods.get(index);
+            if (!next.start.isAfter(currentEnd.plusMonths(1)))
+            {
+                if (next.end.isAfter(currentEnd)) currentEnd = next.end;
+            }
+            else
+            {
+                totalMonths += ChronoUnit.MONTHS.between(currentStart, currentEnd) + 1;
+                currentStart = next.start;
+                currentEnd = next.end;
+            }
+        }
+        totalMonths += ChronoUnit.MONTHS.between(currentStart, currentEnd) + 1;
+        return BigDecimal.valueOf(totalMonths / 12);
+    }
+
+    private YearMonth parseYearMonth(String value)
+    {
+        if (value == null || value.isBlank()) return null;
+        String[] parts = value.trim().split("\\.");
+        try
+        {
+            return YearMonth.of(Integer.parseInt(parts[0]), parts.length > 1 ? Integer.parseInt(parts[1]) : 1);
+        }
+        catch (RuntimeException ignored)
+        {
+            return null;
+        }
+    }
+
+    private static final class WorkPeriod
+    {
+        private final YearMonth start;
+        private final YearMonth end;
+
+        private WorkPeriod(YearMonth start, YearMonth end)
+        {
+            this.start = start;
+            this.end = end;
+        }
     }
 
     private String firstValue(List<CandidateResume> resumes, Function<CandidateResume, String> getter)

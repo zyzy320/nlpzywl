@@ -3,10 +3,9 @@
     <div class="user">
       <span class="avatar">{{ displayName[0] }}</span>
       <div class="user-copy">
-        <small>PERSONAL SKILL PORTRAIT</small>
+        <small>PERSONAL PROFILE</small>
         <div class="title-line">
-          <h1>{{ displayName }} · 个人技能画像</h1>
-          <span class="beta-badge">测试版</span>
+          <h1>{{ displayName }} · 个人画像</h1>
         </div>
       </div>
     </div>

@@ -1,23 +1,17 @@
 <template>
   <div class="profile-beta-page">
     <CandidateNavbar />
-    <main ref="mainRef" v-loading="initialLoading">
+    <main ref="mainRef" :class="{ 'is-refreshing': initialLoading }">
+      <div v-if="initialLoading" class="profile-refreshing" role="status">
+        <i class="fas fa-spinner fa-spin"></i>
+        正在更新当前简历画像…
+      </div>
       <ProfileHero
         :overview="overview"
         :model-value="selection"
         :loading="initialLoading"
         @update:model-value="changeScope"
       />
-
-      <section class="profile-actions">
-        <div>
-          <b>个人画像已生成</b>
-          <p>{{ scopeDescription }}</p>
-        </div>
-        <button type="button" @click="generateResume">
-          <i class="fas fa-file-pen"></i> 根据画像生成完整简历
-        </button>
-      </section>
 
       <ProfileOverview
         :info="overview.basicInfo"
@@ -59,7 +53,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { useRouter } from 'vue-router';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import {
@@ -75,7 +68,6 @@ import ProfileOverview from './components/ProfileOverview.vue';
 import SkillGraph from './components/SkillGraph.vue';
 import SkillTable from './components/SkillTable.vue';
 
-const router = useRouter();
 const mainRef = ref();
 const selection = ref('');
 const overview = reactive({
@@ -98,10 +90,6 @@ let revealMutationObserver;
 let revealFrame;
 
 const scope = computed(() => selection.value === 'ALL' ? 'ALL' : 'SINGLE');
-const scopeDescription = computed(() => scope.value === 'ALL'
-  ? `基于全部 ${overview.resumeCount || 0} 份简历中的技能、项目经历和职业信息生成个人画像。`
-  : '基于当前简历的技能、项目经历和职业信息生成个人画像。');
-
 function requestScope() {
   const params = { scope: scope.value };
   if (scope.value === 'SINGLE' && selection.value) params.resumeId = Number(selection.value);
@@ -162,7 +150,7 @@ async function loadPage() {
   } catch (error) {
     recommendations.value = [];
     Object.assign(skillPage, { rows: [], categories: ['全部'], total: 0, pageNum: 1, pageSize: 5 });
-    ElMessage.error(error?.msg || error?.message || '测试版个人画像加载失败');
+    ElMessage.error(error?.msg || error?.message || '个人画像加载失败');
   } finally {
     initialLoading.value = false;
   }
@@ -207,10 +195,6 @@ async function showEvidence(skill) {
   } finally {
     evidenceLoading.value = false;
   }
-}
-
-function generateResume() {
-  router.push({ path: '/candidate/resume-intent', query: { job: overview.primaryTarget || '' } });
 }
 
 function setupScrollReveal() {
@@ -274,6 +258,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .profile-beta-page { min-height: 100vh; color: #173443; background: #f3f7f9; }
 main { display: flex; flex-direction: column; gap: 18px; width: min(1280px, calc(100% - 48px)); min-height: 500px; margin: 0 auto; padding: 30px 0 60px; }
+.profile-refreshing { display: flex; align-items: center; gap: 8px; align-self: flex-end; margin: -12px 2px -4px; color: #0e8297; font-size: 12px; }
+.profile-refreshing i { font-size: 12px; }
+main.is-refreshing > :not(.profile-refreshing) { opacity: .72; transition: opacity .2s ease; }
 :deep(.beta-scroll-reveal) {
   opacity: 0;
   transform: translateY(28px);
@@ -286,10 +273,6 @@ main { display: flex; flex-direction: column; gap: 18px; width: min(1280px, calc
   will-change: opacity, transform, filter;
 }
 :deep(.beta-scroll-reveal.is-visible) { opacity: 1; transform: translateY(0); filter: blur(0); }
-.profile-actions { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 22px; color: #fff; background: linear-gradient(120deg,#17677d,#0e8297); border-radius: 14px; }
-.profile-actions b { font-size: 17px; }
-.profile-actions p { margin: 5px 0 0; color: #d8f4f7; line-height: 1.6; }
-.profile-actions button { flex: 0 0 auto; padding: 11px 17px; color: #0e7183; background: #fff; border: 0; border-radius: 9px; font-weight: 700; cursor: pointer; }
 .evidence-list { display: grid; gap: 12px; min-height: 100px; }
 .evidence-list article { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 12px; padding: 14px; background: #f4f9fa; border-radius: 10px; }
 .evidence-list article > i { display: grid; place-items: center; width: 36px; height: 36px; color: #0e8297; background: #dff5f7; border-radius: 9px; }
@@ -300,7 +283,5 @@ main { display: flex; flex-direction: column; gap: 18px; width: min(1280px, calc
 }
 @media (max-width: 760px) {
   main { width: min(100% - 28px, 1280px); padding-top: 18px; }
-  .profile-actions { align-items: stretch; flex-direction: column; }
-  .profile-actions button { width: 100%; }
 }
 </style>

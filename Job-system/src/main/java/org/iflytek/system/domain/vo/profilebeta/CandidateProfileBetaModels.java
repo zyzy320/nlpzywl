@@ -137,6 +137,7 @@ public final class CandidateProfileBetaModels
         private String company;
         private String position;
         private String description;
+        private String entryType;
         private boolean parsed;
         private List<String> sourceResumeNames = new ArrayList<>();
 
@@ -150,6 +151,8 @@ public final class CandidateProfileBetaModels
         public void setPosition(String position) { this.position = position; }
         public String getDescription() { return description; }
         public void setDescription(String description) { this.description = description; }
+        public String getEntryType() { return entryType; }
+        public void setEntryType(String entryType) { this.entryType = entryType; }
         public boolean isParsed() { return parsed; }
         public void setParsed(boolean parsed) { this.parsed = parsed; }
         public List<String> getSourceResumeNames() { return sourceResumeNames; }

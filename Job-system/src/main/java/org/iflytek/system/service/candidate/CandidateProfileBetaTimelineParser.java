@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 public class CandidateProfileBetaTimelineParser
 {
     private static final Pattern DATE_RANGE = Pattern.compile(
-        "(?:(\\d{4})[./年-](\\d{1,2}))\\s*(?:[-—~至到]+)\\s*(?:(\\d{4})[./年-](\\d{1,2})|(至今|现在|今))");
+        "(?:(\\d{4})(?:[./年-](\\d{1,2})?)?)\\s*(?:[-—~至到]+)\\s*(?:(\\d{4})(?:[./年-](\\d{1,2})?)?|(至今|现在|今))");
 
     public List<TimelineItem> parse(String value, String resumeName)
     {
@@ -102,7 +102,8 @@ public class CandidateProfileBetaTimelineParser
 
     private String formatDate(String year, String month)
     {
-        if (year == null || month == null) return "";
-        return year + "." + String.format("%02d", Integer.parseInt(month));
+        if (year == null) return "";
+        int monthValue = month == null ? 1 : Integer.parseInt(month);
+        return year + "." + String.format("%02d", monthValue);
     }
 }
