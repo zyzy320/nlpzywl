@@ -30,13 +30,6 @@
               <strong>{{ departmentOptions.length }}</strong>
               <span>组织部门</span>
             </div>
-            <div class="overview-stat">
-              <div class="overview-stat__icon">
-                <i class="fas fa-layer-group"></i>
-              </div>
-              <strong>{{ levelOptions.length }}</strong>
-              <span>职级数量</span>
-            </div>
           </div>
         </div>
       </template>
@@ -477,43 +470,13 @@
               <div class="section-title">
                 <span class="section-title__badge">04</span>
                 <div>
-                  <h3>组织职级</h3>
+                  <h3>组织架构</h3>
                   <p>
-                    部门和职级会用于岗位创建默认项、岗位归属和能力要求分层。
+                    部门会用于岗位创建默认项和岗位归属。
                   </p>
                 </div>
               </div>
               <div class="org-toolbar">
-                <div class="org-tabs" role="tablist" aria-label="组织职级视图">
-                  <button
-                    type="button"
-                    class="org-tab"
-                    :class="{ active: organizationView === 'departments' }"
-                    @click="organizationView = 'departments'"
-                  >
-                    <span class="org-tab__icon">
-                      <el-icon><Folder /></el-icon>
-                    </span>
-                    <span class="org-tab__copy">
-                      <strong>部门结构</strong>
-                      <span>{{ departmentOptions.length }} 个部门</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    class="org-tab"
-                    :class="{ active: organizationView === 'levels' }"
-                    @click="organizationView = 'levels'"
-                  >
-                    <span class="org-tab__icon">
-                      <el-icon><Operation /></el-icon>
-                    </span>
-                    <span class="org-tab__copy">
-                      <strong>职级体系</strong>
-                      <span>{{ levelOptions.length }} 个职级</span>
-                    </span>
-                  </button>
-                </div>
                 <div class="org-toolbar__actions">
                   <span v-if="lastSavedAt" class="org-toolbar__meta">
                     <el-icon><Clock /></el-icon>
@@ -549,17 +512,10 @@
                 <strong>{{ orgStats.ownerRate }}%</strong>
                 <span>负责人覆盖</span>
               </article>
-              <article class="org-kpi">
-                <strong>{{ levelOptions.length }}</strong>
-                <span>职级数量</span>
-              </article>
             </div>
 
             <div class="org-workbench">
-              <div
-                v-if="organizationView === 'departments'"
-                class="org-workbench__panel"
-              >
+              <div class="org-workbench__panel">
                 <div class="org-workbench__head">
                   <div class="org-workbench__copy">
                     <h4>部门结构</h4>
@@ -632,119 +588,6 @@
                   </div>
                 </div>
               </div>
-
-              <div v-else class="org-workbench__panel">
-                <div class="org-workbench__head">
-                  <div class="org-workbench__copy">
-                    <h4>职级体系</h4>
-                    <p>
-                      按“编码、职责要求、标准等级”三个字段维护，保存后可直接用于岗位模板。
-                    </p>
-                  </div>
-                  <div class="org-workbench__actions">
-                    <span class="org-chip">
-                      默认职级：{{
-                        settings.recruitment.defaultLevel ||
-                        levelOptions[0] ||
-                        "未设置"
-                      }}
-                    </span>
-                    <el-button class="org-add-button" @click="addOrgLevel">
-                      <el-icon><Plus /></el-icon>
-                      新增职级
-                    </el-button>
-                  </div>
-                </div>
-                <div class="org-workbench__body">
-                  <div
-                    v-if="!(organization.levels || []).length"
-                    class="org-empty"
-                  >
-                    <p>还没有职级体系，点击右上角新增一个职级模板。</p>
-                  </div>
-                  <div v-else class="org-level-list">
-                    <article
-                      v-for="(row, index) in organization.levels"
-                      :key="row.level || `level-${index}`"
-                      class="org-level-item"
-                    >
-                      <div class="org-level-item__top">
-                        <div class="org-level-item__identity">
-                          <span class="org-level-item__index">
-                            {{ String(index + 1).padStart(2, "0") }}
-                          </span>
-                          <div
-                            class="org-level-item__field org-level-item__field--code"
-                          >
-                            <span class="org-level-item__label">职级编码</span>
-                            <el-input
-                              v-model="row.level"
-                              class="org-level-item__code"
-                              maxlength="12"
-                              placeholder="例如 P3 / M2"
-                              @blur="row.level = row.level?.trim?.() || ''"
-                            />
-                          </div>
-                        </div>
-                        <div class="org-level-item__meta">
-                          <span
-                            class="level-pill"
-                            :class="{ incomplete: !isOrgLevelComplete(row) }"
-                          >
-                            {{ isOrgLevelComplete(row) ? "已完整" : "待补充" }}
-                          </span>
-                          <el-button
-                            class="org-level-item__delete"
-                            text
-                            @click="removeOrgLevel(index)"
-                          >
-                            <el-icon><Delete /></el-icon>
-                            删除
-                          </el-button>
-                        </div>
-                      </div>
-                      <div class="org-level-item__body">
-                        <div
-                          class="org-level-item__field org-level-item__field--requirement"
-                        >
-                          <span class="org-level-item__label">职责要求</span>
-                          <el-input
-                            v-model="row.requirement"
-                            class="org-level-item__requirement"
-                            type="textarea"
-                            :autosize="{ minRows: 3, maxRows: 4 }"
-                            maxlength="120"
-                            show-word-limit
-                            placeholder="填写该职级的关键能力要求、职责复杂度或影响范围"
-                            @blur="
-                              row.requirement = row.requirement?.trim?.() || ''
-                            "
-                          />
-                        </div>
-                        <div
-                          class="org-level-item__field org-level-item__field--standard"
-                        >
-                          <span class="org-level-item__label">标准等级</span>
-                          <el-select
-                            v-model="row.standardLevel"
-                            class="org-level-item__standard"
-                            clearable
-                            placeholder="请选择"
-                            style="width: 100%"
-                          >
-                            <el-option
-                              v-for="item in standardLevelOptions"
-                              :key="item"
-                              :label="item"
-                              :value="item"
-                            />
-                          </el-select>
-                        </div>
-                      </div>
-                    </article>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <el-dialog
@@ -803,67 +646,6 @@
                   </el-button>
                   <el-button type="primary" @click="submitDepartmentDialog">
                     {{ departmentDraft.mode === "edit" ? "保存修改" : "确认新增" }}
-                  </el-button>
-                </div>
-              </template>
-            </el-dialog>
-
-            <el-dialog
-              v-model="levelDialogVisible"
-              title="新增职级"
-              width="560px"
-              class="org-create-dialog"
-              append-to-body
-              align-center
-              destroy-on-close
-            >
-              <div class="org-create-form">
-                <div class="org-create-form__field">
-                  <span class="org-create-form__label">职级编码</span>
-                  <el-input
-                    v-model="levelDraft.level"
-                    maxlength="12"
-                    placeholder="例如 P3 / M2"
-                  />
-                </div>
-                <div class="org-create-form__field">
-                  <span class="org-create-form__label">职责要求</span>
-                  <el-input
-                    v-model="levelDraft.requirement"
-                    type="textarea"
-                    :autosize="{ minRows: 4, maxRows: 5 }"
-                    maxlength="120"
-                    show-word-limit
-                    placeholder="填写该职级的关键能力要求、职责复杂度或影响范围"
-                  />
-                </div>
-                <div class="org-create-form__field">
-                  <span class="org-create-form__label">标准等级</span>
-                  <el-select
-                    v-model="levelDraft.standardLevel"
-                    placeholder="请选择"
-                    style="width: 100%"
-                  >
-                    <el-option
-                      v-for="item in standardLevelOptions"
-                      :key="item"
-                      :label="item"
-                      :value="item"
-                    />
-                  </el-select>
-                </div>
-                <label class="org-create-form__check">
-                  <input v-model="levelDraft.setAsDefault" type="checkbox" />
-                  <span>同时设为默认职级</span>
-                </label>
-              </div>
-              <template #footer>
-                <div class="org-create-form__footer">
-                  <el-button @click="levelDialogVisible = false">
-                    取消
-                  </el-button>
-                  <el-button type="primary" @click="submitLevelDialog">
-                    确认新增
                   </el-button>
                 </div>
               </template>
@@ -1055,7 +837,6 @@ import {
   Delete,
   Document,
   EditPen,
-  Folder,
   Filter,
   InfoFilled,
   List,
@@ -1085,10 +866,9 @@ const loading = ref(true);
 const saving = ref(false);
 const organizationSaving = ref(false);
 const settings = ref(null);
+// levels 字段仍保留在数据结构里，仅不在界面上维护
 const organization = ref({ departments: [], levels: [] });
-const organizationView = ref("departments");
 const departmentDialogVisible = ref(false);
-const levelDialogVisible = ref(false);
 const departmentDraft = ref({
   mode: "create",
   path: [],
@@ -1099,12 +879,6 @@ const departmentDraft = ref({
   setAsDefault: false,
 });
 const collapsedDeptMap = ref({});
-const levelDraft = ref({
-  level: "",
-  requirement: "",
-  standardLevel: "",
-  setAsDefault: false,
-});
 const industryOptions = ref([]);
 const lastSavedAt = ref("");
 const activeSection = ref("profile");
@@ -1262,19 +1036,13 @@ const frequencyOptions = [
   { label: "每日", value: "daily" },
   { label: "每周", value: "weekly" },
 ];
-const levelModeOptions = [
-  { label: "按企业职级", value: "enterprise" },
-  { label: "按岗位复杂度", value: "complexity" },
-  { label: "人工维护", value: "manual" },
-];
-const standardLevelOptions = ["初级", "中级", "高级", "专家"];
 // 消息提醒模块暂不展示（代码保留，置为 true 即可恢复）
 const NOTIFICATIONS_VISIBLE = false;
 const sectionItems = [
   { key: "profile", label: "企业画像", icon: OfficeBuilding },
   { key: "discovery", label: "发现偏好", icon: Aim },
   { key: "matching", label: "筛选与匹配", icon: Filter },
-  { key: "organization", label: "组织职级", icon: Operation },
+  { key: "organization", label: "组织架构", icon: Operation },
   ...(NOTIFICATIONS_VISIBLE
     ? [{ key: "notifications", label: "消息提醒", icon: Bell }]
     : []),
@@ -1353,11 +1121,6 @@ const walkDepartments = (list, result = []) => {
 const departmentOptions = computed(() =>
   walkDepartments(organization.value.departments || []),
 );
-const levelOptions = computed(() =>
-  (organization.value.levels || [])
-    .map((item) => item.level?.trim())
-    .filter(Boolean),
-);
 const getDepartmentChildrenText = (dept) =>
   (dept?.children || [])
     .map((item) => item.label?.trim())
@@ -1431,7 +1194,6 @@ const completion = computed(() => {
       settings.value.discovery.focusIndustries?.length,
     settings.value.matching.prioritySkills?.length,
     departmentOptions.value.length,
-    levelOptions.value.length,
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 });
@@ -1890,17 +1652,7 @@ const resetDepartmentDraft = () => {
   };
 };
 
-const resetLevelDraft = () => {
-  levelDraft.value = {
-    level: "",
-    requirement: "",
-    standardLevel: "",
-    setAsDefault: false,
-  };
-};
-
 const addOrgRootDept = () => {
-  organizationView.value = "departments";
   resetDepartmentDraft();
   departmentDialogVisible.value = true;
 };
@@ -1972,16 +1724,6 @@ const removeOrgDept = async (path, data) => {
   current.splice(path[path.length - 1], 1);
   // 折叠状态以路径为键，删除后索引会整体前移，直接重置避免错位
   collapsedDeptMap.value = {};
-};
-
-const addOrgLevel = () => {
-  organizationView.value = "levels";
-  resetLevelDraft();
-  levelDialogVisible.value = true;
-};
-
-const removeOrgLevel = (index) => {
-  organization.value.levels.splice(index, 1);
 };
 
 const setDefaultDepartment = (label) => {
@@ -2065,39 +1807,6 @@ const submitDepartmentDialog = () => {
   resetDepartmentDraft();
 };
 
-const submitLevelDialog = () => {
-  const level = levelDraft.value.level?.trim();
-  const requirement = levelDraft.value.requirement?.trim();
-  const standardLevel = levelDraft.value.standardLevel?.trim?.() || "";
-
-  if (!level || !requirement || !standardLevel) {
-    ElMessage.warning("请先补齐职级编码、职责要求和标准等级");
-    return;
-  }
-
-  if (!organization.value.levels) organization.value.levels = [];
-  organization.value.levels.push({
-    level,
-    requirement,
-    standardLevel,
-  });
-
-  if (
-    levelDraft.value.setAsDefault ||
-    !settings.value.recruitment.defaultLevel
-  ) {
-    settings.value.recruitment.defaultLevel = level;
-  }
-
-  levelDialogVisible.value = false;
-  resetLevelDraft();
-};
-
-const isOrgLevelComplete = (row) =>
-  Boolean(
-    row.level?.trim() && row.requirement?.trim() && row.standardLevel?.trim(),
-  );
-
 // 默认部门存在管理设置里、部门树存在组织体系里，分属两个存储。
 // 部门被改名或删除后，默认部门可能指向一个已不存在的名称，保存前先对齐。
 const reconcileDefaultDepartment = () => {
@@ -2118,13 +1827,6 @@ const saveOrganizationInline = async () => {
 
   if (emptyDepartments.length) {
     ElMessage.warning("请补齐所有部门名称后再保存");
-    return;
-  }
-
-  if (
-    (organization.value.levels || []).some((item) => !isOrgLevelComplete(item))
-  ) {
-    ElMessage.warning("请补齐所有职级信息后再保存");
     return;
   }
 
@@ -2166,21 +1868,12 @@ const loadData = async () => {
       departments: organizationData?.departments || [],
       levels: organizationData?.levels || [],
     });
-    organizationView.value =
-      organization.value.departments?.length ||
-      !organization.value.levels?.length
-        ? "departments"
-        : "levels";
     industryOptions.value =
       industries && industries.length ? industries : defaultIndustryOptions;
     resetOrgIdSeed();
     if (!settings.value.recruitment.defaultDepartment) {
       settings.value.recruitment.defaultDepartment =
         walkDepartments(organization.value.departments)[0] || "";
-    }
-    if (!settings.value.recruitment.defaultLevel) {
-      settings.value.recruitment.defaultLevel =
-        organization.value.levels?.[0]?.level || "";
     }
     profileSourceText.value =
       settings.value.profile.intro || profileSourceText.value;
@@ -2192,11 +1885,6 @@ const loadData = async () => {
       departments: organization.value?.departments || [],
       levels: organization.value?.levels || [],
     });
-    organizationView.value =
-      organization.value.departments?.length ||
-      !organization.value.levels?.length
-        ? "departments"
-        : "levels";
     industryOptions.value =
       industryOptions.value && industryOptions.value.length
         ? industryOptions.value
@@ -2204,10 +1892,6 @@ const loadData = async () => {
     if (!settings.value.recruitment.defaultDepartment) {
       settings.value.recruitment.defaultDepartment =
         walkDepartments(organization.value.departments)[0] || "";
-    }
-    if (!settings.value.recruitment.defaultLevel) {
-      settings.value.recruitment.defaultLevel =
-        organization.value.levels?.[0]?.level || "";
     }
     ElMessage.error("企业设置加载失败，已使用默认配置");
   } finally {
@@ -6976,7 +6660,7 @@ onBeforeUnmount(() => {
 .org-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   margin-bottom: 18px;
 }
@@ -7003,81 +6687,6 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.org-tabs {
-  display: inline-grid;
-  grid-template-columns: repeat(2, minmax(180px, 1fr));
-  gap: 8px;
-  padding: 6px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #f7fafc 0%, #f2f7f9 100%);
-  border: 1px solid #e2ebf0;
-}
-
-.org-tab {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 62px;
-  padding: 10px 14px;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  background: transparent;
-  color: #3b5463;
-  cursor: pointer;
-  transition: all 0.22s ease;
-}
-
-.org-tab:hover {
-  background: rgba(255, 255, 255, 0.72);
-}
-
-.org-tab.active {
-  background: #ffffff;
-  border-color: #d9e8ef;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
-}
-
-.org-tab__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: #eaf2f6;
-  color: #5d8ea8;
-  flex-shrink: 0;
-}
-
-.org-tab.active .org-tab__icon {
-  background: linear-gradient(135deg, #eef8fb 0%, #f3fcfb 100%);
-  color: #0e8297;
-}
-
-.org-tab__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  text-align: left;
-}
-
-.org-tab__copy strong {
-  color: #213f50;
-  font-size: 13.5px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.org-tab__copy span {
-  color: #7b8d99;
-  font-size: 11.5px;
-  line-height: 1.2;
-}
-
-.org-tab.active .org-tab__copy strong {
-  color: #0e8297;
-}
-
 .org-save-button.el-button,
 :deep(.org-save-button.el-button) {
   min-height: 40px !important;
@@ -7090,7 +6699,7 @@ onBeforeUnmount(() => {
 
 .org-kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -7224,12 +6833,6 @@ onBeforeUnmount(() => {
   line-height: 1.8;
 }
 
-.org-level-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 /* === 组织树 === */
 .org-workbench__body--tree {
   padding: 0;
@@ -7332,159 +6935,6 @@ onBeforeUnmount(() => {
   }
 }
 
-.org-level-item {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfdfe 100%);
-  border: 1px solid #e4edf2;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
-}
-
-.org-level-item__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.org-level-item__identity {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 240px);
-  gap: 12px;
-  align-items: center;
-  min-width: 0;
-  flex: 1;
-}
-
-.org-level-item__index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
-  background: #eef5f8;
-  color: #5d8ea8;
-  font-size: 11.5px;
-  font-weight: 800;
-  font-family: "SF Mono", "Consolas", monospace;
-}
-
-.org-level-item__field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.org-level-item__label {
-  color: #7a8c99;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-}
-
-.org-level-item__meta {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.org-level-item__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 190px;
-  gap: 14px;
-  align-items: start;
-}
-
-.org-level-item__code :deep(.el-input__wrapper),
-.org-level-item__standard :deep(.el-select__wrapper) {
-  min-height: 46px !important;
-  border-radius: 14px !important;
-  background: #f8fbfd !important;
-  box-shadow: 0 0 0 1px #dce8ef inset !important;
-  transition:
-    box-shadow 0.22s ease,
-    transform 0.22s ease !important;
-}
-
-.org-level-item__code :deep(.el-input__wrapper:hover),
-.org-level-item__standard :deep(.el-select__wrapper:hover) {
-  box-shadow:
-    0 0 0 1px #c7dce7 inset,
-    0 8px 18px rgba(15, 23, 42, 0.05) !important;
-}
-
-.org-level-item__code :deep(.el-input__wrapper.is-focus),
-.org-level-item__standard :deep(.el-select__wrapper.is-focused) {
-  box-shadow:
-    0 0 0 1px #bfd7e3 inset,
-    0 10px 18px rgba(15, 23, 42, 0.05) !important;
-}
-
-.org-level-item__requirement :deep(.el-textarea__inner) {
-  min-height: 104px !important;
-  border-radius: 16px !important;
-  background: #f8fbfd !important;
-  box-shadow: 0 0 0 1px #dce8ef inset !important;
-  line-height: 1.75;
-  transition:
-    box-shadow 0.22s ease,
-    transform 0.22s ease !important;
-}
-
-.org-level-item__requirement :deep(.el-textarea__inner:hover) {
-  box-shadow:
-    0 0 0 1px #c7dce7 inset,
-    0 8px 18px rgba(15, 23, 42, 0.05) !important;
-}
-
-.org-level-item__requirement :deep(.el-textarea__inner:focus) {
-  box-shadow:
-    0 0 0 1px #bfd7e3 inset,
-    0 10px 18px rgba(15, 23, 42, 0.05) !important;
-}
-
-.org-level-item__standard :deep(.el-select__wrapper) {
-  width: 100%;
-}
-
-.org-level-item__delete.el-button,
-:deep(.org-level-item__delete.el-button) {
-  min-height: 30px !important;
-  padding: 0 6px !important;
-  color: #c76868 !important;
-}
-
-.org-level-item__delete:hover,
-:deep(.org-level-item__delete.el-button:hover) {
-  color: #b42318 !important;
-  background: transparent !important;
-}
-
-.org-level-item .level-pill {
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #eefcf7 0%, #f8fffd 100%);
-  border: 1px solid #caeadb;
-  color: #13795b;
-  font-size: 11.5px;
-  font-weight: 700;
-  box-shadow: none;
-}
-
-.org-level-item .level-pill.incomplete {
-  background: linear-gradient(135deg, #fff7ed 0%, #fffdf7 100%);
-  border-color: #f2d39b;
-  color: #c98512;
-}
-
 @media (max-width: 1180px) {
   .org-toolbar {
     flex-direction: column;
@@ -7499,25 +6949,18 @@ onBeforeUnmount(() => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .org-workbench__head,
-  .org-level-item__top {
+  .org-workbench__head {
     flex-direction: column;
   }
 
-  .org-workbench__actions,
-  .org-level-item__meta {
+  .org-workbench__actions {
     justify-content: flex-start;
-  }
-
-  .org-level-item__body {
-    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 760px) {
-  .org-tabs,
   .org-kpis {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .org-tab {
@@ -7528,19 +6971,6 @@ onBeforeUnmount(() => {
   .org-workbench__body {
     padding-left: 16px;
     padding-right: 16px;
-  }
-
-  .org-level-item {
-    padding: 16px;
-  }
-
-  .org-level-item__identity {
-    grid-template-columns: 1fr;
-  }
-
-  .org-level-item__index {
-    width: 38px;
-    height: 38px;
   }
 
   .org-dept-list :deep(.dept-item__row) {

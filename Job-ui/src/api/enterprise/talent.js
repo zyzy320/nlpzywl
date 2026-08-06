@@ -88,7 +88,7 @@ export function updateCandidateStage(id, stage) {
   return request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/stage`,
     method: "put",
-    data: { stage },
+    params: { stage },
   }).then(unwrap);
 }
 

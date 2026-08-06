@@ -7,11 +7,11 @@
       <section class="ent-card talent-left">
         <!-- 筛选栏（已增强视觉与紧凑度） -->
         <div class="talent-filter">
-          <el-select v-model="stageFilter" placeholder="招聘阶段" size="large" clearable>
-            <el-option label="待筛选" value="screening" />
-            <el-option label="面试中" value="interview" />
-            <el-option label="备选" value="candidate" />
-            <el-option label="淘汰" value="rejected" />
+          <el-select v-model="stageFilter" placeholder="审核状态" size="large" clearable>
+            <el-option label="待面试" value="pending_interview" />
+            <el-option label="通过" value="passed" />
+            <el-option label="待定" value="uncertain" />
+            <el-option label="不合格" value="unqualified" />
           </el-select>
           <el-select v-model="jobFilter" placeholder="应聘岗位" size="large" clearable>
             <el-option label="全部岗位" value="" />
@@ -33,12 +33,13 @@
             @click="selectCandidate(c)"
           >
             <div class="cand-item__ring">
-              <el-progress type="circle" :percentage="c.matchScore" :width="46" :stroke-width="5" :color="matchColor(c.matchScore)" />
+              <!-- 与右侧诊断保持同一套算分口径 -->
+              <el-progress type="circle" :percentage="displayScore(c)" :width="46" :stroke-width="5" :color="matchColor(displayScore(c))" />
             </div>
             <div class="cand-item__info">
               <div class="cand-item__top">
                 <strong>{{ c.name }}</strong>
-                <span class="ent-tag" :class="stageTag(c.stage)">{{ stageText(c.stage) }}</span>
+                <span class="ent-tag" :class="stageTag(candidateStage(c))">{{ stageText(candidateStage(c)) }}</span>
               </div>
               <p class="cand-item__job">{{ c.applyJob }}</p>
               <div class="cand-item__meta">
@@ -68,20 +69,20 @@
             <div class="diag__head-main">
               <div class="diag__name-row">
                 <h2>{{ diagnosis.name }}</h2>
-                <span v-if="diagnosis.profile?.currentTitle" class="diag__title">{{ diagnosis.profile.currentTitle }}</span>
+                <span class="diag__job"><i class="fa fa-briefcase"></i> 应聘 {{ current.applyJob }}</span>
+                <!-- 岗位信息来自「岗位发布」，点击查看该岗位的完整描述 -->
+                <button type="button" class="diag__job-btn" title="查看岗位信息" @click="openJobDialog">
+                  <i class="fa fa-file-text-o"></i> 岗位信息
+                </button>
                 <span class="reco-badge" :class="current.conclusion">
                   <i class="fa fa-star"></i> {{ conclusionText(current.conclusion) }}
                 </span>
               </div>
               <div class="diag__sub">
-                <span class="diag__job"><i class="fa fa-briefcase"></i> 应聘 {{ current.applyJob }}</span>
                 <span v-if="currentJobMeta.department" class="diag__job-meta">
-                  <i class="fa fa-sitemap"></i> {{ currentJobMeta.department }}
+                  <i class="fa fa-sitemap"></i> {{ currentJobMeta.department }}：{{ currentJobMeta.owner || "待指派" }}
                 </span>
-                <span v-if="currentJobMeta.owner" class="diag__job-meta">
-                  <i class="fa fa-user-o"></i> 负责人 {{ currentJobMeta.owner }}
-                </span>
-                <span class="ent-tag" :class="stageTag(current.stage)">{{ stageText(current.stage) }}</span>
+                <span class="ent-tag" :class="stageTag(currentStage)">{{ stageText(currentStage) }}</span>
               </div>
               <div v-if="diagnosis.profile" class="diag__basics">
                 <span><i class="fa fa-graduation-cap"></i> {{ diagnosis.profile.education }}</span>
@@ -118,19 +119,50 @@
             </div>
           </div>
 
-          <!-- 五维匹配诊断 -->
+          <!-- 人才画像 -->
           <div class="candidate-assessment" v-if="assessmentMetrics.length">
-            <div class="assessment-radar-panel">
+            <div class="assessment-portrait-panel">
               <div class="assessment-panel__head">
                 <div>
-                  <small>TALENT FIT</small>
-                  <h3>五维匹配雷达</h3>
+                  <small>TALENT PORTRAIT</small>
+                  <h3>人才画像</h3>
                 </div>
                 <strong :style="{ color: matchColor(currentScore) }">{{ currentScore }}</strong>
               </div>
-              <div ref="radarRef" class="assessment-radar"></div>
-              <div class="assessment-legend">
-                <span><i class="candidate-dot"></i>候选人</span>
+
+              <div class="portrait-identity">
+                <span class="portrait-avatar" :style="{ background: matchColor(currentScore) }">
+                  {{ (diagnosis.name || current.name || "候").slice(0, 1) }}
+                </span>
+                <div class="portrait-identity__copy">
+                  <strong>{{ portraitTitle }}</strong>
+                  <span>{{ portraitSummary }}</span>
+                </div>
+              </div>
+
+              <div class="portrait-tags">
+                <span v-for="tag in portraitTags" :key="tag.text" class="portrait-tag" :class="tag.tone">
+                  <i :class="tag.icon"></i>{{ tag.text }}
+                </span>
+              </div>
+
+              <div class="portrait-dims">
+                <div v-for="item in assessmentMetrics" :key="`portrait-${item.label}`" class="portrait-dim">
+                  <div class="portrait-dim__top">
+                    <span>{{ item.label }}</span>
+                    <b :style="{ color: matchColor(item.score) }">{{ item.score }}</b>
+                  </div>
+                  <div class="portrait-dim__track">
+                    <!-- 基准线用于直观对比候选人得分与岗位要求 -->
+                    <i class="portrait-dim__fill" :style="{ width: `${item.score}%`, background: matchColor(item.score) }"></i>
+                    <em class="portrait-dim__target" :style="{ left: `${item.target}%` }" :title="`岗位基准 ${item.target}`"></em>
+                  </div>
+                  <span class="portrait-dim__status" :class="item.statusClass">{{ item.status }}</span>
+                </div>
+              </div>
+
+              <div class="portrait-legend">
+                <span><i class="candidate-dot"></i>候选人得分</span>
                 <span><i class="requirement-dot"></i>岗位基准</span>
               </div>
             </div>
@@ -141,9 +173,14 @@
                   <small>DETAILS</small>
                   <h3>指标明细</h3>
                 </div>
-                <span class="assessment-count">5项</span>
+                <div class="assessment-tools">
+                  <span class="assessment-count">{{ assessmentMetrics.length }}项</span>
+                  <el-button v-if="hasScoreOverrides" link type="primary" size="small" @click="resetMetricOverrides">
+                    恢复默认
+                  </el-button>
+                </div>
               </div>
-              <div class="assessment-table">
+              <div class="assessment-table assessment-table--editable">
                 <div class="assessment-table__row assessment-table__row--head">
                   <span>评估项</span>
                   <span>得分</span>
@@ -153,8 +190,29 @@
                 </div>
                 <div v-for="item in assessmentMetrics" :key="item.label" class="assessment-table__row">
                   <span class="metric-name">{{ item.label }}</span>
-                  <span class="metric-score">{{ item.score }}</span>
-                  <span>{{ item.target }}</span>
+                  <span class="metric-score">
+                    <!-- 得分与基准可人工校准，改动后立即重算综合匹配度 -->
+                    <el-input-number
+                      :model-value="item.score"
+                      :min="0"
+                      :max="100"
+                      :step="1"
+                      size="small"
+                      controls-position="right"
+                      @update:model-value="(val) => updateMetricScore(item.label, 'score', val)"
+                    />
+                  </span>
+                  <span class="metric-target">
+                    <el-input-number
+                      :model-value="item.target"
+                      :min="0"
+                      :max="100"
+                      :step="1"
+                      size="small"
+                      controls-position="right"
+                      @update:model-value="(val) => updateMetricScore(item.label, 'target', val)"
+                    />
+                  </span>
                   <span class="metric-evidence">{{ item.evidence }}</span>
                   <span class="metric-status" :class="item.statusClass">{{ item.status }}</span>
                 </div>
@@ -217,6 +275,33 @@
                 </div>
               </div>
             </div>
+          </div>
+
+          <!-- 人工审核 -->
+          <div class="diag__review">
+            <div class="diag__review-head">
+              <h4><i class="fa fa-gavel" style="color: #13c2c2"></i> 人工审核</h4>
+              <span class="ent-tag" :class="stageTag(currentStage)">当前：{{ stageText(currentStage) }}</span>
+            </div>
+            <div class="review-options">
+              <label
+                v-for="opt in reviewOptions"
+                :key="opt.value"
+                class="review-option"
+                :class="[opt.value, { checked: reviewChoice === opt.value }]"
+              >
+                <input v-model="reviewChoice" type="radio" :value="opt.value" />
+                <i :class="opt.icon"></i>
+                <span>{{ opt.label }}</span>
+              </label>
+            </div>
+            <p class="review-hint">
+              <i class="fa fa-info-circle"></i>
+              审核为「通过」时，简历状态会自动流转为「待面试」。
+            </p>
+            <el-button type="primary" size="small" :loading="reviewSaving" @click="submitReview">
+              提交审核
+            </el-button>
           </div>
 
           <!-- 人工评价 -->
@@ -331,6 +416,69 @@
         </el-button>
       </template>
     </el-dialog>
+    <!-- 岗位信息弹窗（数据来源：岗位发布） -->
+    <el-dialog v-model="jobDialogVisible" title="岗位信息" width="760px" class="job-info-dialog" append-to-body align-center>
+      <el-skeleton v-if="jobDialogLoading" :rows="8" animated />
+      <el-empty v-else-if="!jobDetail" description="未找到该岗位在「岗位发布」中的信息" />
+      <div v-else class="job-info">
+        <div class="job-info__head">
+          <div>
+            <h3>{{ jobDetail.name }}</h3>
+            <div class="job-info__tags">
+              <span class="ent-tag ent-tag--primary">{{ jobStatusText(jobDetail.status) }}</span>
+              <span v-if="jobDetail.department" class="ent-tag">{{ jobDetail.department }}</span>
+              <span v-if="jobDetail.level" class="ent-tag">{{ jobDetail.level }}</span>
+            </div>
+          </div>
+          <div class="job-info__salary">
+            <small>薪资范围</small>
+            <strong>{{ jobDetail.salary || "面议" }}</strong>
+          </div>
+        </div>
+
+        <div class="job-info__meta">
+          <div><small>工作城市</small><span>{{ jobDetail.city || "待定" }}</span></div>
+          <div><small>经验要求</small><span>{{ jobDetail.experience || "不限" }}</span></div>
+          <div><small>学历要求</small><span>{{ jobDetail.education || "不限" }}</span></div>
+          <div><small>招聘人数</small><span>{{ jobDetail.headcount || 1 }} 人</span></div>
+          <div><small>收到简历</small><span>{{ jobDetail.applicants || 0 }} 份</span></div>
+          <div><small>平均匹配</small><span>{{ jobDetail.avgMatch || 0 }}%</span></div>
+        </div>
+
+        <div v-if="jobDescription" class="job-info__section">
+          <h4><i class="fa fa-file-text-o"></i> 岗位介绍</h4>
+          <p>{{ jobDescription }}</p>
+        </div>
+
+        <div v-if="jobResponsibilities.length" class="job-info__section">
+          <h4><i class="fa fa-list-ol"></i> 岗位职责</h4>
+          <ol class="job-info__list">
+            <li v-for="(item, index) in jobResponsibilities" :key="`duty-${index}`">{{ item }}</li>
+          </ol>
+        </div>
+
+        <div v-if="jobRequirements.length" class="job-info__section">
+          <h4><i class="fa fa-check-square-o"></i> 任职要求</h4>
+          <ul class="job-info__list job-info__list--check">
+            <li v-for="(item, index) in jobRequirements" :key="`req-${index}`">{{ item }}</li>
+          </ul>
+        </div>
+
+        <div v-if="jobRequiredSkills.length" class="job-info__section">
+          <h4><i class="fa fa-bolt"></i> 核心技能</h4>
+          <div class="job-info__skills">
+            <div v-for="skill in jobRequiredSkills" :key="skill.name" class="job-info__skill">
+              <div><b>{{ skill.name }}</b><span>{{ skill.level }}</span></div>
+              <div class="job-info__skill-track"><i :style="{ width: `${skill.weight}%` }"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="jobDialogVisible = false">关闭</el-button>
+        <el-button v-if="jobDetail" type="primary" @click="goJobDetail">查看岗位详情页</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -340,9 +488,46 @@ import { useRoute, useRouter } from "vue-router";
 import * as echarts from "echarts";
 import { ElMessage, ElMessageBox } from "element-plus";
 import PageHeader from "@/views/enterprise/components/PageHeader.vue";
-import { getCandidates, getCandidateDiagnosis, getResumePreview, saveRemark, downloadResume, deleteCandidate } from "@/api/enterprise/talent";
-import { getEnterpriseJobs } from "@/api/enterprise/jobs";
-import { getOrganization } from "@/api/enterprise/settings";
+import { getCandidates, getCandidateDiagnosis, getResumePreview, saveRemark, downloadResume, deleteCandidate, updateCandidateStage } from "@/api/enterprise/talent";
+import { getEnterpriseJobs, getEnterpriseJobDetail } from "@/api/enterprise/jobs";
+import { getOrganization, getManagementSettings } from "@/api/enterprise/settings";
+
+// 人工审核结果与指标校准值先落地到本地，保证 Mock 阶段刷新后不丢失
+const STAGE_STORAGE_KEY = "zywl_talent_stage_overrides";
+const METRIC_STORAGE_KEY = "zywl_talent_metric_overrides";
+// 已按指标口径算出的综合匹配度，保证左侧列表与右侧诊断显示同一个分数
+const SCORE_STORAGE_KEY = "zywl_talent_score_cache";
+
+// 审核状态：与「人工审核」的四个选项保持一致
+const reviewOptions = [
+  { label: "不合格", value: "unqualified", icon: "fa fa-times-circle" },
+  { label: "通过", value: "passed", icon: "fa fa-check-circle" },
+  { label: "待定", value: "uncertain", icon: "fa fa-question-circle" },
+  { label: "待面试", value: "pending_interview", icon: "fa fa-calendar-check-o" },
+];
+
+// 历史数据用的是旧阶段值，统一映射到新的四个审核状态
+const LEGACY_STAGE_MAP = {
+  screening: "pending_interview",
+  interview: "pending_interview",
+  candidate: "uncertain",
+  rejected: "unqualified",
+};
+
+function readStore(key) {
+  if (typeof window === "undefined" || !window.localStorage) return {};
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key) || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStore(key, value) {
+  if (typeof window === "undefined" || !window.localStorage) return;
+  window.localStorage.setItem(key, JSON.stringify(value));
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -360,23 +545,144 @@ const previewLoading = ref(false);
 const resumePreview = ref(null);
 const enterpriseJobs = ref([]);
 const organization = ref({ departments: [] });
+const defaultDepartment = ref("");
+
+// 岗位信息弹窗
+const jobDialogVisible = ref(false);
+const jobDialogLoading = ref(false);
+const jobDetail = ref(null);
+const jobStandard = ref(null);
+
+// 人工审核
+const reviewChoice = ref("");
+const reviewSaving = ref(false);
+const stageOverrides = ref(readStore(STAGE_STORAGE_KEY));
+
+// 指标人工校准：{ [candidateId]: { [评估项]: { score, target } } }
+const metricOverrides = ref(readStore(METRIC_STORAGE_KEY));
+
+// 按指标口径算出的综合匹配度缓存：{ [candidateId]: score }
+const scoreCache = ref(readStore(SCORE_STORAGE_KEY));
 
 const jobFilter = ref("");
 const stageFilter = ref("");
 const sortBy = ref("match");
 
-const radarRef = ref(null);
 const donutRef = ref(null);
 const barRef = ref(null);
 const charts = [];
 
 const jobOptions = computed(() => [...new Set(candidates.value.map((c) => c.applyJob))]);
-const currentScore = computed(() => current.value?.matchScore || 0);
+
+// 简历解析给出的原始匹配度，仅作为各指标缺省值的推导基准。
+// 注意：assessmentMetrics 依赖它，所以这里不能引用 currentScore，否则会形成循环依赖。
+const baseScore = computed(() => current.value?.matchScore || 0);
+
+// 综合匹配度 = 各指标得分的均值；人工校准后立即反映在这里
+const currentScore = computed(() => {
+  const metrics = assessmentMetrics.value;
+  if (!metrics.length) return baseScore.value;
+  const total = metrics.reduce((sum, item) => sum + item.score, 0);
+  return Math.round(total / metrics.length);
+});
+
+// 列表展示分数：优先用已算出的综合匹配度，未打开过的候选人回落到解析分
+function displayScore(candidate) {
+  if (!candidate) return 0;
+  const cached = scoreCache.value[candidate.id];
+  return Number.isFinite(cached) ? cached : candidate.matchScore || 0;
+}
+
+const currentStage = computed(() => (current.value ? candidateStage(current.value) : ""));
 const resumeData = computed(() => resumePreview.value?.resume || {});
 const resumeSkills = computed(() => normalizeTextList(resumeData.value.skills));
 const resumeCertificates = computed(() => Array.isArray(resumeData.value.certificates) ? resumeData.value.certificates : []);
 const targetPositionText = computed(() => normalizeTextList(resumeData.value.targetPositions).join("、"));
 const previewIsPdf = computed(() => resumePreview.value?.fileType === "pdf");
+
+// 岗位信息弹窗 computeds
+const jobDescription = computed(() => {
+  const job = jobDetail.value;
+  const std = jobStandard.value;
+  return (
+    job?.intro ||
+    job?.description ||
+    std?.description ||
+    (job?.department ? `面向${job.department}核心业务，负责关键项目建设与持续优化，推动团队高质量交付。` : "")
+  );
+});
+const jobResponsibilities = computed(() =>
+  jobDetail.value?.responsibilities?.length
+    ? jobDetail.value.responsibilities
+    : jobStandard.value?.responsibilities?.length
+    ? jobStandard.value.responsibilities
+    : []
+);
+const jobRequirements = computed(() =>
+  jobDetail.value?.requirements?.length ? jobDetail.value.requirements : []
+);
+const jobRequiredSkills = computed(() => {
+  const job = jobDetail.value;
+  const std = jobStandard.value;
+  if (job?.requiredSkills?.length)
+    return job.requiredSkills.map((skill, index) =>
+      typeof skill === "string"
+        ? { name: skill, level: index < 2 ? "熟练" : "掌握", weight: Math.max(60, 92 - index * 7) }
+        : skill
+    );
+  if (std?.requiredSkills?.length) return std.requiredSkills;
+  return (job?.skills || []).map((name, index) => ({
+    name,
+    level: index < 2 ? "熟练" : "掌握",
+    weight: Math.max(60, 92 - index * 7),
+  }));
+});
+
+// 人才画像：基于指标提炼高层次标签
+const portraitTitle = computed(() => {
+  const d = diagnosis.value;
+  const c = current.value;
+  const profile = d?.profile || {};
+  const title = profile.currentTitle || c?.name;
+  const experience = profile.experience ? `${profile.experience}经验` : "";
+  return [title, experience].filter(Boolean).join(" · ") || "候选人画像";
+});
+const portraitSummary = computed(() => {
+  const score = currentScore.value;
+  if (score >= 85) return "核心能力出色，高度契合岗位要求";
+  if (score >= 75) return "整体条件良好，建议进一步面试评估";
+  if (score >= 65) return "基础能力达标，部分维度有提升空间";
+  return "与岗位要求存在差距，需综合权衡";
+});
+const portraitTags = computed(() => {
+  const metrics = assessmentMetrics.value;
+  const tags = [];
+  const topMetrics = [...metrics].sort((a, b) => b.score - a.score).slice(0, 3);
+  topMetrics.forEach((item) => {
+    if (item.score >= 80) {
+      tags.push({ text: `${item.label}优秀`, icon: "fa fa-star", tone: "strong" });
+    }
+  });
+  const bottomMetric = [...metrics].sort((a, b) => a.score - b.score)[0];
+  if (bottomMetric && bottomMetric.score < 70) {
+    tags.push({ text: `${bottomMetric.label}待提升`, icon: "fa fa-exclamation-triangle", tone: "watch" });
+  }
+  const d = diagnosis.value;
+  if (d?.profile?.education?.includes("硕士") || d?.profile?.education?.includes("博士")) {
+    tags.push({ text: "学历优势", icon: "fa fa-graduation-cap", tone: "primary" });
+  }
+  const projectCount = d?.projects?.length || 0;
+  if (projectCount >= 2) {
+    tags.push({ text: `${projectCount}段项目`, icon: "fa fa-briefcase", tone: "accent" });
+  }
+  return tags.slice(0, 4);
+});
+
+// 是否对当前候选人的指标做过人工校准
+const hasScoreOverrides = computed(() => {
+  const cid = current.value?.id;
+  return Boolean(cid && metricOverrides.value[cid] && Object.keys(metricOverrides.value[cid]).length);
+});
 const currentJobMeta = computed(() => {
   const candidate = current.value;
   if (!candidate) return {};
@@ -384,10 +690,17 @@ const currentJobMeta = computed(() => {
   const job = findEnterpriseJob(candidate);
   const inferredMeta = inferJobMeta(candidate.applyJob, job);
   const candidateDepartment = isPlaceholderOwner(candidate.department) ? "" : candidate.department;
-  const department = candidateDepartment || job?.department || inferredMeta.department;
+  const guess = candidateDepartment || job?.department || inferredMeta.department;
+  // 组织架构里查不到这个部门时，统一回落到企业设置中的默认部门
+  const department = findDepartment(guess) ? guess : defaultDepartment.value || guess;
   const candidateOwner = isPlaceholderOwner(candidate.owner) ? "" : candidate.owner;
   const recruiter = isPlaceholderOwner(candidate.recruiter) ? "" : candidate.recruiter;
-  const owner = candidateOwner || job?.owner || findDepartmentOwner(department) || inferredMeta.owner || recruiter;
+  const owner =
+    findDepartmentOwner(department) ||
+    candidateOwner ||
+    job?.owner ||
+    (guess === department ? inferredMeta.owner : "") ||
+    recruiter;
   return { department, owner };
 });
 const hasChartData = computed(() => Boolean(
@@ -400,19 +713,28 @@ const hasChartData = computed(() => Boolean(
 const filteredCandidates = computed(() => {
   let list = candidates.value.filter((c) => {
     if (jobFilter.value && c.applyJob !== jobFilter.value) return false;
-    if (stageFilter.value && c.stage !== stageFilter.value) return false;
+    if (stageFilter.value && candidateStage(c) !== stageFilter.value) return false;
     return true;
   });
   if (sortBy.value === "match") {
-    list = [...list].sort((a, b) => b.matchScore - a.matchScore);
+    list = [...list].sort((a, b) => displayScore(b) - displayScore(a));
   }
   return list;
 });
 
 // 文案与配色
 const matchColor = (v) => (v >= 85 ? "#67c23a" : v >= 70 ? "#409eff" : v >= 60 ? "#e6a23c" : "#f56c6c");
-const stageText = (s) => ({ screening: "待筛选", interview: "面试中", candidate: "备选", rejected: "淘汰" }[s] || s);
-const stageTag = (s) => ({ screening: "ent-tag--warning", interview: "ent-tag--primary", candidate: "ent-tag--accent", rejected: "ent-tag--danger" }[s] || "");
+const stageText = (s) => ({ unqualified: "不合格", passed: "通过", uncertain: "待定", pending_interview: "待面试" }[s] || "待面试");
+const stageTag = (s) => ({ unqualified: "ent-tag--danger", passed: "ent-tag--success", uncertain: "ent-tag--warning", pending_interview: "ent-tag--primary" }[s] || "ent-tag--primary");
+const jobStatusText = (s) => ({ draft: "草稿", recruiting: "招聘中", paused: "已暂停", closed: "已关闭" }[s] || "岗位");
+
+// 候选人当前审核状态：优先取人工审核结果，其次把旧阶段值映射过来
+function candidateStage(candidate) {
+  if (!candidate) return "pending_interview";
+  const override = stageOverrides.value[candidate.id];
+  if (override) return override;
+  return LEGACY_STAGE_MAP[candidate.stage] || "pending_interview";
+}
 const parseText = (s) => ({ success: "解析成功", failed: "解析失败", parsing: "解析中…" }[s] || s);
 const parseTag = (s) => ({ success: "parse-ok", failed: "parse-fail", parsing: "parse-ing" }[s] || "");
 const conclusionText = (c) => ({ strong: "强烈推荐", recommend: "推荐", pending: "待定", reject: "不推荐" }[c] || "");
@@ -428,7 +750,7 @@ const assessmentMetrics = computed(() => {
   const indicators = radar.indicators || [];
   const candidateValues = radar.candidate || [];
   const requirementValues = radar.requirement || [];
-  const skillCoverage = current.value?.skillCoverage ?? currentScore.value;
+  const skillCoverage = current.value?.skillCoverage ?? baseScore.value;
 
   const pickRadarMetric = (keywords, fallbackScore, fallbackTarget = 80) => {
     const index = indicators.findIndex((indicator) => {
@@ -441,9 +763,9 @@ const assessmentMetrics = computed(() => {
     };
   };
 
-  const education = pickRadarMetric(["学历", "专业"], Math.min(90, currentScore.value + 2), 80);
-  const project = pickRadarMetric(["项目"], Math.max(68, currentScore.value - 2), 80);
-  const experience = pickRadarMetric(["工作经验", "工作年限"], Math.max(65, currentScore.value - 6), 75);
+  const education = pickRadarMetric(["学历", "专业"], Math.min(90, baseScore.value + 2), 80);
+  const project = pickRadarMetric(["项目"], Math.max(68, baseScore.value - 2), 80);
+  const experience = pickRadarMetric(["工作经验", "工作年限"], Math.max(65, baseScore.value - 6), 75);
   const coreSkill = pickRadarMetric(["核心技能"], skillCoverage, 88);
   const extraSkill = pickRadarMetric(["扩展技能"], skillCoverage, 75);
   const skill = {
@@ -457,7 +779,7 @@ const assessmentMetrics = computed(() => {
   const stability = {
     score: normalizeScore(
       d.stability?.score ?? d.stabilityScore,
-      hasStabilityFacts ? scoreStability(recentCompanyCount, age) : Math.max(60, Math.min(82, currentScore.value - 8)),
+      hasStabilityFacts ? scoreStability(recentCompanyCount, age) : Math.max(60, Math.min(82, baseScore.value - 8)),
     ),
     target: normalizeScore(d.stability?.target, 75),
     pending: !hasStabilityFacts,
@@ -493,10 +815,33 @@ const assessmentMetrics = computed(() => {
     },
   ];
 
-  return rows.map((row) => ({
-    ...row,
-    ...metricStatus(row.score, row.target, row.pending),
-  }));
+  // 应用人工校准值（若有）
+  const cid = current.value?.id;
+  const overrides = cid && metricOverrides.value[cid] ? metricOverrides.value[cid] : {};
+
+  return rows.map((row) => {
+    const override = overrides[row.label] || {};
+    const edited = override.score !== undefined || override.target !== undefined;
+    const finalScore = override.score !== undefined ? override.score : row.score;
+    const finalTarget = override.target !== undefined ? override.target : row.target;
+    return {
+      ...row,
+      score: finalScore,
+      target: finalTarget,
+      edited,
+      // 人工给过分之后就不再是「待核验」，按调整后的分值判断
+      ...metricStatus(finalScore, finalTarget, row.pending && !edited),
+    };
+  });
+});
+
+// 右侧一算出综合匹配度就缓存下来，左侧列表读同一个值，避免两边分数对不上。
+// 必须放在 assessmentMetrics 之后：watch 会立即求值 currentScore，提前注册会命中暂时性死区。
+watch([current, currentScore], ([candidate, score]) => {
+  if (!candidate || !diagnosis.value) return;
+  if (scoreCache.value[candidate.id] === score) return;
+  scoreCache.value[candidate.id] = score;
+  writeStore(SCORE_STORAGE_KEY, scoreCache.value);
 });
 
 function normalizeScore(value, fallback = 70) {
@@ -504,7 +849,6 @@ function normalizeScore(value, fallback = 70) {
   const result = Number.isFinite(num) ? num : Number(fallback);
   return Math.max(0, Math.min(100, Math.round(Number.isFinite(result) ? result : 70)));
 }
-
 function scoreStability(companyCount, age) {
   const count = Number(companyCount);
   let score = Number.isFinite(count) ? (count <= 1 ? 90 : count === 2 ? 78 : count === 3 ? 66 : 54) : 72;
@@ -683,14 +1027,16 @@ function formatSkillGap(gap) {
 const loadData = async () => {
   loading.value = true;
   try {
-    const [candidateList, jobList, orgData] = await Promise.all([
+    const [candidateList, jobList, orgData, mgmtSettings] = await Promise.all([
       getCandidates(),
       getEnterpriseJobs().catch(() => []),
       getOrganization().catch(() => ({ departments: [] })),
+      getManagementSettings().catch(() => ({ recruitment: { defaultDepartment: "" } })),
     ]);
     candidates.value = candidateList;
     enterpriseJobs.value = Array.isArray(jobList) ? jobList : [];
     organization.value = orgData && typeof orgData === "object" ? orgData : { departments: [] };
+    defaultDepartment.value = mgmtSettings?.recruitment?.defaultDepartment || "";
     const routeId = route.params.id;
     const target =
       candidates.value.find((c) => c.id === routeId) ||
@@ -701,15 +1047,20 @@ const loadData = async () => {
   }
 };
 
-function findDepartmentOwner(departmentName) {
-  if (!departmentName) return "";
+function findDepartment(departmentName) {
+  if (!departmentName) return null;
   const stack = [...(organization.value?.departments || [])];
   while (stack.length) {
     const dept = stack.shift();
-    if (dept?.label === departmentName || dept?.name === departmentName) return dept.owner || "";
+    if (dept?.label === departmentName || dept?.name === departmentName) return dept;
     if (Array.isArray(dept?.children)) stack.push(...dept.children);
   }
-  return "";
+  return null;
+}
+
+function findDepartmentOwner(departmentName) {
+  const dept = findDepartment(departmentName);
+  return dept?.owner || "";
 }
 
 function findEnterpriseJob(candidate) {
@@ -756,6 +1107,7 @@ const selectCandidate = async (c) => {
   current.value = c;
   resumePreview.value = null;
   previewVisible.value = false;
+  reviewChoice.value = candidateStage(c);
   router.replace({ path: `/enterprise/talent/${c.id}` }).catch(() => {});
   if (c.parseStatus !== "success") {
     diagnosis.value = null;
@@ -779,68 +1131,6 @@ const renderCharts = () => {
   const d = diagnosis.value;
   if (!d) return;
 
-  // 五维匹配雷达
-  const metrics = assessmentMetrics.value;
-  if (radarRef.value && metrics.length) {
-    const c = echarts.init(radarRef.value);
-    c.setOption({
-      tooltip: {
-        formatter: (params) => {
-          if (!params?.value) return "";
-          const isAxisHover = typeof params.value === "number";
-          
-          if (isAxisHover) {
-            const indName = params.name;
-            const metric = metrics.find((item) => item.label === indName);
-            if (!metric) return "";
-            const gap = metric.score - metric.target;
-            const gapText = gap >= 0 
-              ? `<span style="color:#67c23a;">达标 +${gap}</span>`
-              : `<span style="color:#f56c6c;">缺口 ${gap}</span>`;
-            return `<div style="font-weight:bold;margin-bottom:6px;font-size:13px;">${indName}</div>
-              <div style="color:#999;font-size:11px;margin-bottom:8px;">${metric.evidence}</div>
-              <div style="display:flex;gap:12px;margin-bottom:6px;">
-                <div><span style="color:#409eff;font-size:11px;">候选人</span><br/><b style="color:#409eff;font-size:14px;">${metric.score}</b></div>
-                <div><span style="color:#13c2c2;font-size:11px;">岗位基准</span><br/><b style="color:#13c2c2;font-size:14px;">${metric.target}</b></div>
-              </div>
-              <div style="font-size:11px;">${gapText}</div>`;
-          }
-          
-          const labels = metrics.map((metric) => {
-            const gap = metric.score - metric.target;
-            const gapColor = gap >= 0 ? "#67c23a" : "#f56c6c";
-            return `<div style="margin:3px 0;">
-              <b>${metric.label}</b>
-              <span style="float:right;color:${gapColor};font-size:11px;">${gap >= 0 ? "+" : ""}${gap}</span><br/>
-              <span style="color:#409eff;font-size:11px;">候选人 ${metric.score}</span>　
-              <span style="color:#13c2c2;font-size:11px;">基准 ${metric.target}</span>
-            </div>`;
-          });
-          return `<div style="font-weight:bold;margin-bottom:6px;">五维匹配概览</div>${labels.join("")}`;
-        },
-      },
-      legend: { show: false },
-      radar: {
-        indicator: metrics.map((item) => ({ name: item.label, max: 100 })),
-        radius: "62%",
-        center: ["50%", "50%"],
-        splitNumber: 4,
-        axisName: { color: "#475569", fontSize: 12 },
-        splitLine: { lineStyle: { color: "#dbe7f3" } },
-        splitArea: { areaStyle: { color: ["#ffffff", "#f7fbff"] } },
-        axisLine: { lineStyle: { color: "#dbe7f3" } },
-      },
-      series: [{
-        type: "radar",
-        symbolSize: 5,
-        data: [
-          { value: metrics.map((item) => item.score), name: "候选人", areaStyle: { color: "rgba(64,158,255,0.25)" }, lineStyle: { color: "#409eff", width: 2 }, itemStyle: { color: "#409eff" } },
-          { value: metrics.map((item) => item.target), name: "岗位基准", areaStyle: { color: "rgba(19,194,194,0.12)" }, lineStyle: { color: "#13c2c2", width: 2 }, itemStyle: { color: "#13c2c2" } },
-        ],
-      }],
-    });
-    charts.push(c);
-  }
   // 技能覆盖环形
   if (donutRef.value && d.coverage) {
     const c = echarts.init(donutRef.value);
@@ -998,6 +1288,89 @@ function certificateImage(certificate) {
   return Boolean(url && (type.startsWith("image/") || /\.(png|jpe?g)$/i.test(name)));
 }
 
+// 指标人工校准：每改一次都落地到本地存储
+function updateMetricScore(label, field, value) {
+  const cid = current.value?.id;
+  if (!cid) return;
+  if (!metricOverrides.value[cid]) metricOverrides.value[cid] = {};
+  if (!metricOverrides.value[cid][label]) metricOverrides.value[cid][label] = {};
+  metricOverrides.value[cid][label][field] = value;
+  writeStore(METRIC_STORAGE_KEY, metricOverrides.value);
+}
+
+// 重置某个候选人的所有指标校准
+function resetMetricOverrides() {
+  const cid = current.value?.id;
+  if (cid && metricOverrides.value[cid]) {
+    delete metricOverrides.value[cid];
+    writeStore(METRIC_STORAGE_KEY, metricOverrides.value);
+  }
+}
+
+// 打开岗位信息弹窗
+const openJobDialog = async () => {
+  const c = current.value;
+  if (!c) return;
+
+  const jobId = c.applyJobId || c.jobId;
+  if (!jobId) {
+    // 本地推测岗位时没有 ID，从岗位列表里模糊找一个
+    const job = findEnterpriseJob(c);
+    if (!job || !job.id) {
+      ElMessage.warning("该候选人应聘的岗位尚未在「岗位发布」中创建，暂无可查看的信息");
+      return;
+    }
+    jobDetail.value = job;
+    jobStandard.value = null;
+    jobDialogVisible.value = true;
+    return;
+  }
+
+  jobDialogVisible.value = true;
+  jobDialogLoading.value = true;
+  try {
+    const res = await getEnterpriseJobDetail(jobId);
+    jobDetail.value = res.job;
+    jobStandard.value = res.standard;
+  } catch (error) {
+    ElMessage.error("加载岗位信息失败");
+    jobDialogVisible.value = false;
+  } finally {
+    jobDialogLoading.value = false;
+  }
+};
+
+const goJobDetail = () => {
+  if (!jobDetail.value?.id) return;
+  router.push(`/enterprise/jobs/${jobDetail.value.id}`);
+};
+
+// 提交人工审核
+const submitReview = async () => {
+  if (!reviewChoice.value || !current.value) return;
+  reviewSaving.value = true;
+  try {
+    // 当选择「通过」时，自动流转到「待面试」
+    const finalStage = reviewChoice.value === "passed" ? "pending_interview" : reviewChoice.value;
+
+    // Mock 阶段先落地到本地
+    stageOverrides.value[current.value.id] = finalStage;
+    reviewChoice.value = finalStage;
+    writeStore(STAGE_STORAGE_KEY, stageOverrides.value);
+
+    // 本地投递的候选人没有服务端记录（后端要求数字主键），跳过同步避免报错
+    if (/^\d+$/.test(String(current.value.id))) {
+      await updateCandidateStage(current.value.id, finalStage).catch(() => {});
+    }
+
+    ElMessage.success("审核结果已提交");
+  } catch (error) {
+    ElMessage.error("提交失败，请稍后重试");
+  } finally {
+    reviewSaving.value = false;
+  }
+};
+
 const addRemark = async () => {
   const content = newRemark.value.trim();
   if (!content) {
@@ -1112,7 +1485,6 @@ onBeforeUnmount(() => {
 .diag__head-main { flex: 1; min-width: 0; }
 .diag__name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .diag__name-row h2 { margin: 0; font-size: 22px; }
-.diag__title { color: #475569; font-size: 14px; }
 .reco-badge {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 700;
@@ -1141,6 +1513,27 @@ onBeforeUnmount(() => {
   }
 }
 
+/* 岗位信息入口按钮 */
+.diag__job-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+
+  &:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+  }
+}
+
 .diag__basics {
   display: flex; flex-wrap: wrap; gap: 16px;
   font-size: 13px; color: #64748b;
@@ -1165,7 +1558,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   margin: 14px 0 16px;
 }
-.assessment-radar-panel,
+.assessment-portrait-panel,
 .assessment-table-panel {
   min-width: 0;
   padding: 14px;
@@ -1173,7 +1566,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: #fff;
 }
-.assessment-radar-panel {
+.assessment-portrait-panel {
   background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
 }
 .assessment-panel__head {
@@ -1200,6 +1593,11 @@ onBeforeUnmount(() => {
   font-size: 24px;
   line-height: 1;
 }
+.assessment-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .assessment-count {
   padding: 3px 8px;
   border-radius: 999px;
@@ -1208,23 +1606,131 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 700;
 }
-.assessment-radar {
-  width: 100%;
-  height: 238px;
+
+/* === 人才画像 === */
+.portrait-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0 12px;
+  border-bottom: 1px dashed #e2e8f0;
 }
-.assessment-legend {
+.portrait-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+}
+.portrait-identity__copy {
+  min-width: 0;
+}
+.portrait-identity__copy strong {
+  display: block;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.portrait-identity__copy span {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.portrait-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0;
+}
+.portrait-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+
+  i { font-size: 11px; }
+}
+.portrait-tag.strong { background: #eaf7ec; color: #4caf50; }
+.portrait-tag.primary { background: #eef6ff; color: #409eff; }
+.portrait-tag.accent { background: #e9f8f8; color: #13c2c2; }
+.portrait-tag.watch { background: #fdf3e2; color: #e6a23c; }
+
+.portrait-dims {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 4px 0 10px;
+}
+.portrait-dim__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+
+  b { font-size: 13px; font-weight: 800; }
+}
+/* 进度条 + 基准刻度：一眼看出得分与岗位要求的差距 */
+.portrait-dim__track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: #eef2f7;
+  overflow: visible;
+}
+.portrait-dim__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.portrait-dim__target {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 13px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #13c2c2;
+}
+.portrait-dim__status {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.portrait-legend {
   display: flex;
   justify-content: center;
   gap: 18px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
   color: #64748b;
   font-size: 12px;
 }
-.assessment-legend span {
+.portrait-legend span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.assessment-legend i {
+.portrait-legend i {
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -1285,6 +1791,35 @@ onBeforeUnmount(() => {
 .status-watch { background: #fdf3e2; color: #e6a23c; }
 .status-risk { background: #fdecec; color: #f56c6c; }
 .status-neutral { background: #f1f5f9; color: #64748b; }
+
+/* 可编辑表格：得分/基准列换成数字输入框，需要更宽的列 */
+.assessment-table--editable {
+  .assessment-table__row {
+    grid-template-columns: 84px 92px 92px minmax(150px, 1fr) 70px;
+  }
+
+  .metric-score,
+  .metric-target {
+    padding: 5px 6px;
+  }
+
+  :deep(.el-input-number) {
+    width: 100%;
+  }
+
+  :deep(.el-input-number .el-input__wrapper) {
+    padding-left: 7px;
+    padding-right: 30px;
+  }
+
+  :deep(.el-input-number .el-input__inner) {
+    text-align: left;
+    font-weight: 800;
+  }
+
+  .metric-score :deep(.el-input__inner) { color: #409eff; }
+  .metric-target :deep(.el-input__inner) { color: #13c2c2; }
+}
 
 .talent-skill-fit {
   display: grid;
@@ -1577,6 +2112,160 @@ onBeforeUnmount(() => {
 .diag__note p { margin: 4px 0; font-size: 13px; line-height: 1.6; }
 
 .diag__remark h4 { margin: 0 0 10px; font-size: 15px; }
+
+/* === 人工审核 === */
+.diag__review {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fdfd 100%);
+}
+.diag__review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+
+  h4 { margin: 0; font-size: 15px; }
+}
+.review-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.review-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+
+  /* 原生 radio 只用于承载状态，视觉由 label 自身表现 */
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  &:hover { border-color: #cbd5e1; }
+}
+.review-option.checked.unqualified { border-color: #f56c6c; background: #fdecec; color: #f56c6c; }
+.review-option.checked.passed { border-color: #4caf50; background: #eaf7ec; color: #4caf50; }
+.review-option.checked.uncertain { border-color: #e6a23c; background: #fdf3e2; color: #e6a23c; }
+.review-option.checked.pending_interview { border-color: #409eff; background: #ecf5ff; color: #409eff; }
+
+.review-hint {
+  margin: 10px 0 12px;
+  color: #94a3b8;
+  font-size: 12px;
+
+  i { margin-right: 4px; }
+}
+
+/* === 岗位信息弹窗 === */
+.job-info__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eef2f7;
+
+  h3 { margin: 0 0 8px; color: #1e293b; font-size: 19px; }
+}
+.job-info__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.job-info__salary {
+  text-align: right;
+  flex: none;
+
+  small { display: block; color: #94a3b8; font-size: 12px; }
+  strong { color: #f56c6c; font-size: 18px; font-weight: 800; }
+}
+.job-info__meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+
+  small { display: block; margin-bottom: 3px; color: #94a3b8; font-size: 12px; }
+  span { color: #1e293b; font-size: 13px; font-weight: 700; }
+}
+.job-info__section {
+  margin-top: 16px;
+
+  h4 {
+    margin: 0 0 8px;
+    color: #1e293b;
+    font-size: 14px;
+
+    i { color: #409eff; margin-right: 6px; }
+  }
+
+  p { margin: 0; color: #475569; font-size: 13px; line-height: 1.7; }
+}
+.job-info__list {
+  margin: 0;
+  padding-left: 20px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.job-info__list--check {
+  list-style: none;
+  padding-left: 0;
+
+  li::before {
+    content: "✓";
+    margin-right: 7px;
+    color: #4caf50;
+    font-weight: 800;
+  }
+}
+.job-info__skills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.job-info__skill {
+  padding: 10px;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+
+  b { color: #1e293b; font-size: 13px; }
+  span { margin-left: 6px; color: #94a3b8; font-size: 12px; }
+}
+.job-info__skill-track {
+  height: 5px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: #eef2f7;
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #409eff, #13c2c2);
+  }
+}
 
 /* 简历预览弹窗 */
 .resume-preview__source {
