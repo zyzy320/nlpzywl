@@ -77,15 +77,17 @@ public class EnterpriseInsightsService {
         result.put("updatedAt", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
 
         // demandTrend（需求指数趋势）：优先从 trend_signal 的发布时间聚合，否则走岗位表
+        // 强制展示最近30天（最后一天=今天），没有数据的日期填0，确保图表时间跟随当前日期滚动
         List<String> dates = new ArrayList<>();
         List<Map<String, Object>> series = new ArrayList<>();
         Map<String, Long> byDate = new LinkedHashMap<>();
+        java.text.SimpleDateFormat mmdd = new java.text.SimpleDateFormat("MM-dd");
 
         if (hasSignals) {
             for (org.iflytek.system.domain.TrendSignal s : signals) {
                 java.util.Date refDate = s.getPublishTime() != null ? s.getPublishTime() : s.getCreateTime();
                 if (refDate != null) {
-                    String date = new java.text.SimpleDateFormat("MM-dd").format(refDate);
+                    String date = mmdd.format(refDate);
                     byDate.merge(date, 1L, Long::sum);
                 }
             }
@@ -98,19 +100,28 @@ public class EnterpriseInsightsService {
                 }
             }
         }
-        List<String> sortedDates = new ArrayList<>(byDate.keySet());
-        Collections.sort(sortedDates);
+
+        // 生成最近30天的连续日期（含今天），无数据填0
+        // 第1天=29天前，第30天=今天，确保图表最后一天始终是当前日期
+        List<Integer> values = new ArrayList<>();
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(new Date());
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        cal.add(Calendar.DAY_OF_MONTH, -29); // 定位到30天区间的起始日
+        for (int i = 0; i < 30; i++) {
+            String d = mmdd.format(cal.getTime());
+            dates.add(d);
+            values.add(byDate.getOrDefault(d, 0L).intValue());
+            cal.add(Calendar.DAY_OF_MONTH, 1); // 下一天
+        }
 
         Map<String, Object> mainSeries = new LinkedHashMap<>();
         mainSeries.put("name", hasSignals ? "资讯信号量" : "全部岗位");
         mainSeries.put("color", "#409eff");
-        List<Integer> values = new ArrayList<>();
-        for (String d : sortedDates) {
-            values.add(byDate.get(d).intValue());
-        }
         mainSeries.put("values", values);
-
-        dates.addAll(sortedDates);
         series.add(mainSeries);
 
         Map<String, Object> demandTrend = new LinkedHashMap<>();

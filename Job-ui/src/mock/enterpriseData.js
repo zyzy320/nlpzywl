@@ -449,7 +449,8 @@ export const trendInsights = {
   // 岗位需求指数近 30 天走势（供趋势折线图，7 天视图取末尾 7 项）
   demandTrend: {
     dates: Array.from({ length: 30 }, (_, i) => {
-      const d = new Date(2026, 5, 17 + i); // 06-17 起
+      const d = new Date();
+      d.setDate(d.getDate() - (29 - i));
       return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }),
     // 多条曲线：热门赛道需求指数

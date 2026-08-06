@@ -147,7 +147,6 @@
                   <span
                     v-for="skill in result.required"
                     :key="skill"
-                    @click="showSkill(skill)"
                   >
                     {{ skill }}
                     <i v-if="editing" @click.stop="removeSkill('required', skill)">×</i>
@@ -163,7 +162,6 @@
                   <span
                     v-for="skill in result.bonus"
                     :key="skill"
-                    @click="showSkill(skill)"
                   >
                     {{ skill }}
                     <i v-if="editing" @click.stop="removeSkill('bonus', skill)">×</i>
@@ -190,23 +188,42 @@
           <div><span>01</span><div><h2>总体评估</h2><p>岗位与简历的综合匹配评估</p></div></div>
         </div>
         <div class="overall-score">
-          <div class="score-radar-card">
-            <div class="radar-heading">
-              <h3>岗位能力图谱</h3>
+          <div class="skill-funnel-card">
+            <div class="funnel-heading">
+              <div><small>SKILL GAP FUNNEL</small><h3>技能缺口漏斗</h3></div>
               <span>综合匹配度 <b>{{ profileMatch }}%</b></span>
             </div>
-            <svg class="score-radar" viewBox="0 0 320 280" aria-label="岗位能力雷达图">
-              <g class="radar-grid">
-                <polygon v-for="ratio in [1, .75, .5, .25]" :key="ratio" :points="radarGridPoints(ratio)" />
-                <line v-for="(_, index) in matchDimensions" :key="index" x1="160" y1="138" :x2="radarAxisPoint(index).x" :y2="radarAxisPoint(index).y" />
-              </g>
-              <polygon class="radar-value-shape" :points="radarScorePoints" />
-              <circle v-for="(point, index) in radarScoreDots" :key="index" :cx="point.x" :cy="point.y" r="4" />
-              <g v-for="(item, index) in matchDimensions" :key="item.name" class="radar-label">
-                <text :x="radarLabelPoint(index).x" :y="radarLabelPoint(index).y" text-anchor="middle">{{ item.name }}</text>
-                <text :x="radarLabelPoint(index).x" :y="radarLabelPoint(index).y + 16" text-anchor="middle">{{ item.score }}%</text>
-              </g>
-            </svg>
+            <div v-if="skillFunnelStages.length" class="skill-funnel" aria-label="技能缺口漏斗图">
+              <div
+                v-for="stage in skillFunnelStages"
+                :key="stage.key"
+                class="funnel-stage"
+                :class="stage.tone"
+              >
+                <div class="funnel-stage__meta">
+                  <span>{{ stage.label }}</span>
+                  <strong>{{ stage.count }} 项</strong>
+                </div>
+                <div class="funnel-bar-track">
+                  <i :style="{ width: `${stage.width}%` }"></i>
+                </div>
+                <div class="funnel-skills">
+                  <span v-for="skill in stage.skills" :key="`${stage.key}-${skill}`">{{ skill }}</span>
+                  <em v-if="!stage.skills.length">{{ stage.emptyText }}</em>
+                </div>
+              </div>
+            </div>
+            <p v-else class="matrix-empty">当前岗位暂未提取到明确的技能要求</p>
+            <div class="funnel-summary">
+              <div>
+                <span>命中率</span>
+                <strong>{{ skillCoveragePercent }}%</strong>
+              </div>
+              <div>
+                <span>优先补齐</span>
+                <strong>{{ missingSkills.slice(0, 3).join('、') || '暂无缺口' }}</strong>
+              </div>
+            </div>
           </div>
           <div class="skill-matrix-card score-module-card">
             <div class="evaluation-card-head">
@@ -214,13 +231,13 @@
               <span>{{ matchedSkills.length }}/{{ skillMatrixRows.length }} 项覆盖</span>
             </div>
             <div class="skill-matrix-table">
-              <header><span>技能</span><span>岗位要求</span><span>简历体现</span><span>差距</span><span>状态</span></header>
+              <header><span>技能</span><span>岗位要求</span><span>候选人掌握</span><span>差距</span><span>匹配状态</span></header>
               <div v-for="item in skillMatrixRows" :key="item.skill" class="skill-matrix-row">
                 <strong>{{ item.skill }}</strong>
-                <span>必备</span>
-                <span>{{ item.matched ? '已体现' : '未体现' }}</span>
-                <span>{{ item.matched ? '—' : '待补齐' }}</span>
-                <em :class="item.matched ? 'matched' : 'missing'"><i></i>{{ item.matched ? '匹配' : '待提升' }}</em>
+                <span>{{ item.requiredLevel }}</span>
+                <span>{{ item.candidateLevel }}</span>
+                <span>{{ formatSkillGap(item.gap) }}</span>
+                <em :class="item.statusClass"><i></i>{{ item.status }}</em>
               </div>
               <p v-if="!skillMatrixRows.length" class="matrix-empty">当前岗位暂未提取到明确的技能要求</p>
             </div>
@@ -799,13 +816,110 @@ const matchedSkills = ref([]);
 const missingSkills = ref([]);
 const skillMatrixRows = computed(() => {
   const matched = new Set(matchedSkills.value.map(normalizeSkill));
+  const resumeSkillSet = new Set(parseJobTags(currentResume.value?.skills).map(normalizeSkill));
+  const resumeSearchText = normalizeSkill([
+    currentResume.value?.skills,
+    currentResume.value?.projectExperience,
+  ].filter(Boolean).join(' '));
+  const projectText = normalizeSkill(currentResume.value?.projectExperience || '');
+  const bonusSkillSet = new Set(result.bonus.map(normalizeSkill));
   return [...new Set([...matchedSkills.value, ...missingSkills.value])]
     .filter(Boolean)
-    .map((skill) => ({ skill, matched: matched.has(normalizeSkill(skill)) }));
+    .map((skill, index) => {
+      const normalizedSkill = normalizeSkill(skill);
+      const isMatched = matched.has(normalizedSkill);
+      const resumeHit = resumeSkillSet.has(normalizedSkill) || resumeSearchText.includes(normalizedSkill);
+      const projectHit = projectText.includes(normalizedSkill);
+      const requiredLevel = bonusSkillSet.has(normalizedSkill) ? 3 : (isMatched ? 5 : Math.max(3, 4 - Math.floor(index / 5)));
+      const candidateLevel = isMatched
+        ? Math.min(5, projectHit ? 5 : 4)
+        : (resumeHit ? 3 : 2);
+      const gap = candidateLevel - requiredLevel;
+
+      let status = '待提升';
+      let statusClass = 'missing';
+      if (gap > 0) {
+        status = '超出要求';
+        statusClass = 'exceed';
+      } else if (gap === 0) {
+        status = '匹配';
+        statusClass = 'matched';
+      } else if (gap === -1) {
+        status = '基本匹配';
+        statusClass = 'basic';
+      }
+
+      return {
+        skill,
+        matched: isMatched,
+        requiredLevel,
+        candidateLevel,
+        gap,
+        status,
+        statusClass,
+      };
+    });
 });
+
+function formatSkillGap(gap) {
+  if (gap > 0) return `+${gap}`;
+  return String(gap);
+}
 const skillCoveragePercent = computed(() => {
   const total = skillMatrixRows.value.length;
   return total ? Math.round(matchedSkills.value.length / total * 100) : 0;
+});
+const projectEvidenceSkills = computed(() => {
+  const projectText = normalizeSkill(currentResume.value?.projectExperience || '');
+  if (!projectText) return [];
+  return skillMatrixRows.value
+    .map((item) => item.skill)
+    .filter((skill) => projectText.includes(normalizeSkill(skill)));
+});
+const skillFunnelStages = computed(() => {
+  const requiredSkills = skillMatrixRows.value.map((item) => item.skill);
+  if (!requiredSkills.length) return [];
+  const maxCount = Math.max(requiredSkills.length, 1);
+  const stages = [
+    {
+      key: 'required',
+      label: '岗位要求',
+      count: requiredSkills.length,
+      skills: requiredSkills,
+      emptyText: '暂无岗位技能要求',
+      tone: 'required',
+    },
+    {
+      key: 'matched',
+      label: '简历命中',
+      count: matchedSkills.value.length,
+      skills: matchedSkills.value,
+      emptyText: '简历暂未命中技能',
+      tone: 'matched',
+    },
+    {
+      key: 'project',
+      label: '项目证据',
+      count: projectEvidenceSkills.value.length,
+      skills: projectEvidenceSkills.value,
+      emptyText: '暂无明确项目证据',
+      tone: 'project',
+    },
+    {
+      key: 'missing',
+      label: '建议补齐',
+      count: missingSkills.value.length,
+      skills: missingSkills.value,
+      emptyText: '技能已全部覆盖',
+      tone: 'missing',
+    },
+  ];
+
+  return stages.map((stage) => ({
+    ...stage,
+    skills: stage.skills.slice(0, 5),
+    width: Math.max(14, Math.round(stage.count / maxCount * 100)),
+  }));
 });
 const coverageHoverType = ref('');
 const coverageTooltipPosition = reactive({ x: 0, y: 0 });
@@ -967,39 +1081,6 @@ function switchToRecommendedJob(item) {
   ElMessage.success(`已切换到「${job.name}」，正在生成新的匹配结果和学习计划`);
   document.getElementById('match-results')?.scrollIntoView({ behavior: 'smooth' });
 }
-const radarCenter = { x: 160, y: 138 };
-const radarRadius = 92;
-
-function radarPoint(index, ratio = 1, radius = radarRadius) {
-  const angle = -Math.PI / 2 + (Math.PI * 2 * index) / matchDimensions.length;
-  return {
-    x: radarCenter.x + Math.cos(angle) * radius * ratio,
-    y: radarCenter.y + Math.sin(angle) * radius * ratio,
-  };
-}
-
-function radarAxisPoint(index) {
-  return radarPoint(index);
-}
-
-function radarLabelPoint(index) {
-  return radarPoint(index, 1, radarRadius + 34);
-}
-
-function radarGridPoints(ratio) {
-  return matchDimensions.map((_, index) => {
-    const point = radarPoint(index, ratio);
-    return `${point.x},${point.y}`;
-  }).join(' ');
-}
-
-const radarScoreDots = computed(() =>
-  matchDimensions.map((item, index) => radarPoint(index, item.score / 100))
-);
-const radarScorePoints = computed(() =>
-  radarScoreDots.value.map((point) => `${point.x},${point.y}`).join(' ')
-);
-
 const matchVerdict = computed(() => {
   if (profileMatch.value >= 85) return '匹配良好，建议投递';
   if (profileMatch.value >= 75) return '基本匹配，建议补齐短板';
@@ -1760,29 +1841,32 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
 }
 
 .tags {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 9px;
 }
 
 .tags span {
   position: relative;
-  display: block;
-  padding: 11px 38px 11px 38px;
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 34px 7px 24px;
   background: #fff;
   color: #08778b;
   border: 1px solid #dcecef;
-  border-radius: 9px;
+  border-radius: 999px;
   font-size: 14px;
-  cursor: pointer;
+  cursor: default;
 }
 
 .tags span::before {
   content: "";
   position: absolute;
-  top: 17px;
-  left: 17px;
-  width: 7px;
-  height: 7px;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
   background: #19a0b5;
   border-radius: 50%;
 }
@@ -1799,7 +1883,9 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
 
 .tags i {
   position: absolute;
-  right: 14px;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
   margin-left: 7px;
   font-style: normal;
 }
@@ -2280,7 +2366,7 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   border: 1px solid #d9ecef;
 }
 
-.score-radar-card,
+.skill-funnel-card,
 .score-module-card {
   box-sizing: border-box;
   height: 100%;
@@ -2291,69 +2377,166 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   border-radius: 13px;
 }
 
-.radar-heading {
+.funnel-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 16px;
 }
 
-.radar-heading h3 {
+.funnel-heading small {
+  color: #0e8297;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.funnel-heading h3 {
   margin: 0;
   color: #17485b;
   font-size: 18px;
 }
 
-.radar-heading span {
+.funnel-heading span {
+  flex: 0 0 auto;
   color: #71858e;
   font-size: 13px;
 }
 
-.radar-heading b {
+.funnel-heading b {
   margin-left: 4px;
   color: #0e8297;
   font-size: 18px;
 }
 
-.score-radar {
-  display: block;
-  width: 100%;
-  max-width: 390px;
-  height: 280px;
-  margin: 2px auto -8px;
-  overflow: visible;
+.skill-funnel {
+  display: grid;
+  gap: 10px;
+  min-height: 250px;
+  padding: 2px 0;
 }
 
-.radar-grid polygon,
-.radar-grid line {
-  fill: rgba(14, 130, 151, 0.018);
-  stroke: #d5e4e7;
-  stroke-width: 1;
+.funnel-stage {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  min-height: 50px;
 }
 
-.radar-value-shape {
-  fill: rgba(48, 192, 164, 0.22);
-  stroke: #21ad91;
-  stroke-width: 2.5;
-  transition: all 0.45s ease;
+.funnel-stage__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.score-radar > circle {
-  fill: #fff;
-  stroke: #21ad91;
-  stroke-width: 2.5;
-}
-
-.radar-label text:first-child {
-  fill: #365c68;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.radar-label text:last-child {
-  fill: #0e8297;
-  font-size: 12px;
+.funnel-stage__meta span {
+  color: #617781;
+  font-size: 11px;
   font-weight: 800;
+}
+
+.funnel-stage__meta strong {
+  color: #17485b;
+  font-size: 15px;
+  line-height: 1.15;
+}
+
+.funnel-bar-track {
+  position: relative;
+  height: 30px;
+  overflow: hidden;
+  background: #eef6f8;
+  border: 1px solid #e0edf0;
+  border-radius: 8px;
+}
+
+.funnel-bar-track i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  height: 100%;
+  min-width: 36px;
+  border-radius: inherit;
+  transition: width .35s ease;
+}
+
+.funnel-stage.required .funnel-bar-track i {
+  background: linear-gradient(90deg, #0e8297, #28b4a6);
+}
+
+.funnel-stage.matched .funnel-bar-track i {
+  background: linear-gradient(90deg, #3b8fb8, #7fc9d5);
+}
+
+.funnel-stage.project .funnel-bar-track i {
+  background: linear-gradient(90deg, #8b7ad8, #b7a9ef);
+}
+
+.funnel-stage.missing .funnel-bar-track i {
+  background: linear-gradient(90deg, #f08a24, #f7bf6a);
+}
+
+.funnel-skills {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.funnel-skills span,
+.funnel-skills em {
+  max-width: 100%;
+  padding: 3px 7px;
+  overflow: hidden;
+  color: #5a7079;
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #f7fbfc;
+  border: 1px solid #e2ecee;
+  border-radius: 999px;
+}
+
+.funnel-skills em {
+  color: #8a9aa1;
+  font-style: normal;
+  background: #fbfcfd;
+}
+
+.funnel-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.funnel-summary div {
+  min-width: 0;
+  padding: 9px 11px;
+  background: #f7fbfc;
+  border: 1px solid #e1ecef;
+  border-radius: 8px;
+}
+
+.funnel-summary span {
+  display: block;
+  margin-bottom: 3px;
+  color: #71858e;
+  font-size: 10px;
+}
+
+.funnel-summary strong {
+  display: block;
+  overflow: hidden;
+  color: #294d5b;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .score-module-card {
@@ -2403,7 +2586,7 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   text-decoration: none;
 }
 
-.score-radar-card { grid-area: radar; }
+.skill-funnel-card { grid-area: radar; }
 .skill-matrix-card { grid-area: matrix; }
 .skill-coverage-card { grid-area: coverage; }
 .match-insight-card { grid-area: insight; }
@@ -2449,40 +2632,78 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   max-height: 286px;
   overflow-x: hidden;
   overflow-y: auto;
-  border: 1px solid #e2ecee;
-  border-radius: 9px;
+  border: 1px solid #e7eef0;
+  border-radius: 8px;
 }
 
 .skill-matrix-table header,
 .skill-matrix-row {
   display: grid;
-  grid-template-columns: 1.25fr .85fr 1fr .8fr 1fr;
+  grid-template-columns: 1.15fr .9fr 1.1fr .8fr 1.15fr;
   align-items: center;
-  min-height: 40px;
-  padding: 0 12px;
-  column-gap: 8px;
+  min-height: 46px;
+  padding: 0 14px;
+  column-gap: 10px;
 }
 
 .skill-matrix-table header {
-  color: #617781;
-  font-size: 11px;
-  font-weight: 700;
-  background: #f3f8f9;
+  color: #2e4852;
+  font-size: 13px;
+  font-weight: 800;
+  background: #f6fafb;
+  border-bottom: 1px solid #e2ecee;
 }
 
 .skill-matrix-row {
-  color: #5a7079;
-  font-size: 12px;
-  border-top: 1px solid #edf2f3;
+  color: #314f5a;
+  font-size: 13px;
+  border-top: 1px solid #eef3f4;
 }
 
-.skill-matrix-row strong { color: #294d5b; }
-.skill-matrix-row em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-weight: 700; }
-.skill-matrix-row em i { width: 8px; height: 8px; border-radius: 50%; }
-.skill-matrix-row em.matched { color: #236d8f; }
-.skill-matrix-row em.matched i { background: #3b8fb8; }
-.skill-matrix-row em.missing { color: #6759a8; }
-.skill-matrix-row em.missing i { background: #8878cf; }
+.skill-matrix-row:first-of-type {
+  border-top: 0;
+}
+
+.skill-matrix-row strong {
+  color: #263f49;
+  font-size: 13px;
+}
+
+.skill-matrix-row > span {
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-matrix-row em {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #263f49;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.skill-matrix-row em i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(30, 62, 74, .15);
+}
+
+.skill-matrix-row em.basic i {
+  background: linear-gradient(135deg, #f6c86a, #d69a25);
+}
+
+.skill-matrix-row em.matched i {
+  background: linear-gradient(135deg, #74d9a8, #28ad70);
+}
+
+.skill-matrix-row em.missing i {
+  background: linear-gradient(135deg, #ef6b78, #c72f48);
+}
+
+.skill-matrix-row em.exceed i {
+  background: linear-gradient(135deg, #6ca7f1, #2f6dcc);
+}
 .matrix-empty { padding: 28px 16px; margin: 0; color: #82939a; text-align: center; }
 
 .coverage-content {

@@ -323,14 +323,44 @@
             <label>所在城市<input v-model="selectedResume.city" :disabled="!detailEditing"></label>
           </div>
         </section>
-        <section>
-          <textarea v-model="selectedResume.content.educationText" :disabled="!detailEditing" placeholder="教育背景"></textarea>
+        <section class="detail-text-section">
+          <div class="detail-field-head">
+            <h3><i class="fas fa-graduation-cap"></i> 教育背景</h3>
+            <span>学校、学院、专业、学历、成绩</span>
+          </div>
+          <textarea
+            v-if="detailEditing"
+            v-model="selectedResume.content.educationText"
+            :rows="detailTextareaRows(selectedResume.content.educationText, 3)"
+            placeholder="例如：河南工业大学 · 人工智能与大数据学院 · 数据科学与大数据技术 · 本科 · GPA 3.66"
+          ></textarea>
+          <div v-else class="detail-text-content">{{ selectedResume.content.educationText || '暂未填写教育背景' }}</div>
         </section>
-        <section>
-          <textarea v-model="selectedResume.content.workText" :disabled="!detailEditing" placeholder="工作经历"></textarea>
+        <section class="detail-text-section">
+          <div class="detail-field-head">
+            <h3><i class="fas fa-briefcase"></i> 项目 / 工作经历</h3>
+            <span>项目名称、项目简介、职责、成果</span>
+          </div>
+          <textarea
+            v-if="detailEditing"
+            v-model="selectedResume.content.workText"
+            :rows="detailTextareaRows(selectedResume.content.workText, 5)"
+            placeholder="例如：项目名称、项目简介、本人职责、使用技术、量化成果"
+          ></textarea>
+          <div v-else class="detail-text-content">{{ selectedResume.content.workText || '暂未填写项目或工作经历' }}</div>
         </section>
-        <section>
-          <textarea v-model="selectedResume.content.skillsText" :disabled="!detailEditing" placeholder="专业技能"></textarea>
+        <section class="detail-text-section">
+          <div class="detail-field-head">
+            <h3><i class="fas fa-code"></i> 专业技能</h3>
+            <span>语言、框架、工具、数据库</span>
+          </div>
+          <textarea
+            v-if="detailEditing"
+            v-model="selectedResume.content.skillsText"
+            :rows="detailTextareaRows(selectedResume.content.skillsText, 3)"
+            placeholder="例如：Java、Python、Git、Go、MySQL"
+          ></textarea>
+          <div v-else class="detail-text-content skill-text">{{ selectedResume.content.skillsText || '暂未填写专业技能' }}</div>
         </section>
         <section
           v-if="detailEditing || selectedResume.content.certificates?.length"
@@ -577,6 +607,13 @@ function splitTextItems(value) {
     .split(/[,，、;；\n]+/)
     .map((item) => item.replace(/^[\s•·\-*]+/, '').trim())
     .filter(Boolean);
+}
+
+function detailTextareaRows(value, minRows = 3) {
+  const text = String(value || '');
+  const lineRows = text.split('\n').length;
+  const wrapRows = Math.ceil(text.length / 44);
+  return Math.min(12, Math.max(minRows, lineRows, wrapRows));
 }
 
 function inferEducationLevel(value) {
@@ -2064,6 +2101,53 @@ function resumeIconClass(type) {
   border-radius: 7px;
 }
 
+.detail-text-section {
+  padding-top: 14px;
+  border-top: 1px solid #e5eef1;
+}
+
+.detail-field-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.detail-field-head h3 {
+  margin: 0;
+  color: #17485b;
+  font-size: 16px;
+}
+
+.detail-field-head h3 i {
+  margin-right: 7px;
+  color: #0e8297;
+}
+
+.detail-field-head span {
+  color: #7b9098;
+  font-size: 12px;
+}
+
+.detail-text-content {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 76px;
+  padding: 12px 14px;
+  color: #294c58;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f4f8f9;
+  border: 1px solid #e1eaec;
+  border-radius: 7px;
+}
+
+.detail-text-content.skill-text {
+  min-height: 58px;
+}
+
 .resume-editor input:disabled,
 .resume-editor textarea:disabled {
   background: #f4f8f9;
@@ -2071,7 +2155,8 @@ function resumeIconClass(type) {
 }
 
 .resume-editor textarea {
-  min-height: 88px;
+  min-height: 92px;
+  line-height: 1.65;
   resize: vertical;
 }
 
@@ -2113,6 +2198,12 @@ function resumeIconClass(type) {
 
   .editor-grid {
     grid-template-columns: 1fr;
+  }
+
+  .detail-field-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
   }
 
   .photo-upload-card,

@@ -100,7 +100,9 @@
             <button class="parse" @click="parseJob">人岗匹配</button>
             <button class="copy" @click="copyJobDetail"><i class="fas fa-copy"></i>复制详情</button>
             <button class="chat" @click="contact">立即沟通</button>
-            <button @click="apply">投递简历</button>
+            <button class="apply-btn" :class="{ delivered: hasDeliveredCurrent }" @click="apply">
+              {{ hasDeliveredCurrent ? '已投递' : '投递简历' }}
+            </button>
           </div>
         </div>
 
@@ -148,6 +150,62 @@
         </section>
       </aside>
     </main>
+
+    <el-dialog
+      v-model="applyDialogVisible"
+      title="选择投递简历"
+      width="680px"
+      class="resume-apply-dialog"
+      append-to-body
+    >
+      <div class="apply-target-card">
+        <span>投递岗位</span>
+        <strong>{{ current.title }}</strong>
+        <p>{{ current.company || '企业' }} · {{ current.city }} {{ current.district }}</p>
+      </div>
+
+      <el-skeleton v-if="resumesLoading" :rows="4" animated />
+      <div v-else-if="resumeOptions.length" class="resume-pick-list">
+        <article
+          v-for="resume in resumeOptions"
+          :key="resume.id"
+          class="resume-pick-card"
+          :class="{ active: selectedResumeId === resume.id }"
+          @click="selectedResumeId = resume.id"
+        >
+          <div class="resume-pick-icon">
+            <i class="fas fa-file-lines"></i>
+          </div>
+          <div class="resume-pick-main">
+            <div class="resume-pick-title">
+              <strong>{{ resume.resumeName }}</strong>
+              <span>{{ resume.type === 'uploaded' ? '上传简历' : '在线简历' }}</span>
+            </div>
+            <p>{{ resume.realName }} · {{ resume.targetJob }} · {{ resume.city }}</p>
+            <div class="resume-pick-meta">
+              <span>完整度 {{ resume.completeness }}%</span>
+              <span v-if="resume.skills.length">技能 {{ resume.skills.slice(0, 4).join('、') }}</span>
+              <span v-else>技能待补充</span>
+            </div>
+          </div>
+          <i class="fas fa-circle-check resume-pick-check"></i>
+        </article>
+      </div>
+      <el-empty v-else description="暂无可投递简历，请先创建或上传简历" />
+
+      <template #footer>
+        <el-button @click="goCreateResume">去我的简历</el-button>
+        <el-button @click="applyDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="submittingApplication"
+          :disabled="!selectedResumeId || !resumeOptions.length"
+          @click="confirmApply"
+        >
+          确认投递
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -158,12 +216,24 @@ import { ElMessage } from 'element-plus';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import { listApprovedJobs } from '@/api/candidate/jobs';
+import { listCandidateResumes } from '@/api/candidate/resume';
+import {
+  listResumeDeliveries,
+  normalizeDeliveryResume,
+  submitResumeDelivery,
+} from '@/api/shared/delivery';
 
 const router = useRouter();
 const route = useRoute();
 const detailPanelRef = ref(null);
 const keyword = ref('');
 const sort = ref('推荐排序');
+const applyDialogVisible = ref(false);
+const resumesLoading = ref(false);
+const submittingApplication = ref(false);
+const resumeOptions = ref([]);
+const selectedResumeId = ref('');
+const deliveredJobKeys = ref([]);
 
 const selected = reactive({
   city: '全国',
@@ -335,6 +405,8 @@ const current = ref({
   introduction: '', companyIntro: '', location: '', source: '',
 });
 
+const hasDeliveredCurrent = computed(() => deliveredJobKeys.value.includes(String(current.value.id)));
+
 function parseArray(value) {
   if (Array.isArray(value)) return value;
   if (!value) return [];
@@ -431,7 +503,10 @@ async function loadJobs() {
   }
 }
 
-onMounted(loadJobs);
+onMounted(() => {
+  refreshDeliveredJobs();
+  loadJobs();
+});
 
 /**
  * 根据页面查询参数选中对应岗位并展示详情。
@@ -532,14 +607,57 @@ const contact = () => {
 };
 
 /**
- * 跳转到简历投递页面
+ * 打开简历投递弹窗，加载“我的简历”列表。
  */
-const apply = () => {
+const apply = async () => {
+  applyDialogVisible.value = true;
+  if (!resumeOptions.value.length) await loadResumeOptions();
+};
+
+function refreshDeliveredJobs() {
+  deliveredJobKeys.value = listResumeDeliveries().map((item) => String(item.jobSnapshot?.id || item.candidate?.applyJobId));
+}
+
+async function loadResumeOptions() {
+  resumesLoading.value = true;
+  try {
+    const response = await listCandidateResumes();
+    const rows = Array.isArray(response?.data) ? response.data : [];
+    resumeOptions.value = rows.map(normalizeDeliveryResume);
+    selectedResumeId.value = resumeOptions.value[0]?.id || '';
+  } catch {
+    resumeOptions.value = [];
+    selectedResumeId.value = '';
+    ElMessage.error('我的简历加载失败，请稍后重试');
+  } finally {
+    resumesLoading.value = false;
+  }
+}
+
+async function confirmApply() {
+  const resume = resumeOptions.value.find((item) => item.id === selectedResumeId.value);
+  if (!resume) {
+    ElMessage.warning('请先选择一份简历');
+    return;
+  }
+
+  submittingApplication.value = true;
+  try {
+    await submitResumeDelivery({ job: current.value, resume });
+    refreshDeliveredJobs();
+    applyDialogVisible.value = false;
+    ElMessage.success('投递成功，企业端人才管理已收到该简历');
+  } finally {
+    submittingApplication.value = false;
+  }
+}
+
+function goCreateResume() {
   router.push({
     path: '/candidate/resume-intent',
     query: { job: current.value.title, city: current.value.city },
   });
-};
+}
 
 /**
  * 跳转到人岗匹配页面
@@ -937,6 +1055,11 @@ async function copyJobDetail() {
   background: #eef8f9;
 }
 
+.detail-actions .apply-btn.delivered {
+  color: #20805f;
+  background: #e9f8f1;
+}
+
 .recruiter {
   display: flex;
   gap: 11px;
@@ -1009,6 +1132,117 @@ async function copyJobDetail() {
   justify-content: center;
   gap: 10px;
   color: #3f6874;
+}
+
+:deep(.resume-apply-dialog) {
+  border-radius: 10px;
+}
+
+.apply-target-card {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid #dcecef;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f5fcfd 0%, #ffffff 72%);
+}
+
+.apply-target-card span {
+  display: block;
+  margin-bottom: 6px;
+  color: #7a929b;
+  font-size: 12px;
+}
+
+.apply-target-card strong {
+  color: #173f4a;
+  font-size: 18px;
+}
+
+.apply-target-card p {
+  margin: 6px 0 0;
+  color: #647a84;
+}
+
+.resume-pick-list {
+  display: grid;
+  gap: 10px;
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.resume-pick-card {
+  display: grid;
+  grid-template-columns: 44px 1fr 22px;
+  gap: 12px;
+  align-items: center;
+  padding: 13px;
+  border: 1px solid #e3ecef;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.resume-pick-card:hover,
+.resume-pick-card.active {
+  border-color: #16a0ae;
+  box-shadow: 0 10px 24px rgba(22, 160, 174, 0.12);
+  transform: translateY(-1px);
+}
+
+.resume-pick-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: #0f91a1;
+  background: #e8f7f9;
+}
+
+.resume-pick-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.resume-pick-title strong {
+  overflow: hidden;
+  color: #173f4a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-pick-title span,
+.resume-pick-meta span {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: #0e8297;
+  font-size: 12px;
+  background: #eef8f9;
+}
+
+.resume-pick-main p {
+  margin: 6px 0 8px;
+  color: #657b85;
+  font-size: 13px;
+}
+
+.resume-pick-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resume-pick-check {
+  color: #d2dde1;
+}
+
+.resume-pick-card.active .resume-pick-check {
+  color: #16a0ae;
 }
 
 @media (max-width: 900px) {

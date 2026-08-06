@@ -146,7 +146,9 @@
       />
     </div>
   </div>
-<JobOptimizationWorkbench :externalSelectedJob="wbJob" :externalJobs="filteredJobs" @saved="loadData" />
+  <section id="job-optimization-workbench" ref="workbenchRef" class="jobs-workbench-anchor">
+    <JobOptimizationWorkbench :externalSelectedJob="wbJob" :externalJobs="filteredJobs" @saved="loadData" />
+  </section>
 </template>
 
 <script setup>
@@ -174,6 +176,7 @@ const focusId = ref(route.query.focus || "");
 const changedId = ref("");
 const changedAction = ref("");
 const statusJumpHints = ref([]); // 改为数组，支持多个状态同时显示红点
+const workbenchRef = ref(null);
 const cardRefs = {};
 let changedTimer = null;
 
@@ -231,10 +234,19 @@ const loadData = async () => {
       if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
       setTimeout(() => (focusId.value = ""), 3000);
     }
+    await scrollToWorkbenchFromRoute();
   } finally {
     loading.value = false;
   }
 };
+
+async function scrollToWorkbenchFromRoute() {
+  if (route.query.workbench !== "optimization") return;
+  await nextTick();
+  setTimeout(() => {
+    workbenchRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 80);
+}
 
 const markChanged = (row, action) => {
   changedId.value = row.id;
@@ -301,6 +313,7 @@ const viewCandidates = (row) => {
 };
 
 onMounted(loadData);
+watch(() => route.query.workbench, scrollToWorkbenchFromRoute);
 onUnmounted(() => {
   clearTimeout(changedTimer);
 });
@@ -316,6 +329,10 @@ onUnmounted(() => {
   min-height: 350px;
   border: 1px solid rgba(34, 184, 199, 0.3);
   box-shadow: 0 20px 50px rgba(14, 130, 151, 0.22), 0 8px 20px rgba(14, 130, 151, 0.12);
+}
+
+.jobs-workbench-anchor {
+  scroll-margin-top: 84px;
 }
 
 /* 背景视觉层 */

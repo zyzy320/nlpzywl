@@ -52,7 +52,7 @@
         </div>
         <div class="agent-card__foot">
           <small><i class="far fa-clock"></i> {{ agent.estimatedTime }}</small>
-          <router-link :to="agent.path">进入工作台 <i class="fas fa-arrow-right"></i></router-link>
+          <router-link :to="agentEntryTarget(agent)">进入工作台 <i class="fas fa-arrow-right"></i></router-link>
         </div>
       </article>
     </section>
@@ -91,6 +91,13 @@ const toolCount = computed(() => allTools.value.length);
 
 function agentIcon(key) {
   return { "career-planner": "fas fa-route", "recruitment-advisor": "fas fa-user-tie", "trend-research": "fas fa-chart-line" }[key] || "fas fa-robot";
+}
+
+function agentEntryTarget(agent) {
+  if (!isCandidate.value && agent.key === "recruitment-advisor") {
+    return { path: "/enterprise/jobs", query: { workbench: "optimization" } };
+  }
+  return agent.path;
 }
 
 onMounted(async () => {

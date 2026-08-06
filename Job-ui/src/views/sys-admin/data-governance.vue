@@ -16,11 +16,7 @@
     </section>
 
     <section class="metric-grid">
-      <article
-        v-for="item in metrics"
-        :key="item.label"
-        class="metric-card"
-      >
+      <article v-for="item in metrics" :key="item.label" class="metric-card">
         <span :class="['metric-card__icon', item.tone]">
           <i :class="item.icon"></i>
         </span>
@@ -36,9 +32,11 @@
       <div class="panel-head">
         <div>
           <h2>从原始数据到可用数据</h2>
-          <p>每一步都保留来源追溯，便于检查原始页面、清洗结果和评分依据。</p>
+          <!-- <p>每一步都保留来源追溯，便于检查原始页面、清洗结果和评分依据。</p> -->
         </div>
-        <span class="time-badge">最近入库：{{ overview.lastCrawlTime || "暂无" }}</span>
+        <span class="time-badge"
+          >最近入库：{{ overview.lastCrawlTime || "暂无" }}</span
+        >
       </div>
       <div class="pipeline">
         <article
@@ -64,7 +62,7 @@
           alt="岗位数据从新闻关键词趋势采集、招聘网站和企业官网岗位爬取、原始入库、清洗结构化、趋势质量评分、岗位库写入到管理员审核发布的动态闭环"
           loading="lazy"
         />
-<!--        <figcaption>节点顺序与上方数据治理流程保持一致，每轮开始前短暂停顿，审核发布是岗位治理链路的最终节点。</figcaption>-->
+        <!--        <figcaption>节点顺序与上方数据治理流程保持一致，每轮开始前短暂停顿，审核发布是岗位治理链路的最终节点。</figcaption>-->
       </figure>
       <div class="cleaning-compare">
         <div class="compare-head">
@@ -72,10 +70,7 @@
             <h3>不同原始格式清洗前后对照</h3>
           </div>
         </div>
-        <div
-          v-if="displayCleaningSamples.length"
-          class="compare-scrollbox"
-        >
+        <div v-if="displayCleaningSamples.length" class="compare-scrollbox">
           <article
             v-for="item in displayCleaningSamples"
             :key="`${item.rawFormat}-${item.rawId}`"
@@ -86,11 +81,14 @@
                 <span>真实原始载荷 · {{ rawFormatLabel(item.rawFormat) }}</span>
                 <small>
                   <i :class="sourceTypeIcon(item.sourceType)"></i>
-                  {{ sourceTypeLabel(item.sourceType) }} · {{ item.sourceName || "未知信源" }}
+                  {{ sourceTypeLabel(item.sourceType) }} ·
+                  {{ item.sourceName || "未知信源" }}
                 </small>
               </div>
               <h4>{{ item.rawTitle || "未命名原始标题" }}</h4>
-              <pre class="raw-snippet">{{ item.rawSnippet || "暂无原始内容片段" }}</pre>
+              <pre class="raw-snippet">{{
+                item.rawSnippet || "暂无原始内容片段"
+              }}</pre>
               <div class="compare-meta">
                 <span>真实清洗记录</span>
                 <span>{{ statusLabel(item.rawStatus) }}</span>
@@ -100,19 +98,36 @@
             <div class="compare-arrow">
               <i class="fa fa-long-arrow-right"></i>
               <span>清洗转换</span>
-              <small v-for="step in cleanSteps(item)" :key="step">{{ step }}</small>
+              <small v-for="step in cleanSteps(item)" :key="step">{{
+                step
+              }}</small>
             </div>
             <div class="compare-side compare-side--clean">
               <div class="compare-side__head">
                 <span>标准化岗位数据</span>
-                <small>新兴度 {{ item.emergingScore || 0 }} / 质量 {{ item.qualityScore || 0 }}</small>
+                <small
+                  >新兴度 {{ item.emergingScore || 0 }} / 质量
+                  {{ item.qualityScore || 0 }}</small
+                >
               </div>
               <h4>{{ item.jobTitle || "未命名岗位" }}</h4>
               <dl class="clean-fields">
-                <div><dt>公司</dt><dd>{{ item.company || "未披露" }}</dd></div>
-                <div><dt>地点</dt><dd>{{ item.location || "未披露" }}</dd></div>
-                <div><dt>薪资</dt><dd>{{ item.salary || "未披露" }}</dd></div>
-                <div><dt>状态</dt><dd>{{ item.jobStatus || "待审核" }}</dd></div>
+                <div>
+                  <dt>公司</dt>
+                  <dd>{{ item.company || "未披露" }}</dd>
+                </div>
+                <div>
+                  <dt>地点</dt>
+                  <dd>{{ item.location || "未披露" }}</dd>
+                </div>
+                <div>
+                  <dt>薪资</dt>
+                  <dd>{{ item.salary || "未披露" }}</dd>
+                </div>
+                <div>
+                  <dt>状态</dt>
+                  <dd>{{ item.jobStatus || "待审核" }}</dd>
+                </div>
               </dl>
               <div class="tag-line">
                 <span
@@ -169,7 +184,9 @@
         <div class="panel-head">
           <div>
             <h2>岗位评分逻辑</h2>
-            <p>新兴度不是人工随便写的，而是由关键词命中和岗位质量等因素共同判断。</p>
+            <p>
+              新兴度不是人工随便写的，而是由关键词命中和岗位质量等因素共同判断。
+            </p>
           </div>
         </div>
         <div class="score-rule-list">
@@ -189,7 +206,9 @@
         <div class="panel-head">
           <div>
             <h2>原始数据状态</h2>
-            <p>原始表保留未清洗文本、链接和处理状态，失败数据不会直接进入可用岗位。</p>
+            <p>
+              原始表保留未清洗文本、链接和处理状态，失败数据不会直接进入可用岗位。
+            </p>
           </div>
         </div>
         <div class="bar-list">
@@ -255,7 +274,9 @@
               {{ item.name }}
               <small>{{ item.count }}</small>
             </span>
-            <p v-if="!data.keywords.length" class="empty-text">暂无关键词数据</p>
+            <p v-if="!data.keywords.length" class="empty-text">
+              暂无关键词数据
+            </p>
           </div>
         </div>
         <div>
@@ -269,7 +290,10 @@
             >
               <div>
                 <h3>{{ item.title || "未命名原始数据" }}</h3>
-                <p>{{ sourceTypeLabel(item.sourceType) }} · {{ item.sourceName || "未知来源" }}</p>
+                <p>
+                  {{ sourceTypeLabel(item.sourceType) }} ·
+                  {{ item.sourceName || "未知来源" }}
+                </p>
               </div>
               <span>{{ item.crawlTime || "暂无时间" }}</span>
             </article>
@@ -318,7 +342,9 @@ const displayCleaningSamples = computed(() => {
     selected.push(item);
     selectedSamples.add(sampleKey);
     selectedFormats.add(item.rawFormat);
-    selectedChannels.add(`${item.sourceType || "unknown"}|${item.sourceName || "未知信源"}`);
+    selectedChannels.add(
+      `${item.sourceType || "unknown"}|${item.sourceName || "未知信源"}`,
+    );
     return true;
   };
 
@@ -352,11 +378,13 @@ function resolveRawFormat(item) {
 }
 
 function rawFormatLabel(format) {
-  return {
-    json: "原始 JSON",
-    html: "原始 HTML",
-    text: "原始文本",
-  }[format] || "未知格式";
+  return (
+    {
+      json: "原始 JSON",
+      html: "原始 HTML",
+      text: "原始文本",
+    }[format] || "未知格式"
+  );
 }
 
 const typeLabels = {
@@ -435,7 +463,10 @@ const metrics = computed(() => [
 ]);
 
 const rawStatusWithRate = computed(() => {
-  const max = Math.max(...data.value.rawStatus.map((item) => Number(item.count) || 0), 1);
+  const max = Math.max(
+    ...data.value.rawStatus.map((item) => Number(item.count) || 0),
+    1,
+  );
   return data.value.rawStatus.map((item) => ({
     ...item,
     rate: Math.round(((Number(item.count) || 0) / max) * 100),
@@ -447,14 +478,18 @@ const displaySourceTypes = computed(() =>
     if (primarySourceTypes.includes(item.sourceType)) return true;
     return (
       Number(item.rawCount || 0) +
-      Number(item.jobCount || 0) +
-      Number(item.signalCount || 0)
-    ) > 0;
+        Number(item.jobCount || 0) +
+        Number(item.signalCount || 0) >
+      0
+    );
   }),
 );
 
 const scoreBandsWithRate = computed(() => {
-  const max = Math.max(...data.value.scoreBands.map((item) => Number(item.count) || 0), 1);
+  const max = Math.max(
+    ...data.value.scoreBands.map((item) => Number(item.count) || 0),
+    1,
+  );
   return data.value.scoreBands.map((item) => ({
     ...item,
     rate: Math.round(((Number(item.count) || 0) / max) * 100),
@@ -486,20 +521,23 @@ function sourceTypeLabel(type) {
 }
 
 function sourceTypeIcon(type) {
-  return {
-    recruitment_site: "fa fa-users",
-    company_official: "fa fa-building",
-    api_data: "fa fa-code",
-    news_media: "fa fa-newspaper-o",
-    policy_report: "fa fa-file-text-o",
-  }[type] || "fa fa-database";
+  return (
+    {
+      recruitment_site: "fa fa-users",
+      company_official: "fa fa-building",
+      api_data: "fa fa-code",
+      news_media: "fa fa-newspaper-o",
+      policy_report: "fa fa-file-text-o",
+    }[type] || "fa fa-database"
+  );
 }
 
 function cleanSteps(item) {
   const steps = ["噪声清理", "字段抽取"];
   if (item?.company || item?.location || item?.salary) steps.push("字段规范");
   if (item?.dedupKey) steps.push("岗位去重");
-  if (item?.qualityScore != null || item?.emergingScore != null) steps.push("质量评分");
+  if (item?.qualityScore != null || item?.emergingScore != null)
+    steps.push("质量评分");
   return steps;
 }
 
@@ -522,7 +560,8 @@ function parseTags(value) {
   if (!text) return [];
   try {
     const parsed = JSON.parse(text);
-    if (Array.isArray(parsed)) return parsed.map((item) => String(item).trim()).filter(Boolean);
+    if (Array.isArray(parsed))
+      return parsed.map((item) => String(item).trim()).filter(Boolean);
   } catch (error) {
     // fall through to delimiter split
   }
@@ -533,7 +572,10 @@ function parseTags(value) {
 }
 
 function keywordSize(count) {
-  const max = Math.max(...data.value.keywords.map((item) => Number(item.count) || 0), 1);
+  const max = Math.max(
+    ...data.value.keywords.map((item) => Number(item.count) || 0),
+    1,
+  );
   const size = 13 + ((Number(count) || 0) / max) * 13;
   return `${Math.round(size)}px`;
 }
@@ -542,7 +584,8 @@ function normalizedUrl(url) {
   const raw = String(url || "").trim();
   if (!raw) return "";
   if (/^https?:\/\//i.test(raw)) return raw;
-  if (raw.startsWith("//")) return `${window.location?.protocol || "https:"}${raw}`;
+  if (raw.startsWith("//"))
+    return `${window.location?.protocol || "https:"}${raw}`;
   if (/^www\./i.test(raw)) return `https://${raw}`;
   return "";
 }
@@ -647,10 +690,18 @@ onMounted(loadOverview);
   font-size: 18px;
 }
 
-.tone-blue { background: linear-gradient(135deg, #2563eb, #60a5fa); }
-.tone-green { background: linear-gradient(135deg, #0f9f8f, #43c6ac); }
-.tone-orange { background: linear-gradient(135deg, #f59e0b, #f97316); }
-.tone-purple { background: linear-gradient(135deg, #7c3aed, #a78bfa); }
+.tone-blue {
+  background: linear-gradient(135deg, #2563eb, #60a5fa);
+}
+.tone-green {
+  background: linear-gradient(135deg, #0f9f8f, #43c6ac);
+}
+.tone-orange {
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+}
+.tone-purple {
+  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+}
 
 .metric-card p,
 .metric-card small {
@@ -875,8 +926,7 @@ onMounted(loadOverview);
   overscroll-behavior: contain;
   border: 1px solid #e5edf5;
   border-radius: 12px;
-  background:
-    linear-gradient(180deg, #ffffff 0%, #f8fbfd 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbfd 100%);
 }
 
 .compare-scrollbox::-webkit-scrollbar {
