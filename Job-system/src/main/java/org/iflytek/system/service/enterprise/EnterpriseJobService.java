@@ -186,14 +186,14 @@ public class EnterpriseJobService
         Map<String, Object> card = new LinkedHashMap<>();
         card.put("id", String.valueOf(job.getId()));
         card.put("name", value(job.getName(), "未命名岗位"));
-        card.put("department", metadata.getOrDefault("department", "待定"));
+        card.put("department", value(job.getDepartment(), String.valueOf(metadata.getOrDefault("department", "待定"))));
         card.put("level", metadata.getOrDefault("level", "P2"));
         card.put("status", status);
         card.put("scope", "enterprise");
         card.put("sourceType", metadata.getOrDefault("sourceType", "manual"));
         card.put("applicants", number(metadata.get("applicants"), 0));
         card.put("avgMatch", number(metadata.get("avgMatch"), 0));
-        card.put("city", metadata.getOrDefault("city", "待定"));
+        card.put("city", value(job.getCity(), String.valueOf(metadata.getOrDefault("city", "待定"))));
         card.put("salary", metadata.getOrDefault("salary", "薪资面议"));
         card.put("headcount", number(metadata.get("headcount"), 1));
         card.put("education", metadata.getOrDefault("education", "本科"));

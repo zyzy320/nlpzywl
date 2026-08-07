@@ -96,7 +96,7 @@ public class JobOptimizationService
                 log.warn("大模型生成失败，降级为规则生成：{}", e.getMessage());
             }
         }
-        // 2. 兜底：内置规则生成（与原前端 mock 逻辑一致）
+        // 2. 兜底：内置规则生成
         return generateByRule(req);
     }
 
@@ -163,13 +163,14 @@ public class JobOptimizationService
                 case "intro" -> "岗位简介";
                 default -> req.getFocusField();
             };
-            userPrompt.append("【最重要】请只输出优化后的「").append(fieldLabel)
-                    .append("」字段，其他字段保持原样。\n")
-                    .append("核心规则：原文内容一个字都不要改，只根据【业务需求】做增量修改。\n")
-                    .append("例如：需求是\"增加第6条职责xxx\"→在原文5条基础上新增第6条，前5条完全不变。\n")
-                    .append("需求是\"增加Python技能\"→在原文技能列表基础上追加Python，其他技能不变。\n")
-                    .append("需求是\"删除第3条\"→只删除第3条，其他条内容完全不变。\n")
-                    .append("绝对禁止改写、精简、合并原文已有的内容！\n");
+            userPrompt.append("【生死攸关的铁律——违反将导致结果被拒绝】\n")
+                    .append("你只能操作「").append(fieldLabel).append("」这一个字段。\n")
+                    .append("1. 原文已有的每一条内容必须原封不动地保留，一个字都不许改。\n")
+                    .append("2. 只能在原文末尾追加新内容，不能插入中间，不能删改已有条目。\n")
+                    .append("3. 如果业务需求是\"增加第7条：xxx\"，你必须在原文6条完整保留的基础上新加第7条。\n")
+                    .append("4. 如果业务需求是\"增加Python技能\"，你必须在原文技能全部保留的基础上追加Python。\n")
+                    .append("5. 输出结果的前半部分必须和原文完全一致，只有末尾新增部分不同。\n")
+                    .append("6. 违反以上任何一条都是严重错误！\n");
             // 字段级优化时去掉铁律，让模型自由发挥
             userPrompt = new StringBuilder(userPrompt.toString().replace(ironRules, ""));
         }
@@ -194,15 +195,21 @@ public class JobOptimizationService
         Map<String, Object> parsed = objectMapper.readValue(
                 content.substring(start, end + 1), new TypeReference<Map<String, Object>>() {});
 
-        // 用规则生成的结果做兜底字段补全，保证返回给前端的字段永远齐全
+        // 用规则生成或原岗数据做兜底
         Map<String, Object> result = generateByRule(req);
-        mergeIfPresent(result, parsed, "name");
-        mergeIfPresent(result, parsed, "intro");
-        mergeIfPresent(result, parsed, "responsibilities");
-        mergeIfPresent(result, parsed, "requirements");
-        mergeIfPresent(result, parsed, "requiredSkills");
-        mergeIfPresent(result, parsed, "preferredSkills");
-        mergeIfPresent(result, parsed, "sources");
+        String focus = req.getFocusField();
+        if (focus != null && !focus.isBlank()) {
+            // 字段级优化：只合并指定字段，其他字段直接用兜底（保持原样）
+            mergeIfPresent(result, parsed, focus);
+        } else {
+            mergeIfPresent(result, parsed, "name");
+            mergeIfPresent(result, parsed, "intro");
+            mergeIfPresent(result, parsed, "responsibilities");
+            mergeIfPresent(result, parsed, "requirements");
+            mergeIfPresent(result, parsed, "requiredSkills");
+            mergeIfPresent(result, parsed, "preferredSkills");
+            mergeIfPresent(result, parsed, "sources");
+        }
         result.put("confidence", 0.9);
         return result;
     }
@@ -219,6 +226,9 @@ public class JobOptimizationService
         // 字段级优化：只改指定字段
         String focus = req.getFocusField();
         String need = req.getRequirement() != null ? req.getRequirement().trim() : "";
+        // 清理指令前缀："增加第X条：xxx" → "xxx"，"增加xxx技能" → "xxx"
+        need = need.replaceAll("^.*?[：:]", "").trim();
+        need = need.replaceAll("(?i)^(增加|新增|添加|追加)(第?\\d+\\s*[条项个]\\s*)?", "").trim();
 
         if (focus != null && !focus.isBlank())
         {

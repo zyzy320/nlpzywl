@@ -1,4 +1,10 @@
 <template>
+  <div class="jobs-topbar" style="margin:32px 0 16px">
+    <div class="jobs-topbar__info">
+      <h1>AI岗位优化</h1>
+      <span class="jobs-topbar__count">选择左侧岗位，AI 自动优化岗位描述与技能</span>
+    </div>
+  </div>
   <div class="opt-layout" style="margin-top:0">
       <!-- ============ 左侧：输入区 ============ -->
       <div class="opt-panel opt-panel--input">
@@ -306,13 +312,13 @@
             </div>
 
             <div class="opt-block">
-              <label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位介绍 <button class="opt-btn--mini" @click="openFieldDialog('intro')"><el-icon><MagicStick /></el-icon></button></label>
+              <label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位介绍 <button class="opt-btn--mini" @click="openFieldDialog('intro')">AI</button></label>
               <el-input v-if="editMode" v-model="result.intro" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" />
               <p v-else class="opt-text" style="white-space:pre-wrap">{{ formatIntro(result.intro) }}</p>
             </div>
 
             <div class="opt-block">
-              <label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责 <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')"><el-icon><MagicStick /></el-icon></button></label>
+              <label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责 <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')">AI</button></label>
               <template v-if="editMode">
                 <el-input v-model="responsibilitiesText" type="textarea" :autosize="{ minRows: 4, maxRows: 12 }" placeholder="每行一条职责" />
                 <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
@@ -323,7 +329,7 @@
             </div>
 
             <div class="opt-block">
-              <label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求 <button class="opt-btn--mini" @click="openFieldDialog('requirements')"><el-icon><MagicStick /></el-icon></button></label>
+              <label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求 <button class="opt-btn--mini" @click="openFieldDialog('requirements')">AI</button></label>
               <template v-if="editMode">
                 <el-input v-model="requirementsText" type="textarea" :autosize="{ minRows: 4, maxRows: 12 }" placeholder="每行一条要求" />
                 <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
@@ -334,7 +340,7 @@
             </div>
 
             <div class="opt-block">
-              <label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能 <button class="opt-btn--mini" @click="openFieldDialog('requiredSkills')"><el-icon><MagicStick /></el-icon></button></label>
+              <label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能 <button class="opt-btn--mini" @click="openFieldDialog('requiredSkills')">AI</button></label>
               <div class="opt-tags">
                 <el-tag
                   v-for="(s, i) in result.requiredSkills"
@@ -358,7 +364,7 @@
             </div>
 
             <div class="opt-block">
-              <label class="opt-label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能 <button class="opt-btn--mini" @click="openFieldDialog('preferredSkills')"><el-icon><MagicStick /></el-icon></button></label>
+              <label class="opt-label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能 <button class="opt-btn--mini" @click="openFieldDialog('preferredSkills')">AI</button></label>
               <div class="opt-tags">
                 <el-tag
                   v-for="(s, i) in result.preferredSkills"
@@ -380,15 +386,23 @@
                 />
               </div>
             </div>
+            <div class="opt-block-row">
+              <div class="opt-block" style="flex:1"><label class="opt-label opt-label--blue"><el-icon><OfficeBuilding /></el-icon> 部门</label><el-input v-if="editMode" v-model="result.department" placeholder="部门" /><p v-else class="opt-text">{{ result.department || '未设置' }}</p></div>
+              <div class="opt-block" style="flex:1"><label class="opt-label opt-label--teal"><el-icon><Location /></el-icon> 城市</label><el-input v-if="editMode" v-model="result.city" placeholder="城市" /><p v-else class="opt-text">{{ result.city || '未设置' }}</p></div>
+            </div>
           </div>
 
           <div v-else-if="currentJob" class="opt-result">
             <div class="opt-block"><label class="opt-label opt-label--blue"><el-icon><Briefcase /></el-icon> 岗位名称</label><p class="opt-text opt-text--title">{{ currentJob.name }}</p></div>
-            <div class="opt-block"><label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位简介 <button class="opt-btn--mini" @click="openFieldDialog('intro')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><p class="opt-text" style="white-space:pre-wrap">{{ formatIntro(currentJob.intro) }}</p></div>
-            <div class="opt-block" v-if="currentJob.responsibilities?.length"><label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责 <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><ul class="opt-ul opt-ul--purple"><li v-for="(r,i) in currentJob.responsibilities" :key="i">{{ r }}</li></ul></div>
-            <div class="opt-block" v-if="currentJob.requirements?.length"><label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求 <button class="opt-btn--mini" @click="openFieldDialog('requirements')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><ul class="opt-ul opt-ul--orange"><li v-for="(r,i) in currentJob.requirements" :key="i">{{ r }}</li></ul></div>
-            <div class="opt-block"><label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能 <button class="opt-btn--mini" @click="openFieldDialog('requiredSkills')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><div class="opt-tags"><span v-for="s in (currentJob.requiredSkills||[])" :key="s" class="opt-chip opt-chip--blue">{{ s }}</span></div></div>
-            <div class="opt-block" v-if="(currentJob.preferredSkills||[]).length"><label class="opt-label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能 <button class="opt-btn--mini" @click="openFieldDialog('preferredSkills')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><div class="opt-tags"><span v-for="s in (currentJob.preferredSkills||[])" :key="s" class="opt-chip opt-chip--teal">{{ s }}</span></div></div>
+            <div class="opt-block"><label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位简介 <button class="opt-btn--mini" @click="openFieldDialog('intro')" title="自动优化">AI</button></label><p class="opt-text" style="white-space:pre-wrap">{{ formatIntro(currentJob.intro) }}</p></div>
+            <div class="opt-block" v-if="currentJob.responsibilities?.length"><label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责 <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')" title="自动优化">AI</button></label><ul class="opt-ul opt-ul--purple"><li v-for="(r,i) in currentJob.responsibilities" :key="i">{{ r }}</li></ul></div>
+            <div class="opt-block" v-if="currentJob.requirements?.length"><label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求 <button class="opt-btn--mini" @click="openFieldDialog('requirements')" title="自动优化">AI</button></label><ul class="opt-ul opt-ul--orange"><li v-for="(r,i) in currentJob.requirements" :key="i">{{ r }}</li></ul></div>
+            <div class="opt-block"><label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能 <button class="opt-btn--mini" @click="openFieldDialog('requiredSkills')" title="自动优化">AI</button></label><div class="opt-tags"><span v-for="s in (currentJob.requiredSkills||[])" :key="s" class="opt-chip opt-chip--blue">{{ s }}</span></div></div>
+            <div class="opt-block" v-if="(currentJob.preferredSkills||[]).length"><label class="opt-label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能 <button class="opt-btn--mini" @click="openFieldDialog('preferredSkills')" title="自动优化">AI</button></label><div class="opt-tags"><span v-for="s in (currentJob.preferredSkills||[])" :key="s" class="opt-chip opt-chip--teal">{{ s }}</span></div></div>
+            <div class="opt-block-row">
+              <div class="opt-block" style="flex:1"><label class="opt-label opt-label--blue"><el-icon><OfficeBuilding /></el-icon> 部门</label><p class="opt-text">{{ currentJob.department || currentJob.rawDept || '未设置' }}</p></div>
+              <div class="opt-block" style="flex:1"><label class="opt-label opt-label--teal"><el-icon><Location /></el-icon> 城市</label><p class="opt-text">{{ currentJob.city || currentJob.rawCity || '未设置' }}</p></div>
+            </div>
           </div>
           <div v-else class="opt-empty">
             <el-empty description="填写左侧信息并生成优化方案" />
@@ -456,6 +470,9 @@ import {
   CirclePlus,
   CircleCheckFilled,
   Search,
+  OfficeBuilding,
+  Location,
+  Sunny,
 } from "@element-plus/icons-vue";
 import ConfidenceTag from "@/views/enterprise/components/ConfidenceTag.vue";
 import { getOptimizableJobs, generateOptimizedJob, saveOptimizedVersion } from "@/api/enterprise/jobOptimization";
@@ -484,10 +501,18 @@ const activeRequirement = computed(() =>
 );
 const generating = ref(false);
 const editMode = ref(false);
-// 编辑模式打开时，如果没有 result 则从 currentJob 创建
 watch(editMode, (val) => {
   if (val && !result.value && currentJob.value) {
     result.value = { ...currentJob.value, confidence: 85, sources: ['手动编辑'] };
+  }
+  if (!val && result.value && currentJob.value) {
+    saveOptimizedVersion({
+      jobId: inputMode.value === 'existing' ? selectedJobId.value : null,
+      mode: inputMode.value, name: result.value.name,
+      requirement: requirement.value, originJob: currentJob.value,
+      content: result.value,
+      publishStatus: currentJob.value?.publishStatus || 'draft',
+    }).then(() => { ElMessage.success('已保存'); emit('saved'); });
   }
 });
 const jobOptions = ref([]);
@@ -551,6 +576,7 @@ const mapJobs = (list) => list.map(j => ({
   intro: j.intro || '', responsibilities: j.responsibilities || [],
   requirements: j.requirements || [], requiredSkills: j.requiredSkills || [],
   preferredSkills: j.preferredSkills || [],
+  department: j.department || '', city: j.city || j.location || '',
 }));
 
 if (props.externalJobs && props.externalJobs.length > 0) {
@@ -576,6 +602,9 @@ watch(() => props.externalSelectedJob, (job) => {
     selectedJobId.value = String(job.id);
     nextTick(() => {
       document.querySelector('.opt-layout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => {
+        document.querySelector('.opt-jobcard.is-active')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 400);
     });
   }
 });
@@ -664,9 +693,17 @@ const fieldDialog = reactive({ visible: false, field: '', label: '', requirement
 const fieldLabels = { intro: '岗位简介', responsibilities: '岗位职责', requirements: '任职要求', requiredSkills: '必备技能', preferredSkills: '加分技能' };
 const formatIntro = (text) => {
   if (!text) return '暂无简介';
+  // 按短横线拆分
   let items = text.split(/[-]\s+/).filter(Boolean).map(t => t.trim().replace(/[;；]$/, ''));
+  // 按数字编号拆分
   if (items.length <= 1) items = text.split(/(\d+)[、.．]\s*/).filter(Boolean).filter(t => t.length > 3);
   if (items.length <= 1) items = [text];
+  // 如果第一项是标题（以冒号结尾且较短），不编号
+  if (items[0] && items[0].endsWith('：') && items[0].length < 20) {
+    const title = items[0];
+    items = items.slice(1);
+    return title + '\n' + items.map((item, i) => `${i + 1}. ${item}`).join('\n');
+  }
   return items.map((item, i) => `${i + 1}. ${item}`).join('\n');
 };
 const openFieldDialog = (field) => {
@@ -691,7 +728,7 @@ const executeFieldOptimize = async () => {
   } catch (e) { ElMessage.error('优化失败'); }
   finally { fieldDialog.loading = false; }
 };
-const applyFieldOptimize = () => {
+const applyFieldOptimize = async () => {
   if (!result.value) result.value = { ...currentJob.value, confidence: 85, sources: ['AI自动优化'] };
   const val = fieldDialog.result;
   if (['responsibilities','requirements','requiredSkills','preferredSkills'].includes(fieldDialog.field))
@@ -699,7 +736,17 @@ const applyFieldOptimize = () => {
   else result.value[fieldDialog.field] = val;
   if (activeVersionIndex.value < 0) { versionHistory.value = []; activeVersionIndex.value = 0; }
   fieldDialog.visible = false;
-  ElMessage.success(`「${fieldDialog.label}」已优化`);
+  try {
+    await saveOptimizedVersion({
+      jobId: inputMode.value === 'existing' ? selectedJobId.value : null,
+      mode: inputMode.value, name: result.value.name,
+      requirement: requirement.value, originJob: currentJob.value,
+      content: result.value,
+      publishStatus: currentJob.value?.publishStatus || 'draft',
+    });
+    ElMessage.success(`「${fieldDialog.label}」已优化并保存`);
+    emit('saved');
+  } catch { ElMessage.warning('已优化但保存失败'); }
 };
 const redoFieldOptimize = () => { fieldDialog.result = ''; fieldDialog.requirement = ''; };
 
@@ -1180,15 +1227,21 @@ const saveAndPublish = () => {
 }
 
 .opt-btn--mini {
-  margin-left: auto; border: 1px solid #e5e7eb; background: #fff; border-radius: 6px;
-  width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; color: #94a3b8; font-size: 12px; transition: all .15s;
+  margin-left: auto; border: 1px solid #e0e7ff; background: linear-gradient(135deg,#faf5ff,#eef2ff); border-radius: 8px;
+  min-width: 28px; height: 22px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; color: #818cf8; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; transition: all .2s;
   flex-shrink: 0;
 }
-.opt-btn--mini:hover { border-color: #13c2c2; color: #13c2c2; background: #e6fffb; }
+.opt-btn--mini:hover { border-color: #a78bfa; color: #7c3aed; background: linear-gradient(135deg,#ede9fe,#ddd6fe); transform: scale(1.1); box-shadow: 0 2px 8px rgba(124,58,237,.15); }
 
 .field-dialog__section { margin-bottom: 16px; }
 .field-dialog__label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
 .field-dialog__content { padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.8; max-height: 200px; overflow-y: auto; white-space: pre-wrap; }
 .field-dialog__content--new { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+
+.jobs-topbar { display:flex; align-items:center; }
+.jobs-topbar__info { display:flex; align-items:center; gap:0; }
+.jobs-topbar h1 { font-size:22px; font-weight:800; margin:0; white-space:nowrap; }
+.jobs-topbar__count { font-size:13px; color:#94a3b8; margin-left:12px; white-space:nowrap; }
+.opt-block-row { display:flex; gap:12px; }
 </style>
