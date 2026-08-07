@@ -14,7 +14,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="requirements"    column="requirements"    />
 		<result property="requiredSkills"  column="required_skills" />
 		<result property="preferredSkills" column="preferred_skills" />
-t	<result property="department"      column="department"      />
+        <result property="department"      column="department"      />
 		<result property="city"            column="city"            />
 		<result property="status"          column="status"          />
 		<result property="publishStatus"   column="publish_status"  />
@@ -64,7 +64,7 @@ t	<result property="department"      column="department"      />
 			required_skills, preferred_skills, department, city, status, publish_status, is_optimized, create_by, remark
 		) values (
 					 #{jobCode}, #{name}, #{version}, #{intro}, #{responsibilities}, #{requirements},
-					 #{requiredSkills}, #{preferredSkills}, #{department}, #{city}, 0, #{publishStatus, #{isOptimized}, #{createBy}, #{remark}
+					 #{requiredSkills}, #{preferredSkills}, #{department}, #{city}, '0', #{publishStatus}, #{isOptimized}, #{createBy}, #{remark}
 		)
 	</insert>
 
@@ -79,7 +79,7 @@ t	<result property="department"      column="department"      />
 			<if test="requirements != null">requirements = #{requirements},</if>
 			<if test="requiredSkills != null">required_skills = #{requiredSkills},</if>
 			<if test="preferredSkills != null">preferred_skills = #{preferredSkills},</if>
-t		<if test="department != null">department = #{department},</if>
+		<if test="department != null">department = #{department},</if>
 			<if test="city != null">city = #{city},</if>
 			<if test="publishStatus != null">publish_status = #{publishStatus},</if>
 			<if test="isOptimized != null">is_optimized = #{isOptimized},</if>
