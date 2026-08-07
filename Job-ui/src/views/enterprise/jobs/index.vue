@@ -39,7 +39,7 @@
       <!-- 内容层 -->
       <div class="jobs-hero__inner">
         <div class="jobs-hero__text">
-          <h2 class="jobs-hero__title">岗位发布中心</h2>
+          <h2 class="jobs-hero__title">岗位管理与AI优化</h2>
           <p class="jobs-hero__desc">从岗位创建、智能优化到候选人筛选，一站式管控企业招聘全流程，AI 赋能精准人岗匹配</p>
           <el-button class="hero-cta" @click="router.push('/enterprise/jobs/create')">
             <el-icon><Plus /></el-icon> 立即发布岗位
@@ -62,7 +62,7 @@
     <!-- 顶栏：标题 + 发布岗位按钮（sticky 吸顶） -->
     <div class="jobs-topbar">
       <div class="jobs-topbar__info">
-        <h1>岗位发布</h1>
+        <h1>岗位管理</h1>
         <span class="jobs-topbar__count">共 {{ jobs.length }} 个岗位</span>
       </div>
       <el-button

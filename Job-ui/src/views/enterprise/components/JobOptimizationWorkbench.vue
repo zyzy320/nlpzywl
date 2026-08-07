@@ -308,7 +308,7 @@
             <div class="opt-block">
               <label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位介绍 <button class="opt-btn--mini" @click="openFieldDialog('intro')"><el-icon><MagicStick /></el-icon></button></label>
               <el-input v-if="editMode" v-model="result.intro" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" />
-              <p v-else class="opt-text">{{ result.intro }}</p>
+              <p v-else class="opt-text" style="white-space:pre-wrap">{{ formatIntro(result.intro) }}</p>
             </div>
 
             <div class="opt-block">
@@ -384,7 +384,7 @@
 
           <div v-else-if="currentJob" class="opt-result">
             <div class="opt-block"><label class="opt-label opt-label--blue"><el-icon><Briefcase /></el-icon> 岗位名称</label><p class="opt-text opt-text--title">{{ currentJob.name }}</p></div>
-            <div class="opt-block"><label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位简介 <button class="opt-btn--mini" @click="openFieldDialog('intro')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><p class="opt-text">{{ currentJob.intro || '暂无简介' }}</p></div>
+            <div class="opt-block"><label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位简介 <button class="opt-btn--mini" @click="openFieldDialog('intro')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><p class="opt-text" style="white-space:pre-wrap">{{ formatIntro(currentJob.intro) }}</p></div>
             <div class="opt-block" v-if="currentJob.responsibilities?.length"><label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责 <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><ul class="opt-ul opt-ul--purple"><li v-for="(r,i) in currentJob.responsibilities" :key="i">{{ r }}</li></ul></div>
             <div class="opt-block" v-if="currentJob.requirements?.length"><label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求 <button class="opt-btn--mini" @click="openFieldDialog('requirements')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><ul class="opt-ul opt-ul--orange"><li v-for="(r,i) in currentJob.requirements" :key="i">{{ r }}</li></ul></div>
             <div class="opt-block"><label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能 <button class="opt-btn--mini" @click="openFieldDialog('requiredSkills')" title="自动优化"><el-icon><MagicStick /></el-icon></button></label><div class="opt-tags"><span v-for="s in (currentJob.requiredSkills||[])" :key="s" class="opt-chip opt-chip--blue">{{ s }}</span></div></div>
@@ -662,6 +662,13 @@ const addSkill = (field, inputRefName) => {
 // 字段优化弹窗
 const fieldDialog = reactive({ visible: false, field: '', label: '', requirement: '', loading: false, result: '' });
 const fieldLabels = { intro: '岗位简介', responsibilities: '岗位职责', requirements: '任职要求', requiredSkills: '必备技能', preferredSkills: '加分技能' };
+const formatIntro = (text) => {
+  if (!text) return '暂无简介';
+  let items = text.split(/[-]\s+/).filter(Boolean).map(t => t.trim().replace(/[;；]$/, ''));
+  if (items.length <= 1) items = text.split(/(\d+)[、.．]\s*/).filter(Boolean).filter(t => t.length > 3);
+  if (items.length <= 1) items = [text];
+  return items.map((item, i) => `${i + 1}. ${item}`).join('\n');
+};
 const openFieldDialog = (field) => {
   fieldDialog.field = field;
   fieldDialog.label = fieldLabels[field] || field;

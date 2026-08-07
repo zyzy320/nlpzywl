@@ -285,7 +285,7 @@ export const constantRoutes = [
         path: "jobs",
         component: () => import("@/views/enterprise/jobs/index.vue"),
         name: "EnterpriseJobs",
-        meta: { title: "岗位发布", roles: ["teacher", "enterprise"] },
+        meta: { title: "岗位管理与AI优化", roles: ["teacher", "enterprise"] },
       },
       {
         path: "jobs/create",

@@ -41,6 +41,12 @@ public class EntJob extends BaseEntity
     /** 加分技能(JSON数组字符串) */
     private String preferredSkills;
 
+    /** 部门 */
+    private String department;
+
+    /** 城市 */
+    private String city;
+
     /** 记录状态(0正常 1停用) */
     private String status;
 
@@ -76,6 +82,12 @@ public class EntJob extends BaseEntity
 
     public String getPreferredSkills() { return preferredSkills; }
     public void setPreferredSkills(String preferredSkills) { this.preferredSkills = preferredSkills; }
+
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+
+    public String getCity() { return city; }
+    public void setCity(String city) { this.city = city; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

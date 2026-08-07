@@ -272,8 +272,8 @@ const counter = reactive({
 const capabilities = [
   { title: "岗位趋势洞察", desc: "追踪行业与技术趋势，解读岗位能力变化方向", icon: TrendCharts, tone: "a", path: "/enterprise/insights?tab=trends" },
   { title: "新兴岗位识别", desc: "发现技术变化催生的高增长岗位与能力标准", icon: DataAnalysis, tone: "b", path: "/enterprise/insights?tab=emerging" },
-  { title: "岗位智能优化", desc: "结合趋势一键生成更具吸引力的岗位描述", icon: MagicStick, tone: "c", path: "/enterprise/job-optimization" },
-  { title: "岗位发布管理", desc: "统一管理草稿与在招岗位，随时发布与调整", icon: Briefcase, tone: "d", path: "/enterprise/jobs" },
+  { title: "岗位管理", desc: "统一管理草稿与在招岗位，随时发布与调整", icon: Briefcase, tone: "d", path: "/enterprise/jobs" },
+  { title: "岗位AI优化", desc: "AI一键优化岗位描述，增强吸引力与匹配精准度", icon: MagicStick, tone: "c", path: "/enterprise/job-optimization" },
   { title: "人才匹配诊断", desc: "候选人能力雷达与人岗匹配可视化诊断", icon: UserFilled, tone: "e", path: "/enterprise/talent" },
   { title: "企业管理设置", desc: "配置企业画像、发现偏好与组织职级", icon: OfficeBuilding, tone: "f", path: "/enterprise/settings/profile" },
 ];

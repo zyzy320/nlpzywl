@@ -164,8 +164,12 @@ public class JobOptimizationService
                 default -> req.getFocusField();
             };
             userPrompt.append("【最重要】请只输出优化后的「").append(fieldLabel)
-                    .append("」字段，其他字段保持原样。严格遵循【业务需求】来修改这个字段，"
-                            + "可以大胆增删改，不需要保留原文。\n");
+                    .append("」字段，其他字段保持原样。\n")
+                    .append("核心规则：原文内容一个字都不要改，只根据【业务需求】做增量修改。\n")
+                    .append("例如：需求是\"增加第6条职责xxx\"→在原文5条基础上新增第6条，前5条完全不变。\n")
+                    .append("需求是\"增加Python技能\"→在原文技能列表基础上追加Python，其他技能不变。\n")
+                    .append("需求是\"删除第3条\"→只删除第3条，其他条内容完全不变。\n")
+                    .append("绝对禁止改写、精简、合并原文已有的内容！\n");
             // 字段级优化时去掉铁律，让模型自由发挥
             userPrompt = new StringBuilder(userPrompt.toString().replace(ironRules, ""));
         }
@@ -330,6 +334,8 @@ public class JobOptimizationService
             job.setRequirements(writeJsonOrNull(content.get("requirements")));
             job.setRequiredSkills(writeJsonOrNull(content.get("requiredSkills")));
             job.setPreferredSkills(writeJsonOrNull(content.get("preferredSkills")));
+            job.setDepartment(content.get("department") != null ? String.valueOf(content.get("department")) : null);
+            job.setCity(content.get("city") != null ? String.valueOf(content.get("city")) : null);
             job.setPublishStatus(publishStatus);
             job.setIsOptimized(1);
             job.setCreateBy(username);

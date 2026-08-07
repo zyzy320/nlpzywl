@@ -14,6 +14,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="requirements"    column="requirements"    />
 		<result property="requiredSkills"  column="required_skills" />
 		<result property="preferredSkills" column="preferred_skills" />
+t	<result property="department"      column="department"      />
+		<result property="city"            column="city"            />
 		<result property="status"          column="status"          />
 		<result property="publishStatus"   column="publish_status"  />
 		<result property="isOptimized"     column="is_optimized"    />
@@ -26,7 +28,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<sql id="selectEntJobVo">
 		select id, job_code, name, version, intro, responsibilities, requirements,
-		       required_skills, preferred_skills, status, publish_status, is_optimized,
+		       required_skills, preferred_skills, department, city, status, publish_status, is_optimized,
 		       create_by, create_time, update_by, update_time, remark
 		from ent_job
 	</sql>
@@ -59,10 +61,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<insert id="insertEntJob" parameterType="EntJob" useGeneratedKeys="true" keyProperty="id">
 		insert into ent_job (
 			job_code, name, version, intro, responsibilities, requirements,
-			required_skills, preferred_skills, status, publish_status, is_optimized, create_by, remark
+			required_skills, preferred_skills, department, city, status, publish_status, is_optimized, create_by, remark
 		) values (
 					 #{jobCode}, #{name}, #{version}, #{intro}, #{responsibilities}, #{requirements},
-					 #{requiredSkills}, #{preferredSkills}, '0', #{publishStatus}, #{isOptimized}, #{createBy}, #{remark}
+					 #{requiredSkills}, #{preferredSkills}, #{department}, #{city}, 0, #{publishStatus, #{isOptimized}, #{createBy}, #{remark}
 		)
 	</insert>
 
@@ -77,6 +79,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="requirements != null">requirements = #{requirements},</if>
 			<if test="requiredSkills != null">required_skills = #{requiredSkills},</if>
 			<if test="preferredSkills != null">preferred_skills = #{preferredSkills},</if>
+t		<if test="department != null">department = #{department},</if>
+			<if test="city != null">city = #{city},</if>
 			<if test="publishStatus != null">publish_status = #{publishStatus},</if>
 			<if test="isOptimized != null">is_optimized = #{isOptimized},</if>
 			<if test="updateBy != null">update_by = #{updateBy},</if>
