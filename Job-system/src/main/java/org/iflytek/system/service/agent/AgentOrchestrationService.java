@@ -148,16 +148,20 @@ public class AgentOrchestrationService
 
         Map<String, Object> fallback = buildTrendFallback(request, trends, emergingJobs);
         Map<String, Object> context = new LinkedHashMap<>();
-        context.put("researchQuestion", request);
-        context.put("trendData", compactTrend(trends));
-        context.put("emergingJobs", emergingJobs.stream().limit(30).collect(Collectors.toList()));
+        context.put("researchQuestion", buildResearchQuestion(request));
+        context.put("trendData", compactTrendForPrompt(trends));
+        context.put("emergingJobs", slimJobsForPrompt(emergingJobs));
 
         String prompt = "请完成一份趋势研究简报。只允许根据给定资讯和岗位数据得出结论，区分事实、推断和建议。" +
                 "输出严格 JSON，字段必须包含 summary,signalCount,confidence,keyFindings,hotSkills,opportunityJobs,risks," +
                 "actionPlan,evidence。keyFindings 每项包含 title,insight,impact,confidence；evidence 每项包含 title,source,url," +
-                "publishedAt。\n事实：" + writeJson(context);
-        Map<String, Object> result = generateStructured(
+                "publishedAt。risks 与 actionPlan 必须是自然语言句子字符串数组，每项为一句完整通顺的中文（含结论与理由），不得输出对象。" +
+                "只输出 JSON 对象本身，不要任何解释文字或 markdown 包裹。\n事实：" + writeJson(context);
+        Map<String, Object> result = generateTrendStructured(
                 "你是趋势洞察研究员，强调证据、时间边界与不确定性，不把推断表述成事实。", prompt, fallback);
+        normalizeTrendTextLists(result, fallback);
+        // 机会岗位固定展示真实岗位样本（规则编排产物）：模型偶发返回缺字段对象/纯字符串，会导致页面空卡片。
+        result.put("opportunityJobs", fallback.get("opportunityJobs"));
         return envelope(TREND, toolTrace, result);
     }
 
@@ -323,6 +327,112 @@ public class AgentOrchestrationService
                 "title", item.get("title"), "source", item.get("source"), "url", item.get("url"), "publishedAt", item.get("publishedAt")
         )).collect(Collectors.toList()));
         return result;
+    }
+
+    /**
+     * 将研究范围拼装为一句自然语言研究问题，作为大模型的研究焦点。
+     */
+    private String buildResearchQuestion(Map<String, Object> request)
+    {
+        String topic = value(request.get("topic"), "岗位需求与技能变化");
+        String industry = value(request.get("industry"), "全部行业");
+        String horizon = value(request.get("horizon"), "近3个月");
+        String purpose = value(request.get("purpose"), "招聘规划");
+        String scope = ("全部行业".equals(industry) ? "" : industry) + horizon + "内" + purpose;
+        return "关于“" + topic + "”，" + scope + "应重点关注哪些机会与风险？";
+    }
+
+    /**
+     * 兼容模型对趋势简报“建议行动/研究风险”列表的偶发格式漂移：
+     * 对象项或 JSON 字符串项统一转换为自然语言句子，避免前端渲染出原始 JSON。
+     */
+    private void normalizeTrendTextLists(Map<String, Object> result, Map<String, Object> fallback)
+    {
+        for (String key : List.of("actionPlan", "risks"))
+        {
+            List<String> fallbackItems = fallback.get(key) instanceof Collection<?> values
+                    ? values.stream().map(String::valueOf).collect(Collectors.toList())
+                    : Collections.emptyList();
+            List<String> normalized = normalizeTrendList(result.get(key));
+            result.put(key, normalized.isEmpty() ? fallbackItems : normalized);
+        }
+    }
+
+    private List<String> normalizeTrendList(Object value)
+    {
+        if (value == null) return Collections.emptyList();
+        Collection<?> items;
+        if (value instanceof Collection<?> collection)
+        {
+            items = collection;
+        }
+        else
+        {
+            String text = String.valueOf(value).trim();
+            if (text.isEmpty()) return Collections.emptyList();
+            if (text.startsWith("[") && text.endsWith("]"))
+            {
+                try { items = objectMapper.readValue(text, new TypeReference<List<Object>>() {}); }
+                catch (Exception ignored) { return List.of(text); }
+            }
+            else
+            {
+                return List.of(text);
+            }
+        }
+        List<String> normalized = new ArrayList<>();
+        for (Object item : items)
+        {
+            String text = trendSentence(item);
+            if (!text.isBlank()) normalized.add(text);
+        }
+        return normalized.stream().distinct().limit(8).collect(Collectors.toList());
+    }
+
+    private String trendSentence(Object item)
+    {
+        if (item == null) return "";
+        if (!(item instanceof Map<?, ?> map))
+        {
+            String text = String.valueOf(item).trim();
+            if (text.startsWith("{") && text.endsWith("}"))
+            {
+                try { return trendSentence(objectMapper.readValue(text, new TypeReference<LinkedHashMap<String, Object>>() {})); }
+                catch (Exception ignored) { return ""; }
+            }
+            return text;
+        }
+        String title = firstMapText(map, "title", "name", "action");
+        String insight = firstMapText(map, "insight", "reason", "description");
+        String impact = firstMapText(map, "impact", "effect");
+        String confidence = firstMapText(map, "confidence");
+        if (title.isBlank() && insight.isBlank() && impact.isBlank())
+        {
+            return firstMapText(map, "content", "text", "sentence", "value");
+        }
+        StringBuilder sb = new StringBuilder();
+        if (!title.isBlank()) sb.append(stripEnd(title)).append("：");
+        if (!insight.isBlank()) sb.append(stripEnd(insight)).append("；");
+        if (!impact.isBlank()) sb.append(stripEnd(impact));
+        if (!confidence.isBlank())
+        {
+            String conf = confidence.trim();
+            sb.append("（置信度 ").append(conf.matches("\\d+(\\.\\d+)?") ? conf + "%" : conf).append("）");
+        }
+        String sentence = sb.toString().trim();
+        if (sentence.isEmpty()) return "";
+        if (!sentence.endsWith("。") && !sentence.endsWith("！") && !sentence.endsWith("？")) sentence += "。";
+        return sentence;
+    }
+
+    private String stripEnd(String text)
+    {
+        String trimmed = text.trim();
+        while (trimmed.endsWith("。") || trimmed.endsWith("；") || trimmed.endsWith(";") || trimmed.endsWith("，") || trimmed.endsWith(","))
+        {
+            trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
+        }
+        return trimmed;
     }
 
     private Map<String, Object> generateStructured(String systemPrompt, String userPrompt, Map<String, Object> fallback)
@@ -496,6 +606,92 @@ public class AgentOrchestrationService
         compact.put("skillChanges", trends.get("skillChanges"));
         compact.put("newsFlow", listOfMaps(trends.get("newsFlow")).stream().limit(30).collect(Collectors.toList()));
         return compact;
+    }
+
+    /**
+     * 趋势研究 prompt 专属上下文：小模型指令跟随能力有限，只保留结论所需的最小事实，
+     * 避免上下文过大导致模型放弃输出 JSON。完整版 compactTrend 被招聘顾问复用，不得修改。
+     */
+    private Map<String, Object> compactTrendForPrompt(Map<String, Object> trends)
+    {
+        Map<String, Object> compact = new LinkedHashMap<>();
+        Object headline = trends.get("headline");
+        if (headline instanceof Map<?, ?> headlineMap)
+        {
+            compact.put("headline", String.valueOf(headlineMap.get("title")));
+        }
+        compact.put("skillChanges", listOfMaps(trends.get("skillChanges")).stream().limit(10)
+                .map(item -> mapOf("name", item.get("name"), "change", item.get("change")))
+                .collect(Collectors.toList()));
+        compact.put("newsFlow", listOfMaps(trends.get("newsFlow")).stream().limit(8)
+                .map(item -> mapOf("title", item.get("title"), "industry", item.get("industry"),
+                        "source", item.get("source"), "publishedAt", item.get("publishedAt"),
+                        "newSkills", item.get("newSkills")))
+                .collect(Collectors.toList()));
+        return compact;
+    }
+
+    private List<Map<String, Object>> slimJobsForPrompt(List<Map<String, Object>> emergingJobs)
+    {
+        return emergingJobs.stream().limit(10)
+                .map(job -> {
+                    Object techs = job.get("techs");
+                    if (techs instanceof Collection<?> list)
+                    {
+                        techs = list.stream().limit(4).collect(Collectors.toList());
+                    }
+                    return mapOf("name", job.get("name"), "industry", job.get("industry"),
+                            "heatGrowth", job.get("heatGrowth"), "techs", techs);
+                })
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 趋势专属结构化生成：模型返回非 JSON（或截断 JSON）时先记录原文再收紧提示词重试一次，
+     * 消除共享 generateStructured “解析为空静默兜底、无日志”的盲区。
+     */
+    private Map<String, Object> generateTrendStructured(String systemPrompt, String userPrompt, Map<String, Object> fallback)
+    {
+        if (!llmService.isEnabled()) return fallback;
+        try
+        {
+            String text = llmService.chat(systemPrompt, userPrompt);
+            Map<String, Object> parsed = parseQuietly(text);
+            if (parsed.isEmpty())
+            {
+                log.warn("趋势大模型返回非JSON，原文前200字：{}", abbreviate(text));
+                parsed = parseQuietly(llmService.chat(systemPrompt,
+                        userPrompt + "\n注意：仅输出 JSON 对象本身，不要任何解释文字或 markdown 包裹。"));
+            }
+            if (parsed.isEmpty())
+            {
+                log.warn("趋势大模型重试后仍非JSON，切换规则编排");
+                fallback.put("generationNotice", "大模型暂不可用，当前为基于业务数据的规则分析结果");
+                return fallback;
+            }
+            Map<String, Object> merged = new LinkedHashMap<>(fallback);
+            merged.putAll(parsed);
+            merged.put("generatedBy", "llm");
+            return merged;
+        }
+        catch (Exception e)
+        {
+            log.warn("趋势大模型生成失败，已切换规则编排：{}", e.getMessage());
+            fallback.put("generationNotice", "大模型暂不可用，当前为基于业务数据的规则分析结果");
+            return fallback;
+        }
+    }
+
+    private Map<String, Object> parseQuietly(String text)
+    {
+        try { return parseJsonObject(text); }
+        catch (Exception e) { return Collections.emptyMap(); }
+    }
+
+    private String abbreviate(String text)
+    {
+        if (text == null) return "";
+        return text.substring(0, Math.min(200, text.length()));
     }
 
     private String trendSummary(Map<String, Object> trends)

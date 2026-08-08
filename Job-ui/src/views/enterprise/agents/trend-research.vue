@@ -11,7 +11,7 @@
     <div class="agent-workbench__layout">
       <aside class="task-panel">
         <div class="task-panel__title">
-          <span>01</span>
+          <span><i class="fas fa-bullseye"></i></span>
           <div>
             <h2>定义研究范围</h2>
           </div>
@@ -46,13 +46,6 @@
               ></el-checkbox-group
             ></el-form-item
           >
-          <el-form-item label="需要回答的问题"
-            ><el-input
-              v-model="form.question"
-              type="textarea"
-              :rows="4"
-              placeholder="例如：未来三个月哪些岗位和技能值得提前布局？"
-          /></el-form-item>
           <el-form-item label="研究用途"
             ><el-select v-model="form.purpose" style="width: 100%"
               ><el-option
@@ -67,6 +60,9 @@
                 :value="item" /></el-select
           ></el-form-item>
         </el-form>
+        <p class="task-panel__preview">
+          <i class="fas fa-lightbulb"></i>Agent 将围绕：{{ previewQuestion }}
+        </p>
         <button
           class="agent-primary"
           type="button"
@@ -108,9 +104,14 @@
                 {{ run.generatedAt }}
               </p>
             </div>
-            <button type="button" @click="copyBrief">
-              <i class="far fa-copy"></i>复制简报
-            </button>
+            <div class="result-panel__actions">
+              <button type="button" @click="posterVisible = true">
+                <i class="far fa-image"></i>查看海报
+              </button>
+              <button type="button" @click="copyBrief">
+                <i class="far fa-copy"></i>复制简报
+              </button>
+            </div>
           </div>
           <AgentTrace :items="run.toolTrace || []" />
 
@@ -305,17 +306,66 @@
       </section>
     </div>
 
-    <AgentChat
+    <button
       v-if="result"
-      agent-type="trend-research"
-      :context="result"
-      :suggestions="[
-        '哪些结论证据最充分？',
-        '把机会岗位按优先级排序',
-        '这份趋势简报如何用于招聘规划？',
-      ]"
-      placeholder="例如：只看人工智能行业，未来三个月最值得关注什么？"
-    />
+      type="button"
+      class="agent-fab"
+      title="继续和 Agent 讨论"
+      @click="chatVisible = true"
+    >
+      <i class="fas fa-comments"></i>Agent小助手
+    </button>
+    <el-dialog
+      v-model="chatVisible"
+      width="760px"
+      align-center
+      class="agent-assistant-dialog"
+    >
+      <template #header>
+        <span class="agent-assistant-dialog__title"
+          ><i class="fas fa-robot"></i>Agent小助手</span
+        >
+      </template>
+      <AgentChat
+        agent-type="trend-research"
+        :context="result"
+        :suggestions="[
+          '哪些结论证据最充分？',
+          '把机会岗位按优先级排序',
+          '这份趋势简报如何用于招聘规划？',
+        ]"
+        placeholder="例如：只看人工智能行业，未来三个月最值得关注什么？"
+      />
+    </el-dialog>
+    <el-dialog
+      v-model="posterVisible"
+      title="海报预览"
+      width="830px"
+      align-center
+      class="poster-dialog"
+    >
+      <TrendPoster
+        ref="posterRef"
+        :result="result"
+        :topic="form.topic"
+        :industry="form.industry"
+        :horizon="form.horizon"
+        :generated-at="run.generatedAt"
+      />
+      <template #footer>
+        <button
+          type="button"
+          class="poster-download"
+          :disabled="downloading"
+          @click="downloadPoster"
+        >
+          <i
+            :class="downloading ? 'fas fa-spinner fa-spin' : 'fas fa-download'"
+          ></i
+          >{{ downloading ? "正在生成" : "下载海报" }}
+        </button>
+      </template>
+    </el-dialog>
   </main>
 </template>
 
@@ -325,8 +375,11 @@ import { ElMessage } from "element-plus";
 import AgentHero from "@/views/agents/components/AgentHero.vue";
 import AgentTrace from "@/views/agents/components/AgentTrace.vue";
 import AgentChat from "@/views/agents/components/AgentChat.vue";
+import TrendPoster from "@/views/enterprise/components/TrendPoster.vue";
 import { runTrendResearch } from "@/api/agents";
 import { getIndustryCategories } from "@/api/enterprise/insights";
+import html2canvas from "html2canvas";
+import { saveAs } from "file-saver";
 
 const industries = ref([]);
 const generating = ref(false);
@@ -337,8 +390,19 @@ const form = reactive({
   industry: "全部行业",
   horizon: "近3个月",
   dimensions: ["demand", "skills", "opportunities", "risks"],
-  question: "未来三个月哪些岗位和技能值得提前布局？",
   purpose: "招聘规划",
+});
+const chatVisible = ref(false);
+const posterVisible = ref(false);
+const downloading = ref(false);
+const posterRef = ref(null);
+const previewQuestion = computed(() => {
+  const scope =
+    (form.industry === "全部行业" ? "" : form.industry) +
+    form.horizon +
+    "内" +
+    form.purpose;
+  return `关于“${form.topic || "研究主题"}”，${scope}应重点关注哪些机会与风险？`;
 });
 const confidenceClass = computed(() => confidenceTag(result.value?.confidence));
 
@@ -369,6 +433,35 @@ async function copyBrief() {
     `${form.topic}\n${result.value.summary}\n\n${findings}`,
   );
   ElMessage.success("研究简报已复制");
+}
+
+async function downloadPoster() {
+  if (!posterRef.value || downloading.value) return;
+  downloading.value = true;
+  try {
+    const canvas = await html2canvas(posterRef.value.$el, {
+      scale: 2,
+      backgroundColor: "#ffffff",
+      useCORS: true,
+    });
+    await new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) return reject(new Error("海报图片生成失败"));
+        const date = new Date();
+        const stamp = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+        saveAs(
+          blob,
+          `趋势简报_${(form.topic || "趋势研究").slice(0, 12)}_${stamp}.png`,
+        );
+        resolve();
+      }, "image/png");
+    });
+    ElMessage.success("海报已下载");
+  } catch (_) {
+    ElMessage.error("海报生成失败，请稍后重试");
+  } finally {
+    downloading.value = false;
+  }
 }
 
 onMounted(async () => {
@@ -749,5 +842,89 @@ onMounted(async () => {
   .skill-radar small {
     display: none;
   }
+}
+.task-panel__title > span i {
+  font-size: 15px;
+}
+.task-panel__preview {
+  margin: -4px 0 14px;
+  padding: 9px 11px;
+  color: #7562a3;
+  font-size: 11px;
+  line-height: 1.7;
+  background: #f7f4fc;
+  border: 1px dashed #ddd3ec;
+  border-radius: 9px;
+}
+.task-panel__preview i {
+  margin-right: 6px;
+  color: #9b87c6;
+}
+.agent-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(145deg, #7562a3, #9b87c6);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgba(117, 98, 163, 0.3);
+}
+.agent-fab i {
+  font-size: 12px;
+}
+.agent-fab:hover {
+  filter: brightness(0.96);
+}
+.agent-assistant-dialog :deep(.el-dialog__header) {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edf0f4;
+}
+.agent-assistant-dialog :deep(.el-dialog__body) {
+  padding-top: 16px;
+}
+.agent-assistant-dialog__title {
+  color: #213c4b;
+  font-size: 15px;
+  font-weight: 800;
+}
+.agent-assistant-dialog__title i {
+  margin-right: 7px;
+  color: #16869b;
+}
+.result-panel__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+.poster-dialog :deep(.el-dialog__body) {
+  max-height: 62vh;
+  overflow-y: auto;
+  background: #f2f0f7;
+}
+.poster-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 18px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  background: linear-gradient(145deg, #7562a3, #9b87c6);
+  border: 0;
+  border-radius: 10px;
+}
+.poster-download:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 </style>
