@@ -2,12 +2,9 @@
   <div v-loading="loading" class="governance-page">
     <section class="governance-hero">
       <div>
-        <span class="hero-kicker">DATA LINEAGE</span>
-        <h1>数据来源与清洗处理</h1>
-        <p>
-          平台通过新闻关键词采集趋势信号，同时从招聘网站和企业官网爬取岗位数据；
-          原始数据先保留来源链接，再经过清洗、结构化、去重和评分，最终进入可用岗位库。
-        </p>
+        <span class="hero-kicker">NEW ROLE INTELLIGENCE</span>
+        <h1>新兴岗位数据引擎</h1>
+        <p>从趋势发现到岗位入库，构建面向新兴岗位的标准化治理工作台。</p>
       </div>
       <button type="button" class="refresh-btn" @click="loadOverview">
         <i class="fa fa-refresh"></i>

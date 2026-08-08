@@ -1,3 +1,5 @@
+import request from "@/utils/request";
+
 const DELIVERY_STORAGE_KEY = "zywl_resume_deliveries";
 
 const fallbackResumeNames = ["张雨晴", "李想", "王一诺", "陈思远"];
@@ -19,6 +21,18 @@ function readDeliveries() {
 function writeDeliveries(list) {
   if (!canUseStorage()) return;
   window.localStorage.setItem(DELIVERY_STORAGE_KEY, JSON.stringify(list));
+}
+
+function dedupeDeliveries(list) {
+  const seen = new Set();
+  const result = [];
+  for (const item of list) {
+    const key = String(item?.id || "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
 }
 
 function parseList(value) {
@@ -305,6 +319,13 @@ export function listResumeDeliveries() {
   return readDeliveries();
 }
 
+export function listBackendResumeDeliveries() {
+  return request({
+    url: "/candidate/resume/deliveries",
+    method: "get",
+  });
+}
+
 export function listResumeDeliveryCandidates() {
   return readDeliveries().map((item) => item.candidate);
 }
@@ -321,43 +342,113 @@ export function deleteResumeDelivery(id) {
   return true;
 }
 
-export function submitResumeDelivery({ job, resume }) {
+function persistDelivery(delivery) {
+  const list = readDeliveries().filter((item) => String(item.id) !== String(delivery.id));
+  list.unshift(delivery);
+  writeDeliveries(dedupeDeliveries(list).slice(0, 30));
+}
+
+export async function submitResumeDelivery({ job, resume }) {
   const jobSnapshot = normalizeJob(job);
   const resumeSnapshot = normalizeDeliveryResume(resume);
-  const match = buildMatch(jobSnapshot, resumeSnapshot);
-  const submittedAt = new Date().toISOString();
   const existingKey = `${jobSnapshot.id}-${resumeSnapshot.id}`;
-  const list = readDeliveries().filter((item) => item.deliveryKey !== existingKey);
-  const id = `delivery-${Date.now()}`;
-  const delivery = {
-    id,
-    deliveryKey: existingKey,
-    submittedAt,
-    jobSnapshot,
-    resumeSnapshot,
-    candidate: {
-      id,
-      name: resumeSnapshot.realName,
-      applyJob: jobSnapshot.title,
-      applyJobId: jobSnapshot.id,
-      department: jobSnapshot.department,
-      owner: jobSnapshot.owner,
-      recruiter: jobSnapshot.recruiter,
-      parseStatus: "success",
-      matchScore: match.matchScore,
-      skillCoverage: match.skillCoverage,
-      gaps: match.noMatch.slice(0, 4),
-      stage: "screening",
-      conclusion: match.conclusion,
+
+  try {
+    const response = await request({
+      url: "/candidate/resume/deliveries",
+      method: "post",
+      data: {
+        jobId: jobSnapshot.id,
+        resumeId: resumeSnapshot.id,
+      },
+    });
+    const payload = response?.data || response || {};
+    const candidate = payload.candidate || {};
+    const diagnosis = payload.diagnosis || buildDiagnosis({
+      id: payload.id || candidate.id,
+      jobSnapshot,
+      resumeSnapshot,
+      candidate: {
+        ...candidate,
+        id: payload.id || candidate.id || `delivery-${Date.now()}`,
+        name: resumeSnapshot.realName,
+        applyJob: jobSnapshot.title,
+        applyJobId: jobSnapshot.id,
+        department: jobSnapshot.department,
+        owner: jobSnapshot.owner,
+        recruiter: jobSnapshot.recruiter,
+        parseStatus: "success",
+        matchScore: candidate.matchScore || 0,
+        skillCoverage: candidate.skillCoverage || 0,
+        gaps: candidate.gaps || [],
+        stage: candidate.stage || "screening",
+        conclusion: candidate.conclusion || "pending",
+        submittedAt: payload.submittedAt || new Date().toISOString(),
+        resumeId: resumeSnapshot.id,
+        source: "candidate_delivery",
+      },
+      diagnosis: payload.diagnosis || {},
+    });
+    const delivery = {
+      id: String(payload.id || candidate.id || `delivery-${Date.now()}`),
+      deliveryKey: existingKey,
+      submittedAt: payload.submittedAt || new Date().toISOString(),
+      jobSnapshot,
+      resumeSnapshot,
+      candidate: {
+        id: String(candidate.id || payload.id || `delivery-${Date.now()}`),
+        name: candidate.name || resumeSnapshot.realName,
+        applyJob: candidate.applyJob || jobSnapshot.title,
+        applyJobId: candidate.applyJobId || jobSnapshot.id,
+        department: candidate.department || jobSnapshot.department,
+        owner: candidate.owner || jobSnapshot.owner,
+        recruiter: candidate.recruiter || jobSnapshot.recruiter,
+        parseStatus: candidate.parseStatus || "success",
+        matchScore: candidate.matchScore || 0,
+        skillCoverage: candidate.skillCoverage || 0,
+        gaps: candidate.gaps || [],
+        stage: candidate.stage || "screening",
+        conclusion: candidate.conclusion || "pending",
+        submittedAt: payload.submittedAt || new Date().toISOString(),
+        resumeId: candidate.resumeId || resumeSnapshot.id,
+        source: candidate.source || "candidate_delivery",
+      },
+      diagnosis,
+    };
+    persistDelivery(delivery);
+    return delivery;
+  } catch {
+    const match = buildMatch(jobSnapshot, resumeSnapshot);
+    const submittedAt = new Date().toISOString();
+    const delivery = {
+      id: `delivery-${Date.now()}`,
+      deliveryKey: existingKey,
       submittedAt,
-      resumeId: resumeSnapshot.id,
-      source: "candidate_delivery",
-    },
-  };
-  delivery.diagnosis = buildDiagnosis(delivery);
-  list.unshift(delivery);
-  writeDeliveries(list.slice(0, 30));
-  return Promise.resolve(delivery);
+      jobSnapshot,
+      resumeSnapshot,
+      candidate: {
+        id: `delivery-${Date.now()}`,
+        name: resumeSnapshot.realName,
+        applyJob: jobSnapshot.title,
+        applyJobId: jobSnapshot.id,
+        department: jobSnapshot.department,
+        owner: jobSnapshot.owner,
+        recruiter: jobSnapshot.recruiter,
+        parseStatus: "success",
+        matchScore: match.matchScore,
+        skillCoverage: match.skillCoverage,
+        gaps: match.noMatch.slice(0, 4),
+        stage: "screening",
+        conclusion: match.conclusion,
+        submittedAt,
+        resumeId: resumeSnapshot.id,
+        source: "candidate_delivery",
+      },
+    };
+    delivery.diagnosis = buildDiagnosis(delivery);
+    persistDelivery(delivery);
+    return delivery;
+  }
 }
 
 export function getResumeDeliveryDiagnosis(id) {

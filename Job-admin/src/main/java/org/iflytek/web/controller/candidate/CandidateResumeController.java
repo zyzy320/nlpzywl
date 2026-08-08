@@ -27,6 +27,7 @@ import org.iflytek.system.domain.CandidateResume;
 import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.service.candidate.CandidateResumeAnalysisService;
 import org.iflytek.system.service.candidate.CandidateResumeStorageService;
+import org.iflytek.system.service.enterprise.TalentService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,6 +48,9 @@ public class CandidateResumeController
 
     @Autowired
     private CandidateResumeAnalysisService candidateResumeAnalysisService;
+
+    @Autowired
+    private TalentService talentService;
 
     @GetMapping("/current")
     public R<CandidateResume> current()
@@ -233,6 +237,20 @@ public class CandidateResumeController
                 candidateResumeMapper.selectByUserId(SecurityUtils.getUserId())));
     }
 
+    @PostMapping("/deliveries")
+    public R<Map<String, Object>> deliver(@RequestBody Map<String, Object> payload)
+    {
+        Long jobId = toLong(payload.get("jobId"));
+        Long resumeId = toLong(payload.get("resumeId"));
+        return R.ok(talentService.createCandidateFromDelivery(jobId, resumeId));
+    }
+
+    @GetMapping("/deliveries")
+    public R<List<Map<String, Object>>> deliveries()
+    {
+        return R.ok(talentService.listCurrentCandidateDeliveries());
+    }
+
     @GetMapping("/{id}")
     public R<CandidateResume> detail(@PathVariable Long id)
     {
@@ -349,5 +367,14 @@ public class CandidateResumeController
                 .filter(item -> !item.isEmpty())
                 .collect(Collectors.toList());
         return JSON.toJSONString(items);
+    }
+
+    private Long toLong(Object value)
+    {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.longValue();
+        String text = String.valueOf(value).trim();
+        if (text.isEmpty()) return null;
+        return Long.valueOf(text);
     }
 }

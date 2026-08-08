@@ -35,39 +35,64 @@ function filterHiddenCandidates(list) {
   return list.filter((item) => !hiddenIds.has(String(item.id)));
 }
 
+function dedupeCandidates(list) {
+  const seen = new Set();
+  const result = [];
+  for (const item of list) {
+    const key = String(item?.id || "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
+}
+
 export function getCandidates(params = {}) {
   return request({
     url: "/enterprise/talent/candidates",
     method: "get",
     params,
-  }).then((response) => [
-    ...listResumeDeliveryCandidates(),
-    ...(unwrap(response) || []),
-  ]).then(filterHiddenCandidates).catch((error) => {
+  }).then((response) => dedupeCandidates(unwrap(response) || []))
+    .then(filterHiddenCandidates)
+    .catch((error) => {
     const localCandidates = listResumeDeliveryCandidates();
-    if (localCandidates.length) return filterHiddenCandidates(localCandidates);
+    if (localCandidates.length) return filterHiddenCandidates(dedupeCandidates(localCandidates));
     throw error;
   });
 }
 
 export function getCandidateDiagnosis(id) {
-  const localDiagnosis = getResumeDeliveryDiagnosis(id);
-  if (localDiagnosis) return Promise.resolve(localDiagnosis);
+  const isDatabaseCandidate = /^\d+$/.test(String(id));
+  if (!isDatabaseCandidate) {
+    const localDiagnosis = getResumeDeliveryDiagnosis(id);
+    if (localDiagnosis) return Promise.resolve(localDiagnosis);
+  }
 
   return request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/diagnosis`,
     method: "get",
-  }).then(unwrap);
+  }).then(unwrap).catch((error) => {
+    const localDiagnosis = getResumeDeliveryDiagnosis(id);
+    if (localDiagnosis) return localDiagnosis;
+    throw error;
+  });
 }
 
 export function getResumePreview(id) {
-  const localPreview = getResumeDeliveryPreview(id);
-  if (localPreview) return Promise.resolve(localPreview);
+  const isDatabaseCandidate = /^\d+$/.test(String(id));
+  if (!isDatabaseCandidate) {
+    const localPreview = getResumeDeliveryPreview(id);
+    if (localPreview) return Promise.resolve(localPreview);
+  }
 
   return request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/resume/preview`,
     method: "get",
-  }).then(unwrap);
+  }).then(unwrap).catch((error) => {
+    const localPreview = getResumeDeliveryPreview(id);
+    if (localPreview) return localPreview;
+    throw error;
+  });
 }
 
 export function uploadResume(file, meta = {}) {
@@ -92,6 +117,14 @@ export function updateCandidateStage(id, stage) {
   }).then(unwrap);
 }
 
+export function updateCandidateMetrics(id, data) {
+  return request({
+    url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/metrics`,
+    method: "put",
+    data,
+  }).then(unwrap);
+}
+
 export function saveRemark(id, content) {
   return request({
     url: `/enterprise/talent/candidates/${encodeURIComponent(id)}/remarks`,
@@ -101,7 +134,7 @@ export function saveRemark(id, content) {
 }
 
 export async function deleteCandidate(id) {
-  if (deleteResumeDelivery(id)) return { success: true, id };
+  if (!/^\d+$/.test(String(id)) && deleteResumeDelivery(id)) return { success: true, id };
 
   try {
     await request({
@@ -116,7 +149,8 @@ export async function deleteCandidate(id) {
 }
 
 export async function downloadResume(id, fileName = `候选人简历_${id}.docx`) {
-  const localDownload = buildResumeDeliveryDownload(id);
+  const isDatabaseCandidate = /^\d+$/.test(String(id));
+  const localDownload = !isDatabaseCandidate ? buildResumeDeliveryDownload(id) : null;
   if (localDownload) {
     saveAs(localDownload.blob, localDownload.fileName || fileName);
     return { success: true, id, fileName: localDownload.fileName || fileName };
@@ -128,6 +162,11 @@ export async function downloadResume(id, fileName = `候选人简历_${id}.docx`
     responseType: "blob",
   });
   if (!blobValidate(blob) || blob.type?.includes("json")) {
+    const fallbackDownload = buildResumeDeliveryDownload(id);
+    if (fallbackDownload) {
+      saveAs(fallbackDownload.blob, fallbackDownload.fileName || fileName);
+      return { success: true, id, fileName: fallbackDownload.fileName || fileName };
+    }
     let message = "简历下载失败";
     try {
       message = JSON.parse(await blob.text()).msg || message;

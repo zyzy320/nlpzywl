@@ -1,4 +1,4 @@
-﻿﻿<template>
+﻿﻿﻿﻿<template>
   <div class="source-manage-page">
     <section class="stats-grid">
       <article class="stat-card">
@@ -264,7 +264,7 @@
                 </td>
                 <td>{{ item.name }}</td>
                 <td class="source-table__url">
-                  <a :href="normalizeUrl(item.url)" target="_blank" rel="noreferrer">
+                  <a :href="normalizeUrl(item.url)" target="_blank" rel="noreferrer" class="url-ellipsis">
                     {{ item.url || "-" }}
                   </a>
                 </td>
@@ -1654,17 +1654,26 @@ onUnmounted(() => {
 .source-table-wrapper {
   border-radius: 16px;
   border: 1px solid #e7ecf4;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .source-table {
   width: 100%;
+  min-width: 1100px;
   border-collapse: collapse;
   font-size: 14px;
 }
 
 .source-table thead {
   background: #f8fafc;
+}
+
+.source-table td {
+  padding: 14px 16px;
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .source-table th {
@@ -1674,12 +1683,8 @@ onUnmounted(() => {
   color: #64748b;
   font-size: 13px;
   border-bottom: 1px solid #e7ecf4;
-}
-
-.source-table td {
-  padding: 14px 16px;
-  color: #334155;
-  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .source-table tbody tr {
@@ -1725,7 +1730,15 @@ onUnmounted(() => {
 .source-table__url a {
   color: #2563eb;
   text-decoration: none;
-  overflow-wrap: anywhere;
+}
+
+.url-ellipsis {
+  display: inline-block;
+  max-width: 420px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
 }
 
 .source-table__url a:hover {

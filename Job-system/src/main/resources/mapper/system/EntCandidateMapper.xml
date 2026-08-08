@@ -74,6 +74,23 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		where id = #{id}
 	</select>
 
+	<select id="selectByCandidateDelivery" resultMap="EntCandidateResult">
+		<include refid="selectEntCandidateVo"/>
+		where candidate_user_id = #{candidateUserId}
+		  and candidate_resume_id = #{candidateResumeId}
+		  and apply_job_id = #{applyJobId}
+		  and status = '0'
+		limit 1
+	</select>
+
+	<select id="selectByCandidateUserId" resultMap="EntCandidateResult">
+		<include refid="selectEntCandidateVo"/>
+		where candidate_user_id = #{candidateUserId}
+		  and apply_job_id is not null
+		  and status = '0'
+		order by create_time desc, id desc
+	</select>
+
 	<insert id="insertEntCandidate" parameterType="EntCandidate" useGeneratedKeys="true" keyProperty="id">
 		insert into ent_candidate (
 			candidate_code, name, phone, email, education, experience, location,

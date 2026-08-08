@@ -14,7 +14,6 @@
           <span>01</span>
           <div>
             <h2>定义研究范围</h2>
-            <p>范围越清晰，结论越有参考价值</p>
           </div>
         </div>
         <el-form label-position="top" class="task-form">

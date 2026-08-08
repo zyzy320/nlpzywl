@@ -53,13 +53,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 				AND jp.source like concat('%', #{source}, '%')
 			</if>
 		</where>
-		order by jp.publish_date desc, jp.id desc
+		order by (case when jp.source_id is null then 1 else 0 end) desc, jp.publish_date desc, jp.id desc
 	</select>
 
 	<select id="selectApprovedJobPositionList" resultMap="JobPositionResult">
 		<include refid="selectJobPositionVo"/>
 		where jp.status in ('published', 'approved', 'online', 'active')
-		order by jp.publish_date desc, jp.id desc
+		order by (case when jp.source_id is null then 1 else 0 end) desc, jp.publish_date desc, jp.id desc
 	</select>
 
 	<select id="countApprovedJobPositionsCreatedThisWeek" resultType="int">
@@ -76,7 +76,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		from job_position
 		where title is not null and title != ''
 		  and (status is null or status = '' or status in ('published', 'approved', 'online', 'active'))
-		order by publish_date desc, id desc
+		order by (case when source_id is null then 1 else 0 end) desc, publish_date desc, id desc
 		limit 200
 	</select>
 

@@ -1,6 +1,7 @@
 package org.iflytek.system.mapper;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 import org.iflytek.system.domain.EntCandidate;
 
 /**
@@ -29,4 +30,16 @@ public interface EntCandidateMapper
      * 按ID更新候选人（用于修改阶段等场景）
      */
     public int updateEntCandidate(EntCandidate candidate);
+
+    /**
+     * 按求职者简历与岗位查询已投递记录
+     */
+    public EntCandidate selectByCandidateDelivery(@Param("candidateUserId") Long candidateUserId,
+                                                  @Param("candidateResumeId") Long candidateResumeId,
+                                                  @Param("applyJobId") Long applyJobId);
+
+    /**
+     * 按求职者用户查询已投递的人才记录。
+     */
+    public List<EntCandidate> selectByCandidateUserId(@Param("candidateUserId") Long candidateUserId);
 }

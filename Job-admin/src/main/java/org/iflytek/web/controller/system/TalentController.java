@@ -2,6 +2,7 @@ package org.iflytek.web.controller.system;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.AjaxResult;
 import org.iflytek.system.service.enterprise.TalentService;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -131,6 +133,25 @@ public class TalentController extends BaseController
         {
             logger.error("更新阶段失败", e);
             return AjaxResult.error("更新阶段失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 保存候选人指标明细与人工调分。
+     * PUT /enterprise/talent/candidates/{id}/metrics
+     */
+    @PutMapping("/candidates/{id}/metrics")
+    public AjaxResult updateMetrics(@PathVariable("id") Long id,
+                                    @RequestBody Map<String, Object> payload)
+    {
+        try
+        {
+            return AjaxResult.success(talentService.updateCandidateMetrics(id, payload));
+        }
+        catch (Exception e)
+        {
+            logger.error("保存指标明细失败", e);
+            return AjaxResult.error("保存指标明细失败：" + e.getMessage());
         }
     }
 

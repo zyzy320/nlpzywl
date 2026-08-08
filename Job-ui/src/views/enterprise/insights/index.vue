@@ -51,29 +51,65 @@
               </div>
             </section>
 
-            <!-- 岗位需求趋势 + 统计卡 -->
+            <!-- Top 10 快速增长新兴岗位 -->
             <div class="trend-chart-wrap reveal-item" style="--i: 1">
               <div class="ent-card trend-chart-card">
                 <header class="section__head section__head--card">
                   <div>
                     <h2 class="section__title section__title--sm">
-                      <el-icon color="#409eff"><TrendCharts /></el-icon>
-                      岗位需求指数趋势
+                      <el-icon color="#f59e0b"><Trophy /></el-icon>
+                      Top 10 快速增长新兴岗位
                     </h2>
                     <p class="section__sub section__sub--sm">
-                      行业需求变化与人才市场热度
+                      按环比增长率排序 · 点击行查看岗位画像 · 一键采用为岗位草稿
                     </p>
                   </div>
-                  <el-radio-group
-                    v-model="rangeDays"
-                    size="default"
-                    @change="renderDemandChart"
-                  >
-                    <el-radio-button :value="7">近 7 天</el-radio-button>
-                    <el-radio-button :value="30">近 30 天</el-radio-button>
-                  </el-radio-group>
                 </header>
-                <div ref="demandChartRef" class="chart-lg"></div>
+                <div v-if="top10Emerging.length" class="top10-list">
+                  <article
+                    v-for="job in top10Emerging"
+                    :key="`top10-${job.id}`"
+                    class="top10-row"
+                    :class="`tone-${growthTone(job._growth)}`"
+                    @click="viewJob(job)"
+                  >
+                    <div class="top10-main">
+                      <span class="top10-rank">{{ String(job._rank).padStart(2, "0") }}</span>
+                      <div class="top10-job">
+                        <strong>{{ job.name }}</strong>
+                        <div class="top10-growth-line">
+                          <span class="top10-growth">+{{ job._growth }}%</span>
+                          <i class="top10-growth-bar">
+                            <em :style="growthBarStyle(job._growth)"></em>
+                          </i>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="top10-action">
+                      <div class="top10-skills">
+                        <span
+                          v-for="skill in top10Skills(job)"
+                          :key="`${job.id}-${skill}`"
+                          class="ent-tag ent-tag--primary"
+                        >{{ skill }}</span>
+                        <span v-if="!top10Skills(job).length" class="ent-tag">技能待补充</span>
+                      </div>
+                      <div class="top10-meta">
+                        <span class="top10-salary">{{ top10Salary(job) }}</span>
+                        <el-button
+                          type="primary"
+                          size="small"
+                          class="top10-adopt"
+                          @click.stop="adoptFromRanking(job)"
+                        >
+                          <el-icon><Plus /></el-icon>
+                          我要招这个
+                        </el-button>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+                <el-empty v-else description="暂无快速增长新兴岗位" />
               </div>
             </div>
 
@@ -534,6 +570,8 @@ import {
   TopRight,
   DataLine,
   Promotion,
+  Trophy,
+  Plus,
 } from "@element-plus/icons-vue";
 import {
   getTrendInsights,
@@ -745,6 +783,45 @@ const visibleApprovedEmerging = computed(() => {
   const start = (approvedJobsPage.value - 1) * approvedJobsPageSize.value;
   return approvedEmerging.value.slice(start, start + approvedJobsPageSize.value);
 });
+
+const top10Emerging = computed(() =>
+  approvedEmerging.value
+    .slice()
+    .sort((a, b) =>
+      (Number(b.heatGrowth) || 0) - (Number(a.heatGrowth) || 0) ||
+      (Number(b.confidence) || 0) - (Number(a.confidence) || 0),
+    )
+    .slice(0, 10)
+    .map((job, index) => ({
+      ...job,
+      _rank: index + 1,
+      _growth: Math.max(0, Math.round(Number(job.heatGrowth) || 0)),
+    })),
+);
+
+const growthTone = (growth) => {
+  const value = Number(growth) || 0;
+  if (value >= 100) return "hot";
+  if (value >= 45) return "warm";
+  return "up";
+};
+
+const growthBarStyle = (growth) => {
+  const width = Math.min(100, Math.max(18, Number(growth) || 0));
+  return { width: `${width}%` };
+};
+
+const top10Skills = (job) =>
+  [
+    ...(job?.techs || []),
+    ...(job?.requiredSkills || []),
+    ...(job?.preferredSkills || []),
+  ]
+    .filter(Boolean)
+    .slice(0, 4);
+
+const top10Salary = (job) =>
+  job?.salary || job?.salaryRange || job?.payRange || "薪资待确认";
 
 // 新兴岗位搜索：匹配名称 / 行业 / 技术 / 应用场景 + 行业筛选
 const filteredEmerging = computed(() => {
@@ -1046,6 +1123,12 @@ const adopt = async (job) => {
   } catch (error) {
     ElMessage.error("岗位草稿保存失败，请稍后重试");
   }
+};
+
+const adoptFromRanking = async (job) => {
+  currentJob.value = job;
+  void loadJobDetail(job);
+  await adopt(job);
 };
 
 const resize = () => {
@@ -1482,8 +1565,181 @@ onBeforeUnmount(() => {
 .trend-chart-card {
   padding: 28px;
 }
+.top10-head-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.top10-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.top10-chip--hot {
+  color: #b45309;
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+.top10-chip--warm {
+  color: #0f766e;
+  background: #ecfeff;
+  border-color: #a5f3fc;
+}
+.top10-chip--up {
+  color: #2563eb;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.top10-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.top10-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  min-height: 152px;
+  padding: 14px 14px 12px;
+  border: 1px solid #e6ebf2;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 251, 252, 0.98) 100%);
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(31, 45, 61, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.top10-row:hover {
+  transform: translateY(-1px);
+  border-color: #bcd6f5;
+  box-shadow: 0 12px 26px rgba(31, 45, 61, 0.09);
+}
+.top10-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.top10-rank {
+  flex-shrink: 0;
+  min-width: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #0f766e;
+  background: #ecfeff;
+  border: 1px solid #c9f4f4;
+  font-size: 18px;
+  font-weight: 900;
+  text-align: center;
+}
+.top10-job {
+  min-width: 0;
+  flex: 1;
+}
+.top10-job strong {
+  display: block;
+  color: #1f2d3d;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 800;
+}
+.top10-growth-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.top10-growth {
+  flex-shrink: 0;
+  min-width: 64px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #334155;
+}
+.top10-growth-bar {
+  display: block;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf2f7;
+}
+.top10-growth-bar em {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.tone-hot .top10-growth,
+.tone-hot .top10-rank {
+  color: #c2410c;
+}
+.tone-hot .top10-growth-bar em {
+  background: linear-gradient(90deg, #fdba74, #f97316);
+}
+.tone-warm .top10-growth,
+.tone-warm .top10-rank {
+  color: #0f766e;
+}
+.tone-warm .top10-growth-bar em {
+  background: linear-gradient(90deg, #99f6e4, #14b8a6);
+}
+.tone-up .top10-growth,
+.tone-up .top10-rank {
+  color: #2563eb;
+}
+.tone-up .top10-growth-bar em {
+  background: linear-gradient(90deg, #bfdbfe, #60a5fa);
+}
+.top10-action {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef2f7;
+}
+.top10-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.top10-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.top10-salary {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.top10-adopt {
+  flex-shrink: 0;
+}
+.top10-row :deep(.ent-tag--primary) {
+  color: #0f766e;
+  background: #f0fdfa;
+  border-color: #bff3ea;
+}
+.top10-row :deep(.ent-tag) {
+  background: #f8fafc;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
 .chart-lg {
-  height: 340px;
+  display: none;
 }
 .skill-cloud {
   position: relative;
@@ -2390,8 +2646,17 @@ onBeforeUnmount(() => {
   .trend-chart-card {
     padding: 20px;
   }
-  .chart-lg {
-    height: 280px;
+  .top10-head-tags {
+    justify-content: flex-start;
+  }
+  .top10-list {
+    grid-template-columns: 1fr;
+  }
+  .top10-row {
+    min-height: auto;
+  }
+  .top10-action {
+    padding-top: 10px;
   }
   .skill-cloud {
     min-height: 380px;
@@ -2455,5 +2720,25 @@ onBeforeUnmount(() => {
 @media (max-width: 560px) {
   .approved-job-grid { grid-template-columns: 1fr; }
   .skill-cloud__word { font-size: calc(var(--cloud-size) * .78); }
+  .top10-row {
+    padding: 12px;
+  }
+  .top10-main {
+    align-items: flex-start;
+  }
+  .top10-rank {
+    min-width: 34px;
+    padding: 7px 8px;
+    font-size: 15px;
+  }
+  .top10-job strong {
+    font-size: 15px;
+  }
+  .top10-meta {
+    align-items: stretch;
+  }
+  .top10-adopt {
+    width: 100%;
+  }
 }
 </style>

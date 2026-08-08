@@ -66,7 +66,7 @@
             </div>
             <!-- 列表卡片：公司名可保留（爬到的真实公司名），行业/规模/logo 不展示 -->
             <div class="company">
-              <b v-if="job.company">{{ job.company }}</b>
+              <span v-if="job.company">{{ job.company }}</span>
               <em v-if="job.city">{{ job.city }}<template v-if="job.district"> · {{ job.district }}</template></em>
             </div>
             <footer>
@@ -91,17 +91,17 @@
             </h1>
             <!-- 薪资：值为"未披露"或为空则不显示 -->
             <strong v-if="current.salary && current.salary !== '未披露'">{{ current.salary }}</strong>
-            <p>
-              <i class="fas fa-location-dot"></i>
-              {{ current.city }} {{ current.district }}
-            </p>
           </div>
           <div class="detail-actions">
             <button class="parse" @click="parseJob">人岗匹配</button>
             <button class="copy" @click="copyJobDetail"><i class="fas fa-copy"></i>复制详情</button>
-            <button class="chat" @click="contact">立即沟通</button>
-            <button class="apply-btn" :class="{ delivered: hasDeliveredCurrent }" @click="apply">
-              {{ hasDeliveredCurrent ? '已投递' : '投递简历' }}
+            <button
+              class="apply-btn"
+              :class="{ delivered: hasDeliveredCurrent, disabled: !canApplyCurrent }"
+              :disabled="!canApplyCurrent"
+              @click="apply"
+            >
+              {{ !canApplyCurrent ? '不可投递' : (hasDeliveredCurrent ? '再次投递' : '投递简历') }}
             </button>
           </div>
         </div>
@@ -114,12 +114,12 @@
           </div>
         </div>
 
-        <section>
+        <section v-if="current.skills.length || current.duties.length">
           <h2>职位描述</h2>
           <div v-if="current.skills.length" class="skill-tags">
             <span v-for="skill in current.skills" :key="skill">{{ skill }}</span>
           </div>
-          <ol>
+          <ol v-if="current.duties.length">
             <li v-for="duty in current.duties" :key="duty">{{ duty }}</li>
           </ol>
         </section>
@@ -136,17 +136,8 @@
           <p class="company-desc">{{ current.introduction }}</p>
         </section>
 
-        <section v-if="current.company">
-          <h2>公司信息</h2>
-          <h3>{{ current.company }}</h3>
-        </section>
-
-        <section>
-          <h2>工作地点</h2>
-          <div class="map">
-            <i class="fas fa-map-location-dot"></i>
-            <span>{{ current.city }}市{{ current.district }}科技产业园</span>
-          </div>
+        <section v-if="current.company || current.source">
+          <h2>{{ current.isEnterprisePublished ? "发布企业" : "岗位来源" }}：{{ current.isEnterprisePublished ? current.company : (current.source || current.company) }}<span v-if="current.location"> · {{ current.location }}</span><span v-else-if="current.city"> · {{ current.city }} {{ current.district }}</span><span v-if="current.isEnterprisePublished && !current.location && !current.city"> · 全国</span></h2>
         </section>
       </aside>
     </main>
@@ -218,7 +209,7 @@ import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import { listApprovedJobs } from '@/api/candidate/jobs';
 import { listCandidateResumes } from '@/api/candidate/resume';
 import {
-  listResumeDeliveries,
+  listBackendResumeDeliveries,
   normalizeDeliveryResume,
   submitResumeDelivery,
 } from '@/api/shared/delivery';
@@ -360,7 +351,18 @@ const mockJobs = [
 
 const jobs = ref([]);
 const filters = computed(() => {
-  const cities = [...new Set(jobs.value.map((job) => job.city).filter(Boolean))];
+  const excludedCityTokens = new Set([
+    '地点面议', '面议', '地址面议', '位置面议', '工作地点面议', '全国', '全部', '不限', '异地', '远程', '多地', '各地',
+  ]);
+  const isCityLabel = (s) => {
+    const x = String(s || '').trim();
+    if (!x) return false;
+    if (excludedCityTokens.has(x)) return false;
+    if (/\d/.test(x)) return false;
+    if (/(路|街|号|弄|层|栋|室|楼|广场|中心|大厦|园区|产业园|科技园|工业区|大道|胡同|里|座|单元)/.test(x)) return false;
+    return true;
+  };
+  const cities = [...new Set(jobs.value.map((job) => job.city).filter(Boolean).filter(isCityLabel))];
   const skillFrequency = new Map();
 
   jobs.value.forEach((job) => {
@@ -405,7 +407,22 @@ const current = ref({
   introduction: '', companyIntro: '', location: '', source: '',
 });
 
-const hasDeliveredCurrent = computed(() => deliveredJobKeys.value.includes(String(current.value.id)));
+const ENTERPRISE_JOB_SYNTHETIC_OFFSET = 1000000000;
+
+function jobDeliveryKeys(job) {
+  const keys = new Set();
+  const id = Number(job?.id);
+  if (job?.id !== undefined && job?.id !== null && job?.id !== '') keys.add(String(job.id));
+  if (job?.sourceId !== undefined && job?.sourceId !== null && job?.sourceId !== '') keys.add(String(job.sourceId));
+  if (Number.isFinite(id) && id >= ENTERPRISE_JOB_SYNTHETIC_OFFSET) keys.add(String(id - ENTERPRISE_JOB_SYNTHETIC_OFFSET));
+  return keys;
+}
+
+const hasDeliveredCurrent = computed(() => {
+  const currentKeys = jobDeliveryKeys(current.value);
+  return deliveredJobKeys.value.some((key) => currentKeys.has(String(key)));
+});
+const canApplyCurrent = computed(() => Boolean(current.value.isEnterprisePublished));
 
 function parseArray(value) {
   if (Array.isArray(value)) return value;
@@ -417,6 +434,49 @@ function parseArray(value) {
     // 兼容旧数据中的分隔文本。
   }
   return String(value).split(/[,，、\n]/).map((item) => item.trim()).filter(Boolean);
+}
+
+const skillKeywordGroups = [
+  ['Java', /\bjava\b|spring|spring\s*boot|mybatis|redis|mysql|微服务/i],
+  ['Spring Boot', /spring\s*boot/i],
+  ['MySQL', /\bmysql\b|数据库/i],
+  ['Redis', /\bredis\b/i],
+  ['Python', /\bpython\b/i],
+  ['大模型', /大模型|llm|AIGC|生成式\s*AI/i],
+  ['RAG', /\bRAG\b|检索增强|向量数据库/i],
+  ['Prompt', /prompt|提示词/i],
+  ['Agent', /agent|智能体/i],
+  ['Vue', /\bvue\b|前端|typescript|javascript/i],
+  ['TypeScript', /typescript|\bts\b/i],
+  ['React', /\breact\b/i],
+  ['数据分析', /数据分析|SQL|BI|Tableau|指标/i],
+  ['机器学习', /机器学习|深度学习|TensorFlow|PyTorch|算法/i],
+  ['自然语言处理', /自然语言处理|NLP|文本分析/i],
+  ['计算机视觉', /计算机视觉|CV|图像识别/i],
+  ['产品规划', /产品规划|需求分析|产品经理/i],
+  ['云原生', /云原生|kubernetes|k8s|docker/i],
+  ['可观测', /可观测|OpenTelemetry|日志|指标|链路追踪/i],
+];
+
+function resolveJobSkills(job) {
+  const manualSkills = parseArray(job.tags);
+  if (manualSkills.length) return manualSkills;
+
+  const text = [job.title, job.jd, job.requirements, job.introduction]
+    .filter(Boolean)
+    .join('\n');
+  return skillKeywordGroups
+    .filter(([, pattern]) => pattern.test(text))
+    .map(([skill]) => skill)
+    .slice(0, 5);
+}
+
+function isHotJob(job, skills = []) {
+  if (Number(job.emergingScore || 0) >= 80) return true;
+  const text = [job.title, job.jd, job.requirements, job.tags, ...skills]
+    .filter(Boolean)
+    .join(' ');
+  return /AI|人工智能|大模型|LLM|RAG|Agent|Java|算法|深度学习|机器学习|PyTorch|TensorFlow|云原生|Kubernetes|Docker/i.test(text);
 }
 
 function parseDuties(value) {
@@ -451,32 +511,60 @@ function parseDuties(value) {
   return [...new Set(items)];
 }
 
+function isMeaningfulDuty(value) {
+  const text = String(value || '').trim();
+  if (!text) return false;
+  if (/^(null|undefined|none|暂无|无|空|未填写|待补充)$/i.test(text)) return false;
+  if (/^[\[\]{}()（）【】<>《》,，、.。;；:：\-—_\s]+$/.test(text)) return false;
+  return /[\u4e00-\u9fa5A-Za-z0-9]/.test(text);
+}
+
 function cleanDuty(value) {
-  return String(value)
+  const text = String(value)
     .replace(/^\s*(?:工作职责|岗位职责|职位描述)\s*[:：]?\s*/i, '')
     .replace(/^\s*\d+\s*[.、．]\s*/, '')
     .replace(/^\s*[-•·]\s*/, '')
     .replace(/\s+/g, ' ')
     .replace(/[；;]\s*$/, '')
     .trim();
+  return isMeaningfulDuty(text) ? text : '';
 }
 
 function normalizeJob(job) {
-  const locations = String(job.location || '').split(/[-—·\s]/).filter(Boolean);
+  const rawLocation = String(job.location || '').trim();
+  const cityCandidates = [];
+  const appendCity = (x) => {
+    const s = String(x || '').trim();
+    if (!s || s === '地点面议' || s.startsWith('面议')) return;
+    if (/^(全国|北京|上海|广州|深圳|杭州|南京|苏州|无锡|合肥|武汉|成都|重庆|西安|郑州|济南|青岛|天津|长沙|福州|厦门|宁波|东莞|珠海|佛山|沈阳|大连|昆明|贵阳|南宁|南昌|太原|石家庄|呼和浩特|乌鲁木齐|兰州|西宁|银川|拉萨|海口|三亚)$/.test(s)) {
+      if (!cityCandidates.includes(s)) cityCandidates.push(s);
+      return;
+    }
+    const m = s.match(/(北京|上海|广州|深圳|杭州|南京|苏州|无锡|合肥|武汉|成都|重庆|西安|郑州|济南|青岛|天津|长沙|福州|厦门|宁波|东莞|珠海|佛山|沈阳|大连|昆明|贵阳|南宁|南昌|太原|石家庄|呼和浩特|乌鲁木齐|兰州|西宁|银川|拉萨|海口|三亚)/);
+    if (m && !cityCandidates.includes(m[1])) cityCandidates.push(m[1]);
+  };
+  appendCity(job.city);
+  if (rawLocation) {
+    rawLocation.split(/[-—·,，\s]+/).filter(Boolean).forEach(appendCity);
+  }
+  const city = cityCandidates[0] || '';
+  const district = '';
   const publishDate = job.publishDate || job.createTime || '';
+  const isEnterprisePublished = !job.sourceId && job.sourceId !== 0;
+  const skills = resolveJobSkills(job);
   return {
     id: job.id,
     emergingScore: Number(job.emergingScore || 0),
-    hot: Number(job.emergingScore || 0) >= 80,
+    hot: isHotJob(job, skills),
     title: job.title || '未命名岗位',
     salary: job.salary || '薪资面议',
-    skills: parseArray(job.tags),
+    skills,
     company: job.company || '企业',
     industry: '',
     size: '',
     stage: '',
-    city: locations[0] || job.location || '地点面议',
-    district: locations.slice(1).join(' '),
+    city: city || '地点面议',
+    district,
     recruiter: '招聘负责人',
     position: '招聘负责人',
     time: publishDate,
@@ -486,8 +574,11 @@ function normalizeJob(job) {
     requirements: parseDuties(job.requirements),
     introduction: String(job.introduction || '').trim(),
     companyIntro: String(job.companyIntro || '').trim(),
-    location: job.location || '',
+    location: rawLocation,
     source: job.source || '',
+    sourceId: job.sourceId,
+    sourceType: job.sourceType || '',
+    isEnterprisePublished,
   };
 }
 
@@ -570,7 +661,52 @@ const filteredJobs = computed(() => {
   });
 
   const recommendationSources = ['profile-beta', 'personality'];
-  if (sort.value !== '推荐排序' || !recommendationSources.includes(String(route.query.from || ''))) return result;
+  const isRecommendationEntry = recommendationSources.includes(String(route.query.from || ''));
+
+  function parseSalary(value) {
+    if (!value || value === '薪资面议' || value === '未披露') return -1;
+    const match = String(value).match(/(\d+(?:\.\d+)?)\s*[-~至到]\s*(\d+(?:\.\d+)?)/);
+    if (!match) return -1;
+    const low = Number(match[1]);
+    const high = Number(match[2]);
+    return (low + high) / 2;
+  }
+
+  function priorityCompare(a, b) {
+    const aPublished = a.isEnterprisePublished ? 1 : 0;
+    const bPublished = b.isEnterprisePublished ? 1 : 0;
+    return bPublished - aPublished;
+  }
+
+  if (sort.value === '最新发布') {
+    return [...result].sort((a, b) => {
+      const priority = priorityCompare(a, b);
+      if (priority !== 0) return priority;
+      const aTime = a.publishDate ? new Date(a.publishDate).getTime() : 0;
+      const bTime = b.publishDate ? new Date(b.publishDate).getTime() : 0;
+      return bTime - aTime || (b.id || 0) - (a.id || 0);
+    });
+  }
+
+  if (sort.value === '薪资优先') {
+    return [...result].sort((a, b) => {
+      const priority = priorityCompare(a, b);
+      if (priority !== 0) return priority;
+      return parseSalary(b.salary) - parseSalary(a.salary);
+    });
+  }
+
+  if (sort.value !== '推荐排序' || !isRecommendationEntry) {
+    return [...result].sort((a, b) => {
+      const priority = priorityCompare(a, b);
+      if (priority !== 0) return priority;
+      const aTime = a.publishDate ? new Date(a.publishDate).getTime() : 0;
+      const bTime = b.publishDate ? new Date(b.publishDate).getTime() : 0;
+      const scoreDiff = (b.emergingScore || 0) - (a.emergingScore || 0);
+      if (Math.abs(scoreDiff) >= 10) return scoreDiff;
+      return bTime - aTime || (b.id || 0) - (a.id || 0);
+    });
+  }
 
   const rawOrder = Array.isArray(route.query.recommendationOrder)
     ? route.query.recommendationOrder[0]
@@ -580,7 +716,15 @@ const filteredJobs = computed(() => {
     .map((id) => id.trim())
     .filter(Boolean)
     .slice(0, route.query.from === 'personality' ? 6 : 9);
-  if (!order.length) return result;
+  if (!order.length) {
+    return [...result].sort((a, b) => {
+      const priority = priorityCompare(a, b);
+      if (priority !== 0) return priority;
+      const aTime = a.publishDate ? new Date(a.publishDate).getTime() : 0;
+      const bTime = b.publishDate ? new Date(b.publishDate).getTime() : 0;
+      return bTime - aTime || (b.id || 0) - (a.id || 0);
+    });
+  }
 
   const rank = new Map(order.map((id, index) => [id, index]));
   return result
@@ -590,10 +734,15 @@ const filteredJobs = computed(() => {
       const rightRank = rank.get(String(right.job.id));
       const leftRecommended = leftRank !== undefined;
       const rightRecommended = rightRank !== undefined;
+      const priority = priorityCompare(left.job, right.job);
 
-      if (leftRecommended && rightRecommended) return leftRank - rightRank;
+      if (leftRecommended && rightRecommended) {
+        if (priority !== 0) return priority;
+        return leftRank - rightRank;
+      }
       if (leftRecommended) return -1;
       if (rightRecommended) return 1;
+      if (priority !== 0) return priority;
       return left.index - right.index;
     })
     .map(({ job }) => job);
@@ -610,12 +759,32 @@ const contact = () => {
  * 打开简历投递弹窗，加载“我的简历”列表。
  */
 const apply = async () => {
+  if (!canApplyCurrent.value) {
+    ElMessage.warning('该岗位尚未由企业端发布，暂不支持投递简历');
+    return;
+  }
   applyDialogVisible.value = true;
   if (!resumeOptions.value.length) await loadResumeOptions();
 };
 
-function refreshDeliveredJobs() {
-  deliveredJobKeys.value = listResumeDeliveries().map((item) => String(item.jobSnapshot?.id || item.candidate?.applyJobId));
+async function refreshDeliveredJobs() {
+  try {
+    const response = await listBackendResumeDeliveries();
+    const rows = Array.isArray(response?.data) ? response.data : [];
+    deliveredJobKeys.value = [...new Set(rows.flatMap((item) => {
+      const keys = [];
+      const applyJobId = Number(item.applyJobId);
+      if (item.applyJobId !== undefined && item.applyJobId !== null && item.applyJobId !== '') {
+        keys.push(String(item.applyJobId));
+      }
+      if (Number.isFinite(applyJobId)) {
+        keys.push(String(applyJobId + ENTERPRISE_JOB_SYNTHETIC_OFFSET));
+      }
+      return keys;
+    }))];
+  } catch {
+    deliveredJobKeys.value = [];
+  }
 }
 
 async function loadResumeOptions() {
@@ -635,6 +804,11 @@ async function loadResumeOptions() {
 }
 
 async function confirmApply() {
+  if (!canApplyCurrent.value) {
+    applyDialogVisible.value = false;
+    ElMessage.warning('该岗位尚未由企业端发布，暂不支持投递简历');
+    return;
+  }
   const resume = resumeOptions.value.find((item) => item.id === selectedResumeId.value);
   if (!resume) {
     ElMessage.warning('请先选择一份简历');
@@ -642,11 +816,12 @@ async function confirmApply() {
   }
 
   submittingApplication.value = true;
+  const wasDelivered = hasDeliveredCurrent.value;
   try {
     await submitResumeDelivery({ job: current.value, resume });
-    refreshDeliveredJobs();
+    await refreshDeliveredJobs();
     applyDialogVisible.value = false;
-    ElMessage.success('投递成功，企业端人才管理已收到该简历');
+    ElMessage.success(wasDelivered ? '再次投递成功，企业端人才管理已更新' : '投递成功，企业端人才管理已收到该简历');
   } finally {
     submittingApplication.value = false;
   }
@@ -897,6 +1072,12 @@ async function copyJobDetail() {
   gap: 7px;
   font-size: 17px;
   margin: 0;
+  font-weight: 700;
+}
+
+.job-list .company > span {
+  font-weight: 400;
+  color: #1f323a;
 }
 
 .hot-job-mark {
@@ -1056,8 +1237,21 @@ async function copyJobDetail() {
 }
 
 .detail-actions .apply-btn.delivered {
-  color: #20805f;
-  background: #e9f8f1;
+  color: #0e8297;
+  background: #eef8f9;
+  box-shadow: inset 0 0 0 1px #ccecef;
+}
+
+.detail-actions .apply-btn.delivered:hover {
+  background: #e2f5f7;
+}
+
+.detail-actions .apply-btn.disabled,
+.detail-actions button:disabled {
+  color: #8797a0;
+  background: #edf1f3;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .recruiter {
