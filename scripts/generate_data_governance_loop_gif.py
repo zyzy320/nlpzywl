@@ -34,7 +34,7 @@ BRANCHES = {
     "recruitment": (840, 265),
     "official": (1420, 265),
 }
-MERGE = (840, 430)
+MERGE = (840, 450)
 CHAIN = {
     "clean": (220, 630),
     "standard": (540, 630),
@@ -143,6 +143,18 @@ def draw_card(draw, center, card, active=False, width=310, height=112):
     text(draw, (left + 18, top + 88), detail, "#64748b", FONT_META)
 
 
+def draw_merge_note(draw):
+    rounded(draw, (562, 352, 1118, 384), 16, "#f8fbfe", "#d7edf2")
+    text(
+        draw,
+        (840, 368),
+        "三路数据在原始库汇合，保留来源、原文和采集状态",
+        "#64748b",
+        FONT_SMALL,
+        "mm",
+    )
+
+
 def make_frame(frame_index):
     image = Image.new("RGB", (WIDTH * SCALE, HEIGHT * SCALE), "#f8fbfe")
     draw = ImageDraw.Draw(image)
@@ -212,7 +224,7 @@ def make_frame(frame_index):
 
     text(draw, (178, 180), "趋势信号", "#16a34a", FONT_SMALL)
     text(draw, (1375, 180), "岗位供给", "#2563eb", FONT_SMALL)
-    text(draw, (840, 360), "三路数据在原始库汇合，保留来源、原文和采集状态", "#64748b", FONT_SMALL, "mm")
+    draw_merge_note(draw)
     return image.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
 
 

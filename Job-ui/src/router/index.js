@@ -258,12 +258,6 @@ export const constantRoutes = [
         meta: { title: "岗位洞察", roles: ["teacher", "enterprise"] },
       },
       {
-        path: "job-optimization",
-        component: () => import("@/views/enterprise/job-optimization/index.vue"),
-        name: "EnterpriseJobOptimization",
-        meta: { title: "岗位智能优化", roles: ["teacher", "enterprise"] },
-      },
-      {
         path: "agents",
         component: () => import("@/views/enterprise/agents/index.vue"),
         name: "EnterpriseAgents",
@@ -400,7 +394,7 @@ export const constantRoutes = [
     component: () => import("@/views/sys-admin/layout"),
     hidden: true,
     meta: { roles: ["sys_admin", "admin", "comp_admin"] },
-    redirect: "/sys-admin/source-management",
+    redirect: "/sys-admin/data-governance",
     children: [
       {
         path: "source-management",

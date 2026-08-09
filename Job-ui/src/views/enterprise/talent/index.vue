@@ -851,6 +851,11 @@ import {
   getEnterpriseJobDetail,
 } from "@/api/enterprise/jobs";
 import {
+  getEmergingJobs,
+  getEmergingJobDetail,
+} from "@/api/enterprise/insights";
+import { listApprovedJobs } from "@/api/candidate/jobs";
+import {
   getOrganization,
   getManagementSettings,
 } from "@/api/enterprise/settings";
@@ -860,6 +865,8 @@ const STAGE_STORAGE_KEY = "zywl_talent_stage_overrides";
 const METRIC_STORAGE_KEY = "zywl_talent_metric_overrides";
 // 已按指标口径算出的综合匹配度，保证左侧列表与右侧诊断显示同一个分数
 const SCORE_STORAGE_KEY = "zywl_talent_score_cache";
+// 求职者端会给企业岗位加偏移量后并入统一岗位列表，企业端查看详情时需还原真实岗位 ID。
+const ENTERPRISE_JOB_SYNTHETIC_OFFSET = 1_000_000_000;
 
 // 审核状态：与「人工审核」的四个选项保持一致
 const reviewOptions = [
@@ -1675,10 +1682,12 @@ function findDepartmentOwner(departmentName) {
 
 function findEnterpriseJob(candidate) {
   const applyJob = String(candidate.applyJob || "");
+  const candidateIds = [candidate.applyJobId, candidate.jobId]
+    .filter((id) => id !== undefined && id !== null && id !== "")
+    .flatMap((id) => [String(id), normalizeEnterpriseJobId(id)]);
   const exactJob = enterpriseJobs.value.find(
     (item) =>
-      item.id === candidate.applyJobId ||
-      item.id === candidate.jobId ||
+      candidateIds.includes(String(item.id)) ||
       item.name === applyJob,
   );
   if (exactJob) return exactJob;
@@ -1693,6 +1702,129 @@ function findEnterpriseJob(candidate) {
         ))
     );
   });
+}
+
+function normalizeEnterpriseJobId(value) {
+  const id = String(value ?? "").trim();
+  if (!/^\d+$/.test(id)) return id;
+  const numericId = Number(id);
+  return Number.isSafeInteger(numericId) && numericId >= ENTERPRISE_JOB_SYNTHETIC_OFFSET
+    ? String(numericId - ENTERPRISE_JOB_SYNTHETIC_OFFSET)
+    : id;
+}
+
+function hasTruncatedJobItems(items) {
+  return (
+    Array.isArray(items) &&
+    items.some((item) => /(?:\.{3}|…)$/.test(String(item).trim()))
+  );
+}
+
+function parsePublishedSourceItems(value) {
+  if (Array.isArray(value)) return value.filter(Boolean).map(String);
+  if (!value) return [];
+  const text = String(value).replace(/[\u200B-\u200D\uFEFF]/g, " ").trim();
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) return parsed.filter(Boolean).map(String);
+  } catch {
+    // 采集岗位常用带序号的普通文本，不是 JSON 时继续按原文拆分。
+  }
+  const numbered = text
+    .split(/(?=\s*\d+\s*[.、)）:：]\s*)/)
+    .map((item) => item.replace(/^\s*\d+\s*[.、)）:：]\s*/, "").trim())
+    .filter(Boolean);
+  if (numbered.length > 1) return numbered;
+  return text
+    .split(/[\r\n]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function mergeRecoveredItems(sourceItems, currentItems) {
+  if (!sourceItems.length) return currentItems;
+  const normalize = (value) =>
+    String(value || "")
+      .replace(/[\s，。；;、,.]/g, "")
+      .toLowerCase();
+  const sourceText = normalize(sourceItems.join(""));
+  const additions = (currentItems || []).filter((item) => {
+    const text = String(item || "").trim();
+    const key = normalize(text.replace(/(?:\.{3}|…)$/, ""));
+    return text && !hasTruncatedJobItems([text]) && key && !sourceText.includes(key);
+  });
+  return [...sourceItems, ...additions];
+}
+
+async function findOriginalPublishedPosition(job) {
+  const response = await listApprovedJobs();
+  const rows = response?.rows || response?.data?.rows || response?.data || [];
+  if (!Array.isArray(rows)) return null;
+  const name = String(job.name || "").trim();
+  return (
+    rows
+      .filter(
+        (item) =>
+          String(item.title || item.name || "").trim() === name &&
+          Number(item.id) < ENTERPRISE_JOB_SYNTHETIC_OFFSET,
+      )
+      .sort(
+        (a, b) =>
+          String(b.jd || "").length + String(b.requirements || "").length -
+          (String(a.jd || "").length + String(a.requirements || "").length),
+      )[0] || null
+  );
+}
+
+async function restoreTruncatedPublishedContent(job) {
+  if (!job) return job;
+  const restoreResponsibilities = hasTruncatedJobItems(job.responsibilities);
+  const restoreRequirements = hasTruncatedJobItems(job.requirements);
+  if (!restoreResponsibilities && !restoreRequirements) return job;
+
+  try {
+    const original = await findOriginalPublishedPosition(job);
+    if (original) {
+      const responsibilities = parsePublishedSourceItems(original.jd);
+      const requirements = parsePublishedSourceItems(original.requirements);
+      return {
+        ...job,
+        responsibilities: restoreResponsibilities
+          ? mergeRecoveredItems(responsibilities, job.responsibilities)
+          : job.responsibilities,
+        requirements: restoreRequirements
+          ? mergeRecoveredItems(requirements, job.requirements)
+          : job.requirements,
+      };
+    }
+
+    let sourceId = job.sourceId;
+    if (!sourceId) {
+      const sourceJobs = await getEmergingJobs();
+      const sourceJob = sourceJobs.find(
+        (item) => String(item.name || "").trim() === String(job.name || "").trim(),
+      );
+      sourceId = sourceJob?.sourceId || sourceJob?.id;
+    }
+    if (!sourceId) return job;
+
+    const sourceDetail = await getEmergingJobDetail(sourceId);
+    if (!sourceDetail) return job;
+    return {
+      ...job,
+      responsibilities:
+        restoreResponsibilities && sourceDetail.responsibilities?.length
+          ? sourceDetail.responsibilities
+          : job.responsibilities,
+      requirements:
+        restoreRequirements && sourceDetail.scenarios?.length
+          ? sourceDetail.scenarios
+          : job.requirements,
+    };
+  } catch (error) {
+    console.warn("恢复岗位完整职责与要求失败:", error);
+    return job;
+  }
 }
 
 function isPlaceholderOwner(value) {
@@ -2094,31 +2226,37 @@ const openJobDialog = async () => {
   const c = current.value;
   if (!c) return;
 
-  const jobId = c.applyJobId || c.jobId;
+  const publishedJob = findEnterpriseJob(c);
+  const rawJobId = c.applyJobId || c.jobId;
+  const jobId = publishedJob?.id || normalizeEnterpriseJobId(rawJobId);
   if (!jobId) {
-    // 本地推测岗位时没有 ID，从岗位列表里模糊找一个
-    const job = findEnterpriseJob(c);
-    if (!job || !job.id) {
-      ElMessage.warning(
-        "该候选人应聘的岗位尚未在「岗位发布」中创建，暂无可查看的信息",
-      );
-      return;
-    }
-    jobDetail.value = job;
-    jobStandard.value = null;
-    jobDialogVisible.value = true;
+    ElMessage.warning(
+      "该候选人应聘的岗位尚未在「岗位发布」中创建，暂无可查看的信息",
+    );
     return;
   }
 
+  jobDetail.value = null;
+  jobStandard.value = null;
   jobDialogVisible.value = true;
   jobDialogLoading.value = true;
   try {
     const res = await getEnterpriseJobDetail(jobId);
-    jobDetail.value = res.job;
-    jobStandard.value = res.standard;
+    const resolvedJob = res?.job || publishedJob || null;
+    jobDetail.value = await restoreTruncatedPublishedContent(resolvedJob);
+    jobStandard.value = res?.standard || null;
+    if (!jobDetail.value) {
+      throw new Error("未找到企业发布的岗位信息");
+    }
   } catch (error) {
-    ElMessage.error("加载岗位信息失败");
-    jobDialogVisible.value = false;
+    // 岗位列表与详情接口同源；详情请求偶发失败时仍可完整展示列表中已加载的发布数据。
+    if (publishedJob) {
+      jobDetail.value = await restoreTruncatedPublishedContent(publishedJob);
+      jobStandard.value = null;
+    } else {
+      ElMessage.error(error?.message || "加载岗位信息失败");
+      jobDialogVisible.value = false;
+    }
   } finally {
     jobDialogLoading.value = false;
   }

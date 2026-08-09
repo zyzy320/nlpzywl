@@ -273,7 +273,7 @@ const capabilities = [
   { title: "岗位趋势洞察", desc: "追踪行业与技术趋势，解读岗位能力变化方向", icon: TrendCharts, tone: "a", path: "/enterprise/insights?tab=trends" },
   { title: "新兴岗位识别", desc: "发现技术变化催生的高增长岗位与能力标准", icon: DataAnalysis, tone: "b", path: "/enterprise/insights?tab=emerging" },
   { title: "岗位管理", desc: "统一管理草稿与在招岗位，随时发布与调整", icon: Briefcase, tone: "d", path: "/enterprise/jobs" },
-  { title: "岗位AI优化", desc: "AI一键优化岗位描述，增强吸引力与匹配精准度", icon: MagicStick, tone: "c", path: "/enterprise/job-optimization" },
+  { title: "岗位AI优化", desc: "AI一键优化岗位描述，增强吸引力与匹配精准度", icon: MagicStick, tone: "c", path: "/enterprise/jobs?workbench=optimization" },
   { title: "人才匹配诊断", desc: "候选人能力雷达与人岗匹配可视化诊断", icon: UserFilled, tone: "e", path: "/enterprise/talent" },
   { title: "企业管理设置", desc: "配置企业画像、发现偏好与组织职级", icon: OfficeBuilding, tone: "f", path: "/enterprise/settings/profile" },
 ];
@@ -281,7 +281,7 @@ const capabilities = [
 // 三步接入
 const steps = [
   { title: "洞察趋势与新兴岗位", desc: "了解行业需求变化，锁定值得布局的岗位方向", icon: Search, path: "/enterprise/insights?tab=trends" },
-  { title: "智能优化能力标准", desc: "AI 生成岗位职责与能力标准，人工编辑确认", icon: MagicStick, path: "/enterprise/job-optimization" },
+  { title: "智能优化能力标准", desc: "AI 生成岗位职责与能力标准，人工编辑确认", icon: MagicStick, path: "/enterprise/jobs?workbench=optimization" },
   { title: "发布岗位匹配人才", desc: "一键发布岗位，查看候选人匹配诊断", icon: Promotion, path: "/enterprise/jobs" },
 ];
 

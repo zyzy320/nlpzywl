@@ -283,10 +283,10 @@ public class EnterpriseInsightsService {
         m.put("scenario", includeDetail ? scenario : truncate(scenario, 180));
         // 🔴 scenarios 是"业务场景列表"，必须从 requirements/jd 切短行，绝对不能用 tags！tags 只贴 techs
         m.put("scenarios", includeDetail
-                ? cleanSceneList(splitLines(j.getRequirements(), 6))
+                ? cleanSceneList(splitLines(j.getRequirements(), 50))
                 : Collections.emptyList());
         m.put("responsibilities", includeDetail
-                ? cleanSceneList(splitLines(j.getJd(), 10))
+                ? cleanSceneList(splitLines(j.getJd(), 50))
                 : Collections.emptyList());
 
         // ========== 来源 / 更新时间：用数据库真实字段 ==========
@@ -335,19 +335,15 @@ public class EnterpriseInsightsService {
         return true;
     }
 
-    /**
-     * 清洗场景列表：去掉带序号前缀的长条目脏数据，超长截断，过滤空
-     */
+    /** 清洗场景列表：去掉序号前缀并过滤空内容，完整保留岗位原文。 */
     private List<String> cleanSceneList(List<String> list) {
         if (list == null || list.isEmpty()) return Collections.emptyList();
         return list.stream()
                 .map(line -> {
                     if (line == null) return "";
-                    String l = line.replaceAll("^\\s*\\d+[.、)）:：]\\s*", "").trim(); // 去"1. / 2、"前缀
-                    return truncate(l, 60);
+                    return line.replaceAll("^\\s*\\d+[.、)）:：]\\s*", "").trim();
                 })
                 .filter(l -> !l.isEmpty())
-                .limit(8)
                 .collect(Collectors.toList());
     }
 

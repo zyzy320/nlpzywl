@@ -202,7 +202,11 @@ const changeStatus = async (action) => {
   ElMessage.success(action === "publish" ? "已发布" : "已暂停");
 };
 
-const goOptimize = () => router.push("/enterprise/job-optimization");
+const goOptimize = () =>
+  router.push({
+    path: "/enterprise/jobs",
+    query: { workbench: "optimization", focus: job.value?.id },
+  });
 const viewCandidates = () => router.push({ path: "/enterprise/talent", query: { job: job.value.name } });
 
 onMounted(loadData);

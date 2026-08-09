@@ -171,6 +171,7 @@ public class EnterpriseJobService
         copyMetadata(payload, metadata, "headcount", 1);
         copyMetadata(payload, metadata, "education", "本科");
         copyMetadata(payload, metadata, "experience", "不限");
+        copyMetadata(payload, metadata, "sourceId", "");
         String sourceType = value(payload.get("sourceType"), value(payload.get("source"), "manual"));
         if ("scratch".equals(sourceType)) sourceType = "manual";
         metadata.put("sourceType", sourceType);
@@ -191,6 +192,7 @@ public class EnterpriseJobService
         card.put("status", status);
         card.put("scope", "enterprise");
         card.put("sourceType", metadata.getOrDefault("sourceType", "manual"));
+        card.put("sourceId", metadata.getOrDefault("sourceId", ""));
         card.put("applicants", number(metadata.get("applicants"), 0));
         card.put("avgMatch", number(metadata.get("avgMatch"), 0));
         card.put("city", value(job.getCity(), String.valueOf(metadata.getOrDefault("city", "待定"))));

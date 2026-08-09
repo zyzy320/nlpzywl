@@ -123,9 +123,7 @@ const isRealSkillTag = (t) => {
 const cleanSceneList = (arr = []) =>
   arr
     .map((l) => (typeof l === "string" ? l.replace(/^\s*\d+[.、)）:：]\s*/, "").trim() : ""))
-    .filter(Boolean)
-    .map((l) => (l.length > 60 ? l.slice(0, 57) + "..." : l))
-    .slice(0, 8);
+    .filter(Boolean);
 
 const parseListOnly = (value) => {
   if (Array.isArray(value)) return value.filter(Boolean);
@@ -197,8 +195,8 @@ const normalizePublishedPositionStrict = (job, index = 0) => {
   const confidence = job.qualityScore ? Math.max(50, Math.min(99, Number(job.qualityScore))) : Math.max(52, Math.min(94, 60 + (titleHash % 35)));
 
   // scenarios / responsibilities：从 requirements / jd 切（带序号清洗），和后端 cleanSceneList 对齐
-  const scenarios = cleanSceneList(parseContentLines(job.requirements)).slice(0, 6);
-  const responsibilities = cleanSceneList(parseContentLines(job.jd)).slice(0, 10);
+  const scenarios = cleanSceneList(parseContentLines(job.requirements));
+  const responsibilities = cleanSceneList(parseContentLines(job.jd));
 
   // 详情保留完整 JD，展示层负责清理 Markdown 与异常符号。
   const jobDescription = typeof job.jd === "string" ? job.jd : "";

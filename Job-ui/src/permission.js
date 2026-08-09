@@ -104,7 +104,7 @@ function redirectBasedOnRole(roles, next) {
   console.log('[Permission] Redirecting based on roles:', roles)
   if (roles.includes('student') || roles.includes('candidate')) next('/candidate')
   else if (roles.includes('teacher') || roles.includes('enterprise')) next('/enterprise')
-  else if (roles.includes('sys_admin') || roles.includes('admin') || roles.includes('comp_admin')) next('/sys-admin')
+  else if (roles.includes('sys_admin') || roles.includes('admin') || roles.includes('comp_admin')) next('/sys-admin/data-governance')
   else next('/index')
 }
 
