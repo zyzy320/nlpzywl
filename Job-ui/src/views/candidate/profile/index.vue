@@ -33,45 +33,61 @@
     </header>
 
     <main class="main-content">
-      <section class="profile-header">
-        <div class="avatar-wrap">
-          <userAvatar />
+      <section class="profile-header" :class="{ 'candidate-profile-header': !isTeacher }">
+        <div class="profile-identity">
+          <div class="avatar-wrap">
+            <userAvatar />
+          </div>
+          <div class="profile-info">
+            <div class="profile-kicker">{{ isTeacher ? 'ENTERPRISE ACCOUNT' : 'CANDIDATE CENTER' }}</div>
+            <div class="headline-row">
+              <h1 class="name">{{ isTeacher ? teacherProfile.name : student.name }}</h1>
+              <span class="identity-pill">{{ isTeacher ? '企业端' : '求职者' }}</span>
+            </div>
+            <p class="profile-note">{{ isTeacher ? '管理岗位发布、筛选与团队协作信息。' : '把资料、投递和消息收在一个地方，找工作时少一点东翻西找。' }}</p>
+            <div v-if="!isTeacher" class="candidate-facts">
+              <span class="fact-chip"><i class="fa fa-user-tie"></i><b>角色</b>{{ state.roleGroup || candidateIdentity }}</span>
+              <span class="fact-chip"><i class="fa fa-id-badge"></i><b>账号</b>{{ candidateAccount }}</span>
+              <span class="fact-chip"><i class="fa fa-phone"></i><b>手机</b>{{ candidatePhone }}</span>
+              <span class="fact-chip"><i class="fa fa-envelope"></i><b>邮箱</b>{{ candidateEmail }}</span>
+              <span class="fact-chip"><i class="fa fa-compass"></i><b>求职方向</b>{{ candidateDirection }}</span>
+              <span class="fact-chip"><i class="fa fa-bullseye"></i><b>目标岗位</b>{{ student.major || '待完善' }}</span>
+              <span class="fact-chip"><i class="fa fa-briefcase"></i><b>求职状态</b>{{ student.clazz || '待完善' }}</span>
+            </div>
+            <div v-else class="tags">
+              <span class="tag chip"><i class="fa fa-user"></i><span class="tag-text">用户名：{{ state.user.userName || '未填写' }}</span></span>
+              <span class="tag chip"><i class="fa fa-briefcase"></i><span class="tag-text">职位：{{ teacherProfile.position }}</span></span>
+              <span class="tag chip"><i class="fa fa-graduation-cap"></i><span class="tag-text">职称：{{ teacherProfile.title }}</span></span>
+              <span class="tag chip"><i class="fa fa-building"></i><span class="tag-text">工作单位：{{ teacherProfile.workUnit }}</span></span>
+              <span class="tag chip"><i class="fa fa-envelope"></i><span class="tag-text">邮箱：{{ state.user.email || '未填写' }}</span></span>
+              <span class="tag chip"><i class="fa fa-phone"></i><span class="tag-text">手机号：{{ state.user.phonenumber || '未填写' }}</span></span>
+            </div>
+          </div>
         </div>
-        <div class="profile-info">
-          <h1 class="name">{{ isTeacher ? teacherProfile.name : student.name }}</h1>
-          <div v-if="!isTeacher" class="tags">
-            <span class="tag chip"><i class="fa fa-university"></i><span class="tag-text">学院：{{ student.college }}</span></span>
-            <span class="tag chip"><i class="fa fa-book-open"></i><span class="tag-text">专业：{{ student.major }}</span></span>
-             <span class="tag chip copyable" @click="copyText(student.clazz, '班级：')" title="点击复制班级"><i class="fa fa-users"></i><span class="tag-text">班级：{{ student.clazz }}</span></span>
-            <span class="tag chip copyable" @click="copyText(student.studentNo, '学号：')" title="点击复制学号"><i class="fa fa-id-badge"></i><span class="tag-text">学号：{{ student.studentNo }}</span></span>
-          </div>
-          <div v-else class="tags">
-            <span class="tag chip"><i class="fa fa-user"></i><span class="tag-text">用户名：{{ state.user.userName || '未填写' }}</span></span>
-            <span class="tag chip"><i class="fa fa-briefcase"></i><span class="tag-text">职位：{{ teacherProfile.position }}</span></span>
-            <span class="tag chip"><i class="fa fa-graduation-cap"></i><span class="tag-text">职称：{{ teacherProfile.title }}</span></span>
-            <span class="tag chip"><i class="fa fa-building"></i><span class="tag-text">工作单位：{{ teacherProfile.workUnit }}</span></span>
-            <span class="tag chip"><i class="fa fa-envelope"></i><span class="tag-text">邮箱：{{ state.user.email || '未填写' }}</span></span>
-            <span class="tag chip"><i class="fa fa-phone"></i><span class="tag-text">手机号：{{ state.user.phonenumber || '未填写' }}</span></span>
-          </div>
+        <aside class="profile-dock">
           <div class="meta">
-            <span><i class="fa fa-users"></i> 角色：{{ state.roleGroup }}</span>
-            <span v-if="state.user.createTime"><i class="fa fa-clock"></i> 创建时间：{{ state.user.createTime }}</span>
+            <span><i class="fa fa-users"></i> {{ state.roleGroup }}</span>
+            <span v-if="state.user.createTime"><i class="fa fa-clock"></i> {{ state.user.createTime }}</span>
+          </div>
+          <div class="profile-completeness">
+            <div class="complete-top">
+              <div>
+                <div class="complete-label">资料完整度</div>
+              </div>
+              <div class="complete-percent">{{ completeness }}%</div>
+            </div>
+            <div class="complete-bar">
+              <div class="complete-fill" :style="{ width: completeness + '%' }"></div>
+            </div>
           </div>
           <div class="actions">
             <button class="btn primary" @click="openEdit"><i class="fa fa-edit"></i> 编辑资料</button>
             <button class="btn" @click="openPwd"><i class="fa fa-key"></i> 修改密码</button>
           </div>
-          <div class="profile-completeness">
-            <div class="complete-label">资料完善度</div>
-            <div class="complete-bar">
-              <div class="complete-fill" :style="{ width: completeness + '%' }"></div>
-            </div>
-            <div class="complete-percent">{{ completeness }}%</div>
-          </div>
-        </div>
+        </aside>
       </section>
 
-      <section class="summary-cards">
+      <section v-if="isTeacher" class="summary-cards">
         <div class="summary-card">
           <div class="summary-icon last"><i class="fa fa-sign-in-alt"></i></div>
           <div class="summary-info">
@@ -95,7 +111,35 @@
         </div>
       </section>
 
-      <div class="content-wrapper">
+      <section v-if="!isTeacher" class="candidate-deliveries info-card theme-registered">
+        <header class="delivery-head">
+          <div>
+            <h2><i class="fa fa-paper-plane"></i> 已投递岗位</h2>
+          </div>
+          <span>共 {{ registeredCompetitions.length }} 条记录</span>
+        </header>
+        <div class="registered-list">
+          <div v-for="item in registeredCompetitions" :key="item.id" class="registered-item">
+            <div class="registered-left">
+              <span class="status-pill" :class="item.statusClass">{{ item.statusText }}</span>
+            </div>
+            <div class="registered-name">
+              <strong>{{ item.name }}</strong>
+              <div class="delivery-meta">
+                <span class="delivery-resume"><i class="fa fa-file-lines"></i>{{ item.resumeName }}</span>
+                <time v-if="item.submittedAt"><i class="fa fa-clock"></i>{{ item.submittedAt }}</time>
+              </div>
+            </div>
+            <div class="registered-actions">
+              <a class="link-detail" @click="gotoCompetition(item)">查看详情 <i class="fas fa-angle-right"></i></a>
+              <a v-if="item.registerId && item.canCancel" class="link-cancel" @click="onCancel(item)"><i class="fa fa-times"></i> 取消投递</a>
+            </div>
+          </div>
+          <div v-if="registeredCompetitions.length === 0" class="registered-empty">暂无投递记录</div>
+        </div>
+      </section>
+
+      <div v-if="isTeacher" class="content-wrapper">
         <aside class="side-nav">
           <div
             v-for="item in sideNav"
@@ -106,9 +150,14 @@
           >
             <i :class="item.icon"></i>
             <span>{{ item.label }}</span>
-            <span v-if="item.key === 'messages' && unreadCount > 0 && activeSection !== 'messages'" class="red-dot"></span>
-            <span v-if="item.key === 'messages' && unreadCount > 0" class="badge">{{ unreadCount }}</span>
             <i v-if="activeSection === item.key" class="fas fa-angle-right side-arrow"></i>
+          </div>
+          <div v-if="!isTeacher" class="side-hint-card">
+            <span class="side-hint-card__mark"><i class="fa fa-seedling"></i></span>
+            <div>
+              <b>{{ candidateNextHint.title }}</b>
+              <p>{{ candidateNextHint.desc }}</p>
+            </div>
           </div>
         </aside>
         <section class="right-content">
@@ -143,26 +192,26 @@
             </ul>
           </div>
           <div v-else-if="activeSection === 'academic' && !isTeacher" class="info-card theme-academic">
-            <h3><i class="fa fa-id-badge"></i> 学籍信息</h3>
+            <h3><i class="fa fa-id-badge"></i> 求职资料</h3>
             <ul class="info-list">
               <li>
                 <span class="label">姓名</span>
                 <span class="value">{{ student.name }}</span>
               </li>
               <li>
-                <span class="label">学号</span>
+                <span class="label">档案号</span>
                 <span class="value">{{ student.studentNo }}</span>
               </li>
               <li>
-                <span class="label">学院</span>
+                <span class="label">求职方向</span>
                 <span class="value">{{ student.college }}</span>
               </li>
               <li>
-                <span class="label">专业</span>
+                <span class="label">目标岗位</span>
                 <span class="value">{{ student.major }}</span>
               </li>
               <li>
-                <span class="label">班级</span>
+                <span class="label">当前状态</span>
                 <span class="value">{{ student.clazz }}</span>
               </li>
             </ul>
@@ -215,46 +264,20 @@
               <div v-if="registeredCompetitions.length === 0" class="registered-empty">暂无投递记录</div>
             </div>
           </div>
-          <div v-else-if="activeSection === 'messages' && !isTeacher" class="info-card theme-registered">
-            <h3><i class="fa fa-bell"></i> 我的消息 <span v-if="unreadCount > 0" class="count-badge">{{ unreadCount }}</span></h3>
-            <div class="invitation-list">
-              <div v-for="invitation in invitations" :key="invitation.id" class="invitation-item">
-                <div class="invitation-info">
-                  <div class="team-name">{{ invitation.teamName }}</div>
-                  <div class="invitation-meta">
-                    <span class="meta-pill">
-                      {{
-                        invitation.type === 'apply'
-                          ? '入队申请'
-                          : invitation.type === 'apply-result'
-                            ? '申请结果'
-                            : '候选人邀请'
-                      }}
-                    </span>
-                    <span class="meta-user" v-if="invitation.type === 'apply' && (invitation.applicantName || invitation.memberName)">申请人: {{ invitation.applicantName || invitation.memberName }}</span>
-                    <span class="meta-user" v-if="invitation.inviterName && invitation.type !== 'apply'">邀请人: {{ invitation.inviterName }}</span>
-                    <span class="meta-comp" v-if="invitation.competitionName">岗位: {{ invitation.competitionName }}</span>
-                    <span class="meta-id" v-else>岗位ID: {{ invitation.competitionId }}</span>
-                    <span v-if="invitation.type === 'apply-result'" class="meta-user">
-                      {{ invitation.status === 'approved' ? '结果：已通过' : '结果：已驳回' }}
-                    </span>
-                  </div>
-                </div>
-                <div class="invitation-actions" v-if="invitation.status === 'pending'">
-                  <button class="btn primary" @click="approveInvitation(invitation.teamId, invitation.memberStudentNo)">同意</button>
-                  <button class="btn" @click="rejectInvitation(invitation.teamId, invitation.memberStudentNo)">拒绝</button>
-                </div>
-              </div>
-              <div v-if="invitations.length === 0" class="invitation-empty">暂无待处理的消息</div>
-            </div>
-          </div>
         </section>
       </div>
 
-      <el-dialog v-model="editDialogVisible" title="编辑个人资料" width="820px" :close-on-click-modal="false" align-center class="center-dialog">
+      <el-dialog v-model="editDialogVisible" title="完善求职资料" width="880px" :close-on-click-modal="false" align-center class="center-dialog profile-edit-dialog">
+        <div class="edit-dialog-intro">
+          <div>
+            <strong>{{ isTeacher ? '更新企业身份信息' : '把求职资料补齐一点，后面投递会省心很多。' }}</strong>
+            <p>{{ isTeacher ? '这些信息会用于岗位管理、筛选协作和账号识别。' : '姓名、联系方式和求职偏好会同步展示在个人中心。' }}</p>
+          </div>
+          <span>{{ completeness }}% 完整</span>
+        </div>
         <div class="dialog-columns">
           <div class="section-card">
-            <div class="section-title"><i class="fa fa-user-circle"></i> 账户信息</div>
+            <div class="section-title"><i class="fa fa-user-circle"></i><span>账户信息</span></div>
             <el-form ref="editRef" :model="editForm" :rules="editRules" label-width="90px">
               <el-form-item label="用户名" prop="userName">
                 <el-input v-model="editForm.userName" disabled />
@@ -277,7 +300,7 @@
             </el-form>
           </div>
           <div class="section-card">
-            <div class="section-title"><i class="fa fa-id-badge"></i> {{ isTeacher ? '企业信息' : '学籍信息' }}</div>
+            <div class="section-title"><i class="fa fa-id-badge"></i><span>{{ isTeacher ? '企业信息' : '求职资料' }}</span></div>
             <el-form ref="academicRef" :model="editForm" :rules="editRules" label-width="90px">
               <template v-if="isTeacher">
                 <el-form-item label="工号" prop="workNo">
@@ -307,21 +330,45 @@
                 </el-form-item>
               </template>
               <template v-else>
-                <el-form-item label="学号" prop="studentNo">
+                <el-form-item label="档案号" prop="studentNo">
                   <el-input v-model="editForm.studentNo" disabled />
                 </el-form-item>
-                <el-form-item label="学院" prop="college" required>
-                  <el-select v-model="editForm.college" placeholder="请选择学院" filterable @change="onProfileCollegeChange">
-                    <el-option v-for="c in colleges" :key="c" :label="c" :value="c" />
+                <el-form-item label="求职方向" prop="college" required>
+                  <el-input v-model="editForm.college" maxlength="40" placeholder="如：产品运营 / 前端开发 / 数据分析" />
+                </el-form-item>
+                <el-form-item label="目标岗位" prop="major" required>
+                  <el-select
+                    v-model="editForm.major"
+                    filterable
+                    remote
+                    reserve-keyword
+                    clearable
+                    :remote-method="loadTargetJobs"
+                    :loading="targetJobLoading"
+                    placeholder="输入关键词筛选后端岗位"
+                    @focus="loadTargetJobs(editForm.major)"
+                    @visible-change="visible => visible && loadTargetJobs(editForm.major)"
+                  >
+                    <el-option
+                      v-for="job in targetJobOptions"
+                      :key="job.key"
+                      :label="job.label"
+                      :value="job.value"
+                    >
+                      <div class="job-option">
+                        <span class="job-option-name">{{ job.label }}</span>
+                        <span v-if="job.meta" class="job-option-meta">{{ job.meta }}</span>
+                      </div>
+                    </el-option>
                   </el-select>
                 </el-form-item>
-                <el-form-item label="专业" prop="major" required>
-                  <el-select v-model="editForm.major" placeholder="请先选择学院" filterable :disabled="!editForm.college">
-                    <el-option v-for="m in profileMajorOptions" :key="m" :label="m" :value="m" />
+                <el-form-item label="当前状态" prop="className" required>
+                  <el-select v-model="editForm.className" placeholder="选择当前求职状态">
+                    <el-option value="在职看机会">在职看机会</el-option>
+                    <el-option value="离职求职">离职求职</el-option>
+                    <el-option value="应届求职">应届求职</el-option>
+                    <el-option value="自由职业">自由职业</el-option>
                   </el-select>
-                </el-form-item>
-                <el-form-item label="班级" prop="className" required>
-                  <el-input v-model="editForm.className" maxlength="30" />
                 </el-form-item>
               </template>
             </el-form>
@@ -363,6 +410,9 @@ import CandidateNavbar from "@/components/CandidateNavbar.vue"
 import userAvatar from "@/views/system/user/profile/userAvatar.vue"
 import { getUserProfile, updateUserProfile, updateUserPwd } from "@/api/system/user"
 import { getRecentRegistrations, getTeamInvitations, approveTeamInvitation, rejectTeamInvitation } from "@/api/jobs"
+import { listApprovedJobs } from "@/api/candidate/jobs"
+import { listCandidateResumes } from "@/api/candidate/resume"
+import { listBackendResumeDeliveries, listLocalResumeDeliveries } from "@/api/shared/delivery"
 import { getTeacherByPhone, updateTeacherInfo } from "@/api/enterprise"
 import { getColleges, getMajorsByCollege } from "@/api/college-major"
 import { formatDate as formatDateText } from "@/utils/index"
@@ -398,8 +448,7 @@ const sideNav = computed(() => {
   ]
   return [
     ...base,
-    { key: 'registered', label: '已投递的岗位', icon: 'fa fa-list-ul' },
-    { key: 'messages', label: '我的消息', icon: 'fa fa-bell' }
+    { key: 'registered', label: '已投递的岗位', icon: 'fa fa-list-ul' }
   ]
 })
 const profileCenterPath = computed(() => isTeacher.value ? '/enterprise/profile' : '/candidate-center/profile')
@@ -437,6 +486,82 @@ const sexLabel = computed(() => {
   if (s === '1' || s === 1) return '女'
   return '—'
 })
+
+const candidateIdentity = computed(() => '求职者')
+const candidateDirection = computed(() => {
+  const u = state.user || {}
+  return candidateLocalProfile.value.direction || u.targetPosition || u.targetJob || u.positionIntent || u.jobIntent || u.majorName || u.major || '待完善'
+})
+const candidateNextHint = computed(() => {
+  if (completeness.value >= 80) {
+    return {
+      title: '资料已经够用了',
+      desc: '可以去岗位列表里挑几个目标，看看匹配度。'
+    }
+  }
+  if (!candidateLocalProfile.value.targetJob) {
+    return {
+      title: '先定一个目标岗位',
+      desc: '目标越具体，后面的匹配和画像越准。'
+    }
+  }
+  return {
+    title: '再补一点联系方式',
+    desc: '信息完整后，投递时不用来回找资料。'
+  }
+})
+const candidatePhone = computed(() => {
+  const value = (state.user && state.user.phonenumber) || ''
+  return value ? value.replace(/(\d{3})\d{4}(\d+)/, '$1****$2') : '待完善'
+})
+const candidateAccount = computed(() => {
+  const u = state.user || {}
+  const value = String(u.userName || u.studentNo || u.studentId || u.sno || '')
+  if (!value) return '待完善'
+  if (value.length <= 2) return `${value[0] || ''}*`
+  return `${value.slice(0, 2)}${'*'.repeat(Math.min(4, Math.max(2, value.length - 3)))}${value.slice(-1)}`
+})
+const candidateEmail = computed(() => {
+  const value = String((state.user && state.user.email) || '')
+  if (!value || !value.includes('@')) return value || '待完善'
+  const [name, domain] = value.split('@')
+  const visible = name.slice(0, Math.min(2, name.length))
+  return `${visible}${'*'.repeat(Math.max(3, Math.min(6, name.length - visible.length)))}@${domain}`
+})
+const candidateLocalProfile = ref({
+  direction: '',
+  targetJob: '',
+  status: ''
+})
+const candidateProfileStorageKey = computed(() => {
+  const u = state.user || {}
+  const id = u.userId || u.userName || u.studentNo || 'guest'
+  return `candidate-profile-draft:${id}`
+})
+
+function loadCandidateLocalProfile() {
+  if (isTeacher.value) return
+  try {
+    const raw = localStorage.getItem(candidateProfileStorageKey.value)
+    candidateLocalProfile.value = raw ? { ...candidateLocalProfile.value, ...JSON.parse(raw) } : {
+      direction: '',
+      targetJob: '',
+      status: ''
+    }
+  } catch (error) {
+    candidateLocalProfile.value = { direction: '', targetJob: '', status: '' }
+  }
+}
+
+function saveCandidateLocalProfile(data) {
+  if (isTeacher.value) return
+  candidateLocalProfile.value = {
+    direction: data.direction || '',
+    targetJob: data.targetJob || '',
+    status: data.status || ''
+  }
+  localStorage.setItem(candidateProfileStorageKey.value, JSON.stringify(candidateLocalProfile.value))
+}
 
 const registeredCount = ref(0)
 const invitations = ref([])
@@ -476,12 +601,13 @@ const completeness = computed(() => {
     const filled = items.filter(v => v !== undefined && v !== null && String(v).trim() !== '').length
     return Math.max(0, Math.min(100, Math.round((filled / total) * 100)))
   }
+  const local = candidateLocalProfile.value || {}
   const items = [
     u.studentName,
     u.studentNo,
-    u.collegeName || (u.dept && u.dept.deptName),
-    u.majorName,
-    u.className,
+    local.direction || u.collegeName || (u.dept && u.dept.deptName),
+    local.targetJob || u.majorName,
+    local.status || u.className,
     u.email,
     u.phonenumber
   ]
@@ -495,6 +621,7 @@ async function getUser() {
   state.user = response.data
   state.roleGroup = response.roleGroup
   state.postGroup = response.postGroup
+  loadCandidateLocalProfile()
   
   // 如果是企业，从 tb_teacher_team 表获取企业信息
   if (isTeacher.value && state.user.phonenumber) {
@@ -523,8 +650,6 @@ onMounted(() => {
   }
   if (!isTeacher.value && activeSection.value === 'registered') {
     loadRegistered()
-  } else if (!isTeacher.value && activeSection.value === 'messages') {
-    loadInvitations()
   }
 })
 watch(() => route.query.tab, (newTab) => {
@@ -536,9 +661,6 @@ watch(() => route.query.tab, (newTab) => {
 watch(activeSection, (val) => {
   if (!isTeacher.value && val === 'registered') {
     loadRegistered()
-  }
-  if (!isTeacher.value && val === 'messages') {
-    loadInvitations()
   }
 })
 
@@ -557,12 +679,13 @@ function handleCommand(command) {
 }
 
 const student = computed(() => {
-  const defaultText = '未填写'
+  const defaultText = '待完善'
+  const local = candidateLocalProfile.value || {}
   const name = (state.user && (state.user.studentName || state.user.nickName)) || defaultText
   const studentNo = (state.user && (state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName)) || defaultText
-  const college = (state.user && (state.user.collegeName || (state.user.dept && state.user.dept.deptName))) || defaultText
-  const major = (state.user && (state.user.majorName || state.user.major || state.roleGroup)) || defaultText
-  const clazz = (state.user && (state.user.className || state.user.classNo || state.user.clazz || state.user.phonenumber)) || defaultText
+  const college = local.direction || (state.user && (state.user.collegeName || (state.user.dept && state.user.dept.deptName))) || defaultText
+  const major = local.targetJob || (state.user && (state.user.majorName || state.user.major)) || defaultText
+  const clazz = local.status || (state.user && (state.user.className || state.user.classNo || state.user.clazz)) || defaultText
   return { name, studentNo, college, major, clazz }
 })
 
@@ -606,14 +729,58 @@ async function loadCollegeMajorData() {
   return collegeMajorMap.value
 }
 const profileMajorOptions = computed(() => collegeMajorMap.value[editForm.college] || [])
+const targetJobOptions = ref([])
+const targetJobLoading = ref(false)
+const allTargetJobOptions = ref([])
+let targetJobsLoaded = false
+
+function normalizeTargetJob(item, index) {
+  const name = item.title || item.positionName || item.jobName || item.competitionName || item.name || ''
+  const company = item.company || item.companyName || item.enterpriseName || item.organizer || item.workUnit || ''
+  const city = item.city || item.workCity || item.location || ''
+  const meta = [company, city].filter(Boolean).join(' · ')
+  const id = item.id || item.positionId || item.jobId || item.competitionId || `${name}-${index}`
+  return {
+    key: id,
+    label: name || '未命名岗位',
+    value: name || '',
+    meta,
+    keywords: [name, company, city, item.tags, item.introduction].filter(Boolean).join(' ').toLowerCase()
+  }
+}
+
+async function loadTargetJobs(keyword = '') {
+  targetJobLoading.value = true
+  try {
+    if (!targetJobsLoaded) {
+      const response = await listApprovedJobs()
+      const rawList = response?.rows || response?.data?.rows || response?.data || []
+      const list = Array.isArray(rawList) ? rawList : []
+      allTargetJobOptions.value = list
+        .map(normalizeTargetJob)
+        .filter(job => job.value)
+        .filter((job, index, arr) => arr.findIndex(it => it.value === job.value) === index)
+      targetJobsLoaded = true
+    }
+    const text = String(keyword || '').trim().toLowerCase()
+    targetJobOptions.value = (text
+      ? allTargetJobOptions.value.filter(job => job.keywords.includes(text))
+      : allTargetJobOptions.value
+    ).slice(0, 50)
+  } catch (error) {
+    targetJobOptions.value = []
+  } finally {
+    targetJobLoading.value = false
+  }
+}
 const editRules = {
   realName: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
   position: [{ required: true, message: '请输入职位', trigger: 'blur' }],
   title: [{ required: true, message: '请输入职称', trigger: 'blur' }],
   workUnit: [{ required: true, message: '请输入工作单位', trigger: 'blur' }],
-  college: [{ required: true, message: '请选择学院', trigger: 'change' }],
-  major: [{ required: true, message: '请选择专业', trigger: 'change' }],
-  className: [{ required: true, message: '请输入班级', trigger: 'blur' }],
+  college: [{ required: true, message: '请输入求职方向', trigger: 'blur' }],
+  major: [{ required: true, message: '请输入目标岗位', trigger: 'blur' }],
+  className: [{ required: true, message: '请选择当前状态', trigger: 'change' }],
   phonenumber: [
     { required: true, message: '请输入联系电话', trigger: 'blur' },
     { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号码', trigger: 'blur' }
@@ -639,52 +806,110 @@ function getStatusInfo(item) {
   if (explicitText === '待审核') return { text: '待审核', cls: 'status-pending' }
   const raw = (item.reviewStatusCode ?? item.reviewStatus ?? item.status ?? '').toString().toLowerCase()
   if (raw === 'reviewed' || raw === 'approved' || raw === 'pass') return { text: '已筛选', cls: 'status-approved' }
-  if (raw === 'in_review') return { text: '筛选中', cls: 'status-reviewing' }
-  return { text: '待审核', cls: 'status-pending' }
+  if (raw === 'in_review' || raw === 'screening') return { text: '筛选中', cls: 'status-reviewing' }
+  if (raw === 'interview') return { text: '面试中', cls: 'status-reviewing' }
+  if (raw === 'candidate') return { text: '候选中', cls: 'status-approved' }
+  if (raw === 'offered') return { text: '已录用', cls: 'status-approved' }
+  if (raw === 'rejected') return { text: '未通过', cls: 'status-rejected' }
+  return { text: '已投递', cls: 'status-pending' }
 }
-function loadRegistered() {
-  // 当前部署未提供 recent-registrations 接口，保持空列表作为默认状态。
-  registeredCount.value = 0
-  registeredCompetitions.value = []
-  return Promise.resolve()
-  /* return getRecentRegistrations(0).then(res => {
-    const list = res.data || []
-    registeredCount.value = Array.isArray(list) ? list.length : 0
-    registeredCompetitions.value = list.map(it => {
-          const lvl = deriveLevel(it.competitionName)
-          const st = getStatusInfo(it)
-          return {
-            id: it.registerId || it.id || `${it.competitionId}-${it.teamId}-${it.registerTime}`,
-            competitionId: it.competitionId || null,
-            name: it.competitionName || '未知岗位',
-            teamName: it.teamName || null,
-            teamId: it.teamId || null,
-            registerId: it.registerId || null,
-            displayRegisterId: it.displayRegisterId || null,
-            canCancel: !!it.canCancel,
-            levelCode: lvl.code,
-            levelLabel: lvl.label,
-            statusText: st.text,
-            statusClass: st.cls
-          }
-        })
-  }).catch(() => {
-    registeredCount.value = 0
-    registeredCompetitions.value = []
-  }) */
+async function loadRegistered() {
+  const jobsById = new Map()
+  try {
+    const jobResponse = await listApprovedJobs()
+    const jobs = Array.isArray(jobResponse?.rows) ? jobResponse.rows : []
+    jobs.forEach((job) => {
+      const id = Number(job.id)
+      const keys = [job.id, job.sourceId]
+      if (Number.isFinite(id) && id >= 1000000000) keys.push(id - 1000000000)
+      keys.filter((key) => key !== null && key !== undefined && key !== '').forEach((key) => {
+        jobsById.set(String(key), { id: job.id, title: job.title || job.name || '未命名岗位' })
+      })
+    })
+  } catch {
+    // 岗位列表读取失败时，继续使用投递记录自身保存的岗位名称。
+  }
+  const resolveJob = (jobId, savedName) => {
+    const matched = jobsById.get(String(jobId))
+    const explicitName = String(savedName || '').trim()
+    const isGenericName = !explicitName || ['未知岗位', '未命名岗位', '历史投递岗位'].includes(explicitName)
+    return {
+      id: matched?.id || (Number(jobId) < 1000000000 ? Number(jobId) + 1000000000 : jobId),
+      title: (!isGenericName && explicitName) || matched?.title || explicitName || '历史投递岗位',
+    }
+  }
+  const resumeNames = new Map()
+  try {
+    const resumeResponse = await listCandidateResumes()
+    const resumes = Array.isArray(resumeResponse?.data) ? resumeResponse.data : []
+    resumes.forEach((resume) => {
+      const explicitName = String(resume.resumeName || resume.originalFileName || '').trim()
+      let target = ''
+      try {
+        const parsed = JSON.parse(resume.targetPositions || '[]')
+        target = Array.isArray(parsed) ? String(parsed[0]?.name || parsed[0] || '').trim() : ''
+      } catch {
+        target = String(resume.targetPositions || '').split(/[,，、|]/)[0].trim()
+      }
+      const generatedName = [resume.realName, target].filter(Boolean).join(' · ')
+      resumeNames.set(String(resume.id), explicitName || `${generatedName || '我的'}简历`)
+    })
+  } catch {
+    // 简历列表读取失败时，继续使用投递记录自身保存的名称。
+  }
+  const resolveResumeName = (resumeId, savedName) => {
+    const explicitName = String(savedName || '').trim()
+    const isGenericName = !explicitName || /^历史投递简历(?:\s*#\d+)?$/.test(explicitName)
+    return (!isGenericName && explicitName) || resumeNames.get(String(resumeId)) || explicitName || '历史投递简历'
+  }
+  const normalizeBackendDelivery = (item) => {
+    const st = getStatusInfo({ status: item.stage })
+    const job = resolveJob(item.applyJobId, item.applyJob)
+    return {
+      id: item.id,
+      competitionId: job.id,
+      name: job.title,
+      resumeId: item.resumeId,
+      resumeName: resolveResumeName(item.resumeId, item.resumeName),
+      submittedAt: item.submittedAt || '',
+      statusText: st.text,
+      statusClass: st.cls,
+    }
+  }
+  const normalizeLocalDelivery = (item) => {
+    const candidate = item.candidate || {}
+    const job = item.jobSnapshot || {}
+    const resume = item.resumeSnapshot || {}
+    const st = getStatusInfo({ status: candidate.stage })
+    const resolvedJob = resolveJob(candidate.applyJobId || job.id, candidate.applyJob || job.title)
+    return {
+      id: item.id,
+      competitionId: resolvedJob.id,
+      name: resolvedJob.title,
+      resumeId: candidate.resumeId || resume.id,
+      resumeName: resolveResumeName(candidate.resumeId || resume.id, resume.resumeName || resume.originalFileName),
+      submittedAt: item.submittedAt || candidate.submittedAt || '',
+      statusText: st.text,
+      statusClass: st.cls,
+    }
+  }
+  try {
+    const response = await listBackendResumeDeliveries()
+    const list = Array.isArray(response?.data) ? response.data : []
+    registeredCount.value = list.length
+    registeredCompetitions.value = list.map(normalizeBackendDelivery)
+  } catch {
+    const cached = listLocalResumeDeliveries()
+    registeredCount.value = cached.length
+    registeredCompetitions.value = cached.map(normalizeLocalDelivery)
+  }
 }
 function gotoCompetition(item) {
   const id = item.competitionId
-  const name = item.name
-  const teamId = item.teamId || item.displayTeamId
   if (!id) return
   router.push({
-    path: `/jobs/apply/${id}`,
-    query: {
-      name,
-      teamId,
-      registerId: item.registerId || item.displayRegisterId || ''
-    }
+    path: '/jobs',
+    query: { jobId: id, from: 'profile-delivery' }
   })
 }
 async function onCancel(item) {
@@ -781,14 +1006,17 @@ function openEdit() {
     editForm.phonenumber = t.phone || state.user.phonenumber || ''
     editForm.email = t.email || state.user.email || ''
   } else {
+    loadCandidateLocalProfile()
+    const local = candidateLocalProfile.value || {}
     editForm.realName = state.user.studentName || ''
     editForm.studentNo = state.user.studentNo || state.user.studentId || state.user.sno || state.user.userName || ''
-    editForm.college = state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
-    editForm.major = state.user.majorName || state.user.major || ''
-    editForm.className = state.user.className || state.user.classNo || state.user.clazz || ''
+    editForm.college = local.direction || state.user.collegeName || (state.user.dept && state.user.dept.deptName) || ''
+    editForm.major = local.targetJob || state.user.majorName || state.user.major || ''
+    editForm.className = local.status || state.user.className || state.user.classNo || state.user.clazz || ''
     editForm.sex = String(state.user.sex ?? '0')
     editForm.phonenumber = state.user.phonenumber || ''
     editForm.email = state.user.email || ''
+    loadTargetJobs(editForm.major)
   }
   
   editDialogVisible.value = true
@@ -826,10 +1054,7 @@ async function submitEdit() {
         email: editForm.email,
         sex: editForm.sex,
         studentName: editForm.realName,
-        studentNo: editForm.studentNo,
-        collegeName: editForm.college,
-        majorName: editForm.major,
-        className: editForm.className
+        studentNo: editForm.studentNo
       }
   saving.value = true
   try {
@@ -873,6 +1098,11 @@ async function submitEdit() {
       state.user.collegeName = editForm.college
       state.user.majorName = editForm.major
       state.user.className = editForm.className
+      saveCandidateLocalProfile({
+        direction: editForm.college,
+        targetJob: editForm.major,
+        status: editForm.className
+      })
     }
     await getUser()
     userStore.nickName = state.user.nickName || state.user.studentName || userStore.nickName
@@ -1325,23 +1555,34 @@ async function copyText(value, label = '') {
   gap: 16px;
 }
 .section-card {
-  background: #ffffff;
-  border-radius: 10px;
-  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.08);
-  padding: 14px;
+  background: #f8fcfd;
+  border: 1px solid #dcebee;
+  border-radius: 16px;
+  box-shadow: 0 8px 20px rgba(28, 79, 93, 0.06);
+  padding: 18px 18px 8px;
 }
 .section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
-  color: #4f46e5;
-  margin-bottom: 10px;
+  margin-bottom: 18px;
+  color: #173f50;
+  font-size: 16px;
+  font-weight: 800;
+}
+.section-title i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: #0e8297;
+  background: #e5f5f7;
+  border-radius: 10px;
 }
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
 }
 :deep(.center-dialog) {
   margin: 0 !important;
@@ -1349,6 +1590,105 @@ async function copyText(value, label = '') {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
+}
+.edit-dialog-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: linear-gradient(135deg, #eef9fa, #fff);
+  border: 1px solid #d7eaee;
+  border-radius: 16px;
+}
+.edit-dialog-intro strong {
+  color: #173f50;
+  font-size: 16px;
+}
+.edit-dialog-intro p {
+  margin: 6px 0 0;
+  color: #6d838c;
+  font-size: 13px;
+}
+.edit-dialog-intro > span {
+  flex: 0 0 auto;
+  padding: 8px 11px;
+  color: #0e8297;
+  background: #e4f6f8;
+  border: 1px solid #c3e4e9;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+}
+:deep(.profile-edit-dialog .el-dialog) {
+  overflow: hidden;
+  border-radius: 20px;
+}
+:deep(.profile-edit-dialog .el-dialog__header) {
+  padding: 24px 24px 14px;
+}
+:deep(.profile-edit-dialog .el-dialog__title) {
+  color: #173f50;
+  font-size: 24px;
+  font-weight: 800;
+}
+:deep(.profile-edit-dialog .el-dialog__body) {
+  padding: 0 24px 18px;
+}
+:deep(.profile-edit-dialog .el-dialog__footer) {
+  padding: 16px 24px 22px;
+  background: #f8fcfd;
+  border-top: 1px solid #e1edf0;
+}
+:deep(.profile-edit-dialog .el-form-item) {
+  margin-bottom: 22px;
+}
+:deep(.profile-edit-dialog .el-form-item__label) {
+  color: #315461;
+  font-weight: 800;
+}
+:deep(.profile-edit-dialog .el-input__wrapper),
+:deep(.profile-edit-dialog .el-select__wrapper) {
+  min-height: 44px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #cfe2e6 inset;
+}
+:deep(.profile-edit-dialog .el-input__wrapper.is-focus),
+:deep(.profile-edit-dialog .el-select__wrapper.is-focused) {
+  box-shadow: 0 0 0 1px #0e8297 inset, 0 0 0 3px rgba(14, 130, 151, .12);
+}
+:deep(.profile-edit-dialog .el-radio__input.is-checked .el-radio__inner) {
+  background: #0e8297;
+  border-color: #0e8297;
+}
+:deep(.profile-edit-dialog .el-radio__input.is-checked + .el-radio__label) {
+  color: #0e8297;
+}
+:deep(.profile-edit-dialog .el-button--primary) {
+  background: #0e8297;
+  border-color: #0e8297;
+  border-radius: 10px;
+  font-weight: 800;
+}
+:deep(.profile-edit-dialog .el-button:not(.el-button--primary)) {
+  border-radius: 10px;
+  font-weight: 800;
+}
+.job-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+}
+.job-option-name {
+  color: #173f50;
+  font-weight: 700;
+}
+.job-option-meta {
+  color: #8aa0aa;
+  font-size: 12px;
 }
 
 .registered-list {
@@ -1508,15 +1848,524 @@ async function copyText(value, label = '') {
   font-size: 13px;
 }
 
+.student-page {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(14, 130, 151, .12), transparent 28%),
+    linear-gradient(180deg, #eef7f8 0%, #f6fafb 38%, #f3f7f8 100%);
+}
+.main-content {
+  max-width: 1320px;
+  padding: 28px 24px 54px;
+}
+.profile-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: stretch;
+  gap: 16px;
+  padding: 16px 20px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255,255,255,.94), rgba(232,248,250,.92));
+  border: 1px solid #cfe8ec;
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgba(24, 77, 91, .09);
+}
+.profile-header::before {
+  position: absolute;
+  right: 420px;
+  bottom: -62px;
+  width: 260px;
+  height: 150px;
+  content: '';
+  background: rgba(14, 130, 151, .08);
+  border-radius: 50%;
+}
+.profile-identity {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.avatar-wrap {
+  width: 86px;
+  height: 86px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 0 0 6px rgba(14, 130, 151, .08), 0 10px 22px rgba(14, 80, 95, .13);
+}
+.profile-info {
+  min-width: 0;
+  gap: 9px;
+}
+.profile-kicker {
+  color: #0e8297;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+}
+.headline-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.name {
+  margin: 0;
+  color: #163846;
+  font-size: 28px;
+  line-height: 1.16;
+  letter-spacing: 0;
+}
+.identity-pill {
+  padding: 6px 10px;
+  color: #0f6f7f;
+  background: #e4f6f8;
+  border: 1px solid #bee4e9;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.profile-note {
+  max-width: 620px;
+  margin: 0;
+  color: #617984;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tags {
+  gap: 8px;
+}
+.tag {
+  padding: 6px 10px;
+  color: #315461;
+  background: rgba(255,255,255,.72);
+  border: 1px solid #d6e8eb;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.tag i {
+  color: #0e8297;
+}
+.tag.copyable {
+  cursor: pointer;
+}
+.tag.copyable:hover {
+  background: #f0fafb;
+  border-color: #bfe3e8;
+}
+.profile-dock {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  padding: 11px;
+  background: rgba(255,255,255,.74);
+  border: 1px solid #d5e9ed;
+  border-radius: 14px;
+  backdrop-filter: blur(8px);
+}
+.meta {
+  display: grid;
+  gap: 8px;
+  color: #6f858e;
+  font-size: 12px;
+}
+.meta span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.profile-completeness {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 11px;
+  background: #f6fbfc;
+  border: 1px solid #d9ebee;
+  border-radius: 12px;
+}
+.complete-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.complete-label {
+  color: #244a59;
+  font-size: 14px;
+  font-weight: 800;
+}
+.complete-top p {
+  margin: 5px 0 0;
+  color: #78909a;
+  font-size: 12px;
+}
+.complete-bar {
+  height: 7px;
+  background: #e5eff1;
+  box-shadow: none;
+}
+.complete-fill {
+  background: linear-gradient(90deg, #0e8297, #48a889);
+}
+.complete-percent {
+  color: #0e8297;
+  font-size: 19px;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+.btn {
+  border-color: #cfe2e6;
+  color: #2d5562;
+  border-radius: 10px;
+  font-weight: 800;
+}
+.btn:hover {
+  color: #0e8297;
+  background: #f1fafb;
+}
+.btn.primary {
+  background: #0e8297;
+  box-shadow: 0 10px 20px rgba(14, 130, 151, .22);
+}
+.btn.primary:hover {
+  background: #0b7285;
+  color: #fff;
+}
+.summary-cards {
+  margin-top: 14px;
+  gap: 12px;
+}
+.summary-card {
+  position: relative;
+  min-height: 72px;
+  padding: 14px 16px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #dbe9ec;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(28, 79, 93, .06);
+}
+.summary-card::after {
+  position: absolute;
+  right: -28px;
+  top: -34px;
+  width: 100px;
+  height: 72px;
+  content: '';
+  background: #eef8fa;
+  border-radius: 50%;
+}
+.summary-icon {
+  position: relative;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.summary-icon.last { background: linear-gradient(135deg, #0e8297, #3aa6b8); }
+.summary-icon.secure { background: linear-gradient(135deg, #2f9b76, #6bbf8d); }
+.summary-icon.list { background: linear-gradient(135deg, #455b8f, #6388c5); }
+.summary-info {
+  position: relative;
+  z-index: 1;
+}
+.summary-label {
+  color: #7a9098;
+}
+.summary-value {
+  color: #1f3f4c;
+}
+.content-wrapper {
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+.side-nav {
+  position: sticky;
+  top: 84px;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid #dbe9ec;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(28, 79, 93, .08);
+}
+.side-nav-item {
+  min-height: 46px;
+  color: #315461;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.side-nav-item i:first-child {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: #0e8297;
+  background: #e8f6f8;
+  border-radius: 9px;
+}
+.side-nav-item:hover {
+  background: #f3fafb;
+  border-color: #dbecef;
+}
+.side-nav-item.active {
+  color: #fff;
+  background: linear-gradient(135deg, #17677d, #0e8297);
+  box-shadow: 0 10px 20px rgba(14, 130, 151, .18);
+}
+.side-nav-item.active i:first-child {
+  color: #0e8297;
+  background: #fff;
+}
+.side-hint-card {
+  margin-top: 6px;
+  padding: 14px;
+  display: flex;
+  gap: 11px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(14, 130, 151, .14), transparent 34%),
+    linear-gradient(135deg, #f7fcfd, #eef8fa);
+  border: 1px dashed #cfe4e8;
+  color: #244a59;
+}
+.side-hint-card__mark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  color: #0e8297;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(14, 130, 151, .12);
+}
+.side-hint-card b {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.side-hint-card p {
+  margin: 5px 0 0;
+  color: #78909a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.info-card {
+  padding: 24px;
+  border-color: #dbe9ec;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(28, 79, 93, .07);
+}
+.info-card h3 {
+  color: #173f50;
+  margin: 0 0 16px;
+}
+.info-card h3 i {
+  color: #0e8297;
+  background: #e8f6f8;
+  border-color: #d6edf0;
+}
+.info-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.info-list li {
+  display: grid;
+  gap: 5px;
+  padding: 13px;
+  background: #f7fbfc;
+  border: 1px solid #e1edf0;
+  border-radius: 12px;
+}
+.info-list .label {
+  color: #7f949c;
+  font-size: 12px;
+}
+.info-list .value {
+  color: #214653;
+  font-weight: 700;
+}
+.role-group, .post-group {
+  color: #0e6f80;
+  background: #eff9fa;
+  border-color: #d4e9ed;
+}
+.theme-role,
+.theme-account,
+.theme-academic,
+.theme-registered {
+  border-color: #dbe9ec;
+  box-shadow: 0 10px 28px rgba(28, 79, 93, .07);
+}
+.theme-role h3 i,
+.theme-account h3 i,
+.theme-academic h3 i,
+.theme-registered h3 i {
+  color: #0e8297;
+  background: #e8f6f8;
+  border-color: #d6edf0;
+}
+.registered-item,
+.invitation-item {
+  background: #f7fbfc;
+  border: 1px solid #e1edf0;
+}
+.registered-actions .link-detail {
+  color: #0e8297;
+  font-weight: 800;
+}
+
+.candidate-profile-header {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  padding: 24px;
+}
+.candidate-profile-header .profile-identity {
+  align-items: center;
+}
+.candidate-profile-header .avatar-wrap {
+  margin-top: 0;
+}
+.candidate-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.fact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  color: #486873;
+  background: rgba(255,255,255,.76);
+  border: 1px solid #d4e8eb;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fact-chip i { color: #0e8297; font-size: 12px; }
+.fact-chip b { color: #284e5c; font-weight: 800; }
+.candidate-deliveries {
+  margin-top: 24px;
+  padding: 30px 32px 32px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255,255,255,.94), rgba(232,248,250,.92));
+  border: 1px solid #cfe8ec;
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgba(24, 77, 91, .09);
+}
+.delivery-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 21px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e1edef;
+}
+.delivery-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: #173f50;
+  font-size: 22px;
+}
+.delivery-head h2 i { color: #0e8297; font-size: 18px; }
+.delivery-head > span {
+  padding: 7px 11px;
+  color: #426874;
+  background: #edf7f8;
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.candidate-deliveries .registered-item { min-height: 72px; padding: 15px 17px; background: rgba(255,255,255,.72); border-color: #d8e9ec; }
+.candidate-deliveries .status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  color: #55727c;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.candidate-deliveries .status-pill::before {
+  width: 7px;
+  height: 7px;
+  content: '';
+  background: #46a2af;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #e2f3f5;
+}
+.candidate-deliveries .status-pill.status-approved { color: #39776e; }
+.candidate-deliveries .status-pill.status-approved::before { background: #4b9c8f; box-shadow: 0 0 0 3px #e3f1ee; }
+.candidate-deliveries .status-pill.status-reviewing { color: #426f8a; }
+.candidate-deliveries .status-pill.status-reviewing::before { background: #5790b2; box-shadow: 0 0 0 3px #e4eef4; }
+.candidate-deliveries .status-pill.status-rejected { color: #8a625f; }
+.candidate-deliveries .status-pill.status-rejected::before { background: #b67a74; box-shadow: 0 0 0 3px #f3e9e7; }
+.candidate-deliveries .registered-name { display: grid; gap: 9px; }
+.candidate-deliveries .registered-name strong { color: #244a59; font-size: 16px; }
+.delivery-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.delivery-resume, .delivery-meta time { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 9px; border-radius: 7px; font-size: 11px; }
+.delivery-resume { color: #176b79; background: #e7f5f6; border: 1px solid #cce9ec; font-weight: 700; }
+.delivery-resume::before { content: '投递简历'; color: #719097; font-weight: 500; }
+.delivery-resume i { color: #2992a2; }
+.delivery-meta time { color: #7b8d94; background: #f3f7f8; border: 1px solid #e2eaec; }
+.delivery-meta time i { color: #91a1a7; }
+.candidate-deliveries .registered-empty { padding: 54px 20px; text-align: center; }
 
 @media (max-width: 992px) {
   .content-wrapper {
     grid-template-columns: 1fr;
   }
   .profile-header {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
+    grid-template-columns: 1fr;
   }
+  .profile-identity { align-items: flex-start; }
+  .profile-dock { align-content: stretch; }
+  .side-nav {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .side-hint-card {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 720px) {
+  .main-content { padding: 18px 14px 40px; }
+  .profile-header { padding: 20px; border-radius: 18px; }
+  .profile-identity { flex-direction: column; }
+  .avatar-wrap { width: 96px; height: 96px; border-radius: 24px; }
+  .name { font-size: 27px; }
+  .summary-cards { grid-template-columns: 1fr; }
+  .content-wrapper { gap: 14px; }
+  .side-nav { grid-template-columns: 1fr; }
+  .info-list { grid-template-columns: 1fr; }
+  .actions { grid-template-columns: 1fr; }
+  .dialog-columns { grid-template-columns: 1fr; }
+  .edit-dialog-intro { align-items: flex-start; flex-direction: column; }
+  .delivery-head { align-items: flex-start; flex-direction: column; }
+  .candidate-deliveries { padding: 24px 20px; }
+  .candidate-deliveries .registered-item { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .candidate-deliveries .registered-name { margin: 0; }
 }
 </style>

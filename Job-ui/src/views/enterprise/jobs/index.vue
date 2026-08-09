@@ -40,7 +40,7 @@
       <div class="jobs-hero__inner">
         <div class="jobs-hero__text">
           <h2 class="jobs-hero__title">岗位管理与AI优化</h2>
-          <p class="jobs-hero__desc">从岗位创建、智能优化到候选人筛选，一站式管控企业招聘全流程，<br>AI 赋能精准人岗匹配</p>
+          <p class="jobs-hero__desc">从岗位创建、智能优化到候选人筛选，一站式管控企业招聘全流程，AI 赋能精准人岗匹配</p>
           <el-button class="hero-cta" @click="router.push('/enterprise/jobs/create')">
             <el-icon><Plus /></el-icon> 立即发布岗位
           </el-button>
@@ -326,7 +326,7 @@ onUnmounted(() => {
   border-radius: 12px;
   overflow: hidden;
   background: linear-gradient(135deg, #0e8297 0%, #22b8c7 40%, #0f766e 100%);
-  min-height: 350px;
+  min-height: 0;
   border: 1px solid rgba(34, 184, 199, 0.3);
   box-shadow: 0 20px 50px rgba(14, 130, 151, 0.22), 0 8px 20px rgba(14, 130, 151, 0.12);
 }
@@ -405,22 +405,22 @@ onUnmounted(() => {
 .jobs-hero__inner {
   position: relative;
   z-index: 1;
-  padding: 36px 48px 30px;
+  padding: 34px 48px 30px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  max-width: 640px;
-  min-height: 350px;
+  gap: 18px;
+  max-width: 100%;
+  min-height: 0;
 }
 
 .jobs-hero__text {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 .jobs-hero__title {
   margin: 0;
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 800;
   color: #fff;
   letter-spacing: 2px;
@@ -429,15 +429,16 @@ onUnmounted(() => {
 }
 .jobs-hero__desc {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.8;
   color: rgba(255, 255, 255, 0.85);
-  max-width: 520px;
+  max-width: none;
+  white-space: nowrap;
 }
 
 .hero-cta {
   align-self: flex-start;
-  margin-top: 6px;
+  margin-top: 5px;
   height: 46px;
   padding: 0 28px;
   font-weight: 600;
@@ -460,9 +461,17 @@ onUnmounted(() => {
 }
 
 .jobs-hero__stats {
+  position: absolute;
+  right: 58px;
+  bottom: 38px;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 24px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  backdrop-filter: none;
 }
 .hero-stat {
   display: flex;
@@ -642,7 +651,8 @@ onUnmounted(() => {
   .hero-deco--bars { display: none; }
   .jobs-hero__inner { padding: 32px 24px 28px; max-width: 100%; }
   .jobs-hero__title { font-size: 28px; }
-  .jobs-hero__desc { font-size: 14px; }
+  .jobs-hero__desc { font-size: 14px; white-space: normal; }
+  .jobs-hero__stats { position: static; align-self: flex-start; padding: 0; background: transparent; border: 0; backdrop-filter: none; }
 }
 @media (max-width: 640px) {
   .jobs-grid { grid-template-columns: 1fr; }
@@ -652,7 +662,7 @@ onUnmounted(() => {
     flex-direction: column;
     align-items: flex-start;
   }
-  .jobs-hero__inner { padding: 24px 16px; min-height: 360px; }
+  .jobs-hero__inner { padding: 24px 16px; min-height: 0; }
   .jobs-hero__title { font-size: 22px; letter-spacing: 1px; }
   .jobs-hero__stats { flex-wrap: wrap; gap: 16px; }
   .hero-stat-sep { display: none; }

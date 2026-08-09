@@ -326,6 +326,14 @@ export function listBackendResumeDeliveries() {
   });
 }
 
+/**
+ * 读取岗位投递失败时保存在浏览器中的完整投递快照。
+ * 仅作为未部署 ent_candidate 表时的兼容数据源。
+ */
+export function listLocalResumeDeliveries() {
+  return readDeliveries();
+}
+
 export function listResumeDeliveryCandidates() {
   return readDeliveries().map((item) => item.candidate);
 }

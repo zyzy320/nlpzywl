@@ -1,5 +1,5 @@
 <template>
-  <div class="agent-plaza">
+  <div class="agent-plaza" :class="{ 'agent-plaza--candidate': isCandidate }">
     <section class="agent-plaza__hero">
       <div>
         <span class="agent-plaza__eyebrow"><i class="fas fa-sparkles"></i> AI AGENT WORKSPACE</span>
@@ -114,7 +114,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.agent-plaza { --ink: #203b49; --muted: #718690; max-width: 1420px; margin: 0 auto; padding: 28px 30px 58px; color: var(--ink); }
+.agent-plaza { --ink: #203b49; --muted: #718690; width: min(1280px, calc(100% - 48px)); margin: 0 auto; padding: 28px 0 58px; color: var(--ink); }
 .agent-plaza__hero { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; min-height: 250px; padding: 43px 46px; overflow: hidden; color: #fff; background: linear-gradient(125deg, #113f53 0%, #176f7f 54%, #3b8f8a 100%); border-radius: 24px; box-shadow: 0 18px 42px rgba(19, 74, 88, .2); }
 .agent-plaza__hero::before, .agent-plaza__hero::after { position: absolute; content: ""; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; }
 .agent-plaza__hero::before { top: -170px; right: -30px; width: 420px; height: 420px; }
@@ -167,6 +167,24 @@ onMounted(async () => {
 .agent-plaza__tooltip-item { font-size: 13px; color: #fff; line-height: 2; }
 .agent-plaza__tooltip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .agent-plaza__tooltip-tag { padding: 3px 8px; font-size: 12px; background: rgba(168, 237, 240, 0.15); border: 1px solid rgba(168, 237, 240, 0.25); color: #a8edf0; border-radius: 4px; }
+.agent-plaza--candidate { padding-top: 24px; }
+.agent-plaza--candidate .agent-plaza__hero { min-height: 176px; padding: 28px 34px; border-radius: 18px; box-shadow: 0 12px 30px rgba(19, 74, 88, .16); }
+.agent-plaza--candidate .agent-plaza__hero h1 { max-width: 590px; margin: 10px 0 7px; font-size: clamp(30px, 3.4vw, 40px); letter-spacing: -1px; }
+.agent-plaza--candidate .agent-plaza__hero p { max-width: 620px; line-height: 1.65; }
+.agent-plaza--candidate .agent-plaza__stats div { min-width: 92px; padding: 15px 16px; }
+.agent-plaza--candidate .agent-plaza__heading { margin: 22px 2px 14px; }
+.agent-plaza--candidate .agent-plaza__heading h2 { font-size: 22px; }
+.agent-plaza--candidate .agent-plaza__grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.agent-plaza--candidate .agent-card { min-height: 220px; padding: 24px; border-radius: 16px; box-shadow: 0 8px 22px rgba(34, 61, 76, .06); }
+.agent-plaza--candidate .agent-card::after { position: absolute; right: -56px; bottom: -70px; width: 220px; height: 160px; content: ""; background: var(--soft); border-radius: 50%; }
+.agent-plaza--candidate .agent-card > * { position: relative; z-index: 1; }
+.agent-plaza--candidate .agent-card__role { margin-top: 16px; }
+.agent-plaza--candidate .agent-card h3 { font-size: 24px; }
+.agent-plaza--candidate .agent-card > p { min-height: 0; max-width: 760px; font-size: 14px; line-height: 1.7; }
+.agent-plaza--candidate .agent-card__tools { margin: 14px 0; }
+.agent-plaza--candidate .agent-card__foot a { padding: 10px 16px; border-radius: 9px; }
+.agent-plaza--candidate .agent-plaza__how { margin-top: 22px; padding: 22px 24px; background: #fff; border-radius: 16px; box-shadow: 0 8px 22px rgba(34, 61, 76, .05); }
+.agent-plaza--candidate .agent-plaza__steps { margin-top: 20px; }
 @media (max-width: 960px) { .agent-plaza__hero { align-items: flex-start; flex-direction: column; } .agent-plaza__stats { width: 100%; } .agent-plaza__stats div { flex: 1; } .agent-plaza__steps { display: grid; grid-template-columns: repeat(2, 1fr); } .agent-plaza__steps > i { display: none; } }
-@media (max-width: 680px) { .agent-plaza { padding: 16px 13px 40px; } .agent-plaza__hero { min-height: 0; padding: 30px 22px; border-radius: 19px; } .agent-plaza__stats { display: none; } .agent-plaza__heading { align-items: flex-start; flex-direction: column; } .agent-plaza__grid { grid-template-columns: 1fr; } .agent-card { min-height: 0; padding: 21px; } .agent-plaza__how { padding: 24px 15px; } .agent-plaza__steps { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .agent-plaza { width: min(100% - 28px, 1280px); padding: 16px 0 40px; } .agent-plaza__hero { min-height: 0; padding: 30px 22px; border-radius: 19px; } .agent-plaza__stats { display: none; } .agent-plaza__heading { align-items: flex-start; flex-direction: column; } .agent-plaza__grid { grid-template-columns: 1fr; } .agent-card { min-height: 0; padding: 21px; } .agent-plaza__how { padding: 24px 15px; } .agent-plaza__steps { grid-template-columns: 1fr; } }
 </style>

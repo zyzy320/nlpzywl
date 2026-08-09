@@ -88,14 +88,28 @@ public class TalentService
 
     public List<Map<String, Object>> listCurrentCandidateDeliveries()
     {
-        List<EntCandidate> rows = candidateMapper.selectByCandidateUserId(SecurityUtils.getUserId());
+        Long userId = SecurityUtils.getUserId();
+        List<EntCandidate> rows = candidateMapper.selectByCandidateUserId(userId);
         List<Map<String, Object>> out = new ArrayList<>();
         for (EntCandidate c : rows)
         {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", c.getId());
             item.put("applyJobId", c.getApplyJobId());
+            item.put("applyJob", c.getApplyJob());
             item.put("resumeId", c.getCandidateResumeId());
+            String resumeName = c.getResumeName();
+            if (StringUtils.isEmpty(resumeName) && c.getCandidateResumeId() != null)
+            {
+                CandidateResume resume = candidateResumeMapper.selectByIdAndUserId(c.getCandidateResumeId(), userId);
+                if (resume != null)
+                {
+                    resumeName = firstNotEmpty(resume.getResumeName(), resume.getOriginalFileName());
+                }
+            }
+            item.put("resumeName", firstNonEmpty(resumeName, "历史投递简历"));
+            item.put("stage", c.getStage());
+            item.put("conclusion", c.getConclusion());
             item.put("submittedAt", c.getCreateTime() != null
                     ? new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(c.getCreateTime())
                     : "");
