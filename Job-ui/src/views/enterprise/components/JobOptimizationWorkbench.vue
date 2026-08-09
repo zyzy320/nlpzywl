@@ -184,7 +184,7 @@
                   <div class="opt-cmp__cell opt-cmp__cell--before">
                     <label class="opt-cmp__label opt-label--purple"><el-icon><List /></el-icon> 岗位职责</label>
                     <ul class="opt-ul">
-                      <li v-for="(r, i) in before.responsibilities" :key="i">{{ r }}</li>
+                      <li v-for="(r, i) in before.responsibilities" :key="i">{{ r.replace(/^[-]\s*/, '') }}</li>
                       <li v-if="!before.responsibilities.length" class="opt-none">—</li>
                     </ul>
                   </div>
@@ -195,7 +195,7 @@
                       <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
                     </template>
                     <ul v-else class="opt-ul opt-ul--purple">
-                      <li v-for="(r, i) in result.responsibilities" :key="i" :class="{ 'is-new': isNew(r, before.responsibilities) }">{{ r }}</li>
+                      <li v-for="(r, i) in result.responsibilities" :key="i" :class="{ 'is-new': isNew(r, before.responsibilities) }">{{ r.replace(/^[-]\s*/, '') }}</li>
                     </ul>
                   </div>
                 </div>
@@ -207,7 +207,7 @@
                   <div class="opt-cmp__cell opt-cmp__cell--before">
                     <label class="opt-cmp__label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求</label>
                     <ul class="opt-ul">
-                      <li v-for="(r, i) in before.requirements" :key="i">{{ r }}</li>
+                      <li v-for="(r, i) in before.requirements" :key="i">{{ r.replace(/^[-]\s*/, '') }}</li>
                       <li v-if="!before.requirements.length" class="opt-none">原岗位未设置任职要求</li>
                     </ul>
                   </div>
@@ -218,7 +218,7 @@
                       <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
                     </template>
                     <ul v-else class="opt-ul opt-ul--orange">
-                      <li v-for="(r, i) in result.requirements" :key="i" :class="{ 'is-new': isNew(r, before.requirements) }">{{ r }}</li>
+                      <li v-for="(r, i) in result.requirements" :key="i" :class="{ 'is-new': isNew(r, before.requirements) }">{{ r.replace(/^[-]\s*/, '') }}</li>
                     </ul>
                   </div>
                 </div>
@@ -324,7 +324,7 @@
                 <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
               </template>
               <ul v-else class="opt-ul opt-ul--purple">
-                <li v-for="(r, i) in result.responsibilities" :key="i">{{ r }}</li>
+                <li v-for="(r, i) in result.responsibilities" :key="i">{{ r.replace(/^[-]\s*/, '') }}</li>
               </ul>
             </div>
 
@@ -335,7 +335,7 @@
                 <p class="opt-edit-tip"><el-icon><InfoFilled /></el-icon> 每行一条，自动生成列表</p>
               </template>
               <ul v-else class="opt-ul opt-ul--orange">
-                <li v-for="(r, i) in result.requirements" :key="i">{{ r }}</li>
+                <li v-for="(r, i) in result.requirements" :key="i">{{ r.replace(/^[-]\s*/, '') }}</li>
               </ul>
             </div>
 
@@ -395,8 +395,8 @@
           <div v-else-if="currentJob" class="opt-result">
             <div class="opt-block"><label class="opt-label opt-label--blue"><el-icon><Briefcase /></el-icon> 岗位名称</label><p class="opt-text opt-text--title">{{ currentJob.name }}</p></div>
             <div class="opt-block"><label class="opt-label opt-label--teal"><el-icon><Document /></el-icon> 岗位简介 <button class="opt-btn--mini" @click="openFieldDialog('intro')" title="自动优化">AI</button></label><p class="opt-text" style="white-space:pre-wrap">{{ formatIntro(currentJob.intro) }}</p></div>
-            <div class="opt-block" v-if="currentJob.responsibilities?.length"><label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责 <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')" title="自动优化">AI</button></label><ul class="opt-ul opt-ul--purple"><li v-for="(r,i) in currentJob.responsibilities" :key="i">{{ r }}</li></ul></div>
-            <div class="opt-block" v-if="currentJob.requirements?.length"><label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求 <button class="opt-btn--mini" @click="openFieldDialog('requirements')" title="自动优化">AI</button></label><ul class="opt-ul opt-ul--orange"><li v-for="(r,i) in currentJob.requirements" :key="i">{{ r }}</li></ul></div>
+            <div class="opt-block" v-if="currentJob.responsibilities?.length"><label class="opt-label opt-label--purple"><el-icon><List /></el-icon> 岗位职责 <button class="opt-btn--mini" @click="openFieldDialog('responsibilities')" title="自动优化">AI</button></label><ul class="opt-ul opt-ul--purple"><li v-for="(r,i) in currentJob.responsibilities" :key="i">{{ r.replace(/^[-]\s*/, '') }}</li></ul></div>
+            <div class="opt-block" v-if="currentJob.requirements?.length"><label class="opt-label opt-label--orange"><el-icon><Checked /></el-icon> 任职要求 <button class="opt-btn--mini" @click="openFieldDialog('requirements')" title="自动优化">AI</button></label><ul class="opt-ul opt-ul--orange"><li v-for="(r,i) in currentJob.requirements" :key="i">{{ r.replace(/^[-]\s*/, '') }}</li></ul></div>
             <div class="opt-block"><label class="opt-label opt-label--blue"><el-icon><Star /></el-icon> 必备技能 <button class="opt-btn--mini" @click="openFieldDialog('requiredSkills')" title="自动优化">AI</button></label><div class="opt-tags"><span v-for="s in (currentJob.requiredSkills||[])" :key="s" class="opt-chip opt-chip--blue">{{ s }}</span></div></div>
             <div class="opt-block" v-if="(currentJob.preferredSkills||[]).length"><label class="opt-label opt-label--teal"><el-icon><Promotion /></el-icon> 加分技能 <button class="opt-btn--mini" @click="openFieldDialog('preferredSkills')" title="自动优化">AI</button></label><div class="opt-tags"><span v-for="s in (currentJob.preferredSkills||[])" :key="s" class="opt-chip opt-chip--teal">{{ s }}</span></div></div>
             <div class="opt-block-row">
@@ -428,7 +428,7 @@
     </div>
     <div v-if="!fieldDialog.result" class="field-dialog__section">
       <span class="field-dialog__label">描述你要怎么优化「{{ fieldDialog.label }}」</span>
-      <el-input v-model="fieldDialog.requirement" type="textarea" :rows="4" placeholder="例如：增加XX技能、把描述改得更简洁" />
+      <el-input v-model="fieldDialog.requirement" type="textarea" :rows="4" placeholder="直接输入要增加的内容，如：Python / 熟练掌握K8s与Docker。多条可用换行或分号分隔" />
     </div>
     <template #footer>
       <template v-if="!fieldDialog.result">
@@ -693,23 +693,27 @@ const fieldDialog = reactive({ visible: false, field: '', label: '', requirement
 const fieldLabels = { intro: '岗位简介', responsibilities: '岗位职责', requirements: '任职要求', requiredSkills: '必备技能', preferredSkills: '加分技能' };
 const formatIntro = (text) => {
   if (!text) return '暂无简介';
-  // 按短横线拆分
-  let items = text.split(/[-]\s+/).filter(Boolean).map(t => t.trim().replace(/[;；]$/, ''));
-  // 按数字编号拆分
-  if (items.length <= 1) items = text.split(/(\d+)[、.．]\s*/).filter(Boolean).filter(t => t.length > 3);
-  if (items.length <= 1) items = [text];
-  // 如果第一项是标题（以冒号结尾且较短），不编号
-  if (items[0] && items[0].endsWith('：') && items[0].length < 20) {
-    const title = items[0];
-    items = items.slice(1);
-    return title + '\n' + items.map((item, i) => `${i + 1}. ${item}`).join('\n');
+  // 按双换行拆为段落，每段单独解析，最后统一编号
+  const parts = text.split(/\n\n+/).filter(Boolean);
+  let header = '';
+  let allItems = [];
+  for (const part of parts) {
+    let items = part.split(/[-]\s+/).filter(Boolean).map(t => t.trim().replace(/[;；]$/, ''));
+    if (items.length <= 1) items = part.split(/(\d+)[、.．]\s*/).filter(Boolean).filter(t => t.length > 3);
+    if (items.length <= 1) items = [part.trim()];
+    if (items[0] && items[0].endsWith('：') && items[0].length < 20 && allItems.length === 0) {
+      header = items.shift();
+    }
+    allItems = allItems.concat(items);
   }
-  return items.map((item, i) => `${i + 1}. ${item}`).join('\n');
+  if (allItems.length === 0) return text;
+  const body = allItems.map((item, i) => `${i + 1}. ${item}`).join('\n');
+  return header ? header + '\n' + body : body;
 };
 const openFieldDialog = (field) => {
   fieldDialog.field = field;
   fieldDialog.label = fieldLabels[field] || field;
-  fieldDialog.requirement = requirement.value;
+  fieldDialog.requirement = '';
   fieldDialog.result = '';
   fieldDialog.visible = true;
 };

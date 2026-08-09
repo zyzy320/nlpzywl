@@ -84,7 +84,12 @@ public class JobOptimizationService
      */
     public Map<String, Object> generateOptimizedJob(GenerateOptimizedJobRequest req)
     {
-        // 1. 优先走大模型
+        // 字段级优化：直接走规则，精准不跑偏
+        if (req.getFocusField() != null && !req.getFocusField().isBlank())
+        {
+            return generateByRule(req);
+        }
+        // 1. 整体优化优先走大模型
         if (llmService.isEnabled())
         {
             try
@@ -226,34 +231,50 @@ public class JobOptimizationService
         // 字段级优化：只改指定字段
         String focus = req.getFocusField();
         String need = req.getRequirement() != null ? req.getRequirement().trim() : "";
-        // 清理指令前缀："增加第X条：xxx" → "xxx"，"增加xxx技能" → "xxx"
+        // 清理指令前缀
         need = need.replaceAll("^.*?[：:]", "").trim();
         need = need.replaceAll("(?i)^(增加|新增|添加|追加)(第?\\d+\\s*[条项个]\\s*)?", "").trim();
+
+        // LLM 润色短文本（仅对文本类字段，技能类直接追加）
+        if (!need.isEmpty() && !"requiredSkills".equals(focus) && !"preferredSkills".equals(focus))
+        {
+            try {
+                need = enhanceText(need);
+            } catch (Exception e) {
+                log.warn("文本润色失败，使用原文: {}", e.getMessage());
+            }
+        }
 
         if (focus != null && !focus.isBlank())
         {
             switch (focus)
             {
                 case "responsibilities":
-                    List<String> resp = new ArrayList<>(toStrList(source.get("responsibilities")));
-                    if (!need.isEmpty()) resp.add(need);
-                    base.put("responsibilities", resp);
+                case "requirements": {
+                    List<String> existing = new ArrayList<>(toStrList(source.get(focus)));
+                    if (!need.isEmpty()) {
+                        // 按换行、分号、句号拆分为多条
+                        for (String line : need.split("[\\n；;。]")) {
+                            String s = line.trim();
+                            if (!s.isEmpty() && !existing.contains(s)) existing.add(s);
+                        }
+                    }
+                    base.put(focus, existing);
                     break;
-                case "requirements":
-                    List<String> reqs = new ArrayList<>(toStrList(source.get("requirements")));
-                    if (!need.isEmpty()) reqs.add(need);
-                    base.put("requirements", reqs);
-                    break;
+                }
                 case "requiredSkills":
-                    base.put("requiredSkills", mergeUnique(toStrList(source.get("requiredSkills")), parseSkillsFromText(need)));
-                    break;
                 case "preferredSkills":
-                    base.put("preferredSkills", mergeUnique(toStrList(source.get("preferredSkills")), parseSkillsFromText(need)));
+                    base.put(focus, mergeUnique(toStrList(source.get(focus)), parseSkillsFromText(need)));
                     break;
-                case "intro":
+                case "intro": {
                     String cur = str(source.get("intro"));
-                    base.put("intro", cur + (need.isEmpty() ? "" : " 同时，" + need));
+                    if (!need.isEmpty()) {
+                        // 用两个换行分隔，formatIntro 会统一重新编号
+                        cur += "\n\n" + need;
+                    }
+                    base.put("intro", cur);
                     break;
+                }
             }
             return base;
         }
@@ -456,6 +477,21 @@ public class JobOptimizationService
         {
             result.put(key, val);
         }
+    }
+
+    /**
+     * 用 LLM 将短文本润色为专业描述（仅字段级优化时调用）
+     */
+    private String enhanceText(String input) {
+        if (!llmService.isEnabled() || input.length() > 30) return input;
+        String prompt = "请把以下短语扩写为一条专业的岗位描述（20-40字，保留原意，不要加编号）：" + input;
+        try {
+            String result = llmService.chat("你是一位资深HR，擅长撰写专业的岗位描述。只返回一句话，不要解释。", prompt);
+            if (result != null && result.length() > input.length() + 3) return result.trim();
+        } catch (Exception e) {
+            log.warn("润色失败: {}", e.getMessage());
+        }
+        return input;
     }
 
     private List<String> parseSkillsFromText(String text) {
