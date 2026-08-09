@@ -21,7 +21,7 @@
         <div>
           <span>CORE FEATURES</span>
           <h2>开始你的智能求职旅程</h2>
-          <p>按照求职流程逐步完善数据，系统会持续提升岗位推荐准确度。</p>
+          <p>按照求职流程逐步完善数据，<br>系统会持续提升岗位推荐准确度</p>
         </div>
       </section>
       <section class="quick-grid">

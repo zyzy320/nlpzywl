@@ -366,7 +366,7 @@ export const constantRoutes = [
     redirect: "/enterprise/settings/organization",
     hidden: true,
   },
-  // 保留：竞赛评审与个人资料路由
+  // 保留：竞赛评审与账号资料路由
   {
     path: "/enterprise/review/:competitionId/:participationId",
     alias: "/teacher/review/:competitionId/:participationId",
@@ -384,9 +384,9 @@ export const constantRoutes = [
   {
     path: "/enterprise/profile",
     alias: "/teacher/profile",
-    component: () => import("@/views/candidate/profile/index.vue"),
+    component: () => import("@/views/enterprise/profile.vue"),
     hidden: true,
-    meta: { roles: ["teacher"] },
+    meta: { roles: ["teacher", "enterprise"], title: "账号资料" },
   },
 
   {

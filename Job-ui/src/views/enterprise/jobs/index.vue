@@ -40,7 +40,7 @@
       <div class="jobs-hero__inner">
         <div class="jobs-hero__text">
           <h2 class="jobs-hero__title">岗位管理与AI优化</h2>
-          <p class="jobs-hero__desc">从岗位创建、智能优化到候选人筛选，一站式管控企业招聘全流程，AI 赋能精准人岗匹配</p>
+          <p class="jobs-hero__desc">从岗位创建、智能优化到候选人筛选，一站式管控企业招聘全流程，<br>AI 赋能精准人岗匹配</p>
           <el-button class="hero-cta" @click="router.push('/enterprise/jobs/create')">
             <el-icon><Plus /></el-icon> 立即发布岗位
           </el-button>

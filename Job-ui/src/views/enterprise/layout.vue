@@ -21,23 +21,6 @@
         </nav>
 
         <div class="ent-topbar__right">
-          <div class="ent-search">
-            <el-input
-              v-model="keyword"
-              placeholder="搜索岗位、人才"
-              clearable
-              @keyup.enter="handleSearch"
-            >
-              <template #prefix><el-icon><Search /></el-icon></template>
-            </el-input>
-          </div>
-
-          <el-badge :is-dot="hasUnread" class="ent-bell">
-            <button class="ent-icon-btn" title="消息提醒" @click="showMessages">
-              <el-icon><Bell /></el-icon>
-            </button>
-          </el-badge>
-
           <el-dropdown trigger="hover" @command="handleCommand">
             <div class="ent-user">
               <el-icon class="ent-user__avatar"><User /></el-icon>
@@ -46,9 +29,7 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="profile">个人资料</el-dropdown-item>
-                <el-dropdown-item command="settings">企业设置</el-dropdown-item>
-                <el-dropdown-item command="switch">切换角色</el-dropdown-item>
+                <el-dropdown-item command="profile">账号资料</el-dropdown-item>
                 <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -68,14 +49,12 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
+import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessageBox } from "element-plus";
 import {
   OfficeBuilding,
   ArrowDown,
-  Search,
-  Bell,
   User,
   HomeFilled,
   TrendCharts,
@@ -92,9 +71,6 @@ const router = useRouter();
 const userStore = useUserStore();
 
 const userName = computed(() => userStore.nickName || userStore.name || "企业用户");
-
-const keyword = ref("");
-const hasUnread = ref(true);
 
 const navItems = [
   { key: "dashboard", label: "工作台首页", icon: HomeFilled, path: "/enterprise" },
@@ -120,24 +96,9 @@ const matchGroup = () => {
 
 const isGroupActive = (item) => matchGroup() === item.key;
 
-const handleSearch = () => {
-  const kw = keyword.value.trim();
-  if (!kw) return;
-  router.push({ path: "/enterprise/jobs", query: { q: kw } });
-};
-
-const showMessages = () => {
-  hasUnread.value = false;
-  ElMessage.info("暂无新的消息提醒");
-};
-
 const handleCommand = async (command) => {
   if (command === "profile") {
     router.push("/enterprise/profile");
-  } else if (command === "settings") {
-    router.push("/enterprise/settings/profile");
-  } else if (command === "switch") {
-    ElMessage.info("当前账号仅具备企业端权限");
   } else if (command === "logout") {
     await ElMessageBox.confirm("确定退出登录吗？", "提示", { type: "warning" }).catch(() => {});
     await userStore.logOut();
@@ -234,38 +195,6 @@ const handleCommand = async (command) => {
   flex-shrink: 0;
 }
 
-.ent-search {
-  width: 220px;
-}
-
-.ent-search :deep(.el-input__wrapper) {
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow: none;
-  border-radius: 8px;
-}
-
-.ent-search :deep(.el-input__inner) {
-  color: #fff;
-}
-
-.ent-search :deep(.el-input__inner::placeholder) {
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.ent-search :deep(.el-icon) {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.ent-icon-btn {
-  border: 0;
-  background: transparent;
-  color: #fff;
-  font-size: 18px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-}
-
 .ent-user {
   display: flex;
   align-items: center;
@@ -314,10 +243,6 @@ const handleCommand = async (command) => {
     gap: 12px;
     padding: 0 16px;
   }
-
-  .ent-search {
-    width: 160px;
-  }
 }
 
 @media (max-width: 640px) {
@@ -327,10 +252,6 @@ const handleCommand = async (command) => {
   }
 
   .ent-brand__sys {
-    display: none;
-  }
-
-  .ent-search {
     display: none;
   }
 

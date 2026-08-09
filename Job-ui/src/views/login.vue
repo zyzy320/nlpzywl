@@ -592,17 +592,17 @@ onMounted(() => {
 /* 左侧独立核心展示，位置不影响原有文案排版 */
 .hero-core-showcase {
   position: absolute;
-  top: calc(100% + 3rem);
+  top: calc(100% + 4.4rem);
   left: 0;
-  width: min(100%, 52rem);
-  height: 17rem;
+  width: min(100%, 47rem);
+  height: 15.8rem;
   pointer-events: none;
 }
 
 .hero-core-copy {
   position: absolute;
   z-index: 3;
-  top: 3.9rem;
+  top: 3.5rem;
   left: 0.3rem;
   display: flex;
   flex-direction: column;
@@ -632,10 +632,10 @@ onMounted(() => {
   position: absolute;
   z-index: 2;
   top: 50%;
-  left: 64%;
+  left: 62%;
   width: 15rem;
   height: 15rem;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(0.92);
 }
 
 .hero-core-glow {
@@ -804,13 +804,13 @@ onMounted(() => {
 
 .core-card-insight {
   top: 0.7rem;
-  left: calc(64% - 11.8rem);
+  left: calc(62% - 11.3rem);
 
   &::after { right: -2rem; }
 }
 
 .core-card-match {
-  top: 2.9rem;
+  top: 2.6rem;
   right: 0;
 
   &::after {
@@ -821,7 +821,7 @@ onMounted(() => {
 
 .core-card-growth {
   bottom: 0.65rem;
-  left: calc(64% - 11.2rem);
+  left: calc(62% - 10.7rem);
 
   &::after { right: -2rem; }
 }
@@ -952,7 +952,7 @@ onMounted(() => {
   .left-panel {
     width: 50%;
     text-align: left;
-    transform: translateX(-3.5rem);
+    transform: translateX(-2rem);
   }
 
   .nav-content,
@@ -964,7 +964,7 @@ onMounted(() => {
 /* 超宽屏为左侧品牌介绍区留出更舒展的视觉空间 */
 @media (min-width: 1400px) {
   .left-panel {
-    transform: translate(-13.5rem, -8rem);
+    transform: translate(-10.5rem, -7rem);
   }
 
   .nav-content,
@@ -983,6 +983,7 @@ onMounted(() => {
   color: #203f3e;
   margin: 0;
   letter-spacing: 0;
+  line-height: 1.18;
 }
 
 .subtitle {
@@ -994,10 +995,10 @@ onMounted(() => {
 }
 
 .features {
-  margin-top: 2.25rem;
+  margin-top: 2.75rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 1.35rem;
   justify-content: center;
 }
 

@@ -768,11 +768,6 @@
           </div>
         </div>
 
-        <div v-if="jobDescription" class="job-info__section">
-          <h4><i class="fa fa-file-text-o"></i> 岗位介绍</h4>
-          <p>{{ jobDescription }}</p>
-        </div>
-
         <div v-if="jobResponsibilities.length" class="job-info__section">
           <h4><i class="fa fa-list-ol"></i> 岗位职责</h4>
           <ol class="job-info__list">
@@ -990,18 +985,6 @@ const targetPositionText = computed(() =>
 const previewIsPdf = computed(() => resumePreview.value?.fileType === "pdf");
 
 // 岗位信息弹窗 computeds
-const jobDescription = computed(() => {
-  const job = jobDetail.value;
-  const std = jobStandard.value;
-  return (
-    job?.intro ||
-    job?.description ||
-    std?.description ||
-    (job?.department
-      ? `面向${job.department}核心业务，负责关键项目建设与持续优化，推动团队高质量交付。`
-      : "")
-  );
-});
 const jobResponsibilities = computed(() =>
   jobDetail.value?.responsibilities?.length
     ? jobDetail.value.responsibilities
