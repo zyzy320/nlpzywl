@@ -20,12 +20,39 @@ public interface ISysDeptService
     public List<SysDept> selectDeptList(SysDept dept);
 
     /**
-     * 查询部门树结构信息
+     * 查询部门管理树
      * 
      * @param dept 部门信息
-     * @return 部门树信息集合
+     * @return 所有部门信息
      */
     public List<TreeSelect> selectDeptTreeList(SysDept dept);
+
+    /**
+     * 查询部门列表（公开场景使用，不做数据权限过滤，仅返回正常状态）
+     *
+     * @param dept 部门信息
+     * @return 部门信息集合
+     */
+    public List<SysDept> selectDeptListPublic(SysDept dept);
+
+    /**
+     * 查询部门下拉树结构（公开场景使用，不做数据权限过滤）
+     *
+     * @param dept 部门信息
+     * @return 部门下拉树集合
+     */
+    public List<TreeSelect> selectDeptTreeSelectPublic(SysDept dept);
+
+    /**
+     * 根据部门名称获取或自动创建部门（企业用户自填部门用，无需管理员预先创建）
+     * 查找逻辑：优先使用当前用户原部门的父部门作为新部门父节点；若原部门不存在则挂到根节点 parentId=100
+     * 重名逻辑：同一父部门下同名的直接复用 ID，不同名创建新部门
+     *
+     * @param currentDeptId   当前登录用户原所属部门ID（可为空）
+     * @param targetDeptName  用户填写的部门名称（已trim）
+     * @return 最终返回的部门对象（一定含 deptId）
+     */
+    public SysDept getOrCreateDeptByName(Long currentDeptId, String targetDeptName);
 
     /**
      * 构建前端所需要树结构

@@ -46,6 +46,16 @@ public class SysDeptController extends BaseController
     }
 
     /**
+     * 获取部门下拉树列表（账号资料等公开场景使用，无需 system:dept:list 权限）
+     * 仅返回正常状态且未删除的部门，不做数据权限过滤
+     */
+    @GetMapping("/treeSelect")
+    public AjaxResult treeSelectPublic(SysDept dept)
+    {
+        return success(deptService.selectDeptTreeSelectPublic(dept));
+    }
+
+    /**
      * 查询部门列表（排除节点）
      */
     @PreAuthorize("@ss.hasPermi('system:dept:list')")

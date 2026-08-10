@@ -952,7 +952,7 @@ onMounted(() => {
   .left-panel {
     width: 50%;
     text-align: left;
-    transform: translateX(-2rem);
+    transform: translateX(-1.2rem);
   }
 
   .nav-content,
@@ -964,7 +964,7 @@ onMounted(() => {
 /* 超宽屏为左侧品牌介绍区留出更舒展的视觉空间 */
 @media (min-width: 1400px) {
   .left-panel {
-    transform: translate(-10.5rem, -7rem);
+    transform: translate(-5.5rem, -11rem);
   }
 
   .nav-content,

@@ -14,6 +14,7 @@ import org.iflytek.common.annotation.Log;
 import org.iflytek.common.config.RuoYiConfig;
 import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.AjaxResult;
+import org.iflytek.common.core.domain.entity.SysDept;
 import org.iflytek.common.core.domain.entity.SysUser;
 import org.iflytek.common.core.domain.model.LoginUser;
 import org.iflytek.common.enums.BusinessType;
@@ -24,6 +25,7 @@ import org.iflytek.common.utils.file.FileUploadUtils;
 import org.iflytek.common.utils.file.FileUtils;
 import org.iflytek.common.utils.file.MimeTypeUtils;
 import org.iflytek.framework.web.service.TokenService;
+import org.iflytek.system.service.ISysDeptService;
 import org.iflytek.system.service.ISysUserService;
 
 /**
@@ -37,6 +39,9 @@ public class SysProfileController extends BaseController
 {
     @Autowired
     private ISysUserService userService;
+
+    @Autowired
+    private ISysDeptService deptService;
 
     @Autowired
     private TokenService tokenService;
@@ -77,6 +82,12 @@ public class SysProfileController extends BaseController
         if (user.getStudentName() != null) currentUser.setStudentName(user.getStudentName());
         if (user.getStudentNo() != null) currentUser.setStudentNo(user.getStudentNo());
         if (user.getCollegeName() != null) currentUser.setCollegeName(user.getCollegeName());
+        if (user.getDeptId() != null) {
+            if (deptService.selectDeptById(user.getDeptId()) == null) {
+                return error("修改用户'" + loginUser.getUsername() + "'失败，所选部门不存在");
+            }
+            currentUser.setDeptId(user.getDeptId());
+        }
         if (StringUtils.isNotEmpty(user.getPhonenumber()) && !userService.checkPhoneUnique(currentUser))
         {
             return error("修改用户'" + loginUser.getUsername() + "'失败，手机号码已存在");
@@ -93,6 +104,59 @@ public class SysProfileController extends BaseController
             return success();
         }
         return error("修改个人信息异常，请联系管理员");
+    }
+
+    /**
+     * 绑定/修改用户所属部门（企业用户自填部门名，系统自动取或创建对应部门，无需管理员预先创建）
+     * 无需 system:dept:add / system:dept:edit 权限
+     *
+     * @param payload {"deptName":"招聘一组"}  用户输入的部门名称
+     */
+    @Log(title = "个人信息-绑定部门", businessType = BusinessType.UPDATE)
+    @PostMapping("/bindDept")
+    public AjaxResult bindOwnDept(@RequestBody Map<String, String> payload)
+    {
+        String deptName = payload == null ? null : payload.get("deptName");
+        if (StringUtils.isEmpty(deptName) || StringUtils.isEmpty((deptName = deptName.trim())))
+        {
+            return error("部门名称不能为空");
+        }
+        if (deptName.length() > 60)
+        {
+            return error("部门名称长度不能超过 60 个字符");
+        }
+
+        LoginUser loginUser = getLoginUser();
+        SysUser currentUser = userService.selectUserById(loginUser.getUserId());
+        if (currentUser == null) {
+            currentUser = loginUser.getUser();
+        }
+
+        Long currentDeptId = currentUser.getDeptId();
+        SysDept finalDept = deptService.getOrCreateDeptByName(currentDeptId, deptName);
+        if (finalDept == null || finalDept.getDeptId() == null)
+        {
+            return error("绑定部门失败，请稍后重试");
+        }
+
+        currentUser.setDeptId(finalDept.getDeptId());
+        if (currentUser.getDept() == null)
+        {
+            currentUser.setDept(new SysDept());
+        }
+        currentUser.getDept().setDeptId(finalDept.getDeptId());
+        currentUser.getDept().setDeptName(finalDept.getDeptName());
+
+        if (userService.updateUserProfile(currentUser) > 0)
+        {
+            loginUser.setUser(currentUser);
+            tokenService.setLoginUser(loginUser);
+            AjaxResult success = success("部门绑定成功");
+            success.put("deptId", finalDept.getDeptId());
+            success.put("deptName", finalDept.getDeptName());
+            return success;
+        }
+        return error("绑定部门失败，请联系管理员");
     }
 
     /**

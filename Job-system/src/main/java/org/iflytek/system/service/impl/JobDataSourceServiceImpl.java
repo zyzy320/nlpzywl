@@ -288,6 +288,13 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
                 for (String part : parts)
                 {
                     String keyword = part == null ? "" : part.trim();
+                    // 去掉首尾的包裹符：【】「」『』[]（）()《》以及英文/中文单双引号
+                    if (!keyword.isEmpty())
+                    {
+                        keyword = keyword.replaceAll("^[\\[\\u3010\\uff08(\\u300A\\u300C\\u300E\"\\u201C\\u2018'`]+", "")
+                                         .replaceAll("[\\]\\u3011\\uff09)\\u300B\\u300D\\u300F\"\\u201D\\u2019'`]+$", "")
+                                         .trim();
+                    }
                     if (keyword.length() < 2 || keyword.length() > 24)
                     {
                         continue;
@@ -299,7 +306,7 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
 
         return counter.entrySet().stream()
             .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-            .limit(16)
+            .limit(50)
             .map(entry -> {
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("name", entry.getKey());

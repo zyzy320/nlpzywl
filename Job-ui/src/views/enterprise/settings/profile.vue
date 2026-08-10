@@ -212,6 +212,129 @@
                 </div>
               </div>
             </template>
+
+            <div class="profile-company-form">
+              <div class="profile-company-form__head">
+                <div class="section-title__mini">
+                  <span class="section-title__badge section-title__badge--sm">01.1</span>
+                  <div>
+                    <h4>企业基础信息</h4>
+                    <p>直接填写企业主体信息，用于岗位发布来源展示与求职者端雇主品牌展示。</p>
+                  </div>
+                </div>
+                <el-tag v-if="settings.profile.name?.trim()" type="success" round effect="light">
+                  已填写企业名称
+                </el-tag>
+                <el-tag v-else type="warning" round effect="light">
+                  请先填写企业名称
+                </el-tag>
+              </div>
+
+              <el-form :model="settings.profile" label-position="top" class="settings-form">
+                <div class="form-grid form-grid--two">
+                  <el-form-item label="公司名称（必填，将展示为「发布于 XX 公司」）" required>
+                    <el-input
+                      v-model="settings.profile.name"
+                      maxlength="80"
+                      placeholder="如：职引科技有限公司"
+                      clearable
+                    />
+                  </el-form-item>
+
+                  <el-form-item label="公司简称">
+                    <el-input
+                      v-model="settings.profile.shortName"
+                      maxlength="24"
+                      placeholder="如：职引科技"
+                      clearable
+                    />
+                  </el-form-item>
+
+                  <el-form-item label="所属行业（可多选）" required>
+                    <el-select
+                      v-model="settings.profile.industry"
+                      multiple
+                      filterable
+                      allow-create
+                      default-first-option
+                      collapse-tags
+                      :max-collapse-tags="3"
+                      placeholder="选择或输入行业，回车添加"
+                      style="width: 100%"
+                    >
+                      <el-option
+                        v-for="item in industryOptions"
+                        :key="item"
+                        :label="item"
+                        :value="item"
+                      />
+                    </el-select>
+                  </el-form-item>
+
+                  <el-form-item label="企业规模">
+                    <el-select
+                      v-model="settings.profile.scale"
+                      placeholder="请选择企业规模"
+                      clearable
+                      style="width: 100%"
+                    >
+                      <el-option
+                        v-for="item in scaleOptions"
+                        :key="item"
+                        :label="item"
+                        :value="item"
+                      />
+                    </el-select>
+                  </el-form-item>
+
+                  <el-form-item label="成立年份">
+                    <el-date-picker
+                      v-model="settings.profile.foundedYear"
+                      type="year"
+                      value-format="YYYY"
+                      placeholder="请选择成立年份"
+                      style="width: 100%"
+                    />
+                  </el-form-item>
+
+                  <el-form-item label="企业标签（能力 / 文化 / 亮点，可多选）">
+                    <el-select
+                      v-model="settings.profile.tags"
+                      multiple
+                      filterable
+                      allow-create
+                      default-first-option
+                      collapse-tags
+                      :max-collapse-tags="4"
+                      placeholder="如：技术驱动、弹性办公、双休、五险一金"
+                      style="width: 100%"
+                    >
+                      <el-option label="技术驱动" value="技术驱动" />
+                      <el-option label="弹性办公" value="弹性办公" />
+                      <el-option label="周末双休" value="周末双休" />
+                      <el-option label="六险一金" value="六险一金" />
+                      <el-option label="年终奖金" value="年终奖金" />
+                      <el-option label="人才公寓" value="人才公寓" />
+                      <el-option label="上市企业" value="上市企业" />
+                      <el-option label="独角兽" value="独角兽" />
+                      <el-option label="国企" value="国企" />
+                      <el-option label="外企" value="外企" />
+                    </el-select>
+                  </el-form-item>
+                </div>
+
+                <el-form-item label="企业简介（用于企业画像与岗位来源详情）">
+                  <el-input
+                    v-model="settings.profile.intro"
+                    type="textarea"
+                    :autosize="{ minRows: 4, maxRows: 8 }"
+                    maxlength="1200"
+                    show-word-limit
+                    placeholder="填写主营业务、核心产品、服务客户、技术方向、组织文化、招聘亮点等内容，越完整匹配越准确。"
+                  />
+                </el-form-item>
+              </el-form>
+            </div>
           </section>
 
           <section
@@ -7077,6 +7200,119 @@ onBeforeUnmount(() => {
   .org-create-dialog :deep(.el-dialog__footer) {
     padding-left: 16px;
     padding-right: 16px;
+  }
+}
+
+.profile-company-form {
+  margin-top: 22px;
+  padding: 26px 26px 8px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #f8fdff 0%, #ffffff 68%);
+  border: 1px solid #dcebf1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 14px 32px -18px rgba(14, 130, 151, 0.18);
+}
+
+.profile-company-form__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.section-title__mini {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.section-title__mini .section-title__badge {
+  align-self: flex-start;
+}
+
+.section-title__badge--sm {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 11px !important;
+}
+
+.section-title__mini h4 {
+  margin: 0 0 4px;
+  color: #114251;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.section-title__mini p {
+  margin: 0;
+  color: #6c8490;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.form-grid--two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 18px;
+}
+
+.profile-company-form :deep(.el-form-item) {
+  margin-bottom: 18px;
+}
+
+.profile-company-form :deep(.el-form-item__label) {
+  color: #4f6570;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  padding-bottom: 6px;
+}
+
+.profile-company-form :deep(.el-input__wrapper),
+.profile-company-form :deep(.el-textarea__inner),
+.profile-company-form :deep(.el-select__wrapper),
+.profile-company-form :deep(.el-date-editor.el-input__wrapper) {
+  min-height: 46px;
+  border-radius: 15px !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 0 0 1px #dde8ee !important;
+  transition: all 0.18s ease;
+}
+
+.profile-company-form :deep(.el-input__wrapper:hover),
+.profile-company-form :deep(.el-textarea__inner:hover),
+.profile-company-form :deep(.el-select__wrapper:hover),
+.profile-company-form :deep(.el-date-editor.el-input__wrapper:hover) {
+  box-shadow: inset 0 0 0 1px #a9d6df !important;
+}
+
+.profile-company-form :deep(.el-input__wrapper.is-focus),
+.profile-company-form :deep(.el-textarea__inner:focus),
+.profile-company-form :deep(.el-select__wrapper.is-focused),
+.profile-company-form :deep(.el-date-editor.el-input__wrapper.is-focus) {
+  box-shadow: inset 0 0 0 1.5px #0e8297 !important;
+}
+
+.profile-company-form :deep(.el-textarea__inner) {
+  min-height: 120px !important;
+  line-height: 1.75;
+}
+
+@media (max-width: 760px) {
+  .profile-company-form {
+    padding: 20px 16px 2px;
+    margin-top: 18px;
+  }
+
+  .profile-company-form__head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .form-grid--two {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -32,15 +32,68 @@
         <div class="account-avatar">{{ avatarText }}</div>
         <h2>{{ user.nickName || user.userName || "企业用户" }}</h2>
         <p>{{ roleGroup || "企业端账号" }}</p>
+        <div class="account-company">
+          <span v-if="companyProfile.name" class="account-company__name" :title="companyProfile.name">
+            <i class="fa fa-building"></i> {{ companyProfile.name }}
+          </span>
+          <span v-else class="account-company__placeholder" @click.stop="openCompanyDialog">
+            <i class="fa fa-exclamation-circle"></i> 尚未绑定公司，点击填写
+          </span>
+          <button type="button" class="account-company__goto" @click.stop="openCompanyDialog">
+            <i class="fa fa-pencil"></i> 编辑
+          </button>
+        </div>
         <div class="account-tags">
           <span>{{ user.userName || "未识别账号" }}</span>
-          <span>{{ user.dept?.deptName || "未绑定部门" }}</span>
+          <span
+            class="account-tag--dept"
+            :class="{ 'is-empty': !user.dept?.deptName }"
+            @click.stop="openDeptDialog"
+            title="点击编辑所属部门"
+          >
+            <i class="fa" :class="user.dept?.deptName ? 'fa-sitemap' : 'fa-exclamation-triangle'"></i>
+            {{ user.dept?.deptName || "点击绑定部门" }}
+            <i class="fa fa-pencil account-tag__edit"></i>
+          </span>
         </div>
 
         <dl class="account-facts">
-          <div v-for="item in identityFacts" :key="item.label">
-            <dt>{{ item.label }}</dt>
-            <dd>{{ item.value || "未填写" }}</dd>
+          <div
+            v-for="item in identityFacts"
+            :key="item.label"
+            class="account-facts__row"
+            :class="{ 'is-editable': item.editable }"
+            @click="
+              item.editable && item.action === 'editCompany'
+                ? openCompanyDialog()
+                : item.editable && item.action === 'editDept'
+                ? openDeptDialog()
+                : item.editable && item.action === 'goSettings'
+                ? goSettings()
+                : null
+            "
+          >
+            <dt>
+              <span>{{ item.label }}</span>
+              <i
+                v-if="item.editable && (item.action === 'editCompany' || item.action === 'editDept')"
+                class="fa fa-pencil account-facts__edit-icon"
+                title="点击编辑"
+              ></i>
+            </dt>
+            <dd>
+              <template v-if="!item.editable || item.value">{{ item.value || "未填写" }}</template>
+              <span v-else class="account-facts__edit">
+                {{
+                  item.action === "editCompany"
+                    ? "点击填写企业信息"
+                    : item.action === "editDept"
+                    ? "点击绑定部门"
+                    : "去企业设置填写"
+                }}
+                <i class="fa fa-angle-right"></i>
+              </span>
+            </dd>
           </div>
         </dl>
       </aside>
@@ -112,6 +165,213 @@
         </section>
       </main>
     </section>
+
+    <el-dialog
+      v-model="companyDialog"
+      :close-on-click-modal="false"
+      destroy-on-close
+      width="min(680px, calc(100vw - 32px))"
+      class="company-edit-dialog"
+      draggable
+    >
+      <template #header>
+        <div class="company-dialog-head">
+          <div class="company-dialog-head__icon">
+            <i class="fa fa-building"></i>
+          </div>
+          <div>
+            <span class="company-dialog-head__eyebrow">ENTERPRISE PROFILE</span>
+            <h3>编辑企业信息</h3>
+            <p>公司名称将用于岗位来源展示，保存后立即生效。</p>
+          </div>
+        </div>
+      </template>
+
+      <el-form
+        ref="companyFormRef"
+        :model="companyForm"
+        :rules="companyRules"
+        label-position="top"
+        class="company-dialog-form"
+      >
+        <div class="company-dialog-grid">
+          <el-form-item label="公司全称" prop="name" required>
+            <el-input
+              v-model="companyForm.name"
+              maxlength="80"
+              placeholder="例：职引科技有限公司"
+              show-word-limit
+              clearable
+            />
+          </el-form-item>
+
+          <el-form-item label="公司简称">
+            <el-input
+              v-model="companyForm.shortName"
+              maxlength="24"
+              placeholder="例：职引科技"
+              show-word-limit
+              clearable
+            />
+          </el-form-item>
+
+          <el-form-item label="所属行业（可多选）" prop="industry" required>
+            <el-select
+              v-model="companyForm.industry"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              collapse-tags
+              :max-collapse-tags="3"
+              placeholder="选择或输入行业，回车添加新行业"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in defaultIndustryOptions"
+                :key="item"
+                :label="item"
+                :value="item"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item label="企业规模">
+            <el-select
+              v-model="companyForm.scale"
+              placeholder="请选择企业规模"
+              clearable
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in scaleOptions"
+                :key="item"
+                :label="item"
+                :value="item"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item label="成立年份">
+            <el-date-picker
+              v-model="companyForm.foundedYear"
+              type="year"
+              value-format="YYYY"
+              placeholder="请选择成立年份"
+              style="width: 100%"
+            />
+          </el-form-item>
+
+          <el-form-item label="企业标签（可多选/可创建）">
+            <el-select
+              v-model="companyForm.tags"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              collapse-tags
+              :max-collapse-tags="4"
+              placeholder="如：技术驱动/弹性办公/双休/六险一金"
+              style="width: 100%"
+            >
+              <el-option label="技术驱动" value="技术驱动" />
+              <el-option label="弹性办公" value="弹性办公" />
+              <el-option label="周末双休" value="周末双休" />
+              <el-option label="六险一金" value="六险一金" />
+              <el-option label="年终奖金" value="年终奖金" />
+              <el-option label="人才公寓" value="人才公寓" />
+              <el-option label="上市企业" value="上市企业" />
+              <el-option label="独角兽" value="独角兽" />
+              <el-option label="国企" value="国企" />
+              <el-option label="外企" value="外企" />
+            </el-select>
+          </el-form-item>
+        </div>
+
+        <el-form-item label="企业简介">
+          <el-input
+            v-model="companyForm.intro"
+            type="textarea"
+            :autosize="{ minRows: 4, maxRows: 8 }"
+            maxlength="1200"
+            show-word-limit
+            placeholder="填写主营业务、核心产品、服务客户、技术方向、组织文化、招聘亮点等，越完整匹配越准确。"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <div class="company-dialog-footer">
+          <el-button @click="companyDialog = false">取消</el-button>
+          <el-button
+            type="primary"
+            :loading="companySaving"
+            @click="saveCompanyDialog"
+          >
+            保存企业信息
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="deptDialog"
+      :close-on-click-modal="false"
+      destroy-on-close
+      width="min(520px, calc(100vw - 32px))"
+      class="dept-edit-dialog"
+    >
+      <template #header>
+        <div class="dept-dialog-head">
+          <div class="dept-dialog-head__icon">
+            <i class="fa fa-sitemap"></i>
+          </div>
+          <div>
+            <span class="dept-dialog-head__eyebrow">DEPARTMENT BINDING</span>
+            <h3>填写所属部门</h3>
+            <p>直接输入部门名称即可，管理员无需预先创建，系统会自动绑定并生效。</p>
+          </div>
+        </div>
+      </template>
+
+      <el-form
+        ref="deptFormRef"
+        :model="deptForm"
+        :rules="deptRules"
+        label-position="top"
+        class="dept-dialog-form"
+        @submit.prevent="saveDeptDialog"
+      >
+        <el-form-item label="部门名称" prop="deptName" required>
+          <el-input
+            ref="deptInputRef"
+            v-model="deptForm.deptName"
+            maxlength="60"
+            show-word-limit
+            placeholder="例：招聘一组 / 产品研发部 / 品牌市场部"
+            clearable
+            @keyup.enter="saveDeptDialog"
+          >
+            <template #prefix>
+              <i class="fa fa-building-o" style="color: #94a3b8;"></i>
+            </template>
+          </el-input>
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <div class="dept-dialog-footer">
+          <el-button @click="deptDialog = false">取消</el-button>
+          <el-button
+            type="primary"
+            :loading="deptSaving"
+            @click="saveDeptDialog"
+          >
+            绑定并保存
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -129,7 +389,9 @@ import {
   User,
 } from "@element-plus/icons-vue";
 import useUserStore from "@/store/modules/user";
-import { getUserProfile, updateUserProfile, updateUserPwd } from "@/api/system/user";
+import { getUserProfile, updateUserProfile, updateUserPwd, bindOwnDept } from "@/api/system/user";
+import { listDeptTreeSelect } from "@/api/system/dept";
+import { getManagementSettings, saveManagementSettings } from "@/api/enterprise/settings";
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -141,6 +403,74 @@ const pwdRef = ref(null);
 const user = ref({});
 const roleGroup = ref("");
 const postGroup = ref("");
+const companyProfile = ref({}); // 企业主体信息：公司名称/简称/行业等，来自企业设置
+const companySettings = ref({}); // 完整 settings 对象，用于保存时完整回写
+const companyDialog = ref(false);
+const companySaving = ref(false);
+const companyFormRef = ref(null);
+const deptDialog = ref(false);
+const deptSaving = ref(false);
+const deptFormRef = ref(null);
+const deptInputRef = ref(null);
+const deptForm = reactive({
+  deptName: "",
+});
+
+const deptRules = {
+  deptName: [
+    { required: true, message: "请输入部门名称", trigger: "blur" },
+    { min: 1, max: 60, message: "部门名称长度在 1 到 60 个字符之间", trigger: "blur" },
+  ],
+};
+
+const defaultIndustryOptions = [
+  "互联网/信息技术",
+  "人工智能/大数据",
+  "金融科技",
+  "新能源/新材料",
+  "生物医药/医疗健康",
+  "智能硬件/智能制造",
+  "教育科技",
+  "电子商务",
+  "企业服务/SaaS",
+  "文化传媒/内容",
+  "游戏电竞",
+  "消费零售/品牌",
+  "咨询/法律/财会",
+  "建筑地产/工程",
+  "物流供应链",
+  "人力资源服务",
+];
+
+const scaleOptions = [
+  "20人以下",
+  "20-99人",
+  "100-499人",
+  "500-999人",
+  "1000-4999人",
+  "5000-9999人",
+  "10000人以上",
+];
+
+const companyForm = reactive({
+  name: "",
+  shortName: "",
+  industry: [],
+  scale: "",
+  foundedYear: "",
+  tags: [],
+  intro: "",
+});
+
+const companyRules = {
+  name: [
+    { required: true, message: "公司名称不能为空", trigger: "blur" },
+    { min: 2, max: 80, message: "公司名称长度在 2 到 80 个字符之间", trigger: "blur" },
+  ],
+  industry: [
+    { required: true, type: "array", min: 1, message: "请至少选择或填写一个所属行业", trigger: "change" },
+  ],
+};
 
 const profileForm = reactive({
   nickName: "",
@@ -194,7 +524,13 @@ const avatarText = computed(() => {
 });
 
 const completion = computed(() => {
-  const fields = [profileForm.nickName, profileForm.phonenumber, profileForm.email, user.value.dept?.deptName];
+  const fields = [
+    profileForm.nickName,
+    profileForm.phonenumber,
+    profileForm.email,
+    user.value.dept?.deptName,
+    companyProfile.value.name,
+  ];
   return Math.round((fields.filter(Boolean).length / fields.length) * 100);
 });
 
@@ -207,8 +543,9 @@ const summaryStats = computed(() => [
 
 const identityFacts = computed(() => [
   { label: "登录账号", value: user.value.userName },
-  { label: "所属部门", value: user.value.dept?.deptName },
+  { label: "所属部门", value: user.value.dept?.deptName, editable: true, action: "editDept" },
   { label: "岗位身份", value: postGroup.value },
+  { label: "所属公司", value: companyProfile.value.name, editable: true, action: "editCompany" },
   { label: "创建时间", value: user.value.createTime },
 ]);
 
@@ -229,6 +566,106 @@ async function loadProfile() {
     syncProfileForm(user.value);
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadCompanyProfile() {
+  try {
+    const response = await getManagementSettings();
+    const settings = (response?.data || response || {});
+    companySettings.value = settings;
+    companyProfile.value = settings.profile || {};
+  } catch (e) {
+    companySettings.value = {};
+    companyProfile.value = {};
+  }
+}
+
+function openCompanyDialog() {
+  Object.assign(companyForm, {
+    name: companyProfile.value.name || "",
+    shortName: companyProfile.value.shortName || "",
+    industry: Array.isArray(companyProfile.value.industry) ? [...companyProfile.value.industry] : [],
+    scale: companyProfile.value.scale || "",
+    foundedYear: companyProfile.value.foundedYear || "",
+    tags: Array.isArray(companyProfile.value.tags) ? [...companyProfile.value.tags] : [],
+    intro: companyProfile.value.intro || "",
+  });
+  companyFormRef.value?.clearValidate?.();
+  companyDialog.value = true;
+}
+
+async function saveCompanyDialog() {
+  const valid = await companyFormRef.value?.validate().catch(() => false);
+  if (!valid) return;
+  companySaving.value = true;
+  try {
+    const payload = {
+      ...(companySettings.value || {}),
+      profile: {
+        ...((companySettings.value || {}).profile || {}),
+        name: companyForm.name.trim(),
+        shortName: companyForm.shortName.trim(),
+        industry: companyForm.industry,
+        scale: companyForm.scale || "",
+        foundedYear: companyForm.foundedYear || "",
+        tags: companyForm.tags,
+        intro: companyForm.intro || "",
+      },
+    };
+    const response = await saveManagementSettings(payload);
+    const settings = (response?.data || response || {});
+    companySettings.value = settings?.success ? payload : settings;
+    companyProfile.value = (settings?.success ? payload.profile : settings.profile) || {};
+    companyDialog.value = false;
+    ElMessage.success("企业信息已保存");
+  } finally {
+    companySaving.value = false;
+  }
+}
+
+async function openDeptDialog() {
+  deptForm.deptName = user.value.dept?.deptName || "";
+  deptFormRef.value?.clearValidate?.();
+  companyDialog.value = false;
+  deptDialog.value = true;
+  nextTick(() => {
+    deptInputRef.value?.focus?.();
+    if (deptForm.deptName) {
+      deptInputRef.value?.select?.();
+    }
+  });
+}
+
+async function saveDeptDialog() {
+  const valid = await deptFormRef.value?.validate().catch(() => false);
+  if (!valid) return;
+  const rawName = String(deptForm.deptName || "").trim();
+  if (!rawName) {
+    ElMessage.warning("部门名称不能为空");
+    return;
+  }
+  deptSaving.value = true;
+  try {
+    const response = await bindOwnDept({ deptName: rawName });
+    const data = (response?.data && typeof response?.data === "object") ? response.data : response || {};
+    const finalName = data?.deptName || rawName;
+    const finalId = data?.deptId;
+    user.value = {
+      ...(user.value || {}),
+      dept: {
+        ...((user.value && user.value.dept) || {}),
+        deptId: finalId ?? (user.value?.dept?.deptId),
+        deptName: finalName,
+      },
+    };
+    deptDialog.value = false;
+    ElMessage.success(`已绑定部门：${finalName}`);
+  } catch (e) {
+    const msg = e?.message || e?.msg || "绑定部门失败，请稍后重试";
+    ElMessage.error(msg);
+  } finally {
+    deptSaving.value = false;
   }
 }
 
@@ -272,14 +709,24 @@ function goSettings() {
   router.push("/enterprise/settings/profile");
 }
 
-onMounted(loadProfile);
+onMounted(() => {
+  loadProfile();
+  loadCompanyProfile();
+});
 </script>
 
 <style scoped lang="scss">
 .enterprise-account-page {
   width: min(100%, 1360px);
   margin: 0 auto;
-  gap: 18px;
+  padding: 16px 0 32px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+.enterprise-account-page > * {
+  min-width: 0;
 }
 
 .account-header {
@@ -356,9 +803,10 @@ onMounted(loadProfile);
 }
 
 .account-summary {
-  display: grid;
+  display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px !important;
+  margin: 0 !important;
 }
 
 .account-summary article,
@@ -368,6 +816,7 @@ onMounted(loadProfile);
   border-radius: 14px;
   background: #ffffff;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+  min-width: 0;
 }
 
 .account-summary article {
@@ -376,6 +825,7 @@ onMounted(loadProfile);
   gap: 12px;
   min-height: 82px;
   padding: 16px 18px;
+  margin: 0 !important;
 }
 
 .account-summary .el-icon {
@@ -411,10 +861,15 @@ onMounted(loadProfile);
 }
 
 .account-layout {
-  display: grid;
+  display: grid !important;
   grid-template-columns: 292px minmax(0, 1fr);
-  gap: 18px;
+  gap: 20px !important;
   align-items: start;
+  margin: 0 !important;
+}
+
+.account-layout > * {
+  min-width: 0;
 }
 
 .account-card {
@@ -460,6 +915,57 @@ onMounted(loadProfile);
   border-bottom: 1px solid #edf3f6;
 }
 
+.account-company {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  margin-bottom: 14px;
+  border-radius: 13px;
+  text-align: left;
+  background: linear-gradient(135deg, #ecfeff 0%, #eff6ff 100%);
+  border: 1px solid rgba(14, 130, 151, 0.18);
+}
+
+.account-company__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: #0f5a6a;
+  font-size: 13px;
+  font-weight: 850;
+  line-height: 1.4;
+}
+
+.account-company__placeholder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.account-company__goto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0e8297 0%, #0f766e 100%);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 14px -4px rgba(14, 130, 151, 0.55);
+  white-space: nowrap;
+}
+
 .account-tags span {
   max-width: 100%;
   min-height: 28px;
@@ -475,6 +981,33 @@ onMounted(loadProfile);
   overflow-wrap: anywhere;
 }
 
+.account-tag--dept {
+  cursor: pointer;
+  gap: 6px;
+  transition: all 0.18s ease;
+}
+
+.account-tag--dept:hover {
+  border-color: #0e8297 !important;
+  transform: translateY(-1px);
+}
+
+.account-tag--dept.is-empty {
+  color: #b45309 !important;
+  background: #fffbeb !important;
+  border-color: rgba(217, 119, 6, 0.25) !important;
+}
+
+.account-tag--dept.is-empty:hover {
+  border-color: #d97706 !important;
+}
+
+.account-tag__edit {
+  font-size: 11px;
+  opacity: 0.85;
+  margin-left: 2px;
+}
+
 .account-facts {
   display: grid;
   gap: 13px;
@@ -482,10 +1015,33 @@ onMounted(loadProfile);
   text-align: left;
 }
 
+.account-facts__row {
+  padding: 10px 11px;
+  border-radius: 11px;
+  transition: background 0.18s ease;
+}
+
+.account-facts__row.is-editable {
+  cursor: pointer;
+}
+
+.account-facts__row.is-editable:hover {
+  background: #f0fafb;
+}
+
 .account-facts dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: #71858e;
   font-size: 12px;
   font-weight: 700;
+}
+
+.account-facts__edit-icon {
+  color: #0e8297;
+  font-size: 12px;
+  opacity: 0.8;
 }
 
 .account-facts dd {
@@ -494,6 +1050,15 @@ onMounted(loadProfile);
   font-size: 14px;
   font-weight: 850;
   overflow-wrap: anywhere;
+}
+
+.account-facts__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0e8297;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .account-content {
@@ -637,6 +1202,350 @@ onMounted(loadProfile);
 
   .panel-head {
     flex-direction: column;
+  }
+}
+
+.company-edit-dialog :deep(.el-dialog) {
+  border-radius: 22px !important;
+  overflow: hidden;
+  box-shadow: 0 36px 80px -24px rgba(14, 130, 151, 0.35);
+}
+
+.company-edit-dialog :deep(.el-dialog__header) {
+  padding: 22px 26px 8px;
+  margin: 0;
+}
+
+.company-edit-dialog :deep(.el-dialog__body) {
+  padding: 14px 26px 4px;
+}
+
+.company-edit-dialog :deep(.el-dialog__footer) {
+  padding: 4px 26px 24px;
+}
+
+.company-dialog-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.company-dialog-head__icon {
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0e8297 0%, #22b8c7 50%, #0f766e 100%);
+  box-shadow: 0 10px 22px -10px rgba(14, 130, 151, 0.7);
+  font-size: 22px;
+}
+
+.company-dialog-head__eyebrow {
+  display: inline-flex;
+  color: #0e8297;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.company-dialog-head h3 {
+  margin: 4px 0 2px;
+  color: #114251;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.company-dialog-head p {
+  margin: 0;
+  color: #6c8490;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.company-dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+.company-dialog-form :deep(.el-form-item) {
+  margin-bottom: 14px;
+}
+
+.company-dialog-form :deep(.el-form-item__label) {
+  color: #4f6570;
+  font-size: 13px;
+  font-weight: 800;
+  padding-bottom: 6px;
+}
+
+.company-dialog-form :deep(.el-input__wrapper),
+.company-dialog-form :deep(.el-textarea__inner),
+.company-dialog-form :deep(.el-select__wrapper),
+.company-dialog-form :deep(.el-date-editor.el-input__wrapper) {
+  min-height: 44px;
+  border-radius: 14px !important;
+  background: #f8fbfd !important;
+  box-shadow: inset 0 0 0 1px #dde8ee !important;
+  transition: all 0.18s ease;
+}
+
+.company-dialog-form :deep(.el-input__wrapper:hover),
+.company-dialog-form :deep(.el-textarea__inner:hover),
+.company-dialog-form :deep(.el-select__wrapper:hover),
+.company-dialog-form :deep(.el-date-editor.el-input__wrapper:hover) {
+  box-shadow: inset 0 0 0 1px #a9d6df !important;
+}
+
+.company-dialog-form :deep(.el-input__wrapper.is-focus),
+.company-dialog-form :deep(.el-textarea__inner:focus),
+.company-dialog-form :deep(.el-select__wrapper.is-focused),
+.company-dialog-form :deep(.el-date-editor.el-input__wrapper.is-focus) {
+  box-shadow: inset 0 0 0 1.5px #0e8297 !important;
+  background: #ffffff !important;
+}
+
+.company-dialog-form :deep(.el-textarea__inner) {
+  min-height: 110px !important;
+  line-height: 1.75;
+}
+
+.company-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.company-dialog-footer .el-button {
+  min-height: 42px !important;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+}
+
+.company-dialog-footer .el-button--primary {
+  background: linear-gradient(135deg, #0e8297 0%, #22b8c7 100%) !important;
+  border: none !important;
+  box-shadow: 0 12px 26px rgba(14, 130, 151, 0.2) !important;
+}
+
+@media (max-width: 640px) {
+  .company-dialog-head {
+    grid-template-columns: 1fr;
+  }
+
+  .company-dialog-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .company-edit-dialog :deep(.el-dialog__header),
+  .company-edit-dialog :deep(.el-dialog__body),
+  .company-edit-dialog :deep(.el-dialog__footer) {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+.dept-edit-dialog :deep(.el-dialog) {
+  border-radius: 22px !important;
+  overflow: hidden;
+  box-shadow: 0 36px 80px -24px rgba(14, 130, 151, 0.35);
+}
+
+.dept-edit-dialog :deep(.el-dialog__header) {
+  padding: 22px 26px 6px;
+  margin: 0;
+}
+
+.dept-edit-dialog :deep(.el-dialog__body) {
+  padding: 14px 26px 4px;
+}
+
+.dept-edit-dialog :deep(.el-dialog__footer) {
+  padding: 4px 26px 24px;
+}
+
+.dept-dialog-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.dept-dialog-head__icon {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #0ea5e9 100%);
+  box-shadow: 0 10px 22px -10px rgba(99, 102, 241, 0.7);
+  font-size: 20px;
+}
+
+.dept-dialog-head__eyebrow {
+  display: inline-flex;
+  color: #6366f1;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.dept-dialog-head h3 {
+  margin: 4px 0 2px;
+  color: #1e293b;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.dept-dialog-head p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.dept-dialog-form :deep(.el-form-item) {
+  margin-bottom: 12px;
+}
+
+.dept-dialog-form :deep(.el-form-item__label) {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 800;
+  padding-bottom: 6px;
+}
+
+.dept-dialog-form :deep(.el-select__wrapper),
+.dept-dialog-form :deep(.tree-select__wrapper),
+.dept-dialog-form :deep(.el-input__wrapper) {
+  min-height: 46px;
+  border-radius: 14px !important;
+  background: #f8fafc !important;
+  box-shadow: inset 0 0 0 1px #e2e8f0 !important;
+  transition: all 0.18s ease;
+}
+
+.dept-dialog-form :deep(.el-input__wrapper .el-input__inner) {
+  font-weight: 700;
+  font-size: 15px;
+  color: #1e293b;
+}
+
+.dept-dialog-form :deep(.el-select__wrapper:hover),
+.dept-dialog-form :deep(.el-input__wrapper:hover) {
+  box-shadow: inset 0 0 0 1px #a5b4fc !important;
+}
+
+.dept-dialog-form :deep(.el-select__wrapper.is-focused),
+.dept-dialog-form :deep(.el-input__wrapper.is-focus) {
+  box-shadow: inset 0 0 0 1.5px #6366f1 !important;
+  background: #ffffff !important;
+}
+
+.dept-tree-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  color: #94a3b8;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.dept-tree-empty i {
+  font-size: 28px;
+  color: #cbd5e1;
+}
+
+.dept-dialog-tips {
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 50%, #f0fdfa 100%);
+  border: 1px solid #c7d2fe;
+}
+
+.dept-dialog-tips h4 {
+  margin: 0 0 8px;
+  color: #4338ca;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dept-dialog-tips ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: #475569;
+  font-size: 12.5px;
+  line-height: 1.85;
+}
+
+.dept-dialog-tips strong {
+  color: #1e1b4b;
+  font-weight: 900;
+}
+
+.dept-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%);
+  border: 1px solid #d1fae5;
+}
+
+.dept-preview__label {
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.dept-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dept-dialog-footer .el-button {
+  min-height: 42px !important;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+}
+
+.dept-dialog-footer .el-button--primary {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
+  border: none !important;
+  box-shadow: 0 12px 26px rgba(99, 102, 241, 0.25) !important;
+}
+
+@media (max-width: 640px) {
+  .dept-dialog-head {
+    grid-template-columns: 1fr;
+  }
+
+  .dept-edit-dialog :deep(.el-dialog__header),
+  .dept-edit-dialog :deep(.el-dialog__body),
+  .dept-edit-dialog :deep(.el-dialog__footer) {
+    padding-left: 18px;
+    padding-right: 18px;
   }
 }
 </style>

@@ -95,6 +95,15 @@ export function updateUserProfile(data) {
   })
 }
 
+// 企业账号资料页 - 绑定/修改自己所属部门（直接填部门名，系统自动取或创建）
+export function bindOwnDept(data) {
+  return request({
+    url: '/system/user/profile/bindDept',
+    method: 'post',
+    data: data
+  })
+}
+
 // 用户密码重置
 export function updateUserPwd(oldPassword, newPassword) {
   const data = {

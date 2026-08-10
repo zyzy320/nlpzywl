@@ -264,14 +264,14 @@
           <div class="col-title">热点关键词</div>
           <div class="keyword-cloud">
             <span
-              v-for="item in data.keywords"
+              v-for="item in displayKeywords"
               :key="item.name"
               :style="{ '--size': keywordSize(item.count) }"
             >
               {{ item.name }}
               <small>{{ item.count }}</small>
             </span>
-            <p v-if="!data.keywords.length" class="empty-text">
+            <p v-if="!displayKeywords.length" class="empty-text">
               暂无关键词数据
             </p>
           </div>
@@ -321,6 +321,53 @@ const data = ref({
 });
 
 const overview = computed(() => data.value.overview || {});
+
+// 统一去关键词首尾包裹符：【】「」『』[]（）()《》""'' 等，并对同名关键词合并计数
+// 如合并后展示不足，再按原始顺序补充去壳后的"新面孔"，最多显示 24 条
+const displayKeywords = computed(() => {
+  const stripWrappers = (s) =>
+    String(s || "")
+      .replace(/^[\[【（(《「『"“'`]+/, "")
+      .replace(/[\]】）)》」』"”'`]+$/, "")
+      .trim();
+
+  const MIN_COUNT = 18;
+  const MAX_COUNT = 24;
+
+  // 1) 先按"去壳后同名"合并加总，保证主流词不重复
+  const counter = new Map();
+  const firstSeenOrder = [];
+  (data.value.keywords || []).forEach((item) => {
+    const name = stripWrappers(item.name);
+    if (!name || name.length < 2) return;
+    if (!counter.has(name)) firstSeenOrder.push(name);
+    counter.set(name, (counter.get(name) || 0) + Number(item.count || 0));
+  });
+  const merged = [...counter.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => ({ name, count, __merged: true }));
+
+  // 2) 如果合并后数量太少，用原始"去壳"过的词逐个补齐（只加没出现过的新面孔）
+  const result = merged.slice(0, MAX_COUNT);
+  const usedNames = new Set(result.map((r) => r.name));
+  if (result.length < MIN_COUNT) {
+    for (const item of data.value.keywords || []) {
+      if (result.length >= MIN_COUNT) break;
+      const name = stripWrappers(item.name);
+      if (!name || name.length < 2 || usedNames.has(name)) continue;
+      usedNames.add(name);
+      result.push({ name, count: Number(item.count || 0), __merged: false });
+    }
+  }
+  // 3) 最后再整体排一下（补齐的项也按热度排，但保留合并过的词天然靠前）
+  return result
+    .sort((a, b) => {
+      if (a.__merged !== b.__merged) return a.__merged ? -1 : 1;
+      return b.count - a.count;
+    })
+    .slice(0, MAX_COUNT)
+    .map(({ name, count }) => ({ name, count }));
+});
 
 // 页面端保持与后端相同的优先级：先覆盖格式，再用未展示渠道补足，最多十条。
 const displayCleaningSamples = computed(() => {
@@ -570,7 +617,7 @@ function parseTags(value) {
 
 function keywordSize(count) {
   const max = Math.max(
-    ...data.value.keywords.map((item) => Number(item.count) || 0),
+    ...displayKeywords.value.map((item) => Number(item.count) || 0),
     1,
   );
   const size = 13 + ((Number(count) || 0) / max) * 13;

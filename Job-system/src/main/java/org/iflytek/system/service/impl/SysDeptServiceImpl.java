@@ -48,6 +48,105 @@ public class SysDeptServiceImpl implements ISysDeptService
     }
 
     /**
+     * 查询部门列表（公开场景使用，不做数据权限过滤，仅返回正常状态的部门）
+     *
+     * @param dept 部门信息
+     * @return 部门信息集合
+     */
+    @Override
+    public List<SysDept> selectDeptListPublic(SysDept dept)
+    {
+        if (StringUtils.isBlank(dept.getStatus()))
+        {
+            dept.setStatus(UserConstants.DEPT_NORMAL);
+        }
+        if (StringUtils.isBlank(dept.getDelFlag()))
+        {
+            dept.setDelFlag(UserConstants.DEPT_NORMAL);
+        }
+        // 防止 Mapper XML 中 ${params.dataScope} 取 null 导致 SQL 语法错误
+        dept.getParams().putIfAbsent("dataScope", "");
+        return deptMapper.selectDeptList(dept);
+    }
+
+    /**
+     * 查询部门下拉树结构（公开场景使用，不做数据权限过滤）
+     *
+     * @param dept 部门信息
+     * @return 部门下拉树集合
+     */
+    @Override
+    public List<TreeSelect> selectDeptTreeSelectPublic(SysDept dept)
+    {
+        List<SysDept> depts = selectDeptListPublic(dept);
+        return buildDeptTreeSelect(depts);
+    }
+
+    /**
+     * 根据部门名称获取或自动创建部门（企业用户自填部门用，无需管理员预先创建）
+     */
+    @Override
+    public SysDept getOrCreateDeptByName(Long currentDeptId, String targetDeptName)
+    {
+        final Long fallbackParentId = 100L;
+        final String rootAncestors = "0";
+
+        Long parentId = fallbackParentId;
+        String parentAncestors = rootAncestors + "," + fallbackParentId;
+
+        // 1. 优先从用户原所属部门的父节点下挂
+        if (currentDeptId != null && currentDeptId > 0)
+        {
+            SysDept currentDept = deptMapper.selectDeptById(currentDeptId);
+            if (currentDept != null && UserConstants.DEPT_NORMAL.equals(currentDept.getDelFlag()))
+            {
+                SysDept parent = currentDept.getParentId() != null ? deptMapper.selectDeptById(currentDept.getParentId()) : null;
+                if (parent != null && UserConstants.DEPT_NORMAL.equals(parent.getStatus())
+                        && UserConstants.DEPT_NORMAL.equals(parent.getDelFlag()))
+                {
+                    parentId = parent.getDeptId();
+                    parentAncestors = parent.getAncestors() + "," + parent.getDeptId();
+                }
+                else if (UserConstants.DEPT_NORMAL.equals(currentDept.getStatus()))
+                {
+                    // 原部门本身就是可挂的正常父节点，直接挂在原部门同级（同父）
+                    parentId = currentDept.getParentId() != null && currentDept.getParentId() > 0
+                            ? currentDept.getParentId() : fallbackParentId;
+                    SysDept p = deptMapper.selectDeptById(parentId);
+                    if (p != null)
+                    {
+                        parentAncestors = p.getAncestors() + "," + p.getDeptId();
+                    }
+                }
+            }
+        }
+
+        // 2. 在选定父节点下查同名部门，能复用直接返回
+        SysDept existed = deptMapper.checkDeptNameUnique(targetDeptName, parentId);
+        if (existed != null && existed.getDeptId() != null)
+        {
+            return existed;
+        }
+
+        // 3. 不存在则自动创建新部门：直接绕过 insertDept 里的 checkDeptDataScope 权限校验，用原生 SQL 插入
+        SysDept newDept = new SysDept();
+        newDept.setParentId(parentId);
+        newDept.setAncestors(parentAncestors);
+        newDept.setDeptName(targetDeptName);
+        newDept.setOrderNum(0);
+        newDept.setStatus(UserConstants.DEPT_NORMAL);
+        newDept.setDelFlag(UserConstants.DEPT_NORMAL);
+        if (SecurityUtils.getAuthentication() != null && SecurityUtils.getLoginUser() != null)
+        {
+            String currentUsername = SecurityUtils.getUsername();
+            newDept.setCreateBy(currentUsername);
+            newDept.setUpdateBy(currentUsername);
+        }
+        deptMapper.insertDept(newDept);
+        return newDept;
+    }
+
+    /**
      * 查询部门树结构信息
      * 
      * @param dept 部门信息
