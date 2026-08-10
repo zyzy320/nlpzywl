@@ -2,11 +2,32 @@
   <div class="candidate-tool-page">
     <CandidateNavbar />
     <main class="tool-shell">
-      <section class="page-head">
-        <div>
-          <p>RESUME BUILDER</p>
-          <h1>简历中心</h1>
-          <span>上传简历素材并填写相关信息，一键生成完整的个人简历</span>
+      <section class="resume-studio-hero">
+        <div class="studio-copy">
+          <div class="studio-eyebrow"><span>RESUME STUDIO</span><b>简历中心</b></div>
+          <h1>让每一份简历，<br><em>更接近理想工作。</em></h1>
+          <p>管理简历版本、求职方向与技能关键词，为不同岗位准备更合适的表达。</p>
+          <div class="studio-actions">
+            <button class="studio-button primary" type="button" @click="scrollToResumeForm"><i class="fas fa-plus"></i> 生成简历</button>
+            <button class="studio-button secondary" type="button" @click="scrollToResumeHistory"><i class="fas fa-folder-open"></i> 我的简历</button>
+          </div>
+        </div>
+        <div class="studio-carousel" @touchstart.passive="onHeroSwipeStart" @touchend="onHeroSwipeEnd">
+          <span class="studio-sun"></span>
+          <span class="studio-orbit one"></span>
+          <span class="studio-orbit two"></span>
+          <div class="studio-paper paper-back"><i></i><i></i><i></i></div>
+          <div :key="heroResume.id" class="studio-paper paper-front">
+            <header><span>{{ heroResume.person }}</span><small>{{ heroResume.role }}</small></header>
+            <div class="paper-meta"><span>{{ heroResume.city }}</span><span>{{ heroResume.completeness }}% 完整</span></div>
+            <div class="paper-keywords"><b v-for="skill in heroResume.skills" :key="skill">{{ skill }}</b></div>
+          </div>
+          <template v-if="heroResumes.length > 1">
+            <button class="studio-arrow prev" type="button" aria-label="上一份简历" @click="switchHeroResume(-1)"><i class="fas fa-arrow-left"></i></button>
+            <button class="studio-arrow next" type="button" aria-label="下一份简历" @click="switchHeroResume(1)"><i class="fas fa-arrow-right"></i></button>
+            <div class="studio-dots"><button v-for="(_, index) in heroResumes" :key="index" type="button" :class="{ active: index === heroResumeIndex }" @click="heroResumeIndex = index"></button></div>
+          </template>
+          <small class="studio-count">{{ String(heroResumeIndex + 1).padStart(2, '0') }} / {{ String(heroResumes.length).padStart(2, '0') }} CAREER FILE</small>
         </div>
       </section>
 
@@ -484,6 +505,41 @@ const profileRules = {
 };
 
 const resumeHistory = ref([]);
+const heroResumeIndex = ref(0);
+const heroSwipeStartX = ref(0);
+const heroResumes = computed(() => {
+  if (!resumeHistory.value.length) {
+    return [{ id: 'empty', person: profile.name || '你的名字', role: profile.jobIntent || 'TARGET POSITION', city: profile.city || '城市待定', completeness: 0, skills: parseResumeArray(profile.skills).slice(0, 4).length ? parseResumeArray(profile.skills).slice(0, 4) : ['技能关键词', '项目经历'] }];
+  }
+  const orderedResumes = [...resumeHistory.value].sort((left, right) => {
+    const leftCurrent = String(left.id) === String(currentResumeId.value) ? 1 : 0;
+    const rightCurrent = String(right.id) === String(currentResumeId.value) ? 1 : 0;
+    return rightCurrent - leftCurrent;
+  });
+  return orderedResumes.map((resume) => ({
+    id: resume.id,
+    person: resume.content?.name || '求职者',
+    role: resume.targetJob || '目标岗位待定',
+    city: resume.city || '城市不限',
+    completeness: resume.completeness || 0,
+    skills: parseResumeArray(resume.content?.skillsText).slice(0, 5).length
+      ? parseResumeArray(resume.content?.skillsText).slice(0, 5)
+      : ['技能待补充'],
+  }));
+});
+const heroResume = computed(() => heroResumes.value[Math.min(heroResumeIndex.value, heroResumes.value.length - 1)] || heroResumes.value[0]);
+
+function switchHeroResume(direction) {
+  heroResumeIndex.value = (heroResumeIndex.value + direction + heroResumes.value.length) % heroResumes.value.length;
+}
+function onHeroSwipeStart(event) { heroSwipeStartX.value = event.changedTouches?.[0]?.clientX || 0; }
+function onHeroSwipeEnd(event) {
+  const distance = (event.changedTouches?.[0]?.clientX || 0) - heroSwipeStartX.value;
+  if (Math.abs(distance) >= 45) switchHeroResume(distance < 0 ? 1 : -1);
+}
+function scrollToResumeHistory() {
+  historySectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 function parseResumeArray(value) {
   if (Array.isArray(value)) return value.filter(Boolean);
@@ -579,7 +635,10 @@ async function loadResumeHistory() {
     const response = await listCandidateResumes();
     resumeHistory.value = (response.data || []).map(normalizeDatabaseResume);
     const defaultResume = resumeHistory.value.find((resume) => resume.isDefault) || resumeHistory.value[0];
-    if (defaultResume) resumeStore.setCurrentResume(defaultResume.id);
+    if (defaultResume) {
+      resumeStore.setCurrentResume(defaultResume.id);
+      heroResumeIndex.value = 0;
+    }
   } catch {
     resumeHistory.value = [];
     ElMessage.error('我的简历加载失败，请稍后重试');
@@ -849,6 +908,9 @@ async function setCurrentResume(resume) {
     await setDefaultCandidateResume(resume.id);
     resumeStore.setCurrentResume(resume.id);
     resumeHistory.value.forEach((item) => { item.isDefault = item.id === resume.id; });
+    heroResumeIndex.value = 0;
+    await nextTick();
+    document.querySelector('.resume-studio-hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     ElMessage.success(`已将「${resume.name}」设为当前简历`);
   } catch {
     ElMessage.error('设置当前简历失败');
@@ -967,34 +1029,41 @@ function resumeIconClass(type) {
   padding: 34px 0 48px;
 }
 
-.page-head {
-  min-height: 118px;
-  padding: 24px 32px;
+.resume-studio-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr);
+  min-height: 350px;
   margin-bottom: 22px;
-  color: #fff;
-  background: linear-gradient(120deg, #17677d, #0e8297);
+  overflow: hidden;
+  color: #173f50;
+  background: #fff;
+  border: 1px solid #c9e2e6;
   border-radius: 8px;
-  box-shadow: 0 10px 26px rgba(45, 116, 165, 0.16);
+  box-shadow: 0 10px 26px rgba(45, 116, 130, .10);
 }
-
-.page-head p {
-  margin: 0 0 6px;
-  color: #dff3ff;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.page-head h1 {
-  margin: 0;
-  color: #fff;
-  font-size: 32px;
-}
-
-.page-head span {
-  display: block;
-  margin-top: 6px;
-  color: #edf8ff;
-}
+.studio-copy { display: flex; justify-content: center; flex-direction: column; padding: 30px 48px; }
+.studio-eyebrow { display: flex; align-items: center; gap: 11px; margin-bottom: 15px; }
+.studio-eyebrow span { font-size: 10px; font-weight: 800; letter-spacing: 1.7px; }
+.studio-eyebrow b { padding: 5px 8px; color: #0b6878; background: #c9ebef; border-radius: 3px; font-size: 10px; }
+.studio-copy h1 { margin: 0; font-size: clamp(36px, 3.9vw, 54px); line-height: 1; letter-spacing: -2.5px; }
+.studio-copy h1 em { color: #0e8297; font-style: normal; }
+.studio-copy > p { max-width: 580px; margin: 15px 0 0; color: #607982; font-size: 13px; line-height: 1.65; }
+.studio-actions { display: flex; gap: 10px; margin-top: 18px; }
+.studio-button { height: 42px; padding: 0 19px; border: 1px solid #173f50; border-radius: 4px; font-size: 13px; font-weight: 800; cursor: pointer; }
+.studio-button i { margin-right: 7px; }.studio-button.primary { color: #fff; background: #0e8297; border-color: #0e8297; }.studio-button.secondary { color: #173f50; background: rgba(255,255,255,.48); }
+.studio-carousel { position: relative; min-height: 350px; overflow: hidden; background: #0e8297; }
+.studio-sun { position: absolute; top: -95px; right: -105px; width: 310px; height: 310px; background: #65c7d2; border-radius: 50%; }
+.studio-orbit { position: absolute; border: 1px solid rgba(255,255,255,.24); border-radius: 50%; }.studio-orbit.one { inset: 48px -90px -130px 24px; }.studio-orbit.two { inset: 95px -18px -60px 78px; }
+.studio-paper { position: absolute; width: 180px; height: 230px; padding: 19px; box-sizing: border-box; background: #fff; border: 1px solid #173f50; border-radius: 4px; }
+.studio-paper.paper-back { left: 25%; top: 14%; transform: rotate(-9deg); background: #9fd6dd; }.studio-paper.paper-front { left: 39%; top: 11%; transform: rotate(4deg); box-shadow: 8px 9px 0 rgba(16,68,82,.18); animation: studio-paper-in .3s ease; }
+.studio-paper > i { display: block; height: 5px; margin-top: 12px; background: rgba(255,255,255,.55); }.studio-paper > i:nth-child(2) { width: 75%; }.studio-paper > i:nth-child(3) { width: 54%; }
+.studio-paper header { display: grid; gap: 4px; padding-bottom: 14px; border-bottom: 2px solid #173f50; }.studio-paper header span { font-size: 21px; font-weight: 900; }.studio-paper header small { overflow: hidden; font-size: 7px; font-weight: 700; letter-spacing: 1px; text-overflow: ellipsis; white-space: nowrap; }
+.paper-meta { display: flex; gap: 5px; margin-top: 15px; }.paper-meta span { padding: 4px 6px; color: #607982; background: #edf5f6; font-size: 7px; }
+.paper-keywords { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 13px; }.paper-keywords b { padding: 4px 5px; background: #e7f4f6; font-size: 7px; }
+@keyframes studio-paper-in { from { opacity: .4; transform: translateX(18px) rotate(7deg); } to { opacity: 1; transform: translateX(0) rotate(4deg); } }
+.studio-arrow { position: absolute; z-index: 4; bottom: 22px; display: grid; place-items: center; width: 34px; height: 34px; color: #173f50; background: rgba(255,255,255,.9); border: 0; border-radius: 50%; cursor: pointer; }.studio-arrow.prev { left: 20px; }.studio-arrow.next { left: 61px; }
+.studio-dots { position: absolute; z-index: 4; left: 50%; bottom: 33px; display: flex; gap: 6px; transform: translateX(-50%); }.studio-dots button { width: 7px; height: 7px; padding: 0; background: rgba(255,255,255,.4); border: 0; border-radius: 50%; cursor: pointer; }.studio-dots button.active { width: 20px; background: #fff; border-radius: 5px; }
+.studio-count { position: absolute; right: 20px; bottom: 25px; color: rgba(255,255,255,.82); font-size: 9px; font-weight: 800; letter-spacing: 1.2px; }
 
 .content-grid {
   order: 2;
@@ -2165,6 +2234,10 @@ function resumeIconClass(type) {
     width: min(100% - 24px, 720px);
   }
 
+  .resume-studio-hero { grid-template-columns: 1fr; }
+  .studio-copy { padding: 34px 28px; }
+  .studio-carousel { min-height: 330px; }
+
   .content-grid {
     grid-template-columns: 1fr;
     grid-auto-rows: auto;
@@ -2254,5 +2327,14 @@ function resumeIconClass(type) {
   .resume-actions .el-button {
     width: 100%;
   }
+}
+
+@media (max-width: 560px) {
+  .studio-copy h1 { font-size: 38px; letter-spacing: -2px; }
+  .studio-actions { align-items: stretch; flex-direction: column; }
+  .studio-button { width: 100%; }
+  .studio-paper.paper-back { left: 20%; }
+  .studio-paper.paper-front { left: 36%; }
+  .studio-count { display: none; }
 }
 </style>
