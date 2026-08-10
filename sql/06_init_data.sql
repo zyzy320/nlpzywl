@@ -113,7 +113,7 @@ INSERT INTO sys_menu VALUES (403, '趋势信号', 4, 4, 'trend', 'graph/trend/in
 INSERT INTO sys_menu VALUES (500, '简历管理', 5, 1, 'resume', 'candidate/resume/index', '', 1, 0, 'C', '0', '0', 'candidate:resume:list', 'documentation', 'admin', sysdate(), '', NULL, '我的简历');
 INSERT INTO sys_menu VALUES (501, '智能匹配', 5, 2, 'match', 'candidate/match/index', '', 1, 0, 'C', '0', '0', 'candidate:match:list', 'guide', 'admin', sysdate(), '', NULL, '人岗智能匹配');
 INSERT INTO sys_menu VALUES (502, '学习成长', 5, 3, 'learning', 'candidate/learning/index', '', 1, 0, 'C', '0', '0', 'candidate:learning:list', 'skill', 'admin', sysdate(), '', NULL, '能力提升学习计划');
-INSERT INTO sys_menu VALUES (503, '个人画像', 5, 4, 'profile', 'candidate/profile/index', '', 1, 0, 'C', '0', '0', 'candidate:profile:list', 'user', 'admin', sysdate(), '', NULL, '用户画像与优化');
+INSERT INTO sys_menu VALUES (503, '个人画像', 5, 4, 'profile', 'candidate/profile-beta/index', '', 1, 0, 'C', '0', '0', 'candidate:profile:list', 'user', 'admin', sysdate(), '', NULL, '用户画像与优化');
 
 -- 二级菜单 - 企业服务
 INSERT INTO sys_menu VALUES (600, '岗位管理', 6, 1, 'job', 'enterprise/job/index', '', 1, 0, 'C', '0', '0', 'enterprise:job:list', 'list', 'admin', sysdate(), '', NULL, '企业岗位发布管理');

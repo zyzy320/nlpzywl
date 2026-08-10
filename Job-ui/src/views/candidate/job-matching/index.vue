@@ -57,7 +57,7 @@
             <h2>学习计划</h2>
             <p>围绕岗位差距生成阶段任务，后续可接入真实学习资源库。</p>
           </div>
-          <router-link to="/mock-exam">进入模拟题库</router-link>
+          <router-link to="/ai-assistant/mock-defense">开始模拟面试</router-link>
         </div>
         <div class="plan-grid">
           <article v-for="step in plan" :key="step.week" class="plan-card">

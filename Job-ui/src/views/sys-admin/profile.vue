@@ -1,3 +1,4 @@
+<!-- 系统管理员个人中心 -->
 <template>
   <div v-loading="loading" class="admin-profile-page">
     <section class="admin-profile-hero">

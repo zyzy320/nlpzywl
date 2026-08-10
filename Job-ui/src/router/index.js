@@ -97,16 +97,9 @@ export const constantRoutes = [
   },
   {
     path: "/jobs",
-    alias: "/competition",
     component: () => import("@/views/candidate/jobs"),
     name: "CandidateJobs",
 
-    hidden: true,
-    meta: { roles: ["student"] },
-  },
-  {
-    path: "/learning-resources",
-    component: () => import("@/views/candidate/learning-resources/index.vue"),
     hidden: true,
     meta: { roles: ["student"] },
   },
@@ -188,7 +181,6 @@ export const constantRoutes = [
   },
   {
     path: "/job-guide",
-    alias: "/competition-guide",
     component: () => import("@/views/candidate/job-guide/index.vue"),
     hidden: true,
     meta: { roles: ["student"] },
@@ -206,30 +198,6 @@ export const constantRoutes = [
     hidden: true,
     meta: { roles: ["student"], title: "能力画像" },
   },
-  // {
-  //   path: "/jobs/apply/:id",
-  //   alias: "/competition/register/:id",
-  //   component: () => import("@/views/candidate/job-apply.vue"),
-  //   hidden: true,
-  //   meta: { roles: ["student"] },
-  // },
-  // {path: '/mock-exam',
-  //   component: () => import('@/views/candidate/mock-exam'),
-  //   hidden: true,
-  //   meta: { roles: ['student'], title: '模拟测评' }
-  // },
-  // {
-  //   path: '/mock-exam/take/:id',
-  //   component: () => import('@/views/candidate/mock-exam-take.vue'),
-  //   hidden: true,
-  //   meta: { roles: ['student'], title: '模拟测评' }
-  // },
-  // {
-  //   path: '/practice',
-  //   component: () => import('@/views/candidate/practice'),
-  //   hidden: true,
-  //   meta: { roles: ['student'], title: '笔试训练' }
-  // },
   {
     path: "/candidate-center/profile",
     alias: "/student-center/profile",
@@ -366,21 +334,7 @@ export const constantRoutes = [
     redirect: "/enterprise/settings/organization",
     hidden: true,
   },
-  // 保留：竞赛评审与账号资料路由
-  {
-    path: "/enterprise/review/:competitionId/:participationId",
-    alias: "/teacher/review/:competitionId/:participationId",
-    component: () => import("@/views/enterprise/review/CompetitionReview.vue"),
-    hidden: true,
-    meta: { roles: ["teacher"] },
-  },
-  {
-    path: "/enterprise/review/:competitionId/detail",
-    alias: "/teacher/review/:competitionId/detail",
-    component: () => import("@/views/enterprise/review/CompetitionDetail.vue"),
-    hidden: true,
-    meta: { roles: ["teacher"] },
-  },
+  // 企业账号资料
   {
     path: "/enterprise/profile",
     alias: "/teacher/profile",
@@ -443,60 +397,12 @@ export const constantRoutes = [
       },
       {
         path: "profile",
-        component: () => import("@/views/admin/competition/profile.vue"),
+        component: () => import("@/views/sys-admin/profile.vue"),
         name: "AdminProfile",
         meta: { title: "个人中心", roles: ["sys_admin", "admin", "comp_admin"] }
       },
     ],
   },
-
-  // 重点修改：管理员端详情页路由配置
-  {
-    path: "/admin/competition-detail/:id",
-    // 逻辑补全：指向你刚在 admin/competition 目录下新建的详情文件
-    component: () => import("@/views/admin/competition/detail"),
-    hidden: true,
-    meta: {
-      title: "岗位详情",
-      // 显性权限补全：确保管理员能够进入
-      roles: ["sys_admin", "admin", "comp_admin"],
-      // 逻辑补全：确保进入详情页后，侧边栏的“岗位总览”高亮不消失
-      activeMenu: "/sys-admin/competition-list"
-    },
-  },
-
-  // 新增：简历投递详情页路由配置
-  {
-    path: "/admin/competition-team/:id/:registerId/index",
-    component: () => import("@/views/admin/competition/teamDetail"),
-    name: "TeamDetail",
-    hidden: true,
-    meta: {
-      title: "简历投递详情",
-      roles: ["sys_admin", "admin", "comp_admin"],
-      activeMenu: "/sys-admin/competition-list"
-    },
-  },
-  // 求职者详情页面
-  {
-    path: "/admin/competition/team-detail/:teamId",
-    component: () => import("@/views/admin/competition/teamDetail"),
-    hidden: true,
-    meta: {
-      title: "求职者详情",
-      roles: ["sys_admin", "admin", "comp_admin"],
-      activeMenu: "/sys-admin/competition-list"
-    },
-  },
-
-  // 求职者端岗位详情路由（文件不存在，暂时注释）
-  // {
-  //   path: "/jobs/detail/:id",
-  //   alias: "/competition/detail/:id",
-  //   component: () => import("@/views/candidate/job-detail.vue"),
-  //   hidden: true,
-  //   meta: { roles: ["student"] },
-  // },
 ];
 
 // 动态路由，基于用户权限动态去加载
