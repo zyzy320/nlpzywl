@@ -1,11 +1,23 @@
 <template>
   <router-view />
+  <CandidateAiAssistant v-if="showCandidateAssistant" />
 </template>
 
 <script setup>
-import { onMounted, nextTick } from 'vue'
+import { computed, onMounted, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import useSettingsStore from '@/store/modules/settings'
 import { handleThemeStyle } from '@/utils/theme'
+import CandidateAiAssistant from '@/components/CandidateAiAssistant.vue'
+
+const route = useRoute()
+const candidatePrefixes = [
+  '/candidate', '/student', '/jobs', '/job-guide', '/job-matching',
+  '/team-matching', '/ability-profile', '/ai-assistant', '/candidate-center'
+]
+const showCandidateAssistant = computed(() =>
+  candidatePrefixes.some((prefix) => route.path === prefix || route.path.startsWith(`${prefix}/`))
+)
 
 onMounted(() => {
   nextTick(() => {
