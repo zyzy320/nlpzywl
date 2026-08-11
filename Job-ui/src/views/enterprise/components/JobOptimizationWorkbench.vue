@@ -99,7 +99,6 @@
               <el-icon><EditPen /></el-icon> {{ editMode ? "完成编辑" : "编辑" }}
             </el-button>
             <el-button v-if="result" size="small" round @click="copyResult"><el-icon><CopyDocument /></el-icon> 复制内容</el-button>
-            <el-button v-if="result" size="small" round type="warning" @click="continueOptimize"><el-icon><Refresh /></el-icon> 继续优化</el-button>
           </div>
         </div>
 
