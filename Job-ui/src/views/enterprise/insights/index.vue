@@ -51,65 +51,92 @@
               </div>
             </section>
 
-            <!-- Top 10 快速增长新兴岗位 -->
+            <!-- 招聘机会雷达 -->
             <div class="trend-chart-wrap reveal-item" style="--i: 1">
               <div class="ent-card trend-chart-card">
                 <header class="section__head section__head--card">
                   <div>
                     <h2 class="section__title section__title--sm">
-                      <el-icon color="#f59e0b"><Trophy /></el-icon>
-                      Top 10 快速增长新兴岗位
+                      <el-icon color="#0e8297"><TrendCharts /></el-icon>
+                      新兴岗位招聘机会地图
                     </h2>
                     <p class="section__sub section__sub--sm">
-                      按环比增长率排序 · 点击行查看岗位画像 · 一键采用为岗位草稿
+                      综合岗位增长、技能门槛与招聘竞争，识别值得优先布局的新兴岗位
                     </p>
                   </div>
+                  <div class="opportunity-radar__tools">
+                    <el-select
+                      v-model="opportunityIndustry"
+                      clearable
+                      placeholder="全部行业"
+                      size="small"
+                      class="opportunity-radar__industry"
+                    >
+                      <el-option
+                        v-for="industry in opportunityIndustries"
+                        :key="industry"
+                        :label="industry"
+                        :value="industry"
+                      />
+                    </el-select>
+                    <span class="opportunity-radar__estimate">动态估算 · 仅供招聘决策参考</span>
+                  </div>
                 </header>
-                <div v-if="top10Emerging.length" class="top10-list">
-                  <article
-                    v-for="job in top10Emerging"
-                    :key="`top10-${job.id}`"
-                    class="top10-row"
-                    :class="`tone-${growthTone(job._growth)}`"
-                    @click="viewJob(job)"
-                  >
-                    <div class="top10-main">
-                      <span class="top10-rank">{{ String(job._rank).padStart(2, "0") }}</span>
-                      <div class="top10-job">
-                        <strong>{{ job.name }}</strong>
-                        <div class="top10-growth-line">
-                          <span class="top10-growth">+{{ job._growth }}%</span>
-                          <i class="top10-growth-bar">
-                            <em :style="growthBarStyle(job._growth)"></em>
-                          </i>
-                        </div>
-                      </div>
+                <div v-if="opportunityRadarJobs.length" class="opportunity-radar">
+                  <section class="opportunity-map" aria-label="新兴岗位招聘机会气泡图">
+                    <div class="opportunity-map__legend">
+                      <span v-for="item in opportunityQuadrantMeta" :key="item.key" :class="`is-${item.key}`">
+                        <i></i>{{ item.title }}
+                      </span>
+                      <small>气泡大小表示市场招聘竞争度</small>
                     </div>
-                    <div class="top10-action">
-                      <div class="top10-skills">
-                        <span
-                          v-for="skill in top10Skills(job)"
-                          :key="`${job.id}-${skill}`"
-                          class="ent-tag ent-tag--primary"
-                        >{{ skill }}</span>
-                        <span v-if="!top10Skills(job).length" class="ent-tag">技能待补充</span>
-                      </div>
-                      <div class="top10-meta">
-                        <span class="top10-salary">{{ top10Salary(job) }}</span>
-                        <el-button
-                          type="primary"
-                          size="small"
-                          class="top10-adopt"
-                          @click.stop="adoptFromRanking(job)"
-                        >
-                          <el-icon><Plus /></el-icon>
-                          我要招这个
-                        </el-button>
-                      </div>
+                    <div ref="opportunityMapRef" class="opportunity-map__chart"></div>
+                    <p class="opportunity-map__caption">
+                      分区阈值按当前筛选岗位的中位数动态计算，点击气泡查看岗位详情。
+                    </p>
+                  </section>
+
+                  <aside v-if="selectedOpportunity" class="opportunity-focus">
+                    <div class="opportunity-focus__head">
+                      <span :class="`is-${selectedOpportunity._quadrant}`">
+                        {{ selectedOpportunity._quadrantLabel }}
+                      </span>
+                      <small>机会指数 {{ selectedOpportunity._score }}</small>
                     </div>
-                  </article>
+                    <h3>{{ selectedOpportunity.name }}</h3>
+                    <p>{{ selectedOpportunity.scenario || "岗位画像正在持续补充" }}</p>
+
+                    <div class="opportunity-focus__radar-head">
+                      <strong>五维招聘画像</strong>
+                      <span>分值越高代表特征越突出</span>
+                    </div>
+                    <div ref="opportunityProfileRef" class="opportunity-focus__radar" aria-label="岗位五维雷达图"></div>
+
+                    <div class="opportunity-focus__metrics">
+                      <div><strong>+{{ selectedOpportunity._growth }}%</strong><span>需求增长</span></div>
+                      <div><strong>{{ selectedOpportunity._scarcity }}</strong><span>稀缺度估算</span></div>
+                      <div><strong>{{ selectedOpportunity.confidence || "--" }}%</strong><span>数据可信度</span></div>
+                    </div>
+
+                    <div class="opportunity-focus__facts">
+                      <div><span>薪资参考</span><strong>{{ opportunitySalary(selectedOpportunity) }}</strong></div>
+                      <div><span>核心技能</span><strong>{{ selectedOpportunity._skills.join(" · ") || "待补充" }}</strong></div>
+                    </div>
+
+                    <div class="opportunity-focus__note">
+                      稀缺度依据技能数量、需求增速、招聘竞争和数据可信度综合估算。
+                    </div>
+
+                    <div class="opportunity-focus__actions">
+                      <el-button @click="viewJob(selectedOpportunity)">查看岗位画像</el-button>
+                      <el-button type="primary" @click="adoptFromOpportunity(selectedOpportunity)">
+                        <el-icon><Plus /></el-icon>
+                        创建岗位草稿
+                      </el-button>
+                    </div>
+                  </aside>
                 </div>
-                <el-empty v-else description="暂无快速增长新兴岗位" />
+                <el-empty v-else description="暂无可分析的新兴岗位" />
               </div>
             </div>
 
@@ -570,7 +597,6 @@ import {
   TopRight,
   DataLine,
   Promotion,
-  Trophy,
   Plus,
 } from "@element-plus/icons-vue";
 import {
@@ -599,10 +625,18 @@ const industryFilter = ref("");
 const rangeDays = ref(30);
 const approvedJobsPage = ref(1);
 const approvedJobsPageSize = ref(8);
+const opportunityIndustry = ref("");
+const selectedOpportunityId = ref("");
 const relatedJobsLabel = "\u5173\u8054\u5c97\u4f4d";
 
 const demandChartRef = ref(null);
+const opportunityMapRef = ref(null);
+const opportunityProfileRef = ref(null);
 let demandChart = null;
+let opportunityMapChart = null;
+let opportunityProfileChart = null;
+let opportunityRenderVersion = 0;
+let opportunityResizeObserver = null;
 
 // 新兴岗位主从状态
 const emergingKeyword = ref("");
@@ -784,43 +818,111 @@ const visibleApprovedEmerging = computed(() => {
   return approvedEmerging.value.slice(start, start + approvedJobsPageSize.value);
 });
 
-const top10Emerging = computed(() =>
-  approvedEmerging.value
-    .slice()
-    .sort((a, b) =>
-      (Number(b.heatGrowth) || 0) - (Number(a.heatGrowth) || 0) ||
-      (Number(b.confidence) || 0) - (Number(a.confidence) || 0),
-    )
-    .slice(0, 10)
-    .map((job, index) => ({
-      ...job,
-      _rank: index + 1,
-      _growth: Math.max(0, Math.round(Number(job.heatGrowth) || 0)),
-    })),
-);
+const opportunityQuadrantMeta = [
+  { key: "cautious", title: "谨慎投入", action: "增长偏缓 · 人才较稀缺" },
+  { key: "reserve", title: "提前储备", action: "增长较快 · 人才较稀缺" },
+  { key: "observe", title: "按需关注", action: "增长偏缓 · 人才供给较稳" },
+  { key: "priority", title: "优先招聘", action: "增长较快 · 招聘可行性高" },
+];
 
-const growthTone = (growth) => {
-  const value = Number(growth) || 0;
-  if (value >= 100) return "hot";
-  if (value >= 45) return "warm";
-  return "up";
-};
-
-const growthBarStyle = (growth) => {
-  const width = Math.min(100, Math.max(18, Number(growth) || 0));
-  return { width: `${width}%` };
-};
-
-const top10Skills = (job) =>
-  [
+const opportunitySkills = (job) =>
+  [...new Set([
     ...(job?.techs || []),
     ...(job?.requiredSkills || []),
     ...(job?.preferredSkills || []),
-  ]
-    .filter(Boolean)
-    .slice(0, 4);
+  ].filter(Boolean))].slice(0, 5);
 
-const top10Salary = (job) =>
+const medianValue = (values) => {
+  const sorted = values.slice().sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+const opportunityIndustries = computed(() =>
+  [...new Set(approvedEmerging.value.map((job) => job.industry).filter(Boolean))].sort(),
+);
+
+const salaryAttractiveness = (job) => {
+  const salaryText = String(
+    job?.salary || job?.salaryRange || job?.payRange || "",
+  ).replace(/,/g, "");
+  const values = (salaryText.match(/\d+(?:\.\d+)?/g) || [])
+    .slice(0, 2)
+    .map(Number)
+    .filter(Number.isFinite);
+  if (!values.length) return 50;
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const monthlySalary = /k/i.test(salaryText)
+    ? average * 1000
+    : average < 1000
+      ? average * 21.75
+      : average;
+  return Math.round(Math.min(96, Math.max(25, 25 + ((monthlySalary - 6000) / 44000) * 70)));
+};
+
+const opportunityRadarJobs = computed(() => {
+  const sourceJobs = opportunityIndustry.value
+    ? approvedEmerging.value.filter((job) => job.industry === opportunityIndustry.value)
+    : approvedEmerging.value;
+  const analyzed = sourceJobs.map((job) => {
+    const growth = Math.max(0, Math.round(Number(job.heatGrowth) || 0));
+    const growthIndex = Math.min(100, growth);
+    const confidence = Math.min(100, Math.max(0, Number(job.confidence) || 0));
+    const skills = opportunitySkills(job);
+    const recruitingCompanies = Math.max(1, Number(job.recruitingCompanies?.count) || 1);
+    const scarcity = Math.min(96, Math.max(25, Math.round(
+      24 +
+      skills.length * 7 +
+      growthIndex * 0.35 +
+      Math.min(12, recruitingCompanies * 3) -
+      confidence * 0.08,
+    )));
+    const score = Math.round(growthIndex * 0.55 + scarcity * 0.45);
+    return {
+      ...job,
+      _growth: growth,
+      _growthIndex: growthIndex,
+      _scarcity: scarcity,
+      _score: score,
+      _skills: skills,
+      _competition: Math.min(100, Math.round(32 + recruitingCompanies * 9 + growthIndex * 0.32)),
+      _salaryScore: salaryAttractiveness(job),
+      _skillThreshold: Math.min(96, 35 + skills.length * 12),
+    };
+  });
+
+  const sample = analyzed
+    .sort((a, b) => b._score - a._score || b._growth - a._growth)
+    .slice(0, 20);
+  const growthThreshold = medianValue(sample.map((job) => job._growthIndex));
+  const scarcityThreshold = medianValue(sample.map((job) => job._scarcity));
+
+  return sample.map((job) => {
+    const highGrowth = job._growthIndex >= growthThreshold;
+    const highScarcity = job._scarcity >= scarcityThreshold;
+    const quadrant = highGrowth
+      ? (highScarcity ? "reserve" : "priority")
+      : (highScarcity ? "cautious" : "observe");
+    const quadrantLabel = opportunityQuadrantMeta.find((item) => item.key === quadrant)?.title || "按需关注";
+    return { ...job, _quadrant: quadrant, _quadrantLabel: quadrantLabel };
+  });
+});
+
+const selectedOpportunity = computed(() =>
+  opportunityRadarJobs.value.find((job) => String(job.id) === selectedOpportunityId.value) ||
+  opportunityRadarJobs.value.find((job) => job._quadrant === "priority") ||
+  opportunityRadarJobs.value[0] ||
+  null,
+);
+
+const selectOpportunity = (job) => {
+  selectedOpportunityId.value = String(job?.id || "");
+};
+
+const opportunitySalary = (job) =>
   job?.salary || job?.salaryRange || job?.payRange || "薪资待确认";
 
 // 新兴岗位搜索：匹配名称 / 行业 / 技术 / 应用场景 + 行业筛选
@@ -937,6 +1039,7 @@ const loadEmergingData = async () => {
   }
   await nextTick();
   setupReveal();
+  if (activeTab.value === "trends") scheduleOpportunityCharts();
 };
 
 const loadTrendData = async () => {
@@ -958,7 +1061,10 @@ const loadTrendData = async () => {
   }).catch(() => {});
   await nextTick();
   setupReveal();
-  if (activeTab.value === "trends") renderDemandChart();
+  if (activeTab.value === "trends") {
+    renderDemandChart();
+    scheduleOpportunityCharts();
+  }
 };
 
 const loadInitialData = () => {
@@ -1001,6 +1107,261 @@ const renderDemandChart = () => {
   });
 };
 
+const opportunityColorMap = {
+  priority: "#18a78f",
+  reserve: "#e2a43b",
+  observe: "#6b8fa2",
+  cautious: "#d77c67",
+};
+
+const renderOpportunityMap = () => {
+  const container = opportunityMapRef.value;
+  const jobs = opportunityRadarJobs.value;
+  if (!container || !jobs.length) {
+    opportunityMapChart?.dispose();
+    opportunityMapChart = null;
+    return;
+  }
+  if (container.clientWidth < 20 || container.clientHeight < 20) return;
+  if (opportunityMapChart) opportunityMapChart.dispose();
+  opportunityMapChart = echarts.init(container);
+  const growthThreshold = medianValue(jobs.map((job) => job._growthIndex));
+  const scarcityThreshold = medianValue(jobs.map((job) => job._scarcity));
+  const axisStyle = { color: "#718991", fontSize: 10 };
+  const splitLine = { lineStyle: { color: "#e4edef", type: "dashed" } };
+  const areas = [
+    [
+      { name: "重点评估", xAxis: 0, yAxis: scarcityThreshold, itemStyle: { color: "rgba(215, 124, 103, .075)" } },
+      { xAxis: growthThreshold, yAxis: 100 },
+    ],
+    [
+      { name: "提前储备", xAxis: growthThreshold, yAxis: scarcityThreshold, itemStyle: { color: "rgba(226, 164, 59, .08)" } },
+      { xAxis: 100, yAxis: 100 },
+    ],
+    [
+      { name: "持续观察", xAxis: 0, yAxis: 20, itemStyle: { color: "rgba(107, 143, 162, .065)" } },
+      { xAxis: growthThreshold, yAxis: scarcityThreshold },
+    ],
+    [
+      { name: "优先招聘", xAxis: growthThreshold, yAxis: 20, itemStyle: { color: "rgba(24, 167, 143, .08)" } },
+      { xAxis: 100, yAxis: scarcityThreshold },
+    ],
+  ];
+  opportunityMapChart.setOption({
+    animationDuration: 480,
+    grid: { top: 36, right: 24, bottom: 52, left: 58 },
+    tooltip: {
+      trigger: "item",
+      renderMode: "richText",
+      formatter: ({ data }) => [
+        data.name,
+        `${data.quadrantLabel} · 机会指数 ${data.score}`,
+        `需求增长 +${data.growth}%`,
+        `人才稀缺度 ${data.scarcity}（估算）`,
+        `招聘竞争度 ${data.competition}（估算）`,
+      ].join("\n"),
+    },
+    xAxis: {
+      type: "value",
+      min: 0,
+      max: 100,
+      name: "岗位增长速度",
+      nameLocation: "middle",
+      nameGap: 34,
+      nameTextStyle: { color: "#315b66", fontSize: 11, fontWeight: 700 },
+      axisLabel: { ...axisStyle, formatter: "{value}" },
+      axisLine: { lineStyle: { color: "#b8cbd0" } },
+      splitLine,
+    },
+    yAxis: {
+      type: "value",
+      min: 20,
+      max: 100,
+      name: "人才稀缺度（估算）",
+      nameLocation: "middle",
+      nameGap: 42,
+      nameTextStyle: { color: "#315b66", fontSize: 11, fontWeight: 700 },
+      axisLabel: axisStyle,
+      axisLine: { show: true, lineStyle: { color: "#b8cbd0" } },
+      splitLine,
+    },
+    series: [
+      {
+        type: "scatter",
+        data: jobs.map((job, index) => ({
+          name: job.name,
+          jobId: String(job.id),
+          value: [job._growthIndex, job._scarcity, job._competition],
+          growth: job._growth,
+          scarcity: job._scarcity,
+          competition: job._competition,
+          score: job._score,
+          quadrantLabel: job._quadrantLabel,
+          symbolSize: Math.min(46, Math.max(24, 20 + job._competition * 0.22)),
+          itemStyle: {
+            color: opportunityColorMap[job._quadrant],
+            borderColor: "#ffffff",
+            borderWidth: selectedOpportunity.value?.id === job.id ? 4 : 2,
+            shadowBlur: selectedOpportunity.value?.id === job.id ? 16 : 7,
+            shadowColor: echarts.color.modifyAlpha(opportunityColorMap[job._quadrant], 0.33),
+          },
+          label: {
+            show: index < 8 || selectedOpportunity.value?.id === job.id,
+            formatter: job.name.length > 11 ? `${job.name.slice(0, 11)}…` : job.name,
+          },
+        })),
+        label: {
+          position: "top",
+          distance: 7,
+          color: "#274b55",
+          fontSize: 9,
+          fontWeight: 700,
+        },
+        emphasis: {
+          focus: "self",
+          scale: 1.15,
+          label: { show: true },
+        },
+        markArea: {
+          silent: true,
+          label: {
+            show: true,
+            position: "insideTopLeft",
+            color: "#82969c",
+            fontSize: 10,
+            fontWeight: 700,
+          },
+          data: areas,
+        },
+        markLine: {
+          silent: true,
+          symbol: "none",
+          label: { show: false },
+          lineStyle: { color: "#9fb7bd", type: "dashed", width: 1 },
+          data: [{ xAxis: growthThreshold }, { yAxis: scarcityThreshold }],
+        },
+      },
+    ],
+  });
+  opportunityMapChart.off("click");
+  opportunityMapChart.on("click", ({ data }) => {
+    const job = opportunityRadarJobs.value.find((item) => String(item.id) === data?.jobId);
+    if (job) selectOpportunity(job);
+  });
+};
+
+const renderOpportunityProfile = () => {
+  const container = opportunityProfileRef.value;
+  const job = selectedOpportunity.value;
+  if (!container || !job) {
+    opportunityProfileChart?.dispose();
+    opportunityProfileChart = null;
+    return;
+  }
+  if (container.clientWidth < 20 || container.clientHeight < 20) return;
+  if (opportunityProfileChart) opportunityProfileChart.dispose();
+  opportunityProfileChart = echarts.init(container);
+  const color = opportunityColorMap[job._quadrant] || "#18a78f";
+  opportunityProfileChart.setOption({
+    animationDuration: 420,
+    tooltip: {
+      trigger: "item",
+      renderMode: "richText",
+      formatter: () => [
+        job.name,
+        `需求增长 ${job._growthIndex}`,
+        `人才稀缺 ${job._scarcity}（估算）`,
+        `薪资吸引 ${job._salaryScore}（估算）`,
+        `技能门槛 ${job._skillThreshold}（估算）`,
+        `数据可信 ${Number(job.confidence) || 0}`,
+      ].join("\n"),
+    },
+    radar: {
+      center: ["50%", "51%"],
+      radius: "60%",
+      splitNumber: 4,
+      shape: "polygon",
+      indicator: [
+        { name: "需求增长", max: 100 },
+        { name: "人才稀缺", max: 100 },
+        { name: "薪资吸引", max: 100 },
+        { name: "技能门槛", max: 100 },
+        { name: "数据可信", max: 100 },
+      ],
+      axisName: { color: "#607a82", fontSize: 9 },
+      axisLine: { lineStyle: { color: "#d8e7e9" } },
+      splitLine: { lineStyle: { color: "#dce8ea" } },
+      splitArea: { areaStyle: { color: ["#fbfefe", "#f5faf9"] } },
+    },
+    series: [
+      {
+        type: "radar",
+        symbol: "circle",
+        symbolSize: 5,
+        lineStyle: { color, width: 2 },
+        itemStyle: { color },
+        areaStyle: { color, opacity: 0.2 },
+        data: [{ value: [job._growthIndex, job._scarcity, job._salaryScore, job._skillThreshold, Number(job.confidence) || 0] }],
+      },
+    ],
+  });
+};
+
+const scheduleOpportunityCharts = (attempt = 0) => {
+  const renderVersion = ++opportunityRenderVersion;
+  nextTick(() => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (renderVersion !== opportunityRenderVersion) return;
+
+        const mapContainer = opportunityMapRef.value;
+        const profileContainer = opportunityProfileRef.value;
+        const hasJobs = opportunityRadarJobs.value.length > 0;
+        const containersReady =
+          mapContainer?.clientWidth > 20 &&
+          mapContainer?.clientHeight > 20 &&
+          profileContainer?.clientWidth > 20 &&
+          profileContainer?.clientHeight > 20;
+
+        if (hasJobs && !containersReady && attempt < 8) {
+          window.setTimeout(() => {
+            if (renderVersion === opportunityRenderVersion) {
+              scheduleOpportunityCharts(attempt + 1);
+            }
+          }, 80);
+          return;
+        }
+
+        try {
+          renderOpportunityMap();
+        } catch (error) {
+          console.error("招聘机会地图渲染失败:", error);
+        }
+        try {
+          renderOpportunityProfile();
+        } catch (error) {
+          console.error("五维招聘画像渲染失败:", error);
+        }
+
+        opportunityResizeObserver?.disconnect();
+        if (typeof ResizeObserver !== "undefined") {
+          opportunityResizeObserver = new ResizeObserver(() => {
+            opportunityMapChart?.resize();
+            opportunityProfileChart?.resize();
+          });
+          if (mapContainer) opportunityResizeObserver.observe(mapContainer);
+          if (profileContainer) opportunityResizeObserver.observe(profileContainer);
+        }
+
+        window.requestAnimationFrame(() => {
+          opportunityMapChart?.resize();
+          opportunityProfileChart?.resize();
+        });
+      });
+    });
+  });
+};
+
 const replaceInsightsRoute = (name, job = null) => {
   const query = { tab: name };
   if (name === "emerging" && job?.id != null) query.job = String(job.id);
@@ -1017,7 +1378,10 @@ const onTabChange = (name) => {
   replaceInsightsRoute(name, job);
   nextTick(() => {
     setupReveal();
-    if (name === "trends") renderDemandChart();
+    if (name === "trends") {
+      renderDemandChart();
+      scheduleOpportunityCharts();
+    }
   });
 };
 
@@ -1089,6 +1453,7 @@ const backToTrendOverview = () => {
   nextTick(() => {
     setupReveal();
     renderDemandChart();
+    scheduleOpportunityCharts();
   });
 };
 
@@ -1125,7 +1490,7 @@ const adopt = async (job) => {
   }
 };
 
-const adoptFromRanking = async (job) => {
+const adoptFromOpportunity = async (job) => {
   currentJob.value = job;
   void loadJobDetail(job);
   await adopt(job);
@@ -1133,6 +1498,8 @@ const adoptFromRanking = async (job) => {
 
 const resize = () => {
   demandChart && demandChart.resize();
+  opportunityMapChart && opportunityMapChart.resize();
+  opportunityProfileChart && opportunityProfileChart.resize();
   detailRef.value && detailRef.value.resize();
   drawerDetailRef.value && drawerDetailRef.value.resize();
 };
@@ -1156,7 +1523,10 @@ watch(
     }
     nextTick(() => {
       setupReveal();
-      if (nextTab === "trends") renderDemandChart();
+      if (nextTab === "trends") {
+        renderDemandChart();
+        scheduleOpportunityCharts();
+      }
     });
   },
 );
@@ -1173,14 +1543,34 @@ watch(filteredEmerging, (jobs) => {
   }
 });
 
+watch(
+  opportunityRadarJobs,
+  () => {
+    scheduleOpportunityCharts();
+  },
+  { flush: "post" },
+);
+
+watch(
+  selectedOpportunity,
+  () => {
+    scheduleOpportunityCharts();
+  },
+  { flush: "post" },
+);
+
 onMounted(() => {
   checkMobile();
   loadInitialData();
   window.addEventListener("resize", onResize);
 });
 onBeforeUnmount(() => {
+  opportunityRenderVersion += 1;
+  opportunityResizeObserver?.disconnect();
   window.removeEventListener("resize", onResize);
   demandChart && demandChart.dispose();
+  opportunityMapChart && opportunityMapChart.dispose();
+  opportunityProfileChart && opportunityProfileChart.dispose();
   if (revealObserver) revealObserver.disconnect();
 });
 </script>
@@ -1565,178 +1955,227 @@ onBeforeUnmount(() => {
 .trend-chart-card {
   padding: 28px;
 }
-.top10-head-tags {
+.opportunity-radar__estimate {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.top10-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid #d9e9e7;
   border-radius: 999px;
+  color: #58747a;
+  background: #f5fbfa;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 750;
   white-space: nowrap;
-  border: 1px solid transparent;
 }
-.top10-chip--hot {
-  color: #b45309;
-  background: #fff7ed;
-  border-color: #fed7aa;
-}
-.top10-chip--warm {
-  color: #0f766e;
-  background: #ecfeff;
-  border-color: #a5f3fc;
-}
-.top10-chip--up {
-  color: #2563eb;
-  background: #eff6ff;
-  border-color: #bfdbfe;
-}
-.top10-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.top10-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  align-items: stretch;
-  min-height: 152px;
-  padding: 14px 14px 12px;
-  border: 1px solid #e6ebf2;
-  border-radius: 14px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 251, 252, 0.98) 100%);
-  cursor: pointer;
-  box-shadow: 0 5px 14px rgba(31, 45, 61, 0.06);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-}
-.top10-row:hover {
-  transform: translateY(-1px);
-  border-color: #bcd6f5;
-  box-shadow: 0 12px 26px rgba(31, 45, 61, 0.09);
-}
-.top10-main {
+.opportunity-radar__tools {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.top10-rank {
-  flex-shrink: 0;
-  min-width: 40px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  color: #0f766e;
-  background: #ecfeff;
-  border: 1px solid #c9f4f4;
-  font-size: 18px;
-  font-weight: 900;
-  text-align: center;
-}
-.top10-job {
-  min-width: 0;
-  flex: 1;
-}
-.top10-job strong {
-  display: block;
-  color: #1f2d3d;
-  font-size: 17px;
-  line-height: 1.35;
-  font-weight: 800;
-}
-.top10-growth-line {
-  display: flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 10px;
-  margin-top: 6px;
+  flex-wrap: wrap;
 }
-.top10-growth {
-  flex-shrink: 0;
-  min-width: 64px;
-  font-size: 15px;
-  font-weight: 900;
-  color: #334155;
+.opportunity-radar__industry {
+  width: 142px;
 }
-.top10-growth-bar {
-  display: block;
-  flex: 1;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #edf2f7;
+.opportunity-radar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 0.72fr);
+  gap: 18px;
+  align-items: stretch;
 }
-.top10-growth-bar em {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-}
-.tone-hot .top10-growth,
-.tone-hot .top10-rank {
-  color: #c2410c;
-}
-.tone-hot .top10-growth-bar em {
-  background: linear-gradient(90deg, #fdba74, #f97316);
-}
-.tone-warm .top10-growth,
-.tone-warm .top10-rank {
-  color: #0f766e;
-}
-.tone-warm .top10-growth-bar em {
-  background: linear-gradient(90deg, #99f6e4, #14b8a6);
-}
-.tone-up .top10-growth,
-.tone-up .top10-rank {
-  color: #2563eb;
-}
-.tone-up .top10-growth-bar em {
-  background: linear-gradient(90deg, #bfdbfe, #60a5fa);
-}
-.top10-action {
+.opportunity-map {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid #eef2f7;
+  padding: 14px 16px 10px;
+  border: 1px solid #dfeaed;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #fbfefe 0%, #f6fafb 100%);
 }
-.top10-skills {
+.opportunity-map__legend {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  padding: 0 4px;
   flex-wrap: wrap;
-  gap: 6px;
 }
-.top10-meta {
+.opportunity-map__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #607980;
+  font-size: 9px;
+  font-weight: 800;
+}
+.opportunity-map__legend > span i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6b8fa2;
+}
+.opportunity-map__legend > span.is-priority i { background: #18a78f; }
+.opportunity-map__legend > span.is-reserve i { background: #e2a43b; }
+.opportunity-map__legend > span.is-cautious i { background: #d77c67; }
+.opportunity-map__legend > small {
+  margin-left: auto;
+  color: #92a4a9;
+  font-size: 9px;
+}
+.opportunity-map__chart {
+  width: 100%;
+  height: 430px;
+  min-height: 430px;
+}
+.opportunity-map__caption {
+  margin: -2px 0 0;
+  color: #879ba1;
+  font-size: 9px;
+  line-height: 1.5;
+  text-align: center;
+}
+.opportunity-focus {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid #d8e8e7;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(46, 189, 182, 0.12), transparent 38%),
+    linear-gradient(155deg, #f8fdfc 0%, #ffffff 65%);
+}
+.opportunity-focus__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
 }
-.top10-salary {
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.top10-adopt {
-  flex-shrink: 0;
-}
-.top10-row :deep(.ent-tag--primary) {
+.opportunity-focus__head > span {
+  padding: 5px 9px;
+  border-radius: 999px;
   color: #0f766e;
-  background: #f0fdfa;
-  border-color: #bff3ea;
+  background: #dff8f2;
+  font-size: 10px;
+  font-weight: 900;
 }
-.top10-row :deep(.ent-tag) {
-  background: #f8fafc;
-  color: #64748b;
-  border-color: #e2e8f0;
+.opportunity-focus__head > span.is-reserve { color: #a75409; background: #fff1d6; }
+.opportunity-focus__head > span.is-cautious { color: #b4533b; background: #fff0eb; }
+.opportunity-focus__head > span.is-observe { color: #526d78; background: #edf3f5; }
+.opportunity-focus__head small {
+  color: #728990;
+  font-size: 10px;
+  font-weight: 800;
+}
+.opportunity-focus h3 {
+  margin: 15px 0 7px;
+  color: #183f4b;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.opportunity-focus > p {
+  display: -webkit-box;
+  min-height: 42px;
+  margin: 0;
+  overflow: hidden;
+  color: #71868e;
+  font-size: 11px;
+  line-height: 1.7;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.opportunity-focus__radar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e5eeee;
+}
+.opportunity-focus__radar-head strong {
+  color: #365a64;
+  font-size: 11px;
+  font-weight: 900;
+}
+.opportunity-focus__radar-head span {
+  color: #91a2a7;
+  font-size: 8px;
+}
+.opportunity-focus__radar {
+  width: 100%;
+  height: 190px;
+  min-height: 190px;
+  margin-top: 0;
+}
+.opportunity-focus__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 2px;
+}
+.opportunity-focus__metrics div {
+  padding: 10px 5px;
+  border: 1px solid #e2ecee;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.8);
+  text-align: center;
+}
+.opportunity-focus__metrics strong,
+.opportunity-focus__metrics span {
+  display: block;
+}
+.opportunity-focus__metrics strong {
+  color: #0e8297;
+  font-size: 15px;
+  font-weight: 900;
+}
+.opportunity-focus__metrics span {
+  margin-top: 3px;
+  color: #82969d;
+  font-size: 8px;
+}
+.opportunity-focus__facts {
+  display: grid;
+  gap: 8px;
+  margin-top: 15px;
+}
+.opportunity-focus__facts div {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 9px;
+  color: #789098;
+  font-size: 10px;
+}
+.opportunity-focus__facts strong {
+  color: #365a64;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.opportunity-focus__note {
+  margin-top: 14px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  color: #71868e;
+  background: #f1f7f7;
+  font-size: 9px;
+  line-height: 1.55;
+}
+.opportunity-focus__actions {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+.opportunity-focus__actions .el-button {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 800;
 }
 .chart-lg {
   display: none;
@@ -2646,17 +3085,18 @@ onBeforeUnmount(() => {
   .trend-chart-card {
     padding: 20px;
   }
-  .top10-head-tags {
+  .opportunity-radar__estimate {
+    align-self: flex-start;
+  }
+  .opportunity-radar__tools {
+    width: 100%;
     justify-content: flex-start;
   }
-  .top10-list {
+  .opportunity-radar {
     grid-template-columns: 1fr;
   }
-  .top10-row {
-    min-height: auto;
-  }
-  .top10-action {
-    padding-top: 10px;
+  .opportunity-focus__actions {
+    margin-top: 16px;
   }
   .skill-cloud {
     min-height: 380px;
@@ -2720,25 +3160,26 @@ onBeforeUnmount(() => {
 @media (max-width: 560px) {
   .approved-job-grid { grid-template-columns: 1fr; }
   .skill-cloud__word { font-size: calc(var(--cloud-size) * .78); }
-  .top10-row {
-    padding: 12px;
-  }
-  .top10-main {
-    align-items: flex-start;
-  }
-  .top10-rank {
-    min-width: 34px;
-    padding: 7px 8px;
-    font-size: 15px;
-  }
-  .top10-job strong {
-    font-size: 15px;
-  }
-  .top10-meta {
-    align-items: stretch;
-  }
-  .top10-adopt {
+  .opportunity-radar__industry {
     width: 100%;
+  }
+  .opportunity-radar__estimate {
+    width: 100%;
+    justify-content: center;
+  }
+  .opportunity-map {
+    padding: 12px 8px 8px;
+  }
+  .opportunity-map__legend > small {
+    width: 100%;
+    margin-left: 0;
+  }
+  .opportunity-map__chart {
+    height: 360px;
+    min-height: 360px;
+  }
+  .opportunity-focus__actions {
+    grid-template-columns: 1fr;
   }
 }
 </style>

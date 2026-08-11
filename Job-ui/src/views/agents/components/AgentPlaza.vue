@@ -185,6 +185,18 @@ onMounted(async () => {
 .agent-plaza--candidate .agent-card__foot a { padding: 10px 16px; border-radius: 9px; }
 .agent-plaza--candidate .agent-plaza__how { margin-top: 22px; padding: 22px 24px; background: #fff; border-radius: 16px; box-shadow: 0 8px 22px rgba(34, 61, 76, .05); }
 .agent-plaza--candidate .agent-plaza__steps { margin-top: 20px; }
+@media (min-width: 961px) {
+  .agent-plaza:not(.agent-plaza--candidate) { padding-top: 20px; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-plaza__hero { box-sizing: border-box; min-height: 190px; padding: 26px 46px; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-plaza__heading { margin: 28px 2px 14px; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-card { min-height: 292px; padding: 22px 25px; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-card__role { margin-top: 16px; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-card h3 { margin: 8px 0 6px; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-card > p { min-height: 40px; line-height: 1.65; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-card__tools { margin: 12px 0; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-card__foot { padding-top: 12px; }
+  .agent-plaza:not(.agent-plaza--candidate) .agent-plaza__how { margin-top: 30px; }
+}
 @media (max-width: 960px) { .agent-plaza__hero { align-items: flex-start; flex-direction: column; } .agent-plaza__stats { width: 100%; } .agent-plaza__stats div { flex: 1; } .agent-plaza__steps { display: grid; grid-template-columns: repeat(2, 1fr); } .agent-plaza__steps > i { display: none; } }
 @media (max-width: 680px) { .agent-plaza { width: min(100% - 28px, 1280px); padding: 16px 0 40px; } .agent-plaza__hero { min-height: 0; padding: 30px 22px; border-radius: 19px; } .agent-plaza__stats { display: none; } .agent-plaza__heading { align-items: flex-start; flex-direction: column; } .agent-plaza__grid { grid-template-columns: 1fr; } .agent-card { min-height: 0; padding: 21px; } .agent-plaza__how { padding: 24px 15px; } .agent-plaza__steps { grid-template-columns: 1fr; } }
 </style>

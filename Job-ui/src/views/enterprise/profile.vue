@@ -18,20 +18,31 @@
     </header>
 
     <section class="account-summary">
-      <article v-for="item in summaryStats" :key="item.label">
+      <article v-for="item in summaryStats" :key="item.label" :class="item.tone">
         <el-icon><component :is="item.icon" /></el-icon>
         <div>
           <strong>{{ item.value }}</strong>
           <span>{{ item.label }}</span>
+          <small>{{ item.hint }}</small>
         </div>
       </article>
     </section>
 
     <section class="account-layout">
       <aside class="account-card">
-        <div class="account-avatar">{{ avatarText }}</div>
         <h2>{{ user.nickName || user.userName || "企业用户" }}</h2>
         <p>{{ roleGroup || "企业端账号" }}</p>
+
+        <div class="profile-progress">
+          <div class="profile-progress__head">
+            <strong>资料完整度</strong>
+            <span>{{ completion }}%</span>
+          </div>
+          <div class="profile-progress__track"><i :style="{ width: `${completion}%` }"></i></div>
+          <small v-if="incompleteItems.length">还需完善：{{ incompleteItems.join("、") }}</small>
+          <small v-else class="is-complete">核心资料已完善，可正常使用企业端功能</small>
+        </div>
+
         <div class="account-company">
           <span v-if="companyProfile.name" class="account-company__name" :title="companyProfile.name">
             <i class="fa fa-building"></i> {{ companyProfile.name }}
@@ -104,6 +115,7 @@
             <div>
               <span>BASIC INFO</span>
               <h3>账号资料</h3>
+              <p>用于账号识别、业务通知和企业人员联系。</p>
             </div>
             <el-button class="primary-action" type="primary" :loading="saving" @click="submitProfile">
               保存资料
@@ -113,15 +125,21 @@
           <el-form ref="profileRef" :model="profileForm" :rules="profileRules" label-position="top" class="account-form">
             <div class="form-grid">
               <el-form-item label="用户昵称" prop="nickName">
-                <el-input v-model="profileForm.nickName" maxlength="30" placeholder="请输入用户昵称" />
+                <el-input v-model="profileForm.nickName" maxlength="30" placeholder="请输入联系人姓名或昵称">
+                  <template #prefix><el-icon><User /></el-icon></template>
+                </el-input>
               </el-form-item>
               <el-form-item label="手机号码" prop="phonenumber">
-                <el-input v-model="profileForm.phonenumber" maxlength="11" placeholder="请输入手机号码" />
+                <el-input v-model="profileForm.phonenumber" maxlength="11" placeholder="请输入常用手机号码">
+                  <template #prefix><el-icon><Cellphone /></el-icon></template>
+                </el-input>
               </el-form-item>
               <el-form-item label="电子邮箱" prop="email">
-                <el-input v-model="profileForm.email" maxlength="50" placeholder="请输入电子邮箱" />
+                <el-input v-model="profileForm.email" maxlength="50" placeholder="请输入工作邮箱">
+                  <template #prefix><el-icon><Message /></el-icon></template>
+                </el-input>
               </el-form-item>
-              <el-form-item label="性别">
+              <el-form-item label="性别" class="gender-item">
                 <el-radio-group v-model="profileForm.sex">
                   <el-radio value="0">男</el-radio>
                   <el-radio value="1">女</el-radio>
@@ -137,6 +155,7 @@
             <div>
               <span>SECURITY</span>
               <h3>密码安全</h3>
+              <p>定期更新密码，降低企业账号被盗用的风险。</p>
             </div>
             <div class="safe-badge">
               <el-icon><Lock /></el-icon>
@@ -151,11 +170,19 @@
               </el-form-item>
               <el-form-item label="新密码" prop="newPassword">
                 <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="请输入新密码" />
+                <div class="password-strength" :class="`is-${passwordStrength.level}`">
+                  <span><i></i><i></i><i></i></span>
+                  <small>{{ passwordStrength.text }}</small>
+                </div>
               </el-form-item>
               <el-form-item label="确认新密码" prop="confirmPassword">
                 <el-input v-model="passwordForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
               </el-form-item>
               <div class="password-action">
+                <div class="security-note">
+                  <el-icon><CircleCheck /></el-icon>
+                  <span>建议使用 8 位以上，包含字母、数字和特殊字符的密码</span>
+                </div>
                 <el-button class="secondary-action" :loading="passwordSaving" @click="submitPassword">
                   修改密码
                 </el-button>
@@ -376,21 +403,22 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   ArrowLeft,
   Briefcase,
+  Cellphone,
   CircleCheck,
   Lock,
+  Message,
   OfficeBuilding,
   Postcard,
   User,
 } from "@element-plus/icons-vue";
 import useUserStore from "@/store/modules/user";
 import { getUserProfile, updateUserProfile, updateUserPwd, bindOwnDept } from "@/api/system/user";
-import { listDeptTreeSelect } from "@/api/system/dept";
 import { getManagementSettings, saveManagementSettings } from "@/api/enterprise/settings";
 
 const router = useRouter();
@@ -518,27 +546,66 @@ const passwordRules = {
   ],
 };
 
-const avatarText = computed(() => {
-  const name = user.value.nickName || user.value.userName || "企";
-  return String(name).slice(0, 1).toUpperCase();
-});
+const profileChecklist = computed(() => [
+  { label: "联系人", value: profileForm.nickName },
+  { label: "手机号码", value: profileForm.phonenumber },
+  { label: "电子邮箱", value: profileForm.email },
+  { label: "所属部门", value: user.value.dept?.deptName },
+  { label: "企业信息", value: companyProfile.value.name },
+]);
 
 const completion = computed(() => {
-  const fields = [
-    profileForm.nickName,
-    profileForm.phonenumber,
-    profileForm.email,
-    user.value.dept?.deptName,
-    companyProfile.value.name,
-  ];
-  return Math.round((fields.filter(Boolean).length / fields.length) * 100);
+  const completed = profileChecklist.value.filter((item) => Boolean(item.value)).length;
+  return Math.round((completed / profileChecklist.value.length) * 100);
+});
+
+const incompleteItems = computed(() =>
+  profileChecklist.value.filter((item) => !item.value).map((item) => item.label)
+);
+
+const contactComplete = computed(() => Boolean(profileForm.phonenumber && profileForm.email));
+
+const passwordStrength = computed(() => {
+  const value = passwordForm.newPassword || "";
+  if (!value) return { level: 0, text: "请输入新密码" };
+  let score = 0;
+  if (value.length >= 8) score += 1;
+  if (/[A-Za-z]/.test(value) && /\d/.test(value)) score += 1;
+  if (/[^A-Za-z\d]/.test(value)) score += 1;
+  if (score <= 1) return { level: 1, text: "密码强度：较弱" };
+  if (score === 2) return { level: 2, text: "密码强度：中等" };
+  return { level: 3, text: "密码强度：较强" };
 });
 
 const summaryStats = computed(() => [
-  { label: "资料完整度", value: `${completion.value}%`, icon: CircleCheck },
-  { label: "账号角色", value: roleGroup.value || "企业端", icon: User },
-  { label: "联系方式", value: profileForm.phonenumber ? "已填写" : "待完善", icon: Postcard },
-  { label: "账号状态", value: user.value.status === "1" ? "停用" : "正常", icon: Briefcase },
+  {
+    label: "资料完整度",
+    value: `${completion.value}%`,
+    hint: incompleteItems.value.length ? `仍有 ${incompleteItems.value.length} 项待完善` : "核心资料已完整",
+    icon: CircleCheck,
+    tone: completion.value === 100 ? "is-success" : "is-progress",
+  },
+  {
+    label: "账号角色",
+    value: roleGroup.value || "企业端",
+    hint: postGroup.value || "企业招聘管理账号",
+    icon: User,
+    tone: "is-role",
+  },
+  {
+    label: "联系方式",
+    value: contactComplete.value ? "已完善" : "待完善",
+    hint: contactComplete.value ? "手机与邮箱均已填写" : "请补全手机和工作邮箱",
+    icon: Postcard,
+    tone: contactComplete.value ? "is-success" : "is-warning",
+  },
+  {
+    label: "账号状态",
+    value: user.value.status === "1" ? "已停用" : "正常",
+    hint: user.value.status === "1" ? "请联系管理员恢复" : "账号可正常使用",
+    icon: Briefcase,
+    tone: user.value.status === "1" ? "is-danger" : "is-success",
+  },
 ]);
 
 const identityFacts = computed(() => [
@@ -820,12 +887,31 @@ onMounted(() => {
 }
 
 .account-summary article {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 82px;
+  min-height: 88px;
   padding: 16px 18px;
   margin: 0 !important;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.account-summary article:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 32px rgba(15, 23, 42, 0.08);
+}
+
+.account-summary article::after {
+  content: "";
+  position: absolute;
+  right: -20px;
+  bottom: -26px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(14, 130, 151, 0.05);
 }
 
 .account-summary .el-icon {
@@ -860,11 +946,39 @@ onMounted(() => {
   font-weight: 700;
 }
 
+.account-summary small {
+  display: block;
+  margin-top: 2px;
+  color: #9aabb3;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.account-summary article.is-success .el-icon {
+  color: #0f766e;
+  background: #ecfdf5;
+}
+
+.account-summary article.is-warning .el-icon {
+  color: #c76a08;
+  background: #fff7e6;
+}
+
+.account-summary article.is-danger .el-icon {
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.account-summary article.is-role .el-icon {
+  color: #2563eb;
+  background: #eff6ff;
+}
+
 .account-layout {
   display: grid !important;
   grid-template-columns: 292px minmax(0, 1fr);
   gap: 20px !important;
-  align-items: start;
+  align-items: stretch;
   margin: 0 !important;
 }
 
@@ -873,22 +987,20 @@ onMounted(() => {
 }
 
 .account-card {
-  padding: 24px;
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 30px 24px 24px;
   text-align: center;
+  overflow: hidden;
 }
 
-.account-avatar {
-  width: 76px;
-  height: 76px;
-  display: grid;
-  place-items: center;
-  margin: 0 auto 14px;
-  border-radius: 20px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #0e8297, #22b8c7);
-  box-shadow: 0 14px 28px rgba(14, 130, 151, 0.18);
-  font-size: 30px;
-  font-weight: 900;
+.account-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, #0e8297, #22b8c7, #0f766e);
 }
 
 .account-card h2 {
@@ -900,10 +1012,62 @@ onMounted(() => {
 }
 
 .account-card p {
-  margin: 7px 0 14px;
+  margin: 7px 0 16px;
   color: #71858e;
   font-size: 13px;
   font-weight: 700;
+}
+
+.profile-progress {
+  padding: 13px 14px;
+  margin-bottom: 14px;
+  border: 1px solid #dcecf0;
+  border-radius: 13px;
+  text-align: left;
+  background: linear-gradient(135deg, #f8fdfe 0%, #f0fdfa 100%);
+}
+
+.profile-progress__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #476572;
+  font-size: 12px;
+}
+
+.profile-progress__head span {
+  color: #0e8297;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.profile-progress__track {
+  height: 6px;
+  margin: 9px 0 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dcebed;
+}
+
+.profile-progress__track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0e8297, #2bc4c9);
+  box-shadow: 0 0 12px rgba(34, 184, 199, 0.28);
+  transition: width 0.3s ease;
+}
+
+.profile-progress small {
+  display: block;
+  color: #8499a2;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.profile-progress small.is-complete {
+  color: #0f766e;
 }
 
 .account-tags {
@@ -1010,15 +1174,24 @@ onMounted(() => {
 
 .account-facts {
   display: grid;
-  gap: 13px;
+  gap: 0;
   margin: 18px 0 0;
   text-align: left;
 }
 
 .account-facts__row {
-  padding: 10px 11px;
-  border-radius: 11px;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #edf3f6;
   transition: background 0.18s ease;
+}
+
+.account-facts__row:last-child {
+  border-bottom: 0;
 }
 
 .account-facts__row.is-editable {
@@ -1027,6 +1200,7 @@ onMounted(() => {
 
 .account-facts__row.is-editable:hover {
   background: #f0fafb;
+  border-radius: 9px;
 }
 
 .account-facts dt {
@@ -1045,10 +1219,11 @@ onMounted(() => {
 }
 
 .account-facts dd {
-  margin: 4px 0 0;
+  margin: 0;
   color: #164957;
   font-size: 14px;
   font-weight: 850;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
@@ -1063,10 +1238,14 @@ onMounted(() => {
 
 .account-content {
   display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 18px;
+  height: 100%;
 }
 
 .account-panel {
+  height: 100%;
+  box-sizing: border-box;
   padding: 24px;
 }
 
@@ -1092,6 +1271,13 @@ onMounted(() => {
   line-height: 1.2;
 }
 
+.panel-head p {
+  margin: 7px 0 0;
+  color: #82959e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .primary-action.el-button,
 :deep(.primary-action.el-button) {
   min-height: 40px !important;
@@ -1110,7 +1296,7 @@ onMounted(() => {
 }
 
 .form-grid--password {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 150px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .account-form :deep(.el-form-item) {
@@ -1128,6 +1314,26 @@ onMounted(() => {
   border-radius: 12px;
   background: #f8fbfd;
   box-shadow: inset 0 0 0 1px #dde8ee;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.account-form :deep(.el-input__wrapper:hover) {
+  box-shadow: inset 0 0 0 1px #a9d6df;
+}
+
+.account-form :deep(.el-input__wrapper.is-focus) {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px #0e8297, 0 0 0 3px rgba(14, 130, 151, 0.08);
+}
+
+.account-form :deep(.el-input__prefix) {
+  color: #74a0a8;
+}
+
+.gender-item :deep(.el-form-item__content) {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 
 .account-form :deep(.el-radio__input.is-checked .el-radio__inner) {
@@ -1154,13 +1360,73 @@ onMounted(() => {
 }
 
 .password-action {
+  grid-column: 1 / -1;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding-top: 2px;
+}
+
+.security-note {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #7b9099;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.security-note .el-icon {
+  flex: 0 0 auto;
+  color: #0f9b85;
+  font-size: 15px;
+}
+
+.password-strength {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.password-strength > span {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.password-strength i {
+  height: 3px;
+  border-radius: 999px;
+  background: #e4ecef;
+}
+
+.password-strength small {
+  min-width: 78px;
+  color: #93a5ad;
+  font-size: 10px;
+  text-align: right;
+}
+
+.password-strength.is-1 i:nth-child(1) {
+  background: #ef6461;
+}
+
+.password-strength.is-2 i:nth-child(-n + 2) {
+  background: #f59e0b;
+}
+
+.password-strength.is-3 i {
+  background: #15a889;
 }
 
 .secondary-action.el-button,
 :deep(.secondary-action.el-button) {
-  width: 100%;
+  min-width: 142px;
   min-height: 44px !important;
   border-radius: 999px !important;
   color: #0e8297 !important;
@@ -1176,6 +1442,15 @@ onMounted(() => {
 
   .account-layout {
     grid-template-columns: 1fr;
+  }
+
+  .account-card {
+    height: auto;
+  }
+
+  .account-content {
+    grid-template-rows: auto;
+    height: auto;
   }
 
   .form-grid--password {
@@ -1202,6 +1477,21 @@ onMounted(() => {
 
   .panel-head {
     flex-direction: column;
+  }
+
+  .primary-action.el-button,
+  :deep(.primary-action.el-button) {
+    width: 100%;
+  }
+
+  .password-action {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .secondary-action.el-button,
+  :deep(.secondary-action.el-button) {
+    width: 100%;
   }
 }
 
