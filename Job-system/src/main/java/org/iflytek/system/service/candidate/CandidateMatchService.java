@@ -25,7 +25,7 @@ import org.iflytek.system.domain.LearningResourceCache;
 import org.iflytek.system.mapper.CandidateLearningPlanMapper;
 import org.iflytek.system.mapper.CandidateMatchMapper;
 import org.iflytek.system.mapper.CandidateResumeMapper;
-import org.iflytek.system.mapper.JobPositionMapper;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CandidateMatchService
 {
-    private static final String ALGORITHM_VERSION = "v1.0";
+    /** 同时标识 job_id 的含义为 emerging_job_cluster.id，隔离旧 job_position 匹配记录。 */
+    private static final String ALGORITHM_VERSION = "cluster-v1";
     private static final List<String> DIRECTION_WORDS = Arrays.asList(
         "java", "python", "golang", "c++", "c#", "php", "ai", "人工智能", "大模型",
         "前端", "后端", "全栈", "数据", "数据分析", "数据开发", "大数据", "嵌入式", "测试",
@@ -42,7 +43,7 @@ public class CandidateMatchService
         "机器学习", "深度学习", "网络安全", "信息安全", "数据库", "区块链");
 
     @Autowired private CandidateResumeMapper resumeMapper;
-    @Autowired private JobPositionMapper jobMapper;
+    @Autowired private EmergingJobClusterMapper jobMapper;
     @Autowired private CandidateMatchMapper matchMapper;
     @Autowired private CandidateLearningPlanMapper planMapper;
     @Autowired private BilibiliResourceService bilibiliResourceService;
@@ -56,7 +57,7 @@ public class CandidateMatchService
         {
             throw new IllegalArgumentException("简历不存在或无权访问");
         }
-        JobPosition job = jobMapper.selectJobPositionById(jobId);
+        JobPosition job = jobMapper.selectCurrentClusterById(jobId);
         if (job == null)
         {
             throw new IllegalArgumentException("岗位不存在");
@@ -86,7 +87,8 @@ public class CandidateMatchService
     public Map<String, Object> get(Long userId, Long matchId)
     {
         CandidateJobMatch match = matchMapper.selectByIdAndUserId(matchId, userId);
-        return match == null ? null : enrichStoredMatch(match, userId);
+        return match == null || !ALGORITHM_VERSION.equals(match.getAlgorithmVersion())
+            ? null : enrichStoredMatch(match, userId);
     }
 
     public Map<String, Object> latest(Long userId, Long resumeId, Long jobId)
@@ -94,7 +96,8 @@ public class CandidateMatchService
         CandidateJobMatch match = resumeId != null && jobId != null
             ? matchMapper.selectLatest(resumeId, jobId, userId)
             : matchMapper.selectLatestByUserId(userId);
-        return match == null ? null : enrichStoredMatch(match, userId);
+        return match == null || !ALGORITHM_VERSION.equals(match.getAlgorithmVersion())
+            ? null : enrichStoredMatch(match, userId);
     }
 
     public List<Map<String, Object>> recommendations(Long userId, Long resumeId, int limit)
@@ -104,7 +107,7 @@ public class CandidateMatchService
         {
             throw new IllegalArgumentException("简历不存在或无权访问");
         }
-        return jobMapper.selectApprovedJobPositionList().stream()
+        return jobMapper.selectCurrentClusterList().stream()
             .map(job -> {
                 MatchCalculation calculation = calculate(job, resume);
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -125,7 +128,8 @@ public class CandidateMatchService
     public List<Map<String, Object>> stageRecommendations(Long userId, Long matchId, int limit)
     {
         CandidateJobMatch currentMatch = matchMapper.selectByIdAndUserId(matchId, userId);
-        if (currentMatch == null) return Collections.emptyList();
+        if (currentMatch == null || !ALGORITHM_VERSION.equals(currentMatch.getAlgorithmVersion()))
+            return Collections.emptyList();
         CandidateLearningPlan plan = planMapper.selectByMatchIdAndUserId(matchId, userId);
         if (plan == null) return Collections.emptyList();
         List<CandidateLearningPlanItem> items = planMapper.selectItemsByPlanId(plan.getId());
@@ -157,7 +161,7 @@ public class CandidateMatchService
             .getOrDefault("compositeScore", currentMatch.getCompositeScore())).intValue();
         try
         {
-            return jobMapper.selectApprovedJobPositionList().stream()
+            return jobMapper.selectCurrentClusterList().stream()
                 .filter(job -> !job.getId().equals(currentMatch.getJobId()))
                 .map(job -> {
                     MatchCalculation calculation = calculate(job, resume);
@@ -392,7 +396,7 @@ public class CandidateMatchService
 
     private Map<String, Object> enrichStoredMatch(CandidateJobMatch match, Long userId)
     {
-        JobPosition job = jobMapper.selectJobPositionById(match.getJobId());
+        JobPosition job = jobMapper.selectCurrentClusterById(match.getJobId());
         CandidateResume resume = resumeMapper.selectByIdAndUserId(match.getResumeId(), userId);
         CandidateLearningPlan plan = planMapper.selectByMatchIdAndUserId(match.getId(), userId);
         List<Map<String, Object>> dimensions = readDimensions(match.getDimensionScores());

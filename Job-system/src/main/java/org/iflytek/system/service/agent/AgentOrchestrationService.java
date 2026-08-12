@@ -6,7 +6,7 @@ import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.system.domain.CandidateResume;
 import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.mapper.CandidateResumeMapper;
-import org.iflytek.system.mapper.JobPositionMapper;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.service.enterprise.EnterpriseInsightsService;
 import org.iflytek.system.service.enterprise.EnterpriseJobService;
 import org.iflytek.system.service.enterprise.LlmService;
@@ -50,7 +50,7 @@ public class AgentOrchestrationService
     private CandidateResumeMapper candidateResumeMapper;
 
     @Autowired
-    private JobPositionMapper jobPositionMapper;
+    private EmergingJobClusterMapper clusterMapper;
 
     @Autowired
     private EnterpriseInsightsService insightsService;
@@ -82,7 +82,7 @@ public class AgentOrchestrationService
         List<String> userSkills = parseList(resume == null ? null : resume.getSkills());
         String target = value(request.get("targetPosition"), resume == null ? "" : resume.getTargetPositions());
         Long targetJobId = longValue(request.get("targetJobId"));
-        JobPosition selectedJob = targetJobId == null ? null : jobPositionMapper.selectJobPositionById(targetJobId);
+        JobPosition selectedJob = targetJobId == null ? null : clusterMapper.selectCurrentClusterById(targetJobId);
         if (selectedJob != null && !blank(selectedJob.getTitle())) target = selectedJob.getTitle();
 
         List<Map<String, Object>> toolTrace = new ArrayList<>();
@@ -575,7 +575,7 @@ public class AgentOrchestrationService
 
     private List<JobPosition> safeApprovedJobs()
     {
-        try { return jobPositionMapper.selectApprovedJobPositionList(); }
+        try { return clusterMapper.selectCurrentClusterList(); }
         catch (Exception e) { log.warn("读取已发布岗位失败", e); return Collections.emptyList(); }
     }
 

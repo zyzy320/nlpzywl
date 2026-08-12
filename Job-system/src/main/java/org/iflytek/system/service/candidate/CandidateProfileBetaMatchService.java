@@ -18,7 +18,7 @@ import org.iflytek.system.domain.CandidateResume;
 import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.domain.vo.profilebeta.CandidateProfileBetaModels.Recommendation;
 import org.iflytek.system.domain.vo.profilebeta.ProfileScope;
-import org.iflytek.system.mapper.JobPositionMapper;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -37,13 +37,13 @@ public class CandidateProfileBetaMatchService
         "nlp", "机器学习", "深度学习", "网络安全", "信息安全", "数据库", "区块链");
 
     @Autowired private CandidateProfileBetaService profileService;
-    @Autowired private JobPositionMapper jobMapper;
+    @Autowired private EmergingJobClusterMapper jobMapper;
     @Autowired private ObjectMapper objectMapper;
 
     public List<Recommendation> recommendations(Long userId, ProfileScope scope, Long resumeId, int limit)
     {
         CandidateResume resume = profileService.profileResume(userId, scope, resumeId);
-        return jobMapper.selectApprovedJobPositionList().stream()
+        return jobMapper.selectCurrentClusterList().stream()
             .map(job -> recommendation(job, resume))
             .sorted((left, right) -> Integer.compare(right.getMatch(), left.getMatch()))
             .limit(Math.max(1, Math.min(limit, 100)))

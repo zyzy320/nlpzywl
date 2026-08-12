@@ -1,7 +1,8 @@
 package org.iflytek.system.service.enterprise;
 
 import org.iflytek.system.domain.JobPosition;
-import org.iflytek.system.mapper.JobPositionMapper;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
+import org.iflytek.system.mapper.EmergingJobEvidenceMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -10,7 +11,7 @@ import java.util.stream.Collectors;
 
 /**
  * 企业端-岗位洞察服务
- * 从 MySQL job_position 表读取数据，转换为前端企业端所需格式
+ * 从 emerging_job_cluster 读取聚合岗位，并从 emerging_job_evidence 读取完整证据。
  *
  * @author ruoyi
  */
@@ -23,7 +24,10 @@ public class EnterpriseInsightsService {
     private volatile long emergingJobsCachedAt;
 
     @Autowired
-    private JobPositionMapper jobPositionMapper;
+    private EmergingJobClusterMapper clusterMapper;
+
+    @Autowired
+    private EmergingJobEvidenceMapper evidenceMapper;
 
     @Autowired
     private org.iflytek.system.mapper.TrendSignalMapper trendSignalMapper;
@@ -38,7 +42,7 @@ public class EnterpriseInsightsService {
         if (trendIndustries != null && !trendIndustries.isEmpty()) {
             return trendIndustries;
         }
-        List<JobPosition> all = jobPositionMapper.selectJobPositionSummaryList();
+        List<JobPosition> all = clusterMapper.selectCurrentClusterSummaryList();
         return all.stream()
                 .map(JobPosition::getSource)
                 .filter(s -> s != null && !s.isBlank())
@@ -210,7 +214,7 @@ public class EnterpriseInsightsService {
             if (!emergingJobsCache.isEmpty() && now - emergingJobsCachedAt < EMERGING_CACHE_TTL_MILLIS) {
                 return emergingJobsCache;
             }
-            List<Map<String, Object>> loaded = jobPositionMapper.selectJobPositionSummaryList().stream()
+            List<Map<String, Object>> loaded = clusterMapper.selectCurrentClusterSummaryList().stream()
                     .map(j -> toEmergingJob(j, false))
                     .collect(Collectors.toList());
             emergingJobsCache = Collections.unmodifiableList(loaded);
@@ -223,8 +227,13 @@ public class EnterpriseInsightsService {
      * 获取单个岗位详情
      */
     public Map<String, Object> getEmergingJobDetail(Long jobId) {
-        JobPosition j = jobPositionMapper.selectJobPositionById(jobId);
-        return j != null ? toEmergingJob(j, true) : null;
+        JobPosition j = clusterMapper.selectCurrentClusterById(jobId);
+        if (j == null) return null;
+        Map<String, Object> detail = toEmergingJob(j, true);
+        List<org.iflytek.system.domain.EmergingJobEvidence> evidences = evidenceMapper.selectByClusterId(jobId);
+        detail.put("evidenceCount", evidences.size());
+        detail.put("evidences", evidences);
+        return detail;
     }
 
     /**
@@ -423,7 +432,7 @@ public class EnterpriseInsightsService {
      * 单个岗位的关联图谱（技能+公司）
      */
     public Map<String, Object> getEmergingJobGraph(Long jobId) {
-        JobPosition j = jobPositionMapper.selectJobPositionById(jobId);
+        JobPosition j = clusterMapper.selectCurrentClusterById(jobId);
         if (j == null) {
             return Map.of("nodes", List.of(), "links", List.of(),
                     "categories", List.of());

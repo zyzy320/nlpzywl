@@ -52,7 +52,7 @@ CREATE TABLE candidate_job_match (
   id bigint NOT NULL AUTO_INCREMENT COMMENT '匹配记录ID',
   user_id bigint NOT NULL COMMENT '求职者用户ID (关联sys_user.user_id)',
   resume_id bigint NOT NULL COMMENT '使用的简历ID (关联candidate_resume.id)',
-  job_id bigint NOT NULL COMMENT '匹配的岗位ID (关联job_position.id 或 ent_job.id)',
+  job_id bigint NOT NULL COMMENT '匹配的新兴岗位聚类ID (关联emerging_job_cluster.id；接口兼容名jobId)',
   composite_score int DEFAULT NULL COMMENT '综合匹配分 (0-100)',
   dimension_scores text COMMENT '各维度得分(JSON: 技能/学历/经验/城市等)',
   matched_skills text COMMENT '已匹配技能(JSON数组字符串)',

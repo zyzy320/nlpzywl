@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.EmergingJobEvidenceMapper">
+    <resultMap id="EvidenceResult" type="org.iflytek.system.domain.EmergingJobEvidence">
+        <id property="id" column="id"/>
+        <result property="clusterId" column="cluster_id"/>
+        <result property="jobPositionId" column="job_position_id"/>
+        <result property="originalTitle" column="original_title"/>
+        <result property="company" column="company"/>
+        <result property="source" column="source"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="sourceUrl" column="source_url"/>
+        <result property="publishDate" column="publish_date"/>
+        <result property="discoveredAt" column="discovered_at"/>
+        <result property="lastDiscoveredAt" column="last_discovered_at"/>
+        <result property="observedRecordCount" column="observed_record_count"/>
+        <result property="responsibilitySimilarity" column="responsibility_similarity"/>
+        <result property="titleSimilarity" column="title_similarity"/>
+        <result property="industry" column="industry"/>
+        <result property="coreResponsibilities" column="core_responsibilities"/>
+        <result property="requiredSkills" column="required_skills"/>
+        <result property="preferredSkills" column="preferred_skills"/>
+        <result property="isRepresentative" column="is_representative"/>
+    </resultMap>
+
+    <select id="selectByClusterId" parameterType="Long" resultMap="EvidenceResult">
+        select id, cluster_id, job_position_id, original_title, company, source, source_type,
+               source_url, publish_date, discovered_at, last_discovered_at, observed_record_count,
+               responsibility_similarity, title_similarity, industry, core_responsibilities,
+               required_skills, preferred_skills, is_representative
+        from emerging_job_evidence
+        where cluster_id = #{clusterId}
+        order by is_representative desc, coalesce(last_discovered_at, discovered_at) desc, id desc
+    </select>
+</mapper>

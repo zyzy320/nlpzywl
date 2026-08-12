@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.EmergingJobClusterMapper">
+    <resultMap id="ClusterJobResult" type="org.iflytek.system.domain.JobPosition">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="status" column="status"/>
+        <result property="emergingScore" column="emerging_score"/>
+        <result property="qualityScore" column="quality_score"/>
+        <result property="publishDate" column="publish_date"/>
+        <result property="source" column="source"/>
+        <result property="introduction" column="introduction"/>
+        <result property="jd" column="jd"/>
+        <result property="requirements" column="requirements"/>
+        <result property="tags" column="tags"/>
+        <result property="discoveryDate" column="discovery_date"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="sourceUrl" column="source_url"/>
+        <result property="createTime" column="created_at"/>
+        <result property="updateTime" column="updated_at"/>
+    </resultMap>
+
+    <sql id="clusterJobColumns">
+        c.id, c.job_name as title, c.status,
+        round(c.emerging_score) as emerging_score,
+        round(c.cluster_confidence * 100) as quality_score,
+        c.last_publish_date as publish_date, c.industry as source,
+        c.core_responsibilities as introduction,
+        c.core_responsibilities as jd,
+        c.preferred_skills as requirements,
+        c.required_skills as tags,
+        c.first_discovered_at as discovery_date,
+        'emerging_cluster' as source_type,
+        c.representative_url as source_url,
+        c.created_at, c.updated_at
+    </sql>
+
+    <sql id="currentClusterWhere">
+        c.is_current = 1
+        and c.status not in ('已驳回', '审核驳回', 'rejected', 'disabled')
+    </sql>
+
+    <select id="selectCurrentClusterList" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where <include refid="currentClusterWhere"/>
+        order by c.emerging_score desc, c.last_discovered_at desc, c.id desc
+    </select>
+
+    <select id="selectCurrentClusterSummaryList" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where <include refid="currentClusterWhere"/>
+        order by c.emerging_score desc, c.last_discovered_at desc, c.id desc
+        limit 200
+    </select>
+
+    <select id="selectCurrentClusterById" parameterType="Long" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where c.id = #{id} and <include refid="currentClusterWhere"/>
+        limit 1
+    </select>
+
+    <select id="countCurrentClustersCreatedThisWeek" resultType="int">
+        select count(*) from emerging_job_cluster c
+        where <include refid="currentClusterWhere"/>
+          and yearweek(coalesce(c.first_discovered_at, c.created_at), 1) = yearweek(curdate(), 1)
+    </select>
+
+    <select id="selectEmergingClusterTrends" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where <include refid="currentClusterWhere"/> and c.emerging_score &gt; 50
+        order by c.emerging_score desc, c.last_discovered_at desc, c.id desc
+        limit #{limit}
+    </select>
+</mapper>
