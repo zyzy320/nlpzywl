@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,6 +24,9 @@ import org.iflytek.system.mapper.CandidateLearningPlanMapper;
 import org.iflytek.system.mapper.CandidateMatchMapper;
 import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
+import org.iflytek.system.service.matching.MatchInput;
+import org.iflytek.system.service.matching.MatchResult;
+import org.iflytek.system.service.matching.UnifiedMatchEngine;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,20 +35,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class CandidateMatchService
 {
     /** 同时标识 job_id 的含义为 emerging_job_cluster.id，隔离旧 job_position 匹配记录。 */
-    private static final String ALGORITHM_VERSION = "cluster-v1";
-    private static final List<String> DIRECTION_WORDS = Arrays.asList(
-        "java", "python", "golang", "c++", "c#", "php", "ai", "人工智能", "大模型",
-        "前端", "后端", "全栈", "数据", "数据分析", "数据开发", "大数据", "嵌入式", "测试",
-        "产品", "云原生", "架构", "运维", "算法", "物联网", "android", "安卓", "鸿蒙",
-        "harmonyos", "ios", "移动开发", "客户端", "web", "视觉", "自然语言", "nlp",
-        "机器学习", "深度学习", "网络安全", "信息安全", "数据库", "区块链");
-
+    private static final String ALGORITHM_VERSION = MatchResult.ALGORITHM_VERSION;
+    private static final String LEGACY_ALGORITHM_VERSION = "cluster-v1";
     @Autowired private CandidateResumeMapper resumeMapper;
     @Autowired private EmergingJobClusterMapper jobMapper;
     @Autowired private CandidateMatchMapper matchMapper;
     @Autowired private CandidateLearningPlanMapper planMapper;
     @Autowired private BilibiliResourceService bilibiliResourceService;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private UnifiedMatchEngine unifiedMatchEngine;
 
     @Transactional(transactionManager = "jdbcTransactionManager")
     public Map<String, Object> compute(Long userId, Long resumeId, Long jobId, boolean regeneratePlan)
@@ -87,7 +83,7 @@ public class CandidateMatchService
     public Map<String, Object> get(Long userId, Long matchId)
     {
         CandidateJobMatch match = matchMapper.selectByIdAndUserId(matchId, userId);
-        return match == null || !ALGORITHM_VERSION.equals(match.getAlgorithmVersion())
+        return match == null || !supportedVersion(match.getAlgorithmVersion())
             ? null : enrichStoredMatch(match, userId);
     }
 
@@ -96,7 +92,7 @@ public class CandidateMatchService
         CandidateJobMatch match = resumeId != null && jobId != null
             ? matchMapper.selectLatest(resumeId, jobId, userId)
             : matchMapper.selectLatestByUserId(userId);
-        return match == null || !ALGORITHM_VERSION.equals(match.getAlgorithmVersion())
+        return match == null || !supportedVersion(match.getAlgorithmVersion())
             ? null : enrichStoredMatch(match, userId);
     }
 
@@ -128,7 +124,7 @@ public class CandidateMatchService
     public List<Map<String, Object>> stageRecommendations(Long userId, Long matchId, int limit)
     {
         CandidateJobMatch currentMatch = matchMapper.selectByIdAndUserId(matchId, userId);
-        if (currentMatch == null || !ALGORITHM_VERSION.equals(currentMatch.getAlgorithmVersion()))
+        if (currentMatch == null || !supportedVersion(currentMatch.getAlgorithmVersion()))
             return Collections.emptyList();
         CandidateLearningPlan plan = planMapper.selectByMatchIdAndUserId(matchId, userId);
         if (plan == null) return Collections.emptyList();
@@ -219,48 +215,36 @@ public class CandidateMatchService
 
     private MatchCalculation calculate(JobPosition job, CandidateResume resume)
     {
-        List<String> requiredSkills = parseArray(job.getTags());
-        List<String> resumeSkills = parseArray(resume.getSkills());
-        Set<String> resumeSkillSet = resumeSkills.stream().map(this::normalize)
-            .collect(Collectors.toCollection(LinkedHashSet::new));
-        List<String> matched = requiredSkills.stream()
-            .filter(skill -> resumeSkillSet.contains(normalize(skill))).collect(Collectors.toList());
-        List<String> missing = requiredSkills.stream()
-            .filter(skill -> !resumeSkillSet.contains(normalize(skill))).collect(Collectors.toList());
-        List<Map<String, Object>> dimensions = new ArrayList<>();
+        MatchInput input = new MatchInput();
+        input.setJobTitle(job.getTitle());
+        input.setRequiredSkills(parseArray(job.getTags()));
+        input.setPreferredSkills(parseArray(job.getRequirements()));
+        input.setJobRequirements(job.getRequirements());
+        input.setJobDescription(String.join(" ", Arrays.asList(
+            safe(job.getIntroduction()), safe(job.getJd()))));
+        input.setDeclaredSkills(parseArray(resume.getSkills()));
+        input.setProfessionalSummary(resume.getProfessionalSummary());
+        input.setProjectExperience(resume.getProjectExperience());
+        input.setWorkExperience(resume.getWorkExperience());
+        input.setEducation(String.join(" ", Arrays.asList(
+            safe(resume.getEducation()), safe(resume.getEducationExperience()))));
+        input.setWorkYears(resume.getWorkYears());
+        input.setTargetPositions(parseArray(resume.getTargetPositions()));
 
-        addDimension(dimensions, "必备技能", ratio(matched.size(), requiredSkills.size()), 0.40,
-            !requiredSkills.isEmpty());
-        String projectText = normalize(String.join(" ", Arrays.asList(
-            resume.getWorkExperience(), resume.getProjectExperience())));
-        long projectMatched = requiredSkills.stream()
-            .filter(skill -> projectText.contains(normalize(skill))).count();
-        addDimension(dimensions, "项目经验", ratio(projectMatched, requiredSkills.size()), 0.20,
-            !requiredSkills.isEmpty() && !projectText.isEmpty());
+        MatchResult result = unifiedMatchEngine.match(input);
+        return new MatchCalculation(result.getCompositeScore(), result.getDimensionScores(),
+            result.getMatchedSkills(), result.getMissingSkills(), result.getPartialMatchedSkills(),
+            result.getTransferableSkills(), result.getSkillEvidence());
+    }
 
-        Double requiredYears = requiredYears(job.getRequirements());
-        BigDecimal resumeYears = resume.getWorkYears();
-        addDimension(dimensions, "工作经验",
-            requiredYears == null || resumeYears == null ? 0 : resumeYears.doubleValue() / requiredYears * 100,
-            0.15, requiredYears != null && resumeYears != null);
+    private boolean supportedVersion(String version)
+    {
+        return ALGORITHM_VERSION.equals(version) || LEGACY_ALGORITHM_VERSION.equals(version);
+    }
 
-        Integer requiredEducation = educationRank(job.getRequirements());
-        Integer resumeEducation = educationRank(resume.getEducation());
-        addDimension(dimensions, "学历要求",
-            requiredEducation == null || resumeEducation == null ? 0 : (double) resumeEducation / requiredEducation * 100,
-            0.15, requiredEducation != null && resumeEducation != null);
-
-        double direction = directionScore(job, resume, requiredSkills);
-        addDimension(dimensions, "岗位方向", direction, 0.10, true);
-
-        // 岗位或简历没有提供对应字段时，该维度没有比较依据，不进入图表和综合评分。
-        dimensions.removeIf(item -> !available(item));
-        double weight = dimensions.stream()
-            .mapToDouble(item -> (Double) item.get("weight")).sum();
-        double weightedScore = dimensions.stream()
-            .mapToDouble(item -> (Integer) item.get("score") * (Double) item.get("weight")).sum();
-        int score = weight == 0 ? 0 : (int) Math.round(weightedScore / weight);
-        return new MatchCalculation(score, dimensions, matched, missing);
+    private String safe(String value)
+    {
+        return value == null ? "" : value;
     }
 
     private CandidateLearningPlan createPlan(Long userId, CandidateJobMatch match,
@@ -472,6 +456,9 @@ public class CandidateMatchService
         result.put("dimensionScores", calculation.dimensions);
         result.put("matchedSkills", calculation.matchedSkills);
         result.put("missingSkills", calculation.missingSkills);
+        result.put("partialMatchedSkills", calculation.partialMatchedSkills);
+        result.put("transferableSkills", calculation.transferableSkills);
+        result.put("skillEvidence", calculation.skillEvidence);
         result.put("algorithmVersion", ALGORITHM_VERSION);
         result.put("matchedAt", match.getMatchedAt());
         result.put("job", job);
@@ -494,17 +481,6 @@ public class CandidateMatchService
         return result;
     }
 
-    private void addDimension(List<Map<String, Object>> dimensions, String name,
-        double score, double weight, boolean available)
-    {
-        Map<String, Object> dimension = new LinkedHashMap<>();
-        dimension.put("name", name);
-        dimension.put("score", clamp(score));
-        dimension.put("weight", weight);
-        dimension.put("available", available);
-        dimensions.add(dimension);
-    }
-
     private boolean available(Map<String, Object> item)
     {
         return Boolean.TRUE.equals(item.get("available"));
@@ -513,11 +489,6 @@ public class CandidateMatchService
     private int clamp(double value)
     {
         return (int) Math.round(Math.max(0, Math.min(100, value)));
-    }
-
-    private double ratio(long count, long total)
-    {
-        return total == 0 ? 0 : (double) count / total * 100;
     }
 
     private List<String> parseArray(String value)
@@ -540,68 +511,6 @@ public class CandidateMatchService
     private String normalize(String value)
     {
         return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[\\s._-]+", "");
-    }
-
-    private Double requiredYears(String value)
-    {
-        if (value == null) return null;
-        Matcher range = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*[-~—至]\\s*(\\d+(?:\\.\\d+)?)\\s*年").matcher(value);
-        if (range.find()) return Double.valueOf(range.group(1));
-        Matcher minimum = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*年(?:以上|\\+|及以上)").matcher(value);
-        if (minimum.find()) return Double.valueOf(minimum.group(1));
-        Matcher simple = Pattern.compile("(?:经验|工作)\\D{0,8}(\\d+(?:\\.\\d+)?)\\s*年").matcher(value);
-        return simple.find() ? Double.valueOf(simple.group(1)) : null;
-    }
-
-    private Integer educationRank(String value)
-    {
-        if (value == null) return null;
-        if (value.contains("博士")) return 5;
-        if (value.contains("硕士") || value.contains("研究生")) return 4;
-        if (value.contains("本科") || value.contains("学士")) return 3;
-        if (value.contains("大专") || value.contains("专科")) return 2;
-        if (value.contains("高中") || value.contains("中专")) return 1;
-        return null;
-    }
-
-    private double directionScore(JobPosition job, CandidateResume resume, List<String> requiredSkills)
-    {
-        List<String> targets = parseArray(resume.getTargetPositions());
-        String jobTitle = normalize(job.getTitle());
-        for (String target : targets)
-        {
-            String normalized = normalize(target);
-            if (!normalized.isEmpty() && !jobTitle.isEmpty()
-                && (normalized.contains(jobTitle) || jobTitle.contains(normalized))) return 100D;
-        }
-
-        String jobText = normalize(String.join(" ", Arrays.asList(
-            job.getTitle(), job.getTags(), job.getIntroduction(), job.getJd(), job.getRequirements())));
-        String resumeText = normalize(String.join(" ", Arrays.asList(
-            resume.getTargetPositions(), resume.getSkills(), resume.getProfessionalSummary(),
-            resume.getWorkExperience(), resume.getProjectExperience())));
-        List<String> jobWords = DIRECTION_WORDS.stream()
-            .filter(word -> jobText.contains(normalize(word))).distinct().collect(Collectors.toList());
-        if (!jobWords.isEmpty())
-        {
-            long matched = jobWords.stream().filter(word -> resumeText.contains(normalize(word))).count();
-            return ratio(matched, jobWords.size());
-        }
-
-        // 未命中方向词典时，用岗位标签/技能作为自动提取的关键词继续匹配。
-        List<String> fallbackWords = requiredSkills.stream()
-            .map(this::normalize).filter(word -> word.length() >= 2).distinct().collect(Collectors.toList());
-        if (!fallbackWords.isEmpty())
-        {
-            long matched = fallbackWords.stream().filter(resumeText::contains).count();
-            return ratio(matched, fallbackWords.size());
-        }
-
-        // 数据非常少时仍给出可解释的方向分：有相似目标岗位为匹配，否则暂无匹配证据。
-        boolean relatedTarget = targets.stream().map(this::normalize)
-            .anyMatch(target -> target.length() >= 2
-                && (jobTitle.contains(target) || target.contains(jobTitle)));
-        return relatedTarget ? 100D : 0D;
     }
 
     private String writeJson(Object value)
@@ -648,14 +557,21 @@ public class CandidateMatchService
         private final List<Map<String, Object>> dimensions;
         private final List<String> matchedSkills;
         private final List<String> missingSkills;
+        private final List<String> partialMatchedSkills;
+        private final List<String> transferableSkills;
+        private final Object skillEvidence;
 
         private MatchCalculation(int score, List<Map<String, Object>> dimensions,
-            List<String> matchedSkills, List<String> missingSkills)
+            List<String> matchedSkills, List<String> missingSkills,
+            List<String> partialMatchedSkills, List<String> transferableSkills, Object skillEvidence)
         {
             this.score = score;
             this.dimensions = dimensions;
             this.matchedSkills = matchedSkills;
             this.missingSkills = missingSkills;
+            this.partialMatchedSkills = partialMatchedSkills;
+            this.transferableSkills = transferableSkills;
+            this.skillEvidence = skillEvidence;
         }
     }
 }
