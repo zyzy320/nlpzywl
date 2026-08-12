@@ -17,6 +17,26 @@
           {{ tag }}
         </span>
       </div>
+      <div v-if="forecastMatches.length" class="forecast-strip">
+        <div class="forecast-label">
+          <i class="fas fa-wand-magic-sparkles"></i>
+          <span>趋势预测</span>
+          <small>“{{ keyword }}”正在演化出的岗位</small>
+        </div>
+        <button
+          v-for="forecast in forecastMatches"
+          :key="`${forecast.jobId}-${forecast.horizon}`"
+          type="button"
+          @click="openEvolution(forecast)"
+        >
+          <span>{{ forecast.label }}</span>
+          <b>{{ forecast.title }}</b>
+          <em>{{ forecast.probability }}%</em>
+        </button>
+        <button type="button" class="view-evolution" @click="openEvolution()">
+          查看完整演化 <i class="fas fa-arrow-right"></i>
+        </button>
+      </div>
     </section>
 
     <section class="filter-area">
@@ -213,6 +233,7 @@ import {
   normalizeDeliveryResume,
   submitResumeDelivery,
 } from '@/api/shared/delivery';
+import { getForecastMatches } from '@/data/jobEvolution';
 
 const router = useRouter();
 const route = useRoute();
@@ -225,6 +246,7 @@ const submittingApplication = ref(false);
 const resumeOptions = ref([]);
 const selectedResumeId = ref('');
 const deliveredJobKeys = ref([]);
+const forecastMatches = computed(() => getForecastMatches(keyword.value));
 
 const selected = reactive({
   city: '全国',
@@ -748,6 +770,13 @@ const filteredJobs = computed(() => {
     .map(({ job }) => job);
 });
 
+function openEvolution(forecast) {
+  router.push({
+    path: '/candidate/job-evolution',
+    query: { q: forecast?.sourceJob || keyword.value || 'Java' },
+  });
+}
+
 /**
  * 发起与招聘方的一键沟通
  */
@@ -942,6 +971,98 @@ async function copyJobDetail() {
   margin-left: 12px;
   color: #0b8392;
   cursor: pointer;
+}
+
+.forecast-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  max-width: 1120px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e8edef;
+}
+
+.forecast-label {
+  display: grid;
+  grid-template-columns: 20px auto;
+  align-content: center;
+  min-width: 190px;
+  padding-right: 10px;
+}
+
+.forecast-label i {
+  grid-row: 1 / 3;
+  align-self: center;
+  color: #d18a20;
+}
+
+.forecast-label span {
+  color: #28505c;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.forecast-label small {
+  color: #809198;
+  font-size: 11px;
+}
+
+.forecast-strip > button {
+  position: relative;
+  display: grid;
+  min-width: 155px;
+  padding: 9px 34px 9px 11px;
+  text-align: left;
+  border: 1px solid #dce8ea;
+  border-radius: 6px;
+  color: #244a55;
+  background: #f8fbfb;
+  cursor: pointer;
+}
+
+.forecast-strip > button:hover {
+  border-color: #79bdc5;
+  background: #f0f9fa;
+}
+
+.forecast-strip button span {
+  color: #7d9198;
+  font-size: 10px;
+}
+
+.forecast-strip button b {
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.forecast-strip button em {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: #14845e;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.forecast-strip .view-evolution {
+  display: flex;
+  min-width: 130px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 11px;
+  color: #fff;
+  background: #17677d;
+  border-color: #17677d;
+  font-weight: 700;
+}
+
+.forecast-strip .view-evolution:hover {
+  color: #fff;
+  background: #12586a;
+  border-color: #12586a;
 }
 
 .filter-area {
@@ -1440,6 +1561,14 @@ async function copyJobDetail() {
 }
 
 @media (max-width: 900px) {
+  .forecast-strip {
+    overflow-x: auto;
+  }
+
+  .forecast-label {
+    min-width: 170px;
+  }
+
   .job-layout {
     grid-template-columns: 1fr;
     margin: 12px;

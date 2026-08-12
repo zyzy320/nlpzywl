@@ -107,7 +107,24 @@ const navItems = [
       },
     ],
   },
-  { label: '岗位列表', path: '/jobs', match: ['/jobs'] },
+  {
+    label: '岗位探索',
+    match: ['/jobs', '/candidate/job-evolution'],
+    children: [
+      {
+        label: '岗位列表',
+        path: '/jobs',
+        icon: 'fas fa-list',
+        description: '搜索岗位、查看详情并投递简历',
+      },
+      {
+        label: '岗位能力时光机',
+        path: '/candidate/job-evolution',
+        icon: 'fas fa-timeline',
+        description: '查看岗位能力演化与未来岗位预测',
+      },
+    ],
+  },
   {
     label: '人岗匹配',
     path: '/candidate/jobParse',
