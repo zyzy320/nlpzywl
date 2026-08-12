@@ -15,6 +15,9 @@ import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.mapper.EntCandidateMapper;
 import org.iflytek.system.mapper.EntCandidateRemarkMapper;
 import org.iflytek.system.service.candidate.CandidateResumeStorageService;
+import org.iflytek.system.domain.EntJob;
+import org.iflytek.system.service.matching.SkillNormalizer;
+import org.iflytek.system.service.matching.UnifiedMatchEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -40,6 +43,8 @@ class TalentServiceTest
         ReflectionTestUtils.setField(service, "candidateResumeStorageService", storageService);
         ReflectionTestUtils.setField(service, "minioStorageUtils", minioStorage);
         ReflectionTestUtils.setField(service, "remarkMapper", new EmptyRemarkMapper());
+        ReflectionTestUtils.setField(service, "unifiedMatchEngine",
+                new UnifiedMatchEngine(new SkillNormalizer()));
     }
 
     @Test
@@ -111,6 +116,28 @@ class TalentServiceTest
         assertEquals(2, topSkills.size());
     }
 
+    @Test
+    void enterpriseMatchUsesSharedSkillClassification()
+    {
+        EntJob job = new EntJob();
+        job.setName("Java后端工程师");
+        job.setRequiredSkills("[\"Java\",\"Spring Boot\",\"Redis\"]");
+        job.setPreferredSkills("[\"Kubernetes\"]");
+
+        CandidateResume resume = new CandidateResume();
+        resume.setSkills("[\"JavaScript\",\"Spring\"]");
+        resume.setProjectExperience("使用 Redis 构建缓存，并通过 Docker 完成部署");
+
+        Map<String, Object> match = ReflectionTestUtils.invokeMethod(service,
+                "evaluateMatch", job, resume);
+
+        assertEquals(List.of("Redis"), match.get("fullMatch"));
+        assertEquals(List.of("Spring Boot"), match.get("partialMatch"));
+        assertEquals(List.of("Java"), match.get("missingSkills"));
+        assertEquals(List.of(), match.get("missingPreferredSkills"));
+        assertEquals("unified-match-v1", match.get("algorithmVersion"));
+    }
+
     private EntCandidate seedCandidate()
     {
         EntCandidate candidate = new EntCandidate();
@@ -128,6 +155,9 @@ class TalentServiceTest
         public EntCandidate selectEntCandidateById(Long id) { return candidate; }
         public int insertEntCandidate(EntCandidate candidate) { this.candidate = candidate; return 1; }
         public int updateEntCandidate(EntCandidate candidate) { return 1; }
+        public EntCandidate selectByCandidateDelivery(Long candidateUserId, Long candidateResumeId,
+                                                       Long applyJobId) { return null; }
+        public List<EntCandidate> selectByCandidateUserId(Long candidateUserId) { return List.of(); }
     }
 
     private static class StubResumeMapper implements CandidateResumeMapper

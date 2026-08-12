@@ -26,6 +26,9 @@ import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.iflytek.common.utils.StringUtils;
+import org.iflytek.system.service.matching.SkillEvidence;
+import org.iflytek.system.service.matching.SkillNormalizer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -60,6 +63,19 @@ public class CandidateResumeAnalysisService
             new SectionRule("other", Pattern.compile("^(?:个人信息|基本信息|联系方式|求职意向|目标岗位|个人简介|自我评价|自我介绍|获奖经历|荣誉奖项|证书|兴趣爱好|语言能力)(?:\\s+[A-Z][A-Z ]+)?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE))
     );
 
+    private final SkillNormalizer skillNormalizer;
+
+    public CandidateResumeAnalysisService()
+    {
+        this(new SkillNormalizer());
+    }
+
+    @Autowired
+    public CandidateResumeAnalysisService(SkillNormalizer skillNormalizer)
+    {
+        this.skillNormalizer = skillNormalizer;
+    }
+
     public Map<String, String> analyze(MultipartFile file) throws Exception
     {
         if (file == null || file.isEmpty())
@@ -87,10 +103,33 @@ public class CandidateResumeAnalysisService
         String education = extractSections(lines, Collections.singleton("education"));
         result.put("education", education);
         result.put("educationLevel", findFirst(education, EDUCATION_LEVEL_PATTERN));
-        result.put("work", extractSections(lines, Collections.singleton("work")));
-        result.put("skills", extractSections(lines, Collections.singleton("skills")));
+        String work = extractSections(lines, Collections.singleton("work"));
+        String skillSection = extractSections(lines, Collections.singleton("skills"));
+        result.put("work", work);
+        result.put("skills", mergeExtractedSkills(skillSection, work));
         result.put("rawText", limit(text, MAX_PREVIEW_LENGTH));
         return result;
+    }
+
+    private String mergeExtractedSkills(String skillSection, String work)
+    {
+        List<String> declared = splitSkillSection(skillSection);
+        declared.addAll(skillNormalizer.extractEvidence(skillSection, "skills", 94)
+                .stream().map(SkillEvidence::skill).collect(Collectors.toList()));
+        List<String> extracted = skillNormalizer.extractEvidence(work, "work_or_project", 86)
+                .stream().map(SkillEvidence::skill).collect(Collectors.toList());
+        declared.addAll(extracted);
+        return String.join("\n", skillNormalizer.normalizeDistinct(declared));
+    }
+
+    private List<String> splitSkillSection(String value)
+    {
+        if (StringUtils.isEmpty(value)) return new ArrayList<>();
+        return Arrays.stream(value.split("[,，、|;；\\n]+"))
+                .map(item -> item.replaceFirst("^\\s*(?:[-*•·]|\\d+[.、)])\\s*", "").trim())
+                .map(item -> item.replaceFirst("^(?:精通|熟练掌握|熟练使用|熟悉|掌握|了解|具备|使用)\\s*", "").trim())
+                .filter(StringUtils::isNotEmpty)
+                .collect(Collectors.toList());
     }
 
     private String extractText(MultipartFile file) throws Exception

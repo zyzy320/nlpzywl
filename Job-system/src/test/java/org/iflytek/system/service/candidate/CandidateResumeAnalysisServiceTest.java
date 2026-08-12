@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
 import java.util.Map;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,35 @@ class CandidateResumeAnalysisServiceTest
         assertTrue(!result.get("work").contains("TypeScript"));
         assertTrue(result.get("skills").contains("TypeScript"));
         assertTrue(result.get("rawText").contains("教育背景"));
+    }
+
+    @Test
+    void supplementsSkillsFromWorkEvidenceWithoutJavaJavascriptFalsePositive() throws Exception
+    {
+        byte[] documentBytes;
+        try (XWPFDocument document = new XWPFDocument();
+             ByteArrayOutputStream output = new ByteArrayOutputStream())
+        {
+            addParagraph(document, "姓名：李四");
+            addParagraph(document, "工作经历");
+            addParagraph(document, "使用 Redis 设计缓存，基于 Docker 完成部署，并负责 JavaScript 页面开发");
+            addParagraph(document, "专业技能");
+            addParagraph(document, "熟练掌握 SpringBoot");
+            document.write(output);
+            documentBytes = output.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile("file", "李四简历.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", documentBytes);
+
+        Map<String, String> result = new CandidateResumeAnalysisService().analyze(file);
+
+        assertTrue(result.get("skills").contains("Spring Boot"));
+        assertTrue(!result.get("skills").contains("熟练掌握"));
+        assertTrue(result.get("skills").contains("Redis"));
+        assertTrue(result.get("skills").contains("Docker"));
+        assertTrue(result.get("skills").contains("JavaScript"));
+        assertTrue(!Arrays.asList(result.get("skills").split("\\n")).contains("Java"));
     }
 
     private void addParagraph(XWPFDocument document, String text)
