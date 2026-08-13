@@ -16,6 +16,12 @@
         <result property="discoveryDate" column="discovery_date"/>
         <result property="sourceType" column="source_type"/>
         <result property="sourceUrl" column="source_url"/>
+        <result property="industry" column="industry"/>
+        <result property="companyCount" column="company_count"/>
+        <result property="sourceCount" column="source_count"/>
+        <result property="mergedJobCount" column="merged_job_count"/>
+        <result property="observedRecordCount" column="observed_record_count"/>
+        <result property="sources" column="sources"/>
         <result property="createTime" column="created_at"/>
         <result property="updateTime" column="updated_at"/>
     </resultMap>
@@ -32,6 +38,12 @@
         c.first_discovered_at as discovery_date,
         'emerging_cluster' as source_type,
         c.representative_url as source_url,
+        c.industry,
+        c.company_count,
+        c.source_count,
+        c.merged_job_count,
+        c.observed_record_count,
+        cast(c.sources as char) as sources,
         c.created_at, c.updated_at
     </sql>
 
@@ -74,5 +86,69 @@
         where <include refid="currentClusterWhere"/> and c.emerging_score &gt; 50
         order by c.emerging_score desc, c.last_discovered_at desc, c.id desc
         limit #{limit}
+    </select>
+
+    <select id="selectAdminClusterList" parameterType="org.iflytek.system.domain.JobPosition" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        <where>
+            c.is_current = 1
+            <if test="title != null and title != ''">
+                and c.job_name like concat('%', #{title}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                and c.status = #{status}
+            </if>
+            <if test="source != null and source != ''">
+                and (
+                    c.industry like concat('%', #{source}, '%')
+                    or cast(c.sources as char) like concat('%', #{source}, '%')
+                )
+            </if>
+            <if test="industry != null and industry != ''">
+                and c.industry = #{industry}
+            </if>
+        </where>
+        order by c.emerging_score desc, c.last_discovered_at desc, c.id desc
+    </select>
+
+    <select id="selectAdminClusterById" parameterType="Long" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where c.id = #{id} and c.is_current = 1
+        limit 1
+    </select>
+
+    <update id="updateAdminCluster" parameterType="org.iflytek.system.domain.JobPosition">
+        update emerging_job_cluster
+        <set>
+            <if test="title != null and title != ''">job_name = #{title},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="industry != null and industry != ''">industry = #{industry},</if>
+            <if test="emergingScore != null">emerging_score = #{emergingScore},</if>
+            <if test="jd != null">core_responsibilities = #{jd},</if>
+            <if test="tags != null">required_skills = #{tags},</if>
+            <if test="requirements != null">preferred_skills = #{requirements},</if>
+            updated_at = sysdate()
+        </set>
+        where id = #{id} and is_current = 1
+    </update>
+
+    <update id="updateAdminClusterStatus">
+        update emerging_job_cluster
+        set status = #{status}, updated_at = sysdate()
+        where id = #{id} and is_current = 1
+    </update>
+
+    <update id="deleteAdminClusterById" parameterType="Long">
+        update emerging_job_cluster
+        set status = 'deleted', is_current = 0, updated_at = sysdate()
+        where id = #{id} and is_current = 1
+    </update>
+
+    <select id="countAdminClusterByStatus" resultType="int">
+        select count(*)
+        from emerging_job_cluster
+        where is_current = 1 and status = #{status}
     </select>
 </mapper>

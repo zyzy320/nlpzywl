@@ -142,20 +142,20 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			(select count(*) from job_position_raw) as rawCount,
 			(select count(*) from job_position_raw where status = 'processed') as rawProcessedCount,
 			(select count(*) from job_position_raw where status = 'failed') as rawFailedCount,
-			(select count(*) from job_position) as jobCount,
-			(select count(*) from job_position where status in ('published', 'approved', 'online', 'active')) as publishedJobCount,
+			(select count(*) from emerging_job_cluster where is_current = 1) as jobCount,
+			(select count(*) from emerging_job_cluster where is_current = 1 and status in ('已发布', 'published', 'approved', 'online', 'active')) as publishedJobCount,
 			(select count(*) from trend_signal) as trendSignalCount,
-			(select count(*) from job_position where emerging_score &gt;= 70) as highEmergingJobCount,
-			(select round(coalesce(avg(emerging_score), 0), 1) from job_position) as avgEmergingScore,
-			(select round(coalesce(avg(quality_score), 0), 1) from job_position) as avgQualityScore,
+			(select count(*) from emerging_job_cluster where is_current = 1 and emerging_score &gt;= 70) as highEmergingJobCount,
+			(select round(coalesce(avg(emerging_score), 0), 1) from emerging_job_cluster where is_current = 1) as avgEmergingScore,
+			(select round(coalesce(avg(cluster_confidence * 100), 0), 1) from emerging_job_cluster where is_current = 1) as avgQualityScore,
 			round(coalesce((select count(*) from job_position_raw where status = 'processed') * 100.0 / nullif((select count(*) from job_position_raw), 0), 0), 1) as rawProcessedRate,
-			round(coalesce((select count(*) from job_position) * 100.0 / nullif((select count(*) from job_position_raw where status = 'processed'), 0), 0), 1) as structuredRate,
+			round(coalesce((select count(*) from emerging_job_cluster where is_current = 1) * 100.0 / nullif((select count(*) from job_position_raw where status = 'processed'), 0), 0), 1) as structuredRate,
 			date_format(
 				nullif(
 					greatest(
 						coalesce((select max(crawl_time) from job_position_raw), '1970-01-01 00:00:00'),
 						coalesce((select max(created_at) from trend_signal), '1970-01-01 00:00:00'),
-						coalesce((select max(updated_at) from job_position), '1970-01-01 00:00:00')
+						coalesce((select max(coalesce(last_discovered_at, updated_at)) from emerging_job_cluster where is_current = 1), '1970-01-01 00:00:00')
 					),
 					'1970-01-01 00:00:00'
 				),
@@ -191,9 +191,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			group by c.source_type
 		) raws on raws.source_type = cs.source_type
 		left join (
-			select jp.source_type, count(*) as jobCount, round(coalesce(avg(jp.emerging_score), 0), 1) as avgEmergingScore, max(jp.updated_at) as lastJobTime
-			from job_position jp
-			group by jp.source_type
+			select source_type, count(*) as jobCount,
+				round(coalesce(avg(emerging_score), 0), 1) as avgEmergingScore,
+				max(lastJobTime) as lastJobTime
+			from (
+				select e.source_type, e.cluster_id, c.emerging_score,
+					max(coalesce(e.last_discovered_at, e.discovered_at, e.created_at)) as lastJobTime
+				from emerging_job_evidence e
+				join emerging_job_cluster c on c.id = e.cluster_id and c.is_current = 1
+				group by e.source_type, e.cluster_id, c.emerging_score
+			) source_jobs
+			group by source_type
 		) jobs on jobs.source_type = cs.source_type
 		left join (
 			select c.source_type, count(*) as signalCount, max(ts.created_at) as lastSignalTime
@@ -230,7 +238,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 					when emerging_score &gt;= 40 then 2
 					else 1
 				end as sortNo
-			from job_position
+			from emerging_job_cluster
+			where is_current = 1
 		) scores
 		group by band, sortNo
 		order by sortNo desc
@@ -253,97 +262,52 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<select id="selectCleaningSamples" resultType="java.util.LinkedHashMap">
 		select
-			sample.rawId,
-			sample.rawTitle,
-			sample.url,
-			sample.rawStatus,
-			sample.crawlTime,
-			sample.sourceName,
-			sample.sourceType,
-			sample.rawFormat,
-			sample.rawSnippet,
-			sample.jobId,
-			sample.jobTitle,
-			sample.company,
-			sample.location,
-			sample.salary,
-			sample.tags,
-			sample.jobStatus,
-			sample.emergingScore,
-			sample.qualityScore,
-			sample.dedupKey
+			sample.*
 		from (
 			select
-				payload.*,
-				row_number() over (
-					partition by payload.sourceType, payload.sourceName, payload.rawFormat
-					order by payload.sortTime desc, payload.rawId desc
-				) as channelFormatRank
-			from (
-				select
 					r.id as rawId,
 					r.raw_title as rawTitle,
 					r.source_url as url,
 					r.status as rawStatus,
 					date_format(r.crawl_time, '%Y-%m-%d %H:%i') as crawlTime,
-					c.source_name as sourceName,
-					coalesce(c.source_type, 'unknown') as sourceType,
-					'json' as rawFormat,
-					left(r.raw_json, 1600) as rawSnippet,
-					jp.id as jobId,
-					jp.title as jobTitle,
-					jp.company,
-					jp.location,
-					jp.salary,
-					jp.tags,
-					jp.status as jobStatus,
-					jp.emerging_score as emergingScore,
-					jp.quality_score as qualityScore,
-					jp.dedup_key as dedupKey,
-					coalesce(r.crawl_time, r.created_at) as sortTime
+					coalesce(e.source, c.source_name, '未知信源') as sourceName,
+					coalesce(e.source_type, c.source_type, 'unknown') as sourceType,
+					coalesce(nullif(r.raw_format, ''), 'unknown') as rawFormat,
+					left(coalesce(nullif(r.raw_html, ''), r.raw_json), 1600) as rawSnippet,
+					cluster.id as jobId,
+					cluster.job_name as jobTitle,
+					e.company,
+					coalesce(e.industry, cluster.industry) as location,
+					null as salary,
+					cluster.required_skills as tags,
+					cluster.status as jobStatus,
+					cluster.emerging_score as emergingScore,
+					round(cluster.cluster_confidence * 100, 1) as qualityScore,
+					cluster.cluster_code as dedupKey,
+					coalesce(r.crawl_time, r.created_at) as sortTime,
+					row_number() over (
+						partition by coalesce(e.source_type, c.source_type, 'unknown'),
+							coalesce(e.source, c.source_name, '未知信源'),
+							coalesce(nullif(r.raw_format, ''), 'unknown')
+						order by coalesce(r.crawl_time, r.created_at) desc, r.id desc
+					) as channelFormatRank
 				from job_position_raw r
-				join job_position jp on jp.source_url = r.source_url
+				join emerging_job_evidence e on e.source_url = r.source_url
+				join emerging_job_cluster cluster on cluster.id = e.cluster_id and cluster.is_current = 1
 				left join crawl_source c on c.id = r.source_id
 				where r.status = 'processed'
-					and r.raw_json is not null
-					and trim(r.raw_json) != ''
-
-				union all
-
-				select
-					r.id as rawId,
-					r.raw_title as rawTitle,
-					r.source_url as url,
-					r.status as rawStatus,
-					date_format(r.crawl_time, '%Y-%m-%d %H:%i') as crawlTime,
-					c.source_name as sourceName,
-					coalesce(c.source_type, 'unknown') as sourceType,
-					'html' as rawFormat,
-					left(r.raw_html, 1600) as rawSnippet,
-					jp.id as jobId,
-					jp.title as jobTitle,
-					jp.company,
-					jp.location,
-					jp.salary,
-					jp.tags,
-					jp.status as jobStatus,
-					jp.emerging_score as emergingScore,
-					jp.quality_score as qualityScore,
-					jp.dedup_key as dedupKey,
-					coalesce(r.crawl_time, r.created_at) as sortTime
-				from job_position_raw r
-				join job_position jp on jp.source_url = r.source_url
-				left join crawl_source c on c.id = r.source_id
-				where r.status = 'processed'
-					and r.raw_html is not null
-					and trim(r.raw_html) != ''
-			) payload
+					and coalesce(nullif(trim(r.raw_html), ''), nullif(trim(r.raw_json), '')) is not null
 		) sample
 		where sample.channelFormatRank = 1
 		order by
 			case sample.rawFormat
-				when 'json' then 1
+				when 'api_json' then 1
 				when 'html' then 2
+				when 'markdown' then 3
+				when 'ocr_text' then 4
+				when 'vision_json' then 5
+				when 'plain_text' then 6
+				when 'structured_json' then 7
 				else 9
 			end,
 			case sample.sourceType
@@ -361,9 +325,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		from trend_signal
 		where emerging_keywords is not null and emerging_keywords != ''
 		union all
-		select tags as keywords
-		from job_position
-		where tags is not null and tags != ''
+		select required_skills as keywords
+		from emerging_job_cluster
+		where is_current = 1 and required_skills is not null and required_skills != ''
 		limit 500
 	</select>
 

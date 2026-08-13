@@ -160,7 +160,7 @@
       </div>
     </section>
 
-    <section id="source-status" ref="sourceStatusSectionRef" class="panel-card">
+    <section id="source-status" ref="sourceStatusSectionRef" class="panel-card panel-card--source-list">
       <div class="panel-card__header panel-card__header--source">
         <div>
           <h3>信源状态列表</h3>
@@ -224,6 +224,17 @@
 
         <div v-if="filteredSources.length" class="source-table-wrapper">
           <table class="source-table">
+            <colgroup>
+              <col class="col--checkbox" />
+              <col class="col--index" />
+              <col class="col--type" />
+              <col class="col--name" />
+              <col class="col--url" />
+              <col class="col--status" />
+              <col class="col--time" />
+              <col class="col--count" />
+              <col class="col--action" />
+            </colgroup>
             <thead>
               <tr>
                 <th class="source-table__col--checkbox">
@@ -234,12 +245,12 @@
                   />
                 </th>
                 <th class="source-table__col--index">序号</th>
-                <th>来源类型</th>
-                <th>名称</th>
-                <th>网址</th>
-                <th>状态</th>
-                <th>最后采集时间</th>
-                <th>今日抓取量</th>
+                <th class="source-table__col--type">来源类型</th>
+                <th class="source-table__col--name">名称</th>
+                <th class="source-table__url">网址</th>
+                <th class="source-table__col--status">状态</th>
+                <th class="source-table__col--time">最后采集时间</th>
+                <th class="source-table__col--count">今日抓取量</th>
                 <th class="source-table__col--action">操作</th>
               </tr>
             </thead>
@@ -257,25 +268,25 @@
                   />
                 </td>
                 <td class="source-table__col--index">{{ index + 1 }}</td>
-                <td>
+                <td class="source-table__col--type">
                   <span :class="['type-tag', getTypeClass(item.type)]">
                     {{ getSourceTypeLabel(item.type) }}
                   </span>
                 </td>
-                <td>{{ item.name }}</td>
+                <td class="source-table__col--name source-table__cell--ellipsis">{{ item.name }}</td>
                 <td class="source-table__url">
                   <a :href="normalizeUrl(item.url)" target="_blank" rel="noreferrer" class="url-ellipsis">
                     {{ item.url || "-" }}
                   </a>
                 </td>
-                <td>
+                <td class="source-table__col--status">
                   <span :class="['status-badge', `status-${item.status}`]">
                     <span class="status-badge__dot"></span>
                     {{ getStatusName(item.status) }}
                   </span>
                 </td>
-                <td>{{ item.lastCollectTime || "-" }}</td>
-                <td>{{ item.todayCount || 0 }}</td>
+                <td class="source-table__col--time">{{ item.lastCollectTime || "-" }}</td>
+                <td class="source-table__col--count">{{ item.todayCount || 0 }}</td>
                 <td class="source-table__col--action">
                   <button
                     type="button"
@@ -1651,52 +1662,24 @@ onUnmounted(() => {
   background: #dbeafe;
 }
 
+.panel-card--source-list {
+  overflow: visible;
+}
+
+.panel-card--source-list .panel-card__body {
+  padding: 0 24px 24px;
+}
+
 .source-table-wrapper {
-  border-radius: 16px;
-  border: 1px solid #e7ecf4;
-  overflow: auto;
+  width: 100%;
+  overflow: visible;
 }
 
 .source-table {
   width: 100%;
-  min-width: 1100px;
   border-collapse: collapse;
   font-size: 14px;
-}
-
-.source-table thead {
-  background: #f8fafc;
-}
-
-.source-table td {
-  padding: 14px 16px;
-  color: #334155;
-  border-bottom: 1px solid #f1f5f9;
-  white-space: nowrap;
-  vertical-align: middle;
-}
-
-.source-table th {
-  padding: 14px 16px;
-  text-align: left;
-  font-weight: 700;
-  color: #64748b;
-  font-size: 13px;
-  border-bottom: 1px solid #e7ecf4;
-  white-space: nowrap;
-  vertical-align: middle;
-}
-
-.source-table tbody tr {
-  transition: background 0.15s ease;
-}
-
-.source-table tbody tr:hover {
-  background: #f8fafc;
-}
-
-.source-table tbody tr.is-selected {
-  background: #eff6ff;
+  table-layout: fixed;
 }
 
 .source-table__col--checkbox {
@@ -1723,8 +1706,93 @@ onUnmounted(() => {
   text-align: center;
 }
 
+.source-table thead {
+  background: #f8fafc;
+}
+
+.source-table td,
+.source-table th {
+  padding: 14px 12px;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.source-table td {
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.source-table th {
+  text-align: left;
+  font-weight: 700;
+  color: #64748b;
+  font-size: 13px;
+  border-bottom: 1px solid #e7ecf4;
+}
+
+.source-table__cell--ellipsis {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.source-table__col--checkbox,
+.source-table__col--index,
+.source-table__col--count,
+.source-table__col--action {
+  text-align: center;
+}
+
+.source-table colgroup col.col--checkbox {
+  width: 56px;
+}
+
+.source-table colgroup col.col--index {
+  width: 72px;
+}
+
+.source-table colgroup col.col--type {
+  width: 156px;
+}
+
+.source-table colgroup col.col--name {
+  width: auto;
+}
+
+.source-table colgroup col.col--url {
+  width: 24%;
+}
+
+.source-table colgroup col.col--status {
+  width: 90px;
+}
+
+.source-table colgroup col.col--time {
+  width: 170px;
+}
+
+.source-table colgroup col.col--count {
+  width: 96px;
+}
+
+.source-table colgroup col.col--action {
+  width: 150px;
+}
+
+.source-table tbody tr {
+  transition: background 0.15s ease;
+}
+
+.source-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.source-table tbody tr.is-selected {
+  background: #eff6ff;
+}
+
 .source-table__url {
-  max-width: 420px;
+  text-align: left;
 }
 
 .source-table__url a {
@@ -1733,8 +1801,8 @@ onUnmounted(() => {
 }
 
 .url-ellipsis {
-  display: inline-block;
-  max-width: 420px;
+  display: block;
+  width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -50,3 +50,53 @@ export function getPositionStatistics() {
     method: 'get'
   })
 }
+
+// 查询管理员端新兴岗位聚类列表
+export function listEmergingPosition(query) {
+  return request({
+    url: '/system/emerging-position/list',
+    method: 'get',
+    params: query
+  })
+}
+
+// 查询管理员端新兴岗位聚类详情
+export function getEmergingPosition(id) {
+  return request({
+    url: '/system/emerging-position/' + id,
+    method: 'get'
+  })
+}
+
+// 修改管理员端新兴岗位聚类
+export function updateEmergingPosition(data) {
+  return request({
+    url: '/system/emerging-position',
+    method: 'put',
+    data: data
+  })
+}
+
+// 修改管理员端新兴岗位聚类状态
+export function updateEmergingPositionStatus(id, status) {
+  return request({
+    url: `/system/emerging-position/${id}/status/${status}`,
+    method: 'put'
+  })
+}
+
+// 删除管理员端新兴岗位聚类
+export function delEmergingPosition(id) {
+  return request({
+    url: '/system/emerging-position/' + id,
+    method: 'delete'
+  })
+}
+
+// 获取管理员端新兴岗位聚类统计
+export function getEmergingPositionStatistics() {
+  return request({
+    url: '/system/emerging-position/statistics',
+    method: 'get'
+  })
+}

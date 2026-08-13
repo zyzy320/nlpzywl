@@ -83,6 +83,27 @@ public class JobPosition extends BaseEntity
     /** 来源网站URL */
     private String sourceUrl;
 
+    /** 行业/岗位领域 */
+    private String industry;
+
+    /** 覆盖公司数量 */
+    private Integer companyCount;
+
+    /** 聚合来源数量 */
+    private Integer sourceCount;
+
+    /** 合并原始岗位数量 */
+    private Integer mergedJobCount;
+
+    /** 观测记录数量 */
+    private Integer observedRecordCount;
+
+    /** 聚合来源JSON快照 */
+    private String sources;
+
+    /** 证据来源明细 */
+    private List<EmergingJobEvidence> evidences;
+
     public Long getId()
     {
         return id;
@@ -291,5 +312,75 @@ public class JobPosition extends BaseEntity
     public void setSourceUrl(String sourceUrl)
     {
         this.sourceUrl = sourceUrl;
+    }
+
+    public String getIndustry()
+    {
+        return industry;
+    }
+
+    public void setIndustry(String industry)
+    {
+        this.industry = industry;
+    }
+
+    public Integer getCompanyCount()
+    {
+        return companyCount;
+    }
+
+    public void setCompanyCount(Integer companyCount)
+    {
+        this.companyCount = companyCount;
+    }
+
+    public Integer getSourceCount()
+    {
+        return sourceCount;
+    }
+
+    public void setSourceCount(Integer sourceCount)
+    {
+        this.sourceCount = sourceCount;
+    }
+
+    public Integer getMergedJobCount()
+    {
+        return mergedJobCount;
+    }
+
+    public void setMergedJobCount(Integer mergedJobCount)
+    {
+        this.mergedJobCount = mergedJobCount;
+    }
+
+    public Integer getObservedRecordCount()
+    {
+        return observedRecordCount;
+    }
+
+    public void setObservedRecordCount(Integer observedRecordCount)
+    {
+        this.observedRecordCount = observedRecordCount;
+    }
+
+    public String getSources()
+    {
+        return sources;
+    }
+
+    public void setSources(String sources)
+    {
+        this.sources = sources;
+    }
+
+    public List<EmergingJobEvidence> getEvidences()
+    {
+        return evidences;
+    }
+
+    public void setEvidences(List<EmergingJobEvidence> evidences)
+    {
+        this.evidences = evidences;
     }
 }

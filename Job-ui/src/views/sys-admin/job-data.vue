@@ -226,7 +226,7 @@
                 <div class="flex items-center gap-4 mt-2 text-gray-500 text-sm">
                   <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>{{ job.company }}</span>
                   <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>{{ job.location }}</span>
-                  <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>{{ job.salary }}</span>
+                  <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>{{ job.salary }}</span>
                 </div>
                 <div class="flex items-center gap-4 mt-2 text-gray-400 text-xs">
                   <span><svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>发现日期：{{ job.discoveryDate }}</span>
@@ -430,7 +430,7 @@
         <div class="flex items-start justify-between">
           <div>
             <h3 class="text-xl font-bold text-gray-800">{{ selectedJob.title }}</h3>
-            <p class="text-gray-500 mt-1">{{ selectedJob.company }}</p>
+            <p class="text-gray-500 mt-1">{{ selectedJob.industry || "未标注行业" }}</p>
           </div>
           <span :class="['admin-badge', getStatusClass(selectedJob.status)]">
             {{ getStatusLabel(selectedJob.status) }}
@@ -438,24 +438,48 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-4 text-sm text-gray-500">
-          <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>{{ selectedJob.location }}</span>
-          <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>{{ selectedJob.salary }}</span>
-          <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>发现日期：{{ selectedJob.discoveryDate }}</span>
-          <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>{{ selectedJob.publishDate }}</span>
-          <span>
-            <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
-            来源：
-            <a
-              v-if="getSourceHref(selectedJob)"
-              :href="getSourceHref(selectedJob)"
-              target="_blank"
-              rel="noreferrer"
-              class="source-link"
+          <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"></path></svg>数据来源：{{ evidenceRows.length }} 个</span>
+          <span><svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>覆盖公司：{{ selectedJob.companyCount || 0 }} 家</span>
+        </div>
+
+        <div class="evidence-list-wrap">
+          <div v-if="evidenceRows.length" class="evidence-list">
+            <div v-for="evidence in visibleEvidenceRows" :key="evidence.id" class="evidence-line">
+              <div class="evidence-meta-line">
+                <span v-if="evidence.company" class="evidence-meta" :title="evidence.company">
+                  <svg class="evidence-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>{{ evidence.company }}
+                </span>
+                <span class="evidence-meta">
+                  <i class="fa fa-calendar"></i>发布时间：{{ formatDateValue(evidence.publishDate) || "-" }}
+                </span>
+                <span class="evidence-meta">
+                  <svg class="evidence-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>发现日期：{{ formatDateValue(evidence.discoveredAt || evidence.lastDiscoveredAt) || "-" }}
+                </span>
+              </div>
+              <div class="evidence-source-line">
+                <i class="fa fa-link"></i>
+                <span>来源：</span>
+                <a
+                  v-if="evidence.sourceUrl"
+                  :href="normalizeExternalUrl(evidence.sourceUrl)"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="source-link"
+                >
+                  {{ evidence.source || "查看原链接" }}
+                </a>
+                <span v-else>{{ evidence.source || "未标注来源" }}</span>
+              </div>
+            </div>
+            <button
+              v-if="evidenceRows.length > 3"
+              class="source-toggle-btn"
+              @click="sourceExpanded = !sourceExpanded"
             >
-              {{ selectedJob.source || "-" }}
-            </a>
-            <span v-else>{{ selectedJob.source || "-" }}</span>
-          </span>
+              {{ sourceExpanded ? "收起" : `展开其余 ${evidenceRows.length - 3} 条证据` }}
+            </button>
+          </div>
+          <p v-else class="text-sm text-gray-500">暂无来源证据</p>
         </div>
 
         <div class="border-t border-gray-200 pt-4">
@@ -504,7 +528,7 @@
     </el-dialog>
 
     <el-dialog
-      :title="isEdit ? '编辑岗位信息' : '新增岗位信息'"
+      :title="isEdit ? '编辑聚类岗位信息' : '新增岗位信息'"
       v-model="editModalVisible"
       width="700px"
     >
@@ -517,25 +541,27 @@
               class="w-full"
             />
           </el-form-item>
-          <el-form-item label="公司名称" required>
+          <el-form-item label="覆盖公司">
             <el-input 
               v-model="formData.company" 
-              placeholder="请输入公司名称"
+              placeholder="由证据来源统计"
               class="w-full"
+              disabled
             />
           </el-form-item>
-          <el-form-item label="工作地点" required>
+          <el-form-item label="行业领域">
             <el-input 
               v-model="formData.location" 
-              placeholder="请输入工作地点"
+              placeholder="请输入行业领域"
               class="w-full"
             />
           </el-form-item>
-          <el-form-item label="薪资范围" required>
+          <el-form-item label="聚类置信度">
             <el-input 
               v-model="formData.salary" 
-              placeholder="请输入薪资范围"
+              placeholder="由聚类结果计算"
               class="w-full"
+              disabled
             />
           </el-form-item>
           <el-form-item label="发现日期" required>
@@ -554,11 +580,12 @@
               class="w-full"
             />
           </el-form-item>
-          <el-form-item label="数据来源" required>
+          <el-form-item label="数据来源">
             <el-input 
               v-model="formData.source" 
-              placeholder="请输入数据来源"
+              placeholder="由证据来源统计"
               class="w-full"
+              disabled
             />
           </el-form-item>
           <el-form-item label="新兴度分数">
@@ -597,7 +624,14 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { ElMessage, ElDialog, ElForm, ElFormItem, ElInput, ElDatePicker } from "element-plus";
-import { listPosition, addPosition, updatePosition, delPosition, getPositionStatistics } from "@/api/system/position";
+import {
+  listEmergingPosition,
+  getEmergingPosition,
+  updateEmergingPosition,
+  updateEmergingPositionStatus,
+  delEmergingPosition,
+  getEmergingPositionStatistics
+} from "@/api/system/position";
 
 const searchKeyword = ref("");
 const activeStatus = ref("");
@@ -609,6 +643,7 @@ const detailModalVisible = ref(false);
 const editModalVisible = ref(false);
 const isEdit = ref(false);
 const selectedJob = ref(null);
+const sourceExpanded = ref(false);
 const currentPage = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
@@ -669,9 +704,16 @@ const statistics = ref({
 const statusAliasMap = {
   pending_review: "pending",
   review_pending: "pending",
+  "待审核": "pending",
   approved: "published",
   online: "published",
-  active: "published"
+  active: "published",
+  "已发布": "published",
+  "已驳回": "rejected",
+  "审核驳回": "rejected",
+  "已下架": "offline",
+  "已过期": "expired",
+  "已删除": "deleted"
 };
 
 const normalizeStatus = (status) => statusAliasMap[status] || status || "pending";
@@ -772,6 +814,11 @@ const getSourceHref = (job) =>
       job?.url,
   );
 
+const evidenceRows = computed(() => selectedJob.value?.evidences || []);
+const visibleEvidenceRows = computed(() =>
+  sourceExpanded.value ? evidenceRows.value : evidenceRows.value.slice(0, 3)
+);
+
 const formatEmergingScore = (score) => {
   const value = String(score ?? "").trim();
   return value ? `${value} 分` : "-";
@@ -801,6 +848,10 @@ const parseTags = (tags, job) => {
 };
 
 const buildSalary = (job) => {
+  if (job.mergedJobCount || job.companyCount) {
+    const confidence = Number(job.qualityScore);
+    return `${Number.isFinite(confidence) ? Math.round(confidence) : 0}% 置信度`;
+  }
   if (job.salary) return job.salary;
   if (job.salaryMin || job.salaryMax) {
     const unit = job.salaryUnit || "";
@@ -819,8 +870,8 @@ const normalizeJob = (job) => {
   return {
     ...job,
     title: job.title || job.titleNormalized || "-",
-    company: job.company || job.companyNormalized || "-",
-    location: job.location || job.locationNormalized || "-",
+    company: job.company || job.companyNormalized || `${job.companyCount || 0} 家公司`,
+    location: job.location || job.locationNormalized || job.industry || "-",
     salary: buildSalary(job),
     status: normalizeStatus(job.status),
     source: job.source || job.sourceName || job.sourceType || job.sourceUrl || "",
@@ -861,7 +912,7 @@ const summarizeJobs = (list) => list.reduce((summary, job) => {
 
 const getList = async () => {
   try {
-    const res = await listPosition({ pageNum: 1, pageSize: 100 });
+    const res = await listEmergingPosition({ pageNum: 1, pageSize: 100 });
     console.log("岗位列表响应:", res);
     const dataList = res.rows || res.data || [];
     console.log("原始数据列表:", dataList);
@@ -883,7 +934,7 @@ const getList = async () => {
 
 const getStatistics = async () => {
   try {
-    const res = await getPositionStatistics();
+    const res = await getEmergingPositionStatistics();
     console.log("统计数据响应:", res);
     statistics.value = res.data || res;
   } catch (error) {
@@ -1034,9 +1085,16 @@ const setDateRange = (range) => {
   currentPage.value = 1;
 };
 
-const viewDetail = (job) => {
+const viewDetail = async (job) => {
   selectedJob.value = job;
+  sourceExpanded.value = false;
   detailModalVisible.value = true;
+  try {
+    const res = await getEmergingPosition(job.id);
+    selectedJob.value = normalizeJob(res.data || res);
+  } catch (error) {
+    ElMessage.error("获取岗位详情失败");
+  }
 };
 
 const openEditModal = (job) => {
@@ -1045,7 +1103,7 @@ const openEditModal = (job) => {
     id: job.id,
     title: job.title,
     company: job.company,
-    location: job.location,
+    location: job.industry || job.location,
     salary: job.salary,
     status: job.status,
     discoveryDate: job.discoveryDate,
@@ -1062,13 +1120,14 @@ const openEditModal = (job) => {
 };
 
 const saveJob = async () => {
-  if (!formData.value.title || !formData.value.company || !formData.value.location) {
-    ElMessage.warning("请填写必填字段");
+  if (!formData.value.title) {
+    ElMessage.warning("请填写岗位名称");
     return;
   }
   
   const jobData = {
     ...formData.value,
+    industry: formData.value.location,
     discoveryDate: toBackendDateTime(formData.value.discoveryDate),
     publishDate: toBackendDateTime(formData.value.publishDate),
     requirements: JSON.stringify(formData.value.requirementsText.split("\n").filter(r => r.trim())),
@@ -1077,11 +1136,11 @@ const saveJob = async () => {
   
   try {
     if (isEdit.value) {
-      await updatePosition(jobData);
+      await updateEmergingPosition(jobData);
       ElMessage.success("岗位信息编辑成功");
     } else {
-      await addPosition(jobData);
-      ElMessage.success("岗位信息添加成功");
+      ElMessage.warning("新兴岗位由聚类任务生成，暂不支持手动新增");
+      return;
     }
     editModalVisible.value = false;
     getList();
@@ -1093,7 +1152,7 @@ const saveJob = async () => {
 
 const updateJobStatus = async (job, newStatus, message) => {
   try {
-    await updatePosition({ id: job.id, status: newStatus });
+    await updateEmergingPositionStatus(job.id, newStatus);
     // Mock 企业端与管理端共用浏览器状态，确保岗位只在审核通过后展示。
     if (typeof window !== "undefined" && job.id) {
       window.localStorage.setItem(`job-platform:position-status:${job.id}`, newStatus);
@@ -1129,7 +1188,7 @@ const reactivateJob = (job) => {
 const deleteJob = async (job) => {
   if (confirm(`确定要删除岗位 "${job.title}" 吗？`)) {
     try {
-      await delPosition(job.id);
+      await delEmergingPosition(job.id);
       ElMessage.success("已删除");
       getList();
       getStatistics();
@@ -1190,6 +1249,83 @@ onUnmounted(() => {
 
 .source-link:hover {
   text-decoration: underline;
+}
+
+.evidence-list-wrap {
+  padding: 2px 0 6px;
+}
+
+.evidence-list {
+  display: grid;
+  gap: 0;
+}
+
+.evidence-line {
+  padding: 12px 0;
+  border-bottom: 1px solid #eef2f7;
+  font-size: 14px;
+}
+
+.evidence-line:first-child {
+  padding-top: 2px;
+}
+
+.evidence-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 22px;
+}
+
+.evidence-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.evidence-meta i,
+.evidence-source-line i {
+  width: 15px;
+  color: #64748b;
+  text-align: center;
+}
+
+.evidence-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: #64748b;
+}
+
+.evidence-source-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: #64748b;
+}
+
+.source-toggle-btn {
+  justify-self: start;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.source-toggle-btn:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .evidence-meta-line {
+    gap: 7px 14px;
+  }
 }
 
 .emerging-score {

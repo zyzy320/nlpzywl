@@ -12,4 +12,10 @@ public interface EmergingJobClusterMapper
     JobPosition selectCurrentClusterById(Long id);
     int countCurrentClustersCreatedThisWeek();
     List<JobPosition> selectEmergingClusterTrends(@Param("limit") int limit);
+    List<JobPosition> selectAdminClusterList(JobPosition query);
+    JobPosition selectAdminClusterById(Long id);
+    int updateAdminCluster(JobPosition jobPosition);
+    int updateAdminClusterStatus(@Param("id") Long id, @Param("status") String status);
+    int deleteAdminClusterById(Long id);
+    int countAdminClusterByStatus(@Param("status") String status);
 }

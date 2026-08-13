@@ -371,10 +371,31 @@ const displayKeywords = computed(() => {
 
 // 页面端保持与后端相同的优先级：先覆盖格式，再用未展示渠道补足，最多十条。
 const displayCleaningSamples = computed(() => {
-  const candidates = (data.value.cleaningSamples || []).map((item) => ({
-    ...item,
-    rawFormat: resolveRawFormat(item),
-  }));
+  const formatPriority = [
+    "api_json",
+    "html",
+    "markdown",
+    "plain_text",
+    "ocr_text",
+    "vision_json",
+    "structured_json",
+    "unknown",
+  ];
+  const priorityOf = (format) => {
+    const index = formatPriority.indexOf(format);
+    return index < 0 ? formatPriority.length : index;
+  };
+  const candidates = (data.value.cleaningSamples || [])
+    .map((item, index) => ({
+      ...item,
+      rawFormat: resolveRawFormat(item),
+      __sourceIndex: index,
+    }))
+    .sort(
+      (a, b) =>
+        priorityOf(a.rawFormat) - priorityOf(b.rawFormat) ||
+        a.__sourceIndex - b.__sourceIndex,
+    );
   const selected = [];
   const selectedFormats = new Set();
   const selectedChannels = new Set();
@@ -399,7 +420,7 @@ const displayCleaningSamples = computed(() => {
     const channelKey = `${item.sourceType || "unknown"}|${item.sourceName || "未知信源"}`;
     if (!selectedChannels.has(channelKey)) append(item);
   });
-  return selected;
+  return selected.map(({ __sourceIndex, ...item }) => item);
 });
 
 const displayedChannels = computed(() =>
@@ -413,20 +434,40 @@ const displayedChannels = computed(() =>
 
 function resolveRawFormat(item) {
   const declared = String(item?.rawFormat || "").toLowerCase();
-  if (["json", "html"].includes(declared)) return declared;
+  const supportedFormats = [
+    "api_json",
+    "html",
+    "markdown",
+    "plain_text",
+    "ocr_text",
+    "vision_json",
+    "structured_json",
+    "unknown",
+  ];
+  if (supportedFormats.includes(declared) && declared !== "unknown") {
+    return declared;
+  }
+  // 兼容迁移前接口仍可能返回的旧格式值。
+  if (declared === "json") return "structured_json";
+  if (declared === "text") return "plain_text";
 
   const snippet = String(item?.rawSnippet || "").trim();
-  if (snippet.startsWith("{") || snippet.startsWith("[")) return "json";
+  if (snippet.startsWith("{") || snippet.startsWith("[")) return "api_json";
   if (snippet.startsWith("<")) return "html";
-  return "text";
+  return snippet ? "plain_text" : "unknown";
 }
 
 function rawFormatLabel(format) {
   return (
     {
-      json: "原始 JSON",
+      api_json: "API JSON",
       html: "原始 HTML",
-      text: "原始文本",
+      markdown: "原始 Markdown",
+      ocr_text: "OCR 文本",
+      vision_json: "视觉识别 JSON",
+      plain_text: "原始文本",
+      structured_json: "结构化 JSON",
+      unknown: "未知格式",
     }[format] || "未知格式"
   );
 }

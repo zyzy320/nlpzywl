@@ -254,9 +254,9 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     {
         List<Map<String, Object>> pipeline = new ArrayList<>();
         pipeline.add(pipelineStep("01", "多源采集", "新闻媒体/政策报告按关键词采趋势，招聘网站/企业官网采岗位原始页。", numberValue(overview.get("enabledSourceCount")), "个启用信源"));
-        pipeline.add(pipelineStep("02", "原始入库", "保留原始标题、原文链接、HTML/JSON 与采集状态，便于追溯来源。", numberValue(overview.get("rawCount")), "条原始记录"));
+        pipeline.add(pipelineStep("02", "原始入库", "保留原始标题、原文链接、真实载荷格式与采集状态，便于追溯 HTML、Markdown、API JSON 和 OCR 文本。", numberValue(overview.get("rawCount")), "条原始记录"));
         pipeline.add(pipelineStep("03", "清洗解析", "去除失败/无效记录，抽取岗位名称、公司、薪资、职责、要求、标签等字段。", numberValue(overview.get("rawProcessedCount")), "条已处理"));
-        pipeline.add(pipelineStep("04", "结构化可用", "将清洗后的岗位写入 job_position，统一状态、来源、质量分与新兴度分。", numberValue(overview.get("jobCount")), "条岗位"));
+        pipeline.add(pipelineStep("04", "聚合可用", "将清洗后的岗位聚合写入 emerging_job_cluster，并用 emerging_job_evidence 保留来源证据。", numberValue(overview.get("jobCount")), "条岗位"));
         pipeline.add(pipelineStep("05", "趋势与评分", "结合新闻关键词、岗位标签、标题命中、质量完整度等计算岗位价值。", numberValue(overview.get("trendSignalCount")), "条趋势信号"));
         return pipeline;
     }

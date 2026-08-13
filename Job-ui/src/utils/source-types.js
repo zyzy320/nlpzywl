@@ -36,51 +36,19 @@ const DEFAULT_SOURCE_TYPES = [
   },
   {
     id: null,
-    type: "job_site",
-    label: "招聘网站 JD",
-    description: "聚合主流招聘平台岗位 JD",
-    theme: "blue",
-    sortNum: 4
-  },
-  {
-    id: null,
-    type: "company_site",
-    label: "企业招聘官网",
-    description: "企业官方招聘页与校招入口",
-    theme: "green",
-    sortNum: 5
-  },
-  {
-    id: null,
-    type: "policy_report",
-    label: "政策与行业报告",
-    description: "政策快讯、行业白皮书与趋势报告",
-    theme: "purple",
-    sortNum: 6
-  },
-  {
-    id: null,
-    type: "tech_community",
-    label: "技术与开源社区",
-    description: "技术论坛、社区话题与趋势资料",
-    theme: "cyan",
-    sortNum: 7
-  },
-  {
-    id: null,
-    type: "api_data",
-    label: "Excel CSV JSON API",
-    description: "结构化文件与接口同步数据",
-    theme: "orange",
-    sortNum: 8
-  },
-  {
-    id: null,
     type: "government_public_recruitment",
     label: "政务公共招聘平台",
     description: "各地人社局、人事考试网等公共招聘平台",
     theme: "purple",
-    sortNum: 9
+    sortNum: 4
+  },
+  {
+    id: null,
+    type: "wechat_image_recruitment",
+    label: "微信图片招聘",
+    description: "招聘图片、公众号截图等图片识别来源",
+    theme: "orange",
+    sortNum: 5
   }
 ]
 
