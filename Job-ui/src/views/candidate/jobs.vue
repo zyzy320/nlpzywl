@@ -17,39 +17,35 @@
           {{ tag }}
         </span>
       </div>
-      <div v-if="forecastMatches.length" class="forecast-strip">
-        <div class="forecast-label">
-          <i class="fas fa-wand-magic-sparkles"></i>
-          <span>趋势预测</span>
-          <small>“{{ keyword }}”正在演化出的岗位</small>
-        </div>
-        <button
-          v-for="forecast in forecastMatches"
-          :key="`${forecast.jobId}-${forecast.horizon}`"
-          type="button"
-          @click="openEvolution(forecast)"
-        >
-          <span>{{ forecast.label }}</span>
-          <b>{{ forecast.title }}</b>
-          <em>{{ forecast.probability }}%</em>
-        </button>
-        <button type="button" class="view-evolution" @click="openEvolution()">
-          查看完整演化 <i class="fas fa-arrow-right"></i>
-        </button>
-      </div>
     </section>
 
     <section class="filter-area">
-      <div v-for="filter in filters" :key="filter.label" class="filter-row">
+      <div
+        v-for="filter in filters"
+        :key="filter.label"
+        class="filter-row"
+        :class="{ 'filter-row--industry': filter.key === 'industry' }"
+      >
         <b>{{ filter.label }}</b>
-        <button
-          v-for="item in filter.items"
-          :key="item"
-          :class="{ active: selected[filter.key] === item }"
-          @click="selected[filter.key] = item"
-        >
-          {{ item }}
-        </button>
+        <div class="filter-options" :class="{ expanded: expandedFilters[filter.key] }">
+          <button
+            v-for="item in visibleFilterItems(filter)"
+            :key="item"
+            :class="{ active: selected[filter.key] === item }"
+            @click="selected[filter.key] = item"
+          >
+            {{ item }}
+          </button>
+          <button
+            v-if="hasMoreFilterItems(filter)"
+            type="button"
+            class="filter-more"
+            @click="expandedFilters[filter.key] = !expandedFilters[filter.key]"
+          >
+            {{ expandedFilters[filter.key] ? '收起' : '更多' }}
+            <i class="fas fa-chevron-down" :class="{ open: expandedFilters[filter.key] }"></i>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -104,13 +100,13 @@
         <div class="detail-head">
           <div>
             <h1>
-              {{ current.title }}
+              {{ detailDisplay.title }}
               <span v-if="current.hot" class="hot-job-mark detail-hot" title="高新兴度岗位">
                 <i class="fas fa-fire"></i>
               </span>
             </h1>
             <!-- 薪资：值为"未披露"或为空则不显示 -->
-            <strong v-if="current.salary && current.salary !== '未披露'">{{ current.salary }}</strong>
+            <strong v-if="detailDisplay.salary && detailDisplay.salary !== '未披露'">{{ detailDisplay.salary }}</strong>
           </div>
           <div class="detail-actions">
             <button class="parse" @click="parseJob">人岗匹配</button>
@@ -127,12 +123,47 @@
         </div>
 
         <div class="recruiter">
-          <span>{{ current.recruiter[0] }}</span>
+          <span>{{ (detailDisplay.company || '岗')[0] }}</span>
           <div>
-            <b>{{ current.recruiter }}</b>
-            <p>{{ current.position }} · 今日活跃</p>
+            <b>{{ detailDisplay.company || '来源未注明' }}</b>
+            <p>{{ [detailDisplay.location, detailDisplay.source].filter(Boolean).join(' · ') || '岗位聚类来源' }}</p>
           </div>
         </div>
+
+        <section v-if="current.sourceType === 'emerging_cluster'" class="source-jobs">
+          <div class="source-jobs-heading">
+            <b>来源岗位</b>
+            <small>共 {{ sourceJobs.length }} 个来源，点击切换岗位信息</small>
+          </div>
+          <div class="source-jobs-list">
+            <p v-if="sourceJobsLoading" class="source-jobs-state">正在读取来源岗位…</p>
+            <p v-else-if="!sourceJobs.length" class="source-jobs-state">暂无可展示的来源明细</p>
+            <template v-else>
+              <article
+                v-for="item in sourceJobs"
+                :key="item.id"
+                class="source-job-item"
+                :class="{ selected: selectedSourceJobId === item.id }"
+                @click="selectSourceJob(item)"
+              >
+                <div class="source-job-card">
+                  <span class="source-job-index">{{ item.isRepresentative ? '主' : sourceJobs.indexOf(item) + 1 }}</span>
+                  <span class="source-job-name">
+                    <b>{{ item.company || '公司未注明' }}</b>
+                    <small>
+                      <span>{{ item.location || '城市未注明' }}</span>
+                      <span>{{ formatEvidenceDate(item.lastDiscoveredAt || item.discoveredAt) || '发现时间未注明' }}</span>
+                      <a v-if="item.sourceUrl" :href="item.sourceUrl" target="_blank" rel="noopener noreferrer" @click.stop>{{ evidenceSourceLabel(item) }}</a>
+                      <span v-else>{{ evidenceSourceLabel(item) }}</span>
+                    </small>
+                  </span>
+                  <span v-if="item.salary" class="source-job-salary">{{ item.salary }}</span>
+                  <i class="fas fa-check" aria-hidden="true"></i>
+                </div>
+              </article>
+            </template>
+          </div>
+        </section>
 
         <section v-if="current.skills.length || current.duties.length">
           <h2>职位描述</h2>
@@ -151,13 +182,8 @@
           </ol>
         </section>
 
-        <section v-if="current.introduction">
-          <h2>岗位介绍</h2>
-          <p class="company-desc">{{ current.introduction }}</p>
-        </section>
-
-        <section v-if="current.company || current.source">
-          <h2>{{ current.isEnterprisePublished ? "发布企业" : "岗位来源" }}：{{ current.isEnterprisePublished ? current.company : (current.source || current.company) }}<span v-if="current.location"> · {{ current.location }}</span><span v-else-if="current.city"> · {{ current.city }} {{ current.district }}</span><span v-if="current.isEnterprisePublished && !current.location && !current.city"> · 全国</span></h2>
+        <section v-if="detailDisplay.company || detailDisplay.source">
+          <h2>{{ current.isEnterprisePublished ? "发布企业" : "当前来源" }}：{{ detailDisplay.company || detailDisplay.source }}<span v-if="detailDisplay.location"> · {{ detailDisplay.location }}</span></h2>
         </section>
       </aside>
     </main>
@@ -226,14 +252,13 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
-import { listApprovedJobs } from '@/api/candidate/jobs';
+import { getClusterJobEvidences, listApprovedJobs } from '@/api/candidate/jobs';
 import { listCandidateResumes } from '@/api/candidate/resume';
 import {
   listBackendResumeDeliveries,
   normalizeDeliveryResume,
   submitResumeDelivery,
 } from '@/api/shared/delivery';
-import { getForecastMatches } from '@/data/jobEvolution';
 
 const router = useRouter();
 const route = useRoute();
@@ -246,9 +271,69 @@ const submittingApplication = ref(false);
 const resumeOptions = ref([]);
 const selectedResumeId = ref('');
 const deliveredJobKeys = ref([]);
-const forecastMatches = computed(() => getForecastMatches(keyword.value));
+const sourceJobs = ref([]);
+const sourceJobsLoading = ref(false);
+const selectedSourceJobId = ref(null);
+let sourceJobsRequestId = 0;
+
+function selectSourceJob(item) {
+  selectedSourceJobId.value = item.id;
+}
+
+const selectedSourceJob = computed(() => (
+  sourceJobs.value.find((item) => item.id === selectedSourceJobId.value) || sourceJobs.value[0] || null
+));
+
+const detailDisplay = computed(() => {
+  const evidence = selectedSourceJob.value;
+  return {
+    title: current.value.title || evidence?.originalTitle,
+    company: evidence?.company || current.value.company,
+    location: evidence?.location || current.value.city || '',
+    salary: evidence?.salary || current.value.salary,
+    source: evidence?.source || current.value.source,
+  };
+});
+
+function formatEvidenceDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value || '') : date.toLocaleDateString('zh-CN');
+}
+
+function evidenceSourceLabel(item) {
+  const location = String(item?.location || '').trim();
+  const city = location.match(/(北京|上海|广州|深圳|杭州|南京|苏州|合肥|武汉|成都|重庆|西安|郑州|天津|长沙|厦门|宁波|青岛|济南)/)?.[1] || '';
+  const source = String(item?.source || '').trim();
+  const type = String(item?.sourceType || '').toLowerCase();
+  const channel = type.includes('recruitment') ? '招聘网站'
+    : type.includes('official') ? '企业官网'
+      : type.includes('news') ? '新闻媒体' : '';
+  if (channel) return `${city}${channel}` || channel;
+  if (source && city && !source.includes(city)) return `${city}${source}`;
+  return source || (city ? `${city}招聘网站` : '招聘网站来源');
+}
+
+async function loadSourceJobs(job) {
+  const requestId = ++sourceJobsRequestId;
+  sourceJobs.value = [];
+  selectedSourceJobId.value = null;
+  if (!job?.id || job.sourceType !== 'emerging_cluster') return;
+  sourceJobsLoading.value = true;
+  try {
+    const response = await getClusterJobEvidences(job.id);
+    if (requestId !== sourceJobsRequestId) return;
+    sourceJobs.value = Array.isArray(response?.data) ? response.data : [];
+    selectedSourceJobId.value = sourceJobs.value[0]?.id || null;
+  } catch {
+    if (requestId === sourceJobsRequestId) sourceJobs.value = [];
+  } finally {
+    if (requestId === sourceJobsRequestId) sourceJobsLoading.value = false;
+  }
+}
 
 const selected = reactive({
+  industry: '全部',
   city: '全国',
   skill: '不限',
   publishTime: '不限',
@@ -384,7 +469,17 @@ const filters = computed(() => {
     if (/(路|街|号|弄|层|栋|室|楼|广场|中心|大厦|园区|产业园|科技园|工业区|大道|胡同|里|座|单元)/.test(x)) return false;
     return true;
   };
-  const cities = [...new Set(jobs.value.map((job) => job.city).filter(Boolean).filter(isCityLabel))];
+  const cities = [...new Set(
+    jobs.value
+      .flatMap((job) => (Array.isArray(job.cities) ? job.cities : [job.city]))
+      .filter(Boolean)
+      .filter(isCityLabel),
+  )];
+  const industries = [...new Set(
+    jobs.value
+      .map((job) => String(job.industry || '').trim())
+      .filter((industry) => industry && industry !== '未分类'),
+  )].sort((a, b) => a.localeCompare(b, 'zh-CN'));
   const skillFrequency = new Map();
 
   jobs.value.forEach((job) => {
@@ -399,6 +494,11 @@ const filters = computed(() => {
     .map(([skill]) => skill);
 
   return [
+    {
+      label: '所属行业',
+      key: 'industry',
+      items: ['全部', ...industries],
+    },
     {
       label: '工作城市',
       key: 'city',
@@ -425,9 +525,43 @@ const filters = computed(() => {
 const current = ref({
   id: '', title: '', salary: '', experience: '不限', education: '不限',
   skills: [], duties: [], requirements: [], company: '', industry: '', size: '', stage: '',
-  city: '', district: '', recruiter: '招聘负责人', position: '招聘负责人', time: '',
+  city: '', cities: [], district: '', recruiter: '招聘负责人', position: '招聘负责人', time: '',
   introduction: '', companyIntro: '', location: '', source: '',
 });
+
+const expandedFilters = reactive({
+  industry: false,
+  city: false,
+  skill: false,
+  publishTime: false,
+  emergingLevel: false,
+});
+
+const collapsedFilterLimits = {
+  industry: 10,
+  city: 14,
+  skill: 8,
+};
+
+function filterLimit(filter) {
+  return collapsedFilterLimits[filter.key] || filter.items.length;
+}
+
+function hasMoreFilterItems(filter) {
+  return filter.items.length > filterLimit(filter);
+}
+
+function visibleFilterItems(filter) {
+  if (expandedFilters[filter.key] || !hasMoreFilterItems(filter)) return filter.items;
+  const visible = filter.items.slice(0, filterLimit(filter));
+  const selectedItem = selected[filter.key];
+  if (selectedItem && !visible.includes(selectedItem)) visible[visible.length - 1] = selectedItem;
+  return visible;
+}
+
+watch(() => [current.value.id, current.value.sourceType], () => {
+  loadSourceJobs(current.value);
+}, { immediate: true });
 
 const ENTERPRISE_JOB_SYNTHETIC_OFFSET = 1000000000;
 
@@ -499,6 +633,27 @@ function isHotJob(job, skills = []) {
     .filter(Boolean)
     .join(' ');
   return /AI|人工智能|大模型|LLM|RAG|Agent|Java|算法|深度学习|机器学习|PyTorch|TensorFlow|云原生|Kubernetes|Docker/i.test(text);
+}
+
+const industryRules = [
+  ['人工智能', /人工智能|大模型|LLM|AIGC|RAG|Agent|机器学习|深度学习/i],
+  ['互联网与软件', /互联网|软件|前端|后端|Java|Vue|React|微服务|云原生/i],
+  ['数据服务', /大数据|数据分析|数据开发|数据仓库|BI|Tableau|Spark|Flink/i],
+  ['集成电路', /半导体|芯片|IC设计|FPGA|MEMS|版图/i],
+  ['智能制造', /智能制造|工业互联网|自动化|机器人|生产线/i],
+  ['金融科技', /金融|银行|证券|保险|量化|风控/i],
+  ['医疗健康', /医疗|医药|健康|生物|临床/i],
+  ['新能源', /新能源|光伏|储能|锂电|电池|风电/i],
+  ['教育科技', /教育|在线学习|教学|培训/i],
+];
+
+function resolveIndustry(job, skills = []) {
+  const explicit = String(job.industry || '').trim();
+  if (explicit) return explicit;
+  const text = [job.title, job.jd, job.requirements, job.introduction, job.tags, ...skills]
+    .filter(Boolean)
+    .join(' ');
+  return industryRules.find(([, pattern]) => pattern.test(text))?.[0] || '未分类';
 }
 
 function parseDuties(value) {
@@ -574,6 +729,7 @@ function normalizeJob(job) {
   const publishDate = job.publishDate || job.createTime || '';
   const isEnterprisePublished = !job.sourceId && job.sourceId !== 0;
   const skills = resolveJobSkills(job);
+  const industry = resolveIndustry(job, skills);
   return {
     id: job.id,
     emergingScore: Number(job.emergingScore || 0),
@@ -582,10 +738,11 @@ function normalizeJob(job) {
     salary: job.salary || '薪资面议',
     skills,
     company: job.company || '企业',
-    industry: '',
+    industry,
     size: '',
     stage: '',
     city: city || '地点面议',
+    cities: cityCandidates,
     district,
     recruiter: '招聘负责人',
     position: '招聘负责人',
@@ -657,13 +814,18 @@ const filteredJobs = computed(() => {
   const result = jobs.value.filter((j) => {
     const keywordMatch = (
       !keyword.value ||
-      [j.title, j.company, ...j.skills]
+      [j.title, j.company, j.industry, ...j.skills]
         .join('')
         .toLowerCase()
         .includes(keyword.value.toLowerCase())
     );
+    const industryMatch = (
+      selected.industry === '全部' || j.industry === selected.industry
+    );
     const cityMatch = (
-      selected.city === '全国' || j.city === selected.city
+      selected.city === '全国'
+      || j.city === selected.city
+      || (Array.isArray(j.cities) && j.cities.includes(selected.city))
     );
     const skillMatch = (
       selected.skill === '不限' || j.skills.includes(selected.skill)
@@ -679,7 +841,7 @@ const filteredJobs = computed(() => {
       selected.emergingLevel === '全部' || j.hot
     );
 
-    return keywordMatch && cityMatch && skillMatch && publishTimeMatch && emergingLevelMatch;
+    return keywordMatch && industryMatch && cityMatch && skillMatch && publishTimeMatch && emergingLevelMatch;
   });
 
   const recommendationSources = ['profile-beta', 'personality'];
@@ -769,13 +931,6 @@ const filteredJobs = computed(() => {
     })
     .map(({ job }) => job);
 });
-
-function openEvolution(forecast) {
-  router.push({
-    path: '/candidate/job-evolution',
-    query: { q: forecast?.sourceJob || keyword.value || 'Java' },
-  });
-}
 
 /**
  * 发起与招聘方的一键沟通
@@ -1075,28 +1230,69 @@ async function copyJobDetail() {
 
 .filter-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px 0;
 }
 
 .filter-row b {
-  width: 78px;
+  flex: 0 0 78px;
+  padding-top: 7px;
   font-size: 13px;
+  line-height: 20px;
+}
+
+.filter-options {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
 .filter-row button {
+  flex: 0 0 auto;
   border: 0;
   background: none;
   color: #647984;
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  line-height: 20px;
+  white-space: nowrap;
   cursor: pointer;
+  transition: color .18s ease, background-color .18s ease;
+}
+
+.filter-row button:hover {
+  background: #f1f8f9;
+  color: #087f8c;
 }
 
 .filter-row button.active {
   background: #e6f7f8;
   color: #078493;
+  font-weight: 600;
+}
+
+.filter-row button.filter-more {
+  color: #168b97;
+  background: #f3f9fa;
+}
+
+.filter-more i {
+  margin-left: 4px;
+  font-size: 10px;
+  transition: transform .18s ease;
+}
+
+.filter-more i.open {
+  transform: rotate(180deg);
+}
+
+.filter-row--industry {
+  padding-bottom: 11px;
+  border-bottom: 1px solid #edf3f4;
 }
 
 .job-layout {
@@ -1236,16 +1432,20 @@ async function copyJobDetail() {
 
 .tags {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin: 12px 0;
 }
 
 .tags span,
 .skill-tags span {
+  flex: 0 0 auto;
   padding: 5px 8px;
   background: #f0f4f5;
   border-radius: 5px;
   font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
 .company {
@@ -1399,6 +1599,127 @@ async function copyJobDetail() {
   font-size: 12px;
 }
 
+.detail-panel .source-jobs {
+  padding: 14px 0;
+  border-bottom: 1px solid #edf1f2;
+}
+
+.source-jobs-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 15px;
+  border-radius: 10px;
+  background: #f1f8f9;
+}
+
+.source-jobs-heading b {
+  font-size: 16px;
+}
+
+.source-jobs-heading small,
+.source-job-name small,
+.source-jobs-state {
+  color: #718992;
+}
+
+.source-jobs-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.source-jobs-state {
+  margin: 8px 4px;
+  font-size: 13px;
+}
+
+.source-job-item {
+  border: 1px solid #d9eef1;
+  border-radius: 9px;
+  background: #f1f9fa;
+  color: #173e49;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+
+.source-job-card {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+}
+
+.source-job-item:hover {
+  background: #eaf6f8;
+}
+
+.source-job-item.selected {
+  background: #e7f5f7;
+  border-color: #bfe4e8;
+}
+
+.source-job-card > .fa-check {
+  color: #1597a4;
+  opacity: 0;
+}
+
+.source-job-item.selected .source-job-card > .fa-check {
+  opacity: 1;
+}
+
+.source-job-index {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #e7f6f7;
+  color: #078493;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.source-job-name {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.source-job-name b,
+.source-job-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-job-name b {
+  font-size: 14px;
+}
+
+.source-job-name small,
+.source-job-salary {
+  font-size: 12px;
+}
+
+.source-job-name small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.source-job-name a {
+  color: #078493;
+  text-decoration: none;
+}
+
+.source-job-salary {
+  color: #d86842;
+  font-weight: 700;
+}
+
+
 .detail-panel section {
   padding-top: 14px;
 }
@@ -1414,6 +1735,7 @@ async function copyJobDetail() {
 
 .skill-tags {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 }
 

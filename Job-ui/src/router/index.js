@@ -105,10 +105,8 @@ export const constantRoutes = [
   },
   {
     path: "/candidate/job-evolution",
-    component: () => import("@/views/candidate/job-evolution/index.vue"),
-    name: "CandidateJobEvolution",
+    redirect: "/jobs",
     hidden: true,
-    meta: { roles: ["student"], title: "岗位能力时光机" },
   },
   {
     path: "/candidate/resume-intent",
@@ -140,6 +138,13 @@ export const constantRoutes = [
     component: () => import("@/views/candidate/skillProfile.vue"),
     hidden: true,
     meta: { roles: ["student"], title: "个人技能画像" },
+  },
+  {
+    path: "/candidate/job-capability-evolution",
+    name: "CandidateJobCapabilityEvolution",
+    component: () => import("@/views/candidate/jobCapabilityEvolution/index.vue"),
+    hidden: true,
+    meta: { roles: ["student"], title: "既有岗位能力变化" },
   },
   {
     path: "/candidate/profile-beta",

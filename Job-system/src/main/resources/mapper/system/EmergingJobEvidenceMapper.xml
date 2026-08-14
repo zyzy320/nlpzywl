@@ -7,6 +7,8 @@
         <result property="jobPositionId" column="job_position_id"/>
         <result property="originalTitle" column="original_title"/>
         <result property="company" column="company"/>
+        <result property="location" column="location"/>
+        <result property="salary" column="salary"/>
         <result property="source" column="source"/>
         <result property="sourceType" column="source_type"/>
         <result property="sourceUrl" column="source_url"/>
@@ -24,12 +26,14 @@
     </resultMap>
 
     <select id="selectByClusterId" parameterType="Long" resultMap="EvidenceResult">
-        select id, cluster_id, job_position_id, original_title, company, source, source_type,
-               source_url, publish_date, discovered_at, last_discovered_at, observed_record_count,
-               responsibility_similarity, title_similarity, industry, core_responsibilities,
-               required_skills, preferred_skills, is_representative
-        from emerging_job_evidence
-        where cluster_id = #{clusterId}
-        order by is_representative desc, coalesce(last_discovered_at, discovered_at) desc, id desc
+        select e.id, e.cluster_id, e.job_position_id, e.original_title,
+               e.company, e.location, e.salary, e.source, e.source_type,
+               e.source_url, e.publish_date,
+               e.discovered_at, e.last_discovered_at, e.observed_record_count,
+               e.responsibility_similarity, e.title_similarity, e.industry, e.core_responsibilities,
+               e.required_skills, e.preferred_skills, e.is_representative
+        from emerging_job_evidence e
+        where e.cluster_id = #{clusterId}
+        order by e.is_representative desc, coalesce(e.last_discovered_at, e.discovered_at) desc, e.id desc
     </select>
 </mapper>
