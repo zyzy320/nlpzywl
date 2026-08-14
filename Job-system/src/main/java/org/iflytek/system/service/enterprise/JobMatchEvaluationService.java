@@ -1,0 +1,220 @@
+package org.iflytek.system.service.enterprise;
+
+import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.iflytek.common.exception.ServiceException;
+import org.iflytek.system.domain.CandidateResume;
+import org.iflytek.system.domain.JobPosition;
+import org.iflytek.system.service.candidate.CandidateMatchService;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+public class JobMatchEvaluationService {
+    private static final long MAX_SIZE = 20L * 1024 * 1024;
+    private static final int MIN_SAMPLES = 100;
+    private static final Set<String> REQUIRED_HEADERS = Set.of(
+        "sample_id", "dataset_split", "resume_name", "resume_target_positions",
+        "resume_education", "resume_work_years", "resume_skills", "resume_work_experience",
+        "resume_project_experience", "resume_summary", "job_title", "job_tags",
+        "job_requirements", "job_jd", "gold_match");
+    private static final List<String> TEMPLATE_HEADERS = Arrays.asList(
+        "sample_id", "dataset_split", "resume_name", "resume_target_positions",
+        "resume_education", "resume_work_years", "resume_skills", "resume_work_experience",
+        "resume_project_experience", "resume_summary", "job_title", "job_tags",
+        "job_requirements", "job_jd", "gold_match");
+
+    private final CandidateMatchService matchService;
+
+    public JobMatchEvaluationService(CandidateMatchService matchService) {
+        this.matchService = matchService;
+    }
+
+    public Map<String, Object> evaluate(MultipartFile file, Integer threshold) {
+        validateFile(file);
+        int safeThreshold = threshold == null ? 60 : Math.max(0, Math.min(100, threshold));
+        List<Sample> samples = readSamples(file);
+        if (samples.size() < MIN_SAMPLES) {
+            throw new ServiceException("只有" + samples.size() + "组样本，不满足赛题不少于100组测试用例的要求");
+        }
+        int tp = 0, fp = 0, fn = 0, tn = 0;
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Sample sample : samples) {
+            Map<String, Object> calculation = matchService.evaluateTransient(sample.job, sample.resume);
+            int score = ((Number) calculation.getOrDefault("compositeScore", 0)).intValue();
+            boolean predicted = score >= safeThreshold;
+            if (predicted && sample.goldMatch) tp++;
+            else if (predicted) fp++;
+            else if (sample.goldMatch) fn++;
+            else tn++;
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("sampleId", sample.id);
+            row.put("datasetSplit", sample.split);
+            row.put("resumeName", sample.resume.getResumeName());
+            row.put("jobTitle", sample.job.getTitle());
+            row.put("score", score);
+            row.put("goldMatch", sample.goldMatch);
+            row.put("predictedMatch", predicted);
+            row.put("correct", predicted == sample.goldMatch);
+            row.put("dimensionScores", calculation.get("dimensionScores"));
+            row.put("matchedSkills", calculation.get("matchedSkills"));
+            row.put("missingSkills", calculation.get("missingSkills"));
+            rows.add(row);
+        }
+        int total = samples.size();
+        double accuracy = ratio(tp + tn, total);
+        double precision = ratio(tp, tp + fp);
+        double recall = ratio(tp, tp + fn);
+        double f1 = precision + recall == 0 ? 0 : 2 * precision * recall / (precision + recall);
+        Map<String, Object> confusion = new LinkedHashMap<>();
+        confusion.put("tp", tp); confusion.put("fp", fp); confusion.put("fn", fn); confusion.put("tn", tn);
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("accuracy", accuracy); metrics.put("precision", precision);
+        metrics.put("recall", recall); metrics.put("f1", f1);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("algorithmVersion", rows.isEmpty() ? "v1.0" : "v1.0");
+        result.put("threshold", safeThreshold);
+        result.put("total", total);
+        result.put("correct", tp + tn);
+        result.put("incorrect", fp + fn);
+        result.put("passed", accuracy >= 0.90);
+        result.put("metrics", metrics);
+        result.put("confusionMatrix", confusion);
+        result.put("splitMetrics", splitMetrics(rows));
+        result.put("results", rows);
+        return result;
+    }
+
+    public byte[] template() {
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("人岗匹配评测");
+            Row header = sheet.createRow(0);
+            for (int i = 0; i < TEMPLATE_HEADERS.size(); i++) {
+                header.createCell(i).setCellValue(TEMPLATE_HEADERS.get(i));
+                sheet.setColumnWidth(i, i == 0 || i == 1 || i == 14 ? 4200 : 7200);
+            }
+            Row example = sheet.createRow(1);
+            String[] values = {"MATCH0001", "dev", "脱敏候选人001", "Java开发工程师", "本科", "3",
+                "Java,Spring Boot,MySQL", "3年Java后端开发经验", "参与订单系统开发", "熟悉后端工程化",
+                "Java开发工程师", "Java,Spring Boot,MySQL,Redis", "本科，3年以上开发经验",
+                "负责Java后端服务设计与开发", "1"};
+            for (int i = 0; i < values.length; i++) example.createCell(i).setCellValue(values[i]);
+            Sheet guide = workbook.createSheet("填写说明");
+            String[] notes = {"每行是一组简历—岗位测试样本。", "至少准备100组，建议正负样本数量接近。",
+                "dataset_split填写dev、regression或blind_test。", "技能使用英文逗号分隔。",
+                "gold_match填写1表示人工判断匹配，填写0表示不匹配。", "人工标签建议两人独立判断，冲突由第三人仲裁。"};
+            for (int i = 0; i < notes.length; i++) guide.createRow(i).createCell(0).setCellValue(notes[i]);
+            guide.setColumnWidth(0, 16000);
+            workbook.write(output);
+            return output.toByteArray();
+        } catch (Exception e) {
+            throw new ServiceException("生成模板失败：" + e.getMessage());
+        }
+    }
+
+    private List<Sample> readSamples(MultipartFile file) {
+        List<Sample> result = new ArrayList<>();
+        DataFormatter formatter = new DataFormatter(Locale.CHINA);
+        try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+            Sheet sheet = workbook.getSheet("人岗匹配评测");
+            if (sheet == null) sheet = workbook.getSheetAt(0);
+            Row header = sheet.getRow(sheet.getFirstRowNum());
+            if (header == null) throw new ServiceException("Excel没有表头");
+            Map<String, Integer> columns = new HashMap<>();
+            for (Cell cell : header) columns.put(formatter.formatCellValue(cell).trim(), cell.getColumnIndex());
+            if (!columns.keySet().containsAll(REQUIRED_HEADERS)) {
+                List<String> missing = REQUIRED_HEADERS.stream().filter(v -> !columns.containsKey(v)).sorted().toList();
+                throw new ServiceException("Excel缺少必需列：" + missing);
+            }
+            Map<String, Boolean> ids = new HashMap<>();
+            for (int i = header.getRowNum() + 1; i <= sheet.getLastRowNum(); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) continue;
+                String id = value(row, columns, "sample_id", formatter);
+                if (id.isBlank()) continue;
+                if (ids.put(id, true) != null) throw new ServiceException("sample_id重复：" + id);
+                Sample sample = new Sample();
+                sample.id = id;
+                sample.split = required(row, columns, "dataset_split", formatter, id);
+                sample.resume = new CandidateResume();
+                sample.resume.setResumeName(required(row, columns, "resume_name", formatter, id));
+                sample.resume.setTargetPositions(required(row, columns, "resume_target_positions", formatter, id));
+                sample.resume.setEducation(required(row, columns, "resume_education", formatter, id));
+                String years = required(row, columns, "resume_work_years", formatter, id);
+                try { sample.resume.setWorkYears(new BigDecimal(years)); }
+                catch (Exception e) { throw new ServiceException("样本" + id + "的resume_work_years不是数字"); }
+                sample.resume.setSkills(required(row, columns, "resume_skills", formatter, id));
+                sample.resume.setWorkExperience(value(row, columns, "resume_work_experience", formatter));
+                sample.resume.setProjectExperience(value(row, columns, "resume_project_experience", formatter));
+                sample.resume.setProfessionalSummary(value(row, columns, "resume_summary", formatter));
+                sample.job = new JobPosition();
+                sample.job.setTitle(required(row, columns, "job_title", formatter, id));
+                sample.job.setTags(required(row, columns, "job_tags", formatter, id));
+                sample.job.setRequirements(required(row, columns, "job_requirements", formatter, id));
+                sample.job.setJd(value(row, columns, "job_jd", formatter));
+                String gold = required(row, columns, "gold_match", formatter, id).toLowerCase(Locale.ROOT);
+                if (List.of("1", "true", "是", "匹配", "yes").contains(gold)) sample.goldMatch = true;
+                else if (List.of("0", "false", "否", "不匹配", "no").contains(gold)) sample.goldMatch = false;
+                else throw new ServiceException("样本" + id + "的gold_match只能填写1或0");
+                result.add(sample);
+            }
+            return result;
+        } catch (ServiceException e) { throw e; }
+        catch (Exception e) { throw new ServiceException("读取人岗匹配数据失败：" + e.getMessage()); }
+    }
+
+    private Map<String, Object> splitMetrics(List<Map<String, Object>> rows) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        rows.stream().map(row -> String.valueOf(row.get("datasetSplit"))).distinct().forEach(split -> {
+            List<Map<String, Object>> group = rows.stream().filter(row -> split.equals(row.get("datasetSplit"))).toList();
+            long correct = group.stream().filter(row -> Boolean.TRUE.equals(row.get("correct"))).count();
+            result.put(split, Map.of("total", group.size(), "accuracy", ratio(correct, group.size())));
+        });
+        return result;
+    }
+
+    private double ratio(long numerator, long denominator) {
+        return denominator == 0 ? 0 : (double) numerator / denominator;
+    }
+
+    private String required(Row row, Map<String, Integer> columns, String name, DataFormatter formatter, String id) {
+        String value = value(row, columns, name, formatter).trim();
+        if (value.isEmpty()) throw new ServiceException("样本" + id + "缺少字段：" + name);
+        return value;
+    }
+
+    private String value(Row row, Map<String, Integer> columns, String name, DataFormatter formatter) {
+        Cell cell = row.getCell(columns.get(name), Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+        return cell == null ? "" : formatter.formatCellValue(cell).trim();
+    }
+
+    private void validateFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new ServiceException("请选择人岗匹配评测Excel");
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        if (!name.endsWith(".xlsx")) throw new ServiceException("人岗匹配评测文件必须是.xlsx");
+        if (file.getSize() > MAX_SIZE) throw new ServiceException("人岗匹配评测文件不能超过20MB");
+    }
+
+    private static class Sample {
+        private String id;
+        private String split;
+        private CandidateResume resume;
+        private JobPosition job;
+        private boolean goldMatch;
+    }
+}

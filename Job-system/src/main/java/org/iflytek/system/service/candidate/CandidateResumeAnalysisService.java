@@ -2,10 +2,13 @@ package org.iflytek.system.service.candidate;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +31,7 @@ import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.iflytek.common.utils.StringUtils;
 import org.iflytek.system.service.matching.SkillEvidence;
 import org.iflytek.system.service.matching.SkillNormalizer;
+import org.iflytek.system.domain.vo.profilebeta.CandidateProfileBetaModels.TimelineItem;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -54,26 +58,46 @@ public class CandidateResumeAnalysisService
     private static final Pattern CITY_LABEL_PATTERN = Pattern.compile(
             "^\\s*(?:所在城市|现居地|居住地|当前城市|城市|地址)\\s*[:：]?\\s*(.{2,80})$");
     private static final Pattern EDUCATION_LEVEL_PATTERN = Pattern.compile(
-            "博士研究生|博士|硕士研究生|硕士|本科|大专|专科|高中|中专");
+            "博士研究生|博士|硕士研究生|硕士|本科|学士|大专|专科|高中|中专");
+    private static final Pattern SCHOOL_PATTERN = Pattern.compile(
+            "[\\p{IsHan}A-Za-z·•]{2,40}(?:大学|学院|学校|研究院|研究所)");
+    private static final Pattern LABELED_MAJOR_PATTERN = Pattern.compile(
+            "(?:所学专业|专业名称|主修专业|专业|主修)\\s*[:：]?\\s*([\\p{IsHan}A-Za-z0-9+#.\\-]{2,35})");
+    private static final Pattern INLINE_MAJOR_PATTERN = Pattern.compile(
+            "(?:大学|学院|学校|研究院|研究所)[\\s·|｜]+([\\p{IsHan}A-Za-z0-9+#.\\-]{2,35})(?=[\\s·|｜]+(?:博士|硕士|研究生|本科|学士|大专|专科))");
 
     private static final List<SectionRule> SECTION_RULES = Arrays.asList(
             new SectionRule("education", Pattern.compile("^(?:教育背景|教育经历|学历信息|学习经历)(?:\\s+(?:EDUCATION(?:\\s+BACKGROUND)?|ACADEMIC\\s+BACKGROUND))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
-            new SectionRule("work", Pattern.compile("^(?:工作经历|工作经验|实习经历|实习经验|项目经历|项目经验)(?:\\s+(?:WORK(?:\\s+EXPERIENCE)?|EMPLOYMENT|INTERNSHIP|PROJECT(?:\\s+EXPERIENCE)?))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
+            new SectionRule("work", Pattern.compile("^(?:工作经历|工作经验|实习经历|实习经验)(?:\\s+(?:WORK(?:\\s+EXPERIENCE)?|EMPLOYMENT|INTERNSHIP))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
+            new SectionRule("project", Pattern.compile("^(?:项目经历|项目经验|项目实践|科研项目|课程项目)(?:\\s+(?:PROJECT(?:\\s+EXPERIENCE)?|RESEARCH))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
             new SectionRule("skills", Pattern.compile("^(?:专业技能|个人技能|技能特长|技能清单|技术能力|核心技能)(?:\\s+(?:PROFESSIONAL\\s+SKILLS|SKILLS|TECHNICAL\\s+SKILLS))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
             new SectionRule("other", Pattern.compile("^(?:个人信息|基本信息|联系方式|求职意向|目标岗位|个人简介|自我评价|自我介绍|获奖经历|荣誉奖项|证书|兴趣爱好|语言能力)(?:\\s+[A-Z][A-Z ]+)?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE))
     );
 
     private final SkillNormalizer skillNormalizer;
+    private final CandidateProfileBetaTimelineParser timelineParser;
 
     public CandidateResumeAnalysisService()
     {
-        this(new SkillNormalizer());
+        this(new SkillNormalizer(), new CandidateProfileBetaTimelineParser());
+    }
+
+    public CandidateResumeAnalysisService(SkillNormalizer skillNormalizer)
+    {
+        this(skillNormalizer, new CandidateProfileBetaTimelineParser());
+    }
+
+    public CandidateResumeAnalysisService(CandidateProfileBetaTimelineParser timelineParser)
+    {
+        this(new SkillNormalizer(), timelineParser);
     }
 
     @Autowired
-    public CandidateResumeAnalysisService(SkillNormalizer skillNormalizer)
+    public CandidateResumeAnalysisService(SkillNormalizer skillNormalizer,
+                                          CandidateProfileBetaTimelineParser timelineParser)
     {
         this.skillNormalizer = skillNormalizer;
+        this.timelineParser = timelineParser;
     }
 
     public Map<String, String> analyze(MultipartFile file) throws Exception
@@ -101,22 +125,36 @@ public class CandidateResumeAnalysisService
         result.put("phone", findPhone(lines, text));
         result.put("city", cleanLabeledValue(findLabeledValue(lines, CITY_LABEL_PATTERN)));
         String education = extractSections(lines, Collections.singleton("education"));
+        String work = extractSections(lines, Collections.singleton("work"));
+        String project = extractSections(lines, Collections.singleton("project"));
+        String skillSection = extractSections(lines, Collections.singleton("skills"));
+        String skills = mergeExtractedSkills(skillSection, work + "\n" + project);
+        if (StringUtils.isEmpty(skills)) skills = inferSkills(work + "\n" + project);
+        WorkAnalysis workAnalysis = analyzeWork(work);
         result.put("education", education);
         result.put("educationLevel", findFirst(education, EDUCATION_LEVEL_PATTERN));
-        String work = extractSections(lines, Collections.singleton("work"));
-        String skillSection = extractSections(lines, Collections.singleton("skills"));
+        result.put("school", findFirst(education, SCHOOL_PATTERN));
+        result.put("major", findMajor(education));
         result.put("work", work);
-        result.put("skills", mergeExtractedSkills(skillSection, work));
+        result.put("project", project);
+        result.put("projectCount", String.valueOf(countEntries(project)));
+        result.put("workYears", workAnalysis.workYears);
+        result.put("workExperienceCount", String.valueOf(workAnalysis.jobCount));
+        result.put("stabilityScore", String.valueOf(workAnalysis.stabilityScore));
+        result.put("stabilityLevel", workAnalysis.stabilityLevel);
+        result.put("stabilityEvidence", workAnalysis.evidence);
+        result.put("skills", skills);
+        result.put("skillCount", String.valueOf(countSkills(skills)));
         result.put("rawText", limit(text, MAX_PREVIEW_LENGTH));
         return result;
     }
 
-    private String mergeExtractedSkills(String skillSection, String work)
+    private String mergeExtractedSkills(String skillSection, String evidenceText)
     {
         List<String> declared = splitSkillSection(skillSection);
         declared.addAll(skillNormalizer.extractEvidence(skillSection, "skills", 94)
                 .stream().map(SkillEvidence::skill).collect(Collectors.toList()));
-        List<String> extracted = skillNormalizer.extractEvidence(work, "work_or_project", 86)
+        List<String> extracted = skillNormalizer.extractEvidence(evidenceText, "work_or_project", 86)
                 .stream().map(SkillEvidence::skill).collect(Collectors.toList());
         declared.addAll(extracted);
         return String.join("\n", skillNormalizer.normalizeDistinct(declared));
@@ -132,6 +170,140 @@ public class CandidateResumeAnalysisService
                 .collect(Collectors.toList());
     }
 
+    public Map<String, String> analyzeWorkFacts(String work)
+    {
+        WorkAnalysis analysis = analyzeWork(work);
+        Map<String, String> result = new LinkedHashMap<>();
+        result.put("workYears", analysis.workYears);
+        result.put("workExperienceCount", String.valueOf(analysis.jobCount));
+        result.put("stabilityScore", String.valueOf(analysis.stabilityScore));
+        result.put("stabilityLevel", analysis.stabilityLevel);
+        result.put("stabilityEvidence", analysis.evidence);
+        return result;
+    }
+    private String findMajor(String education)
+    {
+        if (StringUtils.isEmpty(education)) return "";
+        Matcher labeled = LABELED_MAJOR_PATTERN.matcher(education);
+        if (labeled.find()) return cleanMajor(labeled.group(1));
+        Matcher inline = INLINE_MAJOR_PATTERN.matcher(education.replace('\n', ' '));
+        return inline.find() ? cleanMajor(inline.group(1)) : "";
+    }
+
+    private String cleanMajor(String value)
+    {
+        if (StringUtils.isEmpty(value)) return "";
+        return limit(value.split("(?:\\s{2,}|[|｜,，;；]|学历|学位|本科|硕士|博士)", 2)[0].trim(), 40);
+    }
+
+    private WorkAnalysis analyzeWork(String work)
+    {
+        List<TimelineItem> timeline = timelineParser.parse(work, "当前简历");
+        List<WorkPeriod> periods = new ArrayList<>();
+        int shortJobs = 0;
+        for (TimelineItem item : timeline)
+        {
+            YearMonth start = parseYearMonth(item.getStartDate());
+            YearMonth end = isCurrent(item.getEndDate()) ? YearMonth.now() : parseYearMonth(item.getEndDate());
+            if (start == null || end == null || end.isBefore(start)) continue;
+            long months = ChronoUnit.MONTHS.between(start, end) + 1;
+            if (months < 12) shortJobs++;
+            periods.add(new WorkPeriod(start, end));
+        }
+        if (periods.isEmpty())
+        {
+            return new WorkAnalysis("0", timeline.size(), 0, "待核验", "未识别到完整任职起止日期，暂不生成稳定性结论");
+        }
+        periods.sort((left, right) -> left.start.compareTo(right.start));
+        long totalMonths = 0;
+        int longGaps = 0;
+        YearMonth mergedStart = periods.get(0).start;
+        YearMonth mergedEnd = periods.get(0).end;
+        for (int i = 1; i < periods.size(); i++)
+        {
+            WorkPeriod next = periods.get(i);
+            long gap = ChronoUnit.MONTHS.between(mergedEnd, next.start) - 1;
+            if (gap > 6) longGaps++;
+            if (!next.start.isAfter(mergedEnd.plusMonths(1)))
+            {
+                if (next.end.isAfter(mergedEnd)) mergedEnd = next.end;
+            }
+            else
+            {
+                totalMonths += ChronoUnit.MONTHS.between(mergedStart, mergedEnd) + 1;
+                mergedStart = next.start;
+                mergedEnd = next.end;
+            }
+        }
+        totalMonths += ChronoUnit.MONTHS.between(mergedStart, mergedEnd) + 1;
+        double years = totalMonths / 12D;
+        double averageMonths = periods.stream().mapToLong(period ->
+                ChronoUnit.MONTHS.between(period.start, period.end) + 1).average().orElse(0D);
+        int score = 75;
+        if (averageMonths >= 36) score += 15;
+        else if (averageMonths >= 24) score += 8;
+        else if (averageMonths < 12) score -= 22;
+        else if (averageMonths < 18) score -= 10;
+        score -= Math.min(20, shortJobs * 7);
+        score -= Math.min(15, longGaps * 5);
+        score = Math.max(30, Math.min(95, score));
+        String level = score >= 80 ? "稳定" : score >= 60 ? "需核验" : "风险";
+        String evidence = "识别" + periods.size() + "段有效任职，累计" + formatYears(years)
+                + "年，平均任职" + Math.round(averageMonths) + "个月，短期任职"
+                + shortJobs + "段，超过6个月空档" + longGaps + "处";
+        return new WorkAnalysis(formatYears(years), timeline.size(), score, level, evidence);
+    }
+
+    private YearMonth parseYearMonth(String value)
+    {
+        if (StringUtils.isEmpty(value)) return null;
+        Matcher matcher = Pattern.compile("(\\d{4})[./年-](\\d{1,2})").matcher(value);
+        if (!matcher.find()) return null;
+        try { return YearMonth.of(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2))); }
+        catch (Exception ignored) { return null; }
+    }
+
+    private boolean isCurrent(String value)
+    {
+        return "至今".equals(value) || "现在".equals(value) || "今".equals(value);
+    }
+
+    private String formatYears(double years)
+    {
+        if (years <= 0) return "0";
+        return years == Math.floor(years) ? String.valueOf((int) years)
+                : String.format(Locale.ROOT, "%.1f", years);
+    }
+
+    private int countEntries(String value)
+    {
+        if (StringUtils.isEmpty(value)) return 0;
+        return Math.max(1, timelineParser.parse(value, "当前简历").size());
+    }
+
+    private int countSkills(String value)
+    {
+        if (StringUtils.isEmpty(value)) return 0;
+        return (int) Arrays.stream(value.split("[,，、;；|\\n]+"))
+                .map(String::trim).filter(item -> !item.isEmpty()).distinct().count();
+    }
+
+    private String inferSkills(String value)
+    {
+        if (StringUtils.isEmpty(value)) return "";
+        String lower = value.toLowerCase(Locale.ROOT);
+        String[] dictionary = {"Java", "Python", "C++", "C#", "JavaScript", "TypeScript", "Go",
+                "Spring Boot", "Spring Cloud", "MySQL", "Redis", "MongoDB", "Oracle", "Vue", "React",
+                "Docker", "Kubernetes", "Linux", "Git", "Kafka", "Flink", "Spark", "Hadoop", "PyTorch",
+                "TensorFlow", "机器学习", "深度学习", "大模型", "NLP", "计算机视觉", "ROS", "嵌入式",
+                "物联网", "数据分析", "SQL", "微服务"};
+        Set<String> found = new LinkedHashSet<>();
+        for (String skill : dictionary)
+        {
+            if (lower.contains(skill.toLowerCase(Locale.ROOT))) found.add(skill);
+        }
+        return String.join("、", found);
+    }
     private String extractText(MultipartFile file) throws Exception
     {
         String extension = FilenameUtils.getExtension(file.getOriginalFilename()).toLowerCase(Locale.ROOT);
@@ -352,6 +524,30 @@ public class CandidateResumeAnalysisService
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
+    private static class WorkPeriod
+    {
+        private final YearMonth start;
+        private final YearMonth end;
+        private WorkPeriod(YearMonth start, YearMonth end) { this.start = start; this.end = end; }
+    }
+
+    private static class WorkAnalysis
+    {
+        private final String workYears;
+        private final int jobCount;
+        private final int stabilityScore;
+        private final String stabilityLevel;
+        private final String evidence;
+        private WorkAnalysis(String workYears, int jobCount, int stabilityScore,
+                String stabilityLevel, String evidence)
+        {
+            this.workYears = workYears;
+            this.jobCount = jobCount;
+            this.stabilityScore = stabilityScore;
+            this.stabilityLevel = stabilityLevel;
+            this.evidence = evidence;
+        }
+    }
     private static class SectionRule
     {
         private final String category;

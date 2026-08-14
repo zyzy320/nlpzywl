@@ -1,6 +1,7 @@
 package org.iflytek.web.controller.candidate;
 
 import com.alibaba.fastjson2.JSON;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -353,12 +354,19 @@ public class CandidateResumeController
         resume.setEducationExperience(analysis.getOrDefault("education", ""));
         resume.setSkills(toJsonArray(analysis.get("skills")));
         resume.setWorkExperience(analysis.getOrDefault("work", ""));
-        resume.setProjectExperience("");
+        resume.setProjectExperience(analysis.getOrDefault("project", ""));
+        resume.setWorkYears(parseDecimal(analysis.get("workYears")));
         resume.setCertificates("[]");
         resume.setProfessionalSummary("");
         return resume;
     }
 
+    private BigDecimal parseDecimal(String value)
+    {
+        if (value == null || value.isBlank()) return null;
+        try { return new BigDecimal(value.trim()); }
+        catch (NumberFormatException ignored) { return null; }
+    }
     private String toJsonArray(String value)
     {
         if (value == null || value.trim().isEmpty()) return "[]";

@@ -1,0 +1,424 @@
+package org.iflytek.system.service.enterprise;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.iflytek.common.exception.ServiceException;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * 使用人工金标准评测现有简历解析器。金标准只保存结构化答案，原始简历仍由 ZIP 提供。
+ */
+@Service
+public class ResumeParseEvaluationService {
+    private static final double THRESHOLD = 0.90D;
+    private static final long MAX_GOLD_SIZE = 10L * 1024 * 1024;
+    private static final List<FieldDefinition> FIELDS = List.of(
+            field("name", "姓名", "name", "candidate_name"),
+            field("phone", "联系电话", "phone", "mobile", "contact_phone"),
+            field("email", "电子邮箱", "email", "contact_email"),
+            field("jobIntent", "求职意向", "job_intent", "jobIntent"),
+            field("city", "所在城市", "city", "location"),
+            field("educationLevel", "最高学历", "education_level", "educationLevel", "education"),
+            field("school", "毕业院校", "school", "university"),
+            field("major", "所学专业", "major", "specialty"),
+            numericField("projectCount", "项目数量", 0D, "project_count", "projectCount"),
+            numericField("workYears", "工作年限", 0.11D, "work_years", "workYears"),
+            numericField("workExperienceCount", "任职段数", 0D, "work_experience_count", "workExperienceCount"),
+            field("stabilityLevel", "稳定性等级", "stability_level", "stabilityLevel"));
+
+    private final ResumeBatchParseService batchParseService;
+    private final ObjectMapper objectMapper;
+
+    public ResumeParseEvaluationService(ResumeBatchParseService batchParseService, ObjectMapper objectMapper) {
+        this.batchParseService = batchParseService;
+        this.objectMapper = objectMapper;
+    }
+
+    public Map<String, Object> evaluate(MultipartFile zipFile, MultipartFile goldFile) {
+        validateGoldFile(goldFile);
+        GoldDataset goldDataset = readGold(goldFile);
+        Map<String, Object> parsed = batchParseService.parse(zipFile);
+        List<Map<String, Object>> parsedRows = rows(parsed.get("results"));
+        MatchPlan plan = match(parsedRows, goldDataset);
+
+        Map<String, Counter> fieldCounters = new LinkedHashMap<>();
+        for (FieldDefinition definition : FIELDS) fieldCounters.put(definition.key, new Counter());
+        Counter skillCounter = new Counter();
+        List<Map<String, Object>> results = new ArrayList<>();
+        int evaluatedSamples = 0;
+
+        for (Map<String, Object> parsedRow : parsedRows) {
+            String fileName = text(parsedRow.get("fileName"));
+            JsonNode gold = plan.goldByFile.get(normalizeFileName(fileName));
+            Map<String, Object> output = new LinkedHashMap<>(parsedRow);
+            if (gold == null) {
+                output.put("evaluationStatus", "UNLABELED");
+                output.put("passed", false);
+                output.put("errors", List.of(error("file_name", "金标准中存在该文件", "未找到人工标注")));
+                output.put("errorCount", 1);
+                results.add(output);
+                continue;
+            }
+            if (!"SUCCESS".equals(parsedRow.get("status"))) {
+                output.put("evaluationStatus", "PARSE_FAILED");
+                output.put("passed", false);
+                output.put("gold", gold);
+                output.put("errors", List.of(error("parse", "解析成功", parsedRow.get("message"))));
+                output.put("errorCount", 1);
+                results.add(output);
+                evaluatedSamples++;
+                continue;
+            }
+
+            @SuppressWarnings("unchecked")
+            Map<String, Object> prediction = (Map<String, Object>) parsedRow.getOrDefault("fields", Map.of());
+            List<Map<String, Object>> errors = new ArrayList<>();
+            int evaluatedFields = 0;
+            int correctFields = 0;
+            for (FieldDefinition definition : FIELDS) {
+                JsonNode expected = goldValue(gold, definition.aliases);
+                if (empty(expected)) continue;
+                evaluatedFields++;
+                Counter counter = fieldCounters.get(definition.key);
+                counter.evaluated++;
+                Object actual = prediction.get(definition.key);
+                if (definition.matches(actual, expected)) {
+                    counter.correct++;
+                    counter.tp++;
+                    correctFields++;
+                } else {
+                    if (!blank(actual)) counter.fp++;
+                    counter.fn++;
+                    errors.add(error(definition.key, jsonValue(expected), actual));
+                }
+            }
+
+            Set<String> expectedSkills = skills(goldValue(gold, List.of("skills", "professional_skills", "professionalSkills")));
+            Set<String> actualSkills = skills(objectMapper.valueToTree(prediction.get("skills")));
+            Set<String> matchedSkills = intersection(actualSkills, expectedSkills);
+            Set<String> extraSkills = difference(actualSkills, expectedSkills);
+            Set<String> missingSkills = difference(expectedSkills, actualSkills);
+            skillCounter.tp += matchedSkills.size();
+            skillCounter.fp += extraSkills.size();
+            skillCounter.fn += missingSkills.size();
+            skillCounter.evaluated += expectedSkills.isEmpty() ? 0 : 1;
+            skillCounter.correct += !expectedSkills.isEmpty() && extraSkills.isEmpty() && missingSkills.isEmpty() ? 1 : 0;
+            if (!expectedSkills.isEmpty() && (!extraSkills.isEmpty() || !missingSkills.isEmpty())) {
+                Map<String, Object> skillError = new LinkedHashMap<>();
+                skillError.put("field", "skills");
+                skillError.put("label", "专业技能");
+                skillError.put("missing", missingSkills);
+                skillError.put("extra", extraSkills);
+                errors.add(skillError);
+            }
+
+            output.put("evaluationStatus", "EVALUATED");
+            output.put("gold", gold);
+            output.put("errors", errors);
+            output.put("errorCount", errors.size());
+            output.put("passed", errors.isEmpty());
+            output.put("fieldAccuracy", ratio(correctFields, evaluatedFields));
+            output.put("skillPrecision", ratio(matchedSkills.size(), matchedSkills.size() + extraSkills.size()));
+            output.put("skillRecall", ratio(matchedSkills.size(), matchedSkills.size() + missingSkills.size()));
+            results.add(output);
+            evaluatedSamples++;
+        }
+
+        List<Map<String, Object>> fieldMetrics = new ArrayList<>();
+        int scalarCorrect = 0;
+        int scalarEvaluated = 0;
+        int scalarTp = 0;
+        int scalarFp = 0;
+        int scalarFn = 0;
+        for (FieldDefinition definition : FIELDS) {
+            Counter counter = fieldCounters.get(definition.key);
+            if (counter.evaluated == 0) continue;
+            scalarCorrect += counter.correct;
+            scalarEvaluated += counter.evaluated;
+            scalarTp += counter.tp;
+            scalarFp += counter.fp;
+            scalarFn += counter.fn;
+            fieldMetrics.add(metric(definition.key, definition.label, "accuracy", ratio(counter.correct, counter.evaluated),
+                    precision(counter), recall(counter), f1(counter), counter));
+        }
+        if (skillCounter.evaluated > 0) {
+            fieldMetrics.add(metric("skills", "专业技能", "set", f1(skillCounter), precision(skillCounter),
+                    recall(skillCounter), f1(skillCounter), skillCounter));
+        }
+
+        double scalarAccuracy = ratio(scalarCorrect, scalarEvaluated);
+        double skillPrecision = precision(skillCounter);
+        double skillRecall = recall(skillCounter);
+        double skillF1 = f1(skillCounter);
+        double overallScore = skillCounter.evaluated == 0 ? scalarAccuracy : (scalarAccuracy + skillF1) / 2D;
+        Counter micro = new Counter();
+        micro.tp = scalarTp + skillCounter.tp;
+        micro.fp = scalarFp + skillCounter.fp;
+        micro.fn = scalarFn + skillCounter.fn;
+
+        Map<String, Object> overall = new LinkedHashMap<>();
+        overall.put("metricValue", overallScore);
+        overall.put("scalarAccuracy", scalarAccuracy);
+        overall.put("precision", precision(micro));
+        overall.put("recall", recall(micro));
+        overall.put("f1", f1(micro));
+        overall.put("skillPrecision", skillPrecision);
+        overall.put("skillRecall", skillRecall);
+        overall.put("skillF1", skillF1);
+        overall.put("threshold", THRESHOLD);
+        overall.put("passed", overallScore >= THRESHOLD);
+
+        Map<String, Object> validation = new LinkedHashMap<>();
+        validation.put("valid", plan.unmatchedGold.isEmpty() && plan.unlabeledFiles.isEmpty());
+        validation.put("goldSampleCount", goldDataset.samples.size());
+        validation.put("matchedSampleCount", plan.goldByFile.size());
+        validation.put("recommendedSampleCountReached", goldDataset.samples.size() >= 60);
+        validation.put("unmatchedGold", plan.unmatchedGold);
+        validation.put("unlabeledFiles", plan.unlabeledFiles);
+        validation.put("checks", List.of("ZIP格式及安全路径检查", "file_name与简历文件对应", "仅统计金标准非空字段", "技能按集合计算P/R/F1"));
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("algorithmVersion", "candidate-resume-rule-parser-v1.1");
+        response.put("total", parsed.get("total"));
+        response.put("success", parsed.get("success"));
+        response.put("failed", parsed.get("failed"));
+        response.put("ignored", parsed.get("ignored"));
+        response.put("evaluated", evaluatedSamples);
+        response.put("validation", validation);
+        response.put("overall", overall);
+        response.put("fieldMetrics", fieldMetrics);
+        response.put("results", results);
+        return response;
+    }
+
+    private GoldDataset readGold(MultipartFile file) {
+        try {
+            JsonNode root = objectMapper.readTree(file.getInputStream());
+            JsonNode samples = root.isArray() ? root : root.path("samples");
+            if (!samples.isArray()) throw new ServiceException("金标准JSON必须是数组，或包含samples数组");
+            Map<String, JsonNode> byFile = new LinkedHashMap<>();
+            Map<String, JsonNode> byBaseName = new LinkedHashMap<>();
+            for (JsonNode item : samples) {
+                String fileName = firstText(item, "file_name", "fileName", "resume_file", "resumeFile");
+                if (fileName.isBlank()) fileName = firstText(item, "sample_id", "sampleId");
+                if (fileName.isBlank()) throw new ServiceException("金标准存在缺少file_name的样本");
+                JsonNode gold = item.path("gold").isObject() ? item.path("gold") : item;
+                if (!gold.isObject()) throw new ServiceException("样本" + fileName + "缺少gold对象");
+                String normalized = normalizeFileName(fileName);
+                if (byFile.put(normalized, gold) != null) throw new ServiceException("金标准file_name重复：" + fileName);
+                String baseName = stripExtension(normalized);
+                if (byBaseName.containsKey(baseName)) byBaseName.put(baseName, null);
+                else byBaseName.put(baseName, gold);
+            }
+            if (byFile.isEmpty()) throw new ServiceException("金标准没有样本");
+            return new GoldDataset(byFile, byBaseName);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("读取简历金标准失败：" + shortMessage(e));
+        }
+    }
+
+    private MatchPlan match(List<Map<String, Object>> parsedRows, GoldDataset dataset) {
+        Map<String, JsonNode> goldByFile = new LinkedHashMap<>();
+        Set<String> matchedGoldKeys = new HashSet<>();
+        List<String> unlabeledFiles = new ArrayList<>();
+        for (Map<String, Object> row : parsedRows) {
+            String fileName = text(row.get("fileName"));
+            String normalized = normalizeFileName(fileName);
+            JsonNode gold = dataset.samples.get(normalized);
+            String matchedKey = normalized;
+            if (gold == null) {
+                gold = dataset.byBaseName.get(stripExtension(normalized));
+                if (gold != null) {
+                    for (Map.Entry<String, JsonNode> item : dataset.samples.entrySet()) {
+                        if (item.getValue() == gold) { matchedKey = item.getKey(); break; }
+                    }
+                }
+            }
+            if (gold == null) unlabeledFiles.add(fileName);
+            else {
+                goldByFile.put(normalized, gold);
+                matchedGoldKeys.add(matchedKey);
+            }
+        }
+        List<String> unmatchedGold = new ArrayList<>();
+        for (String key : dataset.samples.keySet()) if (!matchedGoldKeys.contains(key)) unmatchedGold.add(key);
+        if (!unlabeledFiles.isEmpty() || !unmatchedGold.isEmpty()) {
+            throw new ServiceException("ZIP与金标准文件未完全对应；未标注文件" + unlabeledFiles + "，缺少原始简历" + unmatchedGold);
+        }
+        return new MatchPlan(goldByFile, unmatchedGold, unlabeledFiles);
+    }
+
+    private Map<String, Object> metric(String field, String label, String type, double value,
+            double precision, double recall, double f1, Counter counter) {
+        Map<String, Object> metric = new LinkedHashMap<>();
+        metric.put("field", field);
+        metric.put("label", label);
+        metric.put("type", type);
+        metric.put("metricValue", value);
+        metric.put("precision", precision);
+        metric.put("recall", recall);
+        metric.put("f1", f1);
+        metric.put("correct", counter.correct);
+        metric.put("evaluated", counter.evaluated);
+        metric.put("tp", counter.tp);
+        metric.put("fp", counter.fp);
+        metric.put("fn", counter.fn);
+        metric.put("threshold", THRESHOLD);
+        metric.put("passed", value >= THRESHOLD);
+        return metric;
+    }
+
+    private JsonNode goldValue(JsonNode gold, List<String> aliases) {
+        for (String alias : aliases) {
+            JsonNode value = gold.path(alias);
+            if (!empty(value)) return value;
+        }
+        return objectMapper.nullNode();
+    }
+
+    private Set<String> skills(JsonNode value) {
+        Set<String> result = new LinkedHashSet<>();
+        if (empty(value)) return result;
+        if (value.isArray()) {
+            for (JsonNode item : value) addSkills(result, item.asText(""));
+        } else addSkills(result, value.asText(""));
+        return result;
+    }
+
+    private void addSkills(Set<String> target, String value) {
+        for (String part : value.split("[,，、;；|/\\n]+")) {
+            String skill = part.replaceFirst("^(?:精通|熟练掌握|熟悉|掌握|了解|技能)\\s*[:：]?\\s*", "").trim();
+            String normalized = normalize(skill);
+            if (!normalized.isBlank()) target.add(normalized);
+        }
+    }
+
+    private Set<String> intersection(Set<String> left, Set<String> right) {
+        Set<String> result = new LinkedHashSet<>(left); result.retainAll(right); return result;
+    }
+
+    private Set<String> difference(Set<String> left, Set<String> right) {
+        Set<String> result = new LinkedHashSet<>(left); result.removeAll(right); return result;
+    }
+
+    private static FieldDefinition field(String key, String label, String... aliases) {
+        return new FieldDefinition(key, label, List.of(aliases), false, 0D);
+    }
+
+    private static FieldDefinition numericField(String key, String label, double tolerance, String... aliases) {
+        return new FieldDefinition(key, label, List.of(aliases), true, tolerance);
+    }
+
+    private void validateGoldFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new ServiceException("请选择人工标注金标准JSON");
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        if (!name.endsWith(".json")) throw new ServiceException("人工金标准必须是.json文件");
+        if (file.getSize() > MAX_GOLD_SIZE) throw new ServiceException("金标准JSON不能超过10MB");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> rows(Object value) {
+        return value instanceof List<?> ? (List<Map<String, Object>>) value : List.of();
+    }
+
+    private String firstText(JsonNode node, String... names) {
+        for (String name : names) {
+            String value = node.path(name).asText("").trim();
+            if (!value.isBlank()) return value;
+        }
+        return "";
+    }
+
+    private boolean empty(JsonNode value) {
+        return value == null || value.isMissingNode() || value.isNull()
+                || (value.isTextual() && value.asText().trim().isEmpty());
+    }
+
+    private Object jsonValue(JsonNode value) {
+        if (value == null || value.isNull()) return null;
+        if (value.isNumber()) return value.numberValue();
+        if (value.isBoolean()) return value.booleanValue();
+        return value.isValueNode() ? value.asText() : value;
+    }
+
+    private Map<String, Object> error(String field, Object expected, Object actual) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("field", field);
+        value.put("expected", expected);
+        value.put("actual", actual);
+        return value;
+    }
+
+    private static boolean blank(Object value) { return value == null || String.valueOf(value).trim().isEmpty(); }
+    private static String text(Object value) { return value == null ? "" : String.valueOf(value); }
+    private static double ratio(int numerator, int denominator) { return denominator == 0 ? 0D : (double) numerator / denominator; }
+    private static double precision(Counter value) { return ratio(value.tp, value.tp + value.fp); }
+    private static double recall(Counter value) { return ratio(value.tp, value.tp + value.fn); }
+    private static double f1(Counter value) {
+        double precision = precision(value), recall = recall(value);
+        return precision + recall == 0D ? 0D : 2D * precision * recall / (precision + recall);
+    }
+    private static String normalizeFileName(String value) {
+        String normalized = value == null ? "" : value.replace('\\', '/');
+        return normalized.substring(normalized.lastIndexOf('/') + 1).trim().toLowerCase(Locale.ROOT);
+    }
+    private static String stripExtension(String value) {
+        int index = value.lastIndexOf('.'); return index > 0 ? value.substring(0, index) : value;
+    }
+    private static String normalize(String value) {
+        if (value == null) return "";
+        return Normalizer.normalize(value, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
+                .replaceAll("[\\s,，。.;；:：/\\\\_|｜()（）\\[\\]【】·•-]", "");
+    }
+    private static String shortMessage(Exception e) {
+        String value = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        return value.length() > 500 ? value.substring(0, 500) : value;
+    }
+
+    private static class FieldDefinition {
+        private final String key;
+        private final String label;
+        private final List<String> aliases;
+        private final boolean numeric;
+        private final double tolerance;
+        private FieldDefinition(String key, String label, List<String> aliases, boolean numeric, double tolerance) {
+            this.key = key; this.label = label; this.aliases = aliases; this.numeric = numeric; this.tolerance = tolerance;
+        }
+        private boolean matches(Object actual, JsonNode expected) {
+            if (blank(actual)) return false;
+            if (numeric) {
+                try { return Math.abs(Double.parseDouble(String.valueOf(actual)) - expected.asDouble()) <= tolerance; }
+                catch (Exception ignored) { return false; }
+            }
+            return normalize(String.valueOf(actual)).equals(normalize(expected.asText()));
+        }
+    }
+    private static class Counter { int correct; int evaluated; int tp; int fp; int fn; }
+    private static class GoldDataset {
+        private final Map<String, JsonNode> samples;
+        private final Map<String, JsonNode> byBaseName;
+        private GoldDataset(Map<String, JsonNode> samples, Map<String, JsonNode> byBaseName) {
+            this.samples = samples; this.byBaseName = byBaseName;
+        }
+    }
+    private static class MatchPlan {
+        private final Map<String, JsonNode> goldByFile;
+        private final List<String> unmatchedGold;
+        private final List<String> unlabeledFiles;
+        private MatchPlan(Map<String, JsonNode> goldByFile, List<String> unmatchedGold, List<String> unlabeledFiles) {
+            this.goldByFile = goldByFile; this.unmatchedGold = unmatchedGold; this.unlabeledFiles = unlabeledFiles;
+        }
+    }
+}

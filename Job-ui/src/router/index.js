@@ -281,6 +281,12 @@ export const constantRoutes = [
         meta: { title: "人才管理", roles: ["teacher", "enterprise"] },
       },
       {
+        path: "evaluation",
+        component: () => import("@/views/enterprise/evaluation/center.vue"),
+        name: "EnterpriseEvaluation",
+        meta: { title: "评测与验收中心", roles: ["teacher", "enterprise"] },
+      },
+      {
         path: "settings/profile",
         component: () => import("@/views/enterprise/settings/profile.vue"),
         name: "EnterpriseSettingsProfile",

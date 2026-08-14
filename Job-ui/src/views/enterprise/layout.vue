@@ -61,6 +61,7 @@ import {
   MagicStick,
   Briefcase,
   UserFilled,
+  DataAnalysis,
   Setting,
 } from "@element-plus/icons-vue";
 import useUserStore from "@/store/modules/user";
@@ -78,6 +79,7 @@ const navItems = [
   { key: "agents", label: "智能招聘助手", icon: MagicStick, path: "/enterprise/agents" },
   { key: "jobs", label: "岗位管理与AI优化", icon: Briefcase, path: "/enterprise/jobs" },
   { key: "talent", label: "人才管理", icon: UserFilled, path: "/enterprise/talent" },
+  { key: "evaluation", label: "评测与验收", icon: DataAnalysis, path: "/enterprise/evaluation" },
   { key: "settings", label: "企业设置", icon: Setting, path: "/enterprise/settings/profile" },
 ];
 
@@ -90,6 +92,7 @@ const matchGroup = () => {
   if (path.startsWith("/enterprise/agents")) return "agents";
   if (path.startsWith("/enterprise/jobs")) return "jobs";
   if (path.startsWith("/enterprise/talent")) return "talent";
+  if (path.startsWith("/enterprise/evaluation")) return "evaluation";
   if (path.startsWith("/enterprise/settings")) return "settings";
   return "";
 };

@@ -27,7 +27,9 @@ class CandidateResumeAnalysisServiceTest
             addParagraph(document, "01 教育背景 EDUCATION BACKGROUND");
             addParagraph(document, "北京大学 · 计算机科学与技术 · 本科（2018-2022）");
             addParagraph(document, "— 工作经历 WORK EXPERIENCE —");
-            addParagraph(document, "示例科技有限公司 · 前端开发工程师（2022-至今）");
+            addParagraph(document, "示例科技有限公司 · 前端开发工程师（2022.07 - 至今）");
+            addParagraph(document, "项目经历 PROJECT EXPERIENCE");
+            addParagraph(document, "2023.01 - 2023.08 招聘数据平台项目");
             addParagraph(document, "专业技能 PROFESSIONAL SKILLS");
             addParagraph(document, "Vue、JavaScript、TypeScript");
             document.write(output);
@@ -40,7 +42,7 @@ class CandidateResumeAnalysisServiceTest
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 documentBytes);
 
-        Map<String, String> result = new CandidateResumeAnalysisService().analyze(file);
+        Map<String, String> result = new CandidateResumeAnalysisService(new CandidateProfileBetaTimelineParser()).analyze(file);
 
         assertEquals("张三", result.get("name"));
         assertEquals("前端开发工程师", result.get("jobIntent"));
@@ -49,8 +51,14 @@ class CandidateResumeAnalysisServiceTest
         assertEquals("河南郑州", result.get("city"));
         assertTrue(result.get("education").contains("北京大学"));
         assertEquals("本科", result.get("educationLevel"));
+        assertEquals("北京大学", result.get("school"));
+        assertEquals("计算机科学与技术", result.get("major"));
         assertTrue(!result.get("education").contains("示例科技有限公司"));
         assertTrue(result.get("work").contains("示例科技有限公司"));
+        assertTrue(result.get("project").contains("招聘数据平台项目"));
+        assertTrue(Double.parseDouble(result.get("workYears")) > 2D);
+        assertTrue(Integer.parseInt(result.get("stabilityScore")) > 0);
+        assertTrue(result.get("stabilityEvidence").contains("有效任职"));
         assertTrue(!result.get("work").contains("TypeScript"));
         assertTrue(result.get("skills").contains("TypeScript"));
         assertTrue(result.get("rawText").contains("教育背景"));

@@ -156,8 +156,20 @@ class TalentServiceTest
         public int insertEntCandidate(EntCandidate candidate) { this.candidate = candidate; return 1; }
         public int updateEntCandidate(EntCandidate candidate) { return 1; }
         public EntCandidate selectByCandidateDelivery(Long candidateUserId, Long candidateResumeId,
-                                                       Long applyJobId) { return null; }
-        public List<EntCandidate> selectByCandidateUserId(Long candidateUserId) { return List.of(); }
+                                                       Long applyJobId)
+        {
+            if (candidate == null) return null;
+            return java.util.Objects.equals(candidate.getCandidateUserId(), candidateUserId)
+                    && java.util.Objects.equals(candidate.getCandidateResumeId(), candidateResumeId)
+                    && java.util.Objects.equals(candidate.getApplyJobId(), applyJobId)
+                    ? candidate : null;
+        }
+        public List<EntCandidate> selectByCandidateUserId(Long candidateUserId)
+        {
+            return candidate != null
+                    && java.util.Objects.equals(candidate.getCandidateUserId(), candidateUserId)
+                    ? List.of(candidate) : List.of();
+        }
     }
 
     private static class StubResumeMapper implements CandidateResumeMapper

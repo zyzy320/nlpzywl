@@ -69,7 +69,7 @@ public class TalentService
     @Autowired
     private CandidateResumeStorageService candidateResumeStorageService;
 
-    @Autowired
+    @Autowired(required = false)
     private CandidateResumeAnalysisService candidateResumeAnalysisService;
 
     @Autowired
@@ -345,7 +345,13 @@ public class TalentService
                         || StringUtils.isNotEmpty(resume.getWorkExperience()), 80, 65, resume));
         int experienceScore = dimensionScore(engineDimensions, "工作经验",
                 scoreResumeFact(resume.getWorkYears() != null, 78, 64, resume));
-        int stabilityScore = Math.max(58, Math.min(84, matchScore - 4));
+        Map<String, String> workFacts = candidateResumeAnalysisService == null
+                ? Map.of()
+                : candidateResumeAnalysisService.analyzeWorkFacts(resume.getWorkExperience());
+        int calculatedStabilityScore = number(workFacts.get("stabilityScore"), 0);
+        int stabilityScore = calculatedStabilityScore > 0
+                ? calculatedStabilityScore
+                : Math.max(58, Math.min(84, matchScore - 4));
         int skillScore = Math.max(40, Math.min(95, skillCoverage));
 
         Map<String, Object> profile = new LinkedHashMap<>();
@@ -362,7 +368,7 @@ public class TalentService
                 indicator("学历专业", "基于简历学历和教育经历"),
                 indicator("项目经历", "基于简历项目/工作经历"),
                 indicator("工作年限", "基于简历工作年限"),
-                indicator("稳定性", "需要面试进一步核验"),
+                indicator("稳定性", stabilityScore > 0 ? "基于任职时长、短期任职与空档期" : "未识别到完整任职日期，待核验"),
                 indicator("核心技能", "基于岗位必备技能与简历技能命中")));
         radar.put("candidate", List.of(educationScore, projectScore, experienceScore, stabilityScore, skillScore));
         radar.put("requirement", List.of(80, 80, 75, 75, 82));
@@ -414,6 +420,8 @@ public class TalentService
         Map<String, Object> stability = new LinkedHashMap<>();
         stability.put("score", stabilityScore);
         stability.put("target", 75);
+        stability.put("level", firstNonEmpty(workFacts.get("stabilityLevel"), "待核验"));
+        stability.put("evidence", firstNonEmpty(workFacts.get("stabilityEvidence"), "未识别到完整任职日期"));
 
         Map<String, Object> diag = new LinkedHashMap<>();
         diag.put("id", null);

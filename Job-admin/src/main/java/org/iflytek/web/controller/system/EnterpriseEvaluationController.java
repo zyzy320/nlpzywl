@@ -1,0 +1,102 @@
+package org.iflytek.web.controller.system;
+
+import org.iflytek.common.core.controller.BaseController;
+import org.iflytek.common.core.domain.AjaxResult;
+import org.iflytek.system.domain.RunEvaluationRequest;
+import org.iflytek.system.service.enterprise.EvaluationDatasetService;
+import org.iflytek.system.service.enterprise.EvaluationTaskService;
+import org.iflytek.system.service.enterprise.JobMatchEvaluationService;
+import org.iflytek.system.service.enterprise.ResumeBatchParseService;
+import org.iflytek.system.service.enterprise.ResumeParseEvaluationService;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import jakarta.servlet.http.HttpServletResponse;
+
+@RestController
+@RequestMapping("/enterprise/evaluation")
+public class EnterpriseEvaluationController extends BaseController {
+    private final EvaluationDatasetService datasetService;
+    private final EvaluationTaskService taskService;
+    private final ResumeBatchParseService resumeBatchParseService;
+    private final ResumeParseEvaluationService resumeParseEvaluationService;
+    private final JobMatchEvaluationService jobMatchEvaluationService;
+
+    public EnterpriseEvaluationController(EvaluationDatasetService datasetService, EvaluationTaskService taskService,
+            ResumeBatchParseService resumeBatchParseService, ResumeParseEvaluationService resumeParseEvaluationService,
+            JobMatchEvaluationService jobMatchEvaluationService) {
+        this.datasetService = datasetService; this.taskService = taskService;
+        this.resumeBatchParseService = resumeBatchParseService;
+        this.resumeParseEvaluationService = resumeParseEvaluationService;
+        this.jobMatchEvaluationService = jobMatchEvaluationService;
+    }
+
+    @PostMapping("/datasets/import")
+    public AjaxResult importDataset(@RequestParam("rawFile") MultipartFile rawFile,
+            @RequestParam("goldFile") MultipartFile goldFile,
+            @RequestParam(value = "datasetName", required = false) String datasetName,
+            @RequestParam(value = "version", required = false) String version) {
+        return AjaxResult.success(datasetService.importDataset(rawFile, goldFile, datasetName, version, currentUser()));
+    }
+
+    @GetMapping("/datasets")
+    public AjaxResult listDatasets() { return AjaxResult.success(datasetService.listDatasets()); }
+
+    @PostMapping("/datasets/{id}/freeze")
+    public AjaxResult freezeDataset(@PathVariable Long id) {
+        datasetService.freezeDataset(id); return AjaxResult.success();
+    }
+
+    @PostMapping("/tasks/run")
+    public AjaxResult run(@RequestBody RunEvaluationRequest request) {
+        return AjaxResult.success(taskService.createAndRun(request, currentUser()));
+    }
+
+    @GetMapping("/tasks")
+    public AjaxResult listTasks() { return AjaxResult.success(taskService.listTasks()); }
+
+    @GetMapping("/tasks/{id}")
+    public AjaxResult task(@PathVariable Long id) { return AjaxResult.success(taskService.getTaskDetail(id)); }
+
+    @DeleteMapping("/tasks/{id}")
+    public AjaxResult deleteTask(@PathVariable Long id) {
+        taskService.deleteTask(id); return AjaxResult.success();
+    }
+
+    @PostMapping("/resumes/batch-parse")
+    public AjaxResult batchParseResumes(@RequestParam("file") MultipartFile file) {
+        return AjaxResult.success(resumeBatchParseService.parse(file));
+    }
+
+    @PostMapping("/resumes/evaluate")
+    public AjaxResult evaluateResumes(@RequestParam("rawFile") MultipartFile rawFile,
+            @RequestParam("goldFile") MultipartFile goldFile) {
+        return AjaxResult.success(resumeParseEvaluationService.evaluate(rawFile, goldFile));
+    }
+
+    @PostMapping("/job-match/run")
+    public AjaxResult evaluateJobMatch(@RequestParam("file") MultipartFile file,
+            @RequestParam(value = "threshold", required = false) Integer threshold) {
+        return AjaxResult.success(jobMatchEvaluationService.evaluate(file, threshold));
+    }
+
+    @GetMapping("/job-match/template")
+    public void downloadJobMatchTemplate(HttpServletResponse response) throws Exception {
+        byte[] content = jobMatchEvaluationService.template();
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=job_match_evaluation_template.xlsx");
+        response.setContentLength(content.length);
+        response.getOutputStream().write(content);
+    }
+
+    private String currentUser() {
+        try { return getUsername(); } catch (Exception ignored) { return "enterprise"; }
+    }
+}
+

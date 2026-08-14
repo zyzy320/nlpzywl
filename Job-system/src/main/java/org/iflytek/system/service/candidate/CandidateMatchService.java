@@ -121,6 +121,21 @@ public class CandidateMatchService
             .collect(Collectors.toList());
     }
 
+    /**
+     * 评测中心使用的无副作用入口：复用正式匹配算法，但不写入匹配记录或学习计划。
+     */
+    public Map<String, Object> evaluateTransient(JobPosition job, CandidateResume resume)
+    {
+        MatchCalculation calculation = calculate(job, resume);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("compositeScore", calculation.score);
+        result.put("dimensionScores", calculation.dimensions);
+        result.put("matchedSkills", calculation.matchedSkills);
+        result.put("missingSkills", calculation.missingSkills);
+        result.put("algorithmVersion", ALGORITHM_VERSION);
+        return result;
+    }
+
     public List<Map<String, Object>> stageRecommendations(Long userId, Long matchId, int limit)
     {
         CandidateJobMatch currentMatch = matchMapper.selectByIdAndUserId(matchId, userId);
