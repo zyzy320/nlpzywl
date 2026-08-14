@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS emerging_job_evidence (
   job_position_ids json DEFAULT NULL,
   original_title varchar(512) DEFAULT NULL,
   company varchar(512) DEFAULT NULL,
+  location varchar(512) DEFAULT NULL,
+  salary varchar(128) DEFAULT NULL,
   source varchar(255) DEFAULT NULL,
   source_type varchar(64) DEFAULT NULL,
   source_url varchar(2048) DEFAULT NULL,

@@ -11,7 +11,9 @@ import org.iflytek.common.core.controller.BaseController;
 import org.iflytek.common.core.domain.R;
 import org.iflytek.common.core.page.TableDataInfo;
 import org.iflytek.system.domain.JobPosition;
+import org.iflytek.system.domain.EmergingJobEvidence;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
+import org.iflytek.system.mapper.EmergingJobEvidenceMapper;
 
 /**
  * 求职者端岗位查询，唯一主数据为 emerging_job_cluster。
@@ -26,11 +28,22 @@ public class CandidateJobPositionController extends BaseController
     @Autowired
     private EmergingJobClusterMapper clusterMapper;
 
+    @Autowired
+    private EmergingJobEvidenceMapper evidenceMapper;
+
     @GetMapping("/list")
     @Anonymous
     public TableDataInfo list()
     {
         return getDataTable(clusterMapper.selectCurrentClusterList());
+    }
+
+    /** 返回当前聚类合并的原始岗位，供求职者查看来源而不重复铺满列表。 */
+    @GetMapping("/{clusterId}/evidences")
+    @Anonymous
+    public R<List<EmergingJobEvidence>> evidences(@org.springframework.web.bind.annotation.PathVariable Long clusterId)
+    {
+        return R.ok(evidenceMapper.selectByClusterId(clusterId));
     }
 
     @GetMapping("/weekly-new-count")

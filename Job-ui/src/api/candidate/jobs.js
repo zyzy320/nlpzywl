@@ -8,6 +8,13 @@ export function listApprovedJobs() {
   })
 }
 
+export function getClusterJobEvidences(clusterId) {
+  return request({
+    url: `/candidate/position/${clusterId}/evidences`,
+    method: 'get'
+  })
+}
+
 export function getWeeklyNewJobCount() {
   return request({
     url: '/candidate/position/weekly-new-count',

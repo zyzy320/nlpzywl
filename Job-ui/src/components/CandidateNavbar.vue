@@ -91,7 +91,7 @@ const navItems = [
   },
   {
     label: '个人画像',
-    match: ['/candidate/profile-beta', '/ability-profile', '/candidate/personality'],
+    match: ['/candidate/profile-beta', '/ability-profile', '/candidate/personality', '/candidate/job-capability-evolution'],
     children: [
       {
         label: '个人画像',
@@ -105,25 +105,18 @@ const navItems = [
         icon: 'fas fa-compass',
         description: '结合职业偏好完善个人画像',
       },
+      {
+        label: '既有岗位能力变化',
+        path: '/candidate/job-capability-evolution',
+        icon: 'fas fa-chart-line',
+        description: '比较岗位不同版本的技能要求与市场变化',
+      },
     ],
   },
   {
-    label: '岗位探索',
-    match: ['/jobs', '/candidate/job-evolution'],
-    children: [
-      {
-        label: '岗位列表',
-        path: '/jobs',
-        icon: 'fas fa-list',
-        description: '搜索岗位、查看详情并投递简历',
-      },
-      {
-        label: '岗位能力时光机',
-        path: '/candidate/job-evolution',
-        icon: 'fas fa-timeline',
-        description: '查看岗位能力演化与未来岗位预测',
-      },
-    ],
+    label: '岗位列表',
+    path: '/jobs',
+    match: ['/jobs'],
   },
   {
     label: '人岗匹配',
