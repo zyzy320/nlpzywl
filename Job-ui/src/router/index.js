@@ -105,8 +105,10 @@ export const constantRoutes = [
   },
   {
     path: "/candidate/job-evolution",
-    redirect: "/jobs",
+    name: "CandidateJobEvolution",
+    component: () => import("@/views/candidate/job-evolution/index.vue"),
     hidden: true,
+    meta: { roles: ["student"], title: "岗位演化" },
   },
   {
     path: "/candidate/resume-intent",

@@ -119,6 +119,11 @@ const navItems = [
     match: ['/jobs'],
   },
   {
+    label: '岗位演化',
+    path: '/candidate/job-evolution',
+    match: ['/candidate/job-evolution'],
+  },
+  {
     label: '人岗匹配',
     path: '/candidate/jobParse',
     match: ['/candidate/jobParse'],
