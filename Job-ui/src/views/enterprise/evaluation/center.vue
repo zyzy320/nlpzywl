@@ -14,7 +14,8 @@
         <div class="hero-status"><i></i><span>真实后端评测</span></div>
       </header>
 
-      <section id="evaluation-overview" class="page-section overview-section">
+      <EvaluationOverviewSection />
+      <section v-if="false" id="evaluation-overview" class="page-section overview-section">
         <div class="section-title"><span>01</span><div><small>EVALUATION OVERVIEW</small><h2>评测总览</h2><p>汇总最近一次真实JD评测结果与简历批量解析能力状态。</p></div><el-button :loading="loading" @click="loadOverview"><el-icon><Refresh /></el-icon>刷新数据</el-button></div>
         <div class="overview-cards">
           <article :class="scoreTone(jdOverall?.metricValue)"><header><span>JD综合得分</span><el-tag :type="passType(jdOverall?.metricValue)">{{ passText(jdOverall?.metricValue) }}</el-tag></header><strong>{{ percent(jdOverall?.metricValue) }}</strong><p>岗位名称、地点、学历、经验与技能综合评分</p><footer>{{ latestTask?.taskCode || '暂无真实任务' }}</footer></article>
@@ -50,6 +51,7 @@ import { getEvaluationTask, listEvaluationTasks } from '@/api/enterprise/evaluat
 import JdServerEvaluator from './JdServerEvaluator.vue'
 import ResumeBatchEvaluator from './ResumeBatchEvaluator.vue'
 import JobMatchEvaluator from './JobMatchEvaluator.vue'
+import EvaluationOverviewSection from './EvaluationOverviewSection.vue'
 
 const navItems = [
   { id: 'evaluation-overview', label: '评测总览', index: '01', icon: DataAnalysis, tone: '#0e8fa8', soft: '#e7f8fb' },
