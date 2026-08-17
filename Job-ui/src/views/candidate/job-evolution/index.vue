@@ -3,39 +3,36 @@
     <CandidateNavbar />
 
     <main class="page-shell">
-      <section class="hero">
-        <div>
-          <div class="crumb"><span>演化总览</span><i class="fas fa-chevron-right"></i><strong>{{ activeJob.name }}</strong></div>
-          <h1>岗位能力演化</h1>
-          <p>从“岗位怎么变”到“技能要求怎么变”，基于招聘数据呈现能力升级路径。</p>
-        </div>
-        <div class="hero-actions">
-          <label class="control"><i class="fas fa-briefcase"></i><select v-model="activeJobId"><option v-for="job in jobs" :key="job.id" :value="job.id">{{ job.name }}</option></select></label>
-          <label class="control"><i class="far fa-calendar"></i><select v-model="timeRange"><option value="2024-2026">2024 — 2026</option><option value="2025-2026">2025 — 2026</option><option value="2026">仅 2026</option></select></label>
-          <button class="report-button" type="button" @click="reportVisible = true"><i class="fas fa-file-waveform"></i> 生成演化报告</button>
-        </div>
-      </section>
-
       <section class="stats-grid">
-        <article>
+        <article :class="{ active: activeSkillFilter === 'all' }" @click="setSkillFilter('all')">
           <span class="stat-icon demand"><i class="fas fa-rectangle-list"></i></span>
           <div><small>岗位需求量</small><strong>{{ activeJob.sampleCount }}</strong><em>条招聘样本</em></div>
         </article>
-        <article>
+        <article :class="{ active: activeSkillFilter === 'added' }" @click="setSkillFilter('added')">
           <span class="stat-icon added"><i class="fas fa-plus"></i></span>
           <div><small>新增技能</small><strong>{{ addedCount }}</strong><em>项新兴能力</em></div>
         </article>
-        <article>
+        <article :class="{ active: activeSkillFilter === 'upgraded' }" @click="setSkillFilter('upgraded')">
           <span class="stat-icon upgrade"><i class="fas fa-arrow-trend-up"></i></span>
           <div><small>能力升级技能</small><strong>{{ upgradedCount }}</strong><em>项要求提升</em></div>
         </article>
-        <article>
+        <article :class="{ active: activeSkillFilter === 'removed' }" @click="setSkillFilter('removed')">
           <span class="stat-icon declined"><i class="fas fa-arrow-trend-down"></i></span>
           <div><small>弱化 / 淘汰技能</small><strong>{{ removedCount }}</strong><em>项需求下降</em></div>
         </article>
       </section>
 
-      <EvolutionCard :key="activeJob.id" :job="activeJob" :stages="stages" :status-map="statusMap" @report="reportVisible = true" />
+      <EvolutionCard
+        :key="activeJob.id"
+        :job="activeJob"
+        :stages="stages"
+        :status-map="statusMap"
+        :jobs="jobs"
+        :active-job-id="activeJobId"
+        v-model:skill-filter="activeSkillFilter"
+        @update:active-job-id="activeJobId = $event"
+        @report="reportVisible = true"
+      />
     </main>
 
     <el-drawer v-model="reportVisible" :title="`${activeJob.name}演化报告`" size="460px">
@@ -57,7 +54,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
 import { evolutionStages, evolutionStatus, positionEvolutionJobs } from '@/data/positionEvolution';
@@ -69,11 +66,21 @@ const statusMap = evolutionStatus;
 const activeJobId = ref('python');
 const timeRange = ref('2024-2026');
 const reportVisible = ref(false);
+const activeSkillFilter = ref('all');
 
 const activeJob = computed(() => jobs.find((job) => job.id === activeJobId.value) || jobs[0]);
+
+watch(activeJobId, () => { activeSkillFilter.value = 'all'; });
+
+function setSkillFilter(filter) {
+  activeSkillFilter.value = filter;
+  const el = document.querySelector('.evolution-workspace');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 const addedCount = computed(() => activeJob.value.nodes.filter((node) => node.status === 'added').length);
-const upgradedCount = computed(() => activeJob.value.rows.filter((row) => row.status === 'upgraded').length);
-const removedCount = computed(() => activeJob.value.rows.filter((row) => row.status === 'removed').length);
+const upgradedCount = computed(() => activeJob.value.nodes.filter((node) => node.status === 'upgraded').length);
+const removedCount = computed(() => activeJob.value.nodes.filter((node) => node.status === 'removed').length);
 const reportTitle = computed(() => activeJob.value.id === 'python'
   ? 'Python 岗位正从通用开发向 AI 应用与智能体工程融合'
   : activeJob.value.id === 'analyst'
@@ -188,6 +195,7 @@ function downloadReport() {
 }
 
 .stats-grid article {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -198,12 +206,18 @@ function downloadReport() {
   border-radius: 14px;
   box-shadow: 0 8px 26px rgba(35, 66, 88, .06);
   transition: transform .2s, box-shadow .2s, border-color .2s;
+  cursor: pointer;
+  user-select: none;
 }
 
 .stats-grid article:hover {
   transform: translateY(-2px);
   border-color: #cfe0e8;
   box-shadow: 0 12px 34px rgba(35, 66, 88, .1);
+}
+
+.stats-grid article.active {
+  border-color: #cadbe2;
 }
 
 .stat-icon {

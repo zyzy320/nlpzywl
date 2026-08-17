@@ -6,10 +6,16 @@
         <h1>新兴岗位数据引擎</h1>
         <p>从趋势发现到岗位入库，构建面向新兴岗位的标准化治理工作台。</p>
       </div>
-      <button type="button" class="refresh-btn" @click="loadOverview">
-        <i class="fa fa-refresh"></i>
-        刷新数据
-      </button>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="narrator-quick-btn" @click="openNarrator">
+          <i class="fas fa-cat"></i>
+          <span>让小职为您讲解</span>
+        </button>
+        <button type="button" class="refresh-btn" @click="loadOverview">
+          <i class="fa fa-refresh"></i>
+          刷新数据
+        </button>
+      </div>
     </section>
 
     <section class="metric-grid">
@@ -299,14 +305,22 @@
         </div>
       </div>
     </section>
+
+    <DigitalHumanNarrator
+      ref="narratorRef"
+      :overview="overview"
+      :pipeline="data.pipeline"
+      :source-types="data.sourceTypes"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { getDataProcessingOverview } from "@/api/system/datasource";
 import dataGovernanceLoopGif from "@/assets/images/data-governance-loop.gif";
+import DigitalHumanNarrator from "@/components/DigitalHumanNarrator.vue";
 
 const loading = ref(false);
 const data = ref({
@@ -681,6 +695,19 @@ function openRawLink(item) {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+const narratorRef = ref(null);
+
+function openNarrator() {
+  if (narratorRef.value) {
+    narratorRef.value.togglePanel?.();
+    nextTick(() => {
+      setTimeout(() => {
+        narratorRef.value?.playAllScripts?.();
+      }, 500);
+    });
+  }
+}
+
 onMounted(loadOverview);
 </script>
 
@@ -739,6 +766,46 @@ onMounted(loadOverview);
   color: #fff;
   background: rgba(255, 255, 255, 0.13);
   cursor: pointer;
+}
+
+.narrator-quick-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid rgba(15, 135, 155, 0.3);
+  border-radius: 12px;
+  color: #0f5f6e;
+  background: linear-gradient(135deg, #ffffff 0%, #e7f5f7 60%, #edf5fb 100%);
+  box-shadow: 0 5px 15px rgba(15, 135, 155, 0.15);
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+
+  i {
+    color: #0f879b;
+    font-size: 16px;
+    transition: transform 0.3s ease;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 135, 155, 0.25);
+    background: linear-gradient(135deg, #ffffff 0%, #d4eef1 60%, #daeef8 100%);
+    border-color: rgba(15, 135, 155, 0.5);
+
+    i {
+      transform: rotate(-8deg) scale(1.1);
+    }
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
 }
 
 .metric-grid {

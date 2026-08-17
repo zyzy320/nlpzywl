@@ -144,7 +144,6 @@ def draw_card(draw, center, card, active=False, width=310, height=112):
 
 
 def draw_merge_note(draw):
-    rounded(draw, (562, 352, 1118, 384), 16, "#f8fbfe", "#d7edf2")
     text(
         draw,
         (840, 368),
