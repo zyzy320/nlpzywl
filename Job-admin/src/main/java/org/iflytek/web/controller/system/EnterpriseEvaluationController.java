@@ -61,6 +61,9 @@ public class EnterpriseEvaluationController extends BaseController {
     @GetMapping("/tasks")
     public AjaxResult listTasks() { return AjaxResult.success(taskService.listTasks()); }
 
+    @GetMapping("/tasks/overview")
+    public AjaxResult overview() { return AjaxResult.success(taskService.getOverview()); }
+
     @GetMapping("/tasks/{id}")
     public AjaxResult task(@PathVariable Long id) { return AjaxResult.success(taskService.getTaskDetail(id)); }
 
@@ -99,4 +102,3 @@ public class EnterpriseEvaluationController extends BaseController {
         try { return getUsername(); } catch (Exception ignored) { return "enterprise"; }
     }
 }
-

@@ -2,14 +2,17 @@ package org.iflytek.system.service.enterprise;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
@@ -19,7 +22,9 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.CandidateResume;
+import org.iflytek.system.domain.EvaluationTask;
 import org.iflytek.system.domain.JobPosition;
+import org.iflytek.system.mapper.EvaluationMapper;
 import org.iflytek.system.service.candidate.CandidateMatchService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -40,9 +45,11 @@ public class JobMatchEvaluationService {
         "job_requirements", "job_jd", "gold_match");
 
     private final CandidateMatchService matchService;
+    private final EvaluationMapper mapper;
 
-    public JobMatchEvaluationService(CandidateMatchService matchService) {
+    public JobMatchEvaluationService(CandidateMatchService matchService, EvaluationMapper mapper) {
         this.matchService = matchService;
+        this.mapper = mapper;
     }
 
     public Map<String, Object> evaluate(MultipartFile file, Integer threshold) {
@@ -97,7 +104,77 @@ public class JobMatchEvaluationService {
         result.put("confusionMatrix", confusion);
         result.put("splitMetrics", splitMetrics(rows));
         result.put("results", rows);
+
+        saveEvaluationTask(result, safeThreshold);
+
         return result;
+    }
+
+    private void saveEvaluationTask(Map<String, Object> result, int threshold) {
+        try {
+            EvaluationTask task = new EvaluationTask();
+            task.setTaskCode("MATCH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+            task.setTaskName("人岗匹配评测 - " + new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
+            task.setTaskType("JOB_MATCH");
+            task.setAlgorithmVersion("v1.0");
+            task.setStatus("COMPLETED");
+            task.setDatasetSplit("all");
+            Integer total = ((Number) result.getOrDefault("total", 0)).intValue();
+            Integer correct = ((Number) result.getOrDefault("correct", 0)).intValue();
+            task.setTotalCount(total);
+            task.setCompletedCount(total);
+            task.setSuccessCount(correct);
+            task.setFailedCount(total - correct);
+            mapper.insertTaskWithoutDataset(task);
+
+            @SuppressWarnings("unchecked")
+            Map<String, Object> metrics = (Map<String, Object>) result.get("metrics");
+            Double accuracy = (Double) metrics.getOrDefault("accuracy", 0.0);
+            Double precision = (Double) metrics.getOrDefault("precision", 0.0);
+            Double recall = (Double) metrics.getOrDefault("recall", 0.0);
+            Double f1 = (Double) metrics.getOrDefault("f1", 0.0);
+
+            Map<String, Object> overallMetric = new HashMap<>();
+            overallMetric.put("taskId", task.getId());
+            overallMetric.put("scope", "OVERALL");
+            overallMetric.put("groupName", "all");
+            overallMetric.put("metricName", "job_match");
+            overallMetric.put("metricValue", accuracy);
+            overallMetric.put("precision", precision);
+            overallMetric.put("recall", recall);
+            overallMetric.put("f1", f1);
+            overallMetric.put("correct", correct);
+            overallMetric.put("evaluated", total);
+            overallMetric.put("tp", null);
+            overallMetric.put("fp", null);
+            overallMetric.put("fn", null);
+            overallMetric.put("threshold", 0.90D);
+            overallMetric.put("passed", accuracy >= 0.90D);
+            mapper.insertMetric(overallMetric);
+
+            @SuppressWarnings("unchecked")
+            Map<String, Object> confusion = (Map<String, Object>) result.get("confusionMatrix");
+            if (confusion != null) {
+                Map<String, Object> confusionMetric = new HashMap<>();
+                confusionMetric.put("taskId", task.getId());
+                confusionMetric.put("scope", "FIELD");
+                confusionMetric.put("groupName", "confusion_matrix");
+                confusionMetric.put("metricName", "confusion");
+                confusionMetric.put("metricValue", accuracy);
+                confusionMetric.put("precision", precision);
+                confusionMetric.put("recall", recall);
+                confusionMetric.put("f1", f1);
+                confusionMetric.put("correct", correct);
+                confusionMetric.put("evaluated", total);
+                confusionMetric.put("tp", confusion.get("tp"));
+                confusionMetric.put("fp", confusion.get("fp"));
+                confusionMetric.put("fn", confusion.get("fn"));
+                confusionMetric.put("threshold", 0.90D);
+                confusionMetric.put("passed", accuracy >= 0.90D);
+                mapper.insertMetric(confusionMetric);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public byte[] template() {

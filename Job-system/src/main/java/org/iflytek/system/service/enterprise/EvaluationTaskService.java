@@ -66,6 +66,27 @@ public class EvaluationTaskService {
         return result;
     }
 
+    public Map<String, Object> getOverview() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        List<Map<String, Object>> allTasks = mapper.selectTasks();
+        result.put("recentTasks", allTasks.stream().limit(5).toList());
+
+        for (String type : List.of("JD_PARSE", "RESUME_PARSE", "JOB_MATCH")) {
+            Map<String, Object> latest = mapper.selectLatestCompletedTaskByType(type);
+            if (latest != null) {
+                Long taskId = ((Number) latest.get("id")).longValue();
+                List<Map<String, Object>> metrics = mapper.selectMetrics(taskId);
+                Map<String, Object> section = new LinkedHashMap<>();
+                section.put("task", latest);
+                section.put("metrics", metrics);
+                result.put(type, section);
+            } else {
+                result.put(type, null);
+            }
+        }
+        return result;
+    }
+
     @Transactional
     public void deleteTask(Long id) {
         EvaluationTask task = mapper.selectTask(id);

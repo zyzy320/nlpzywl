@@ -1,16 +1,6 @@
-﻿<template>
+<template>
   <section class="resume-evaluator">
-    <header class="block-head">
-      <div><small>RESUME PARSING ACCURACY EVALUATION</small><h2>简历解析准确率评测</h2><p>上传原始简历与人工金标准，调用项目现有解析算法并逐字段核对。</p></div>
-      <el-tag type="success" effect="plain">真实算法对比</el-tag>
-    </header>
 
-    <div class="rules">
-      <span><el-icon><Files /></el-icon>原始简历 ZIP</span>
-      <span><el-icon><FolderOpened /></el-icon>人工标注 JSON</span>
-      <span><el-icon><Lock /></el-icon>文件名一一对应</span>
-      <span><el-icon><DataAnalysis /></el-icon>字段准确率与技能 P/R/F1</span>
-    </div>
 
     <div class="evaluation-uploads">
       <article :class="{ ready: zipFile }">
@@ -160,7 +150,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { DataAnalysis, Files, FolderOpened, Lock, Search, UploadFilled } from '@element-plus/icons-vue'
+import { Files, Search, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { runResumeParseEvaluation } from '@/api/enterprise/evaluationBackend'
 

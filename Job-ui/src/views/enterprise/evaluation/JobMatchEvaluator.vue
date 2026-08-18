@@ -1,7 +1,5 @@
 <template>
   <section class="match-evaluator">
-    <header class="block-head"><div><small>JOB MATCH ACCURACY EVALUATION</small><h2>人岗匹配准确率评测</h2><p>上传人工标注的简历—岗位样本，调用项目正式匹配算法并计算分类指标。</p></div><el-tag type="success" effect="plain">真实算法评测</el-tag></header>
-    <div class="rules"><span>至少100组测试用例</span><span>正负样本建议接近1:1</span><span>默认匹配阈值60分</span><span>验收准确率≥90%</span></div>
     <div class="upload-panel">
       <el-upload drag :auto-upload="false" :show-file-list="false" accept=".xlsx" :limit="1" @change="selectFile">
         <el-icon class="el-icon--upload"><UploadFilled /></el-icon>

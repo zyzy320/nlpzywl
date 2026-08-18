@@ -22,23 +22,106 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
-import { getEvaluationTask, listEvaluationTasks } from '@/api/enterprise/evaluationBackend'
-const loading = ref(false), tasks = ref([]), latest = ref(null), metrics = ref([]), updatedAt = ref('')
-const overall = computed(() => metrics.value.find(item => item.metricScope === 'OVERALL'))
-const score = computed(() => overall.value?.metricValue == null ? null : Number(overall.value.metricValue) * 100)
-const success = computed(() => !latest.value?.totalCount ? null : (latest.value.totalCount - (latest.value.failedCount || 0)) / latest.value.totalCount * 100)
-const weak = computed(() => metrics.value.filter(item => item.metricScope === 'FIELD' && Number(item.metricValue) < .9).sort((a, b) => a.metricValue - b.metricValue))
-const issue = computed(() => !latest.value ? '尚未执行真实 JD 评测' : latest.value.status === 'FAILED' ? (latest.value.errorMessage || '最近一次评测运行失败') : weak.value[0] ? `${weak.value[0].groupName} 指标低于 90%` : '未发现低于验收阈值的字段')
+import { getEvaluationOverview } from '@/api/enterprise/evaluationBackend'
+const loading = ref(false), overview = ref(null), updatedAt = ref('')
+
+function getTask(type) { return overview.value?.[type]?.task || null }
+function getMetrics(type) { return overview.value?.[type]?.metrics || [] }
+
+function scoreOf(type) {
+  const metrics = getMetrics(type)
+  const overall = metrics.find(m => m.metricScope === 'OVERALL')
+  return overall?.metricValue == null ? null : Number(overall.metricValue) * 100
+}
+function successOf(type) {
+  const task = getTask(type)
+  if (!task?.totalCount) return null
+  return (task.totalCount - (task.failedCount || 0)) / task.totalCount * 100
+}
+function weakOf(type) {
+  const metrics = getMetrics(type)
+  return metrics.filter(m => m.metricScope === 'FIELD' && Number(m.metricValue) < .9).sort((a, b) => a.metricValue - b.metricValue)
+}
+function issueOf(type) {
+  const task = getTask(type)
+  if (!task) return '尚未执行评测'
+  if (task.status === 'FAILED') return task.errorMessage || '最近一次评测运行失败'
+  const weak = weakOf(type)
+  return weak[0] ? `${weak[0].groupName} 指标低于 90%` : '未发现低于验收阈值的字段'
+}
+function statusOf(type) {
+  const task = getTask(type)
+  if (!task) return '暂无数据'
+  const score = scoreOf(type)
+  return score != null && score >= 90 ? '已达标' : '未达标'
+}
+function tagOf(type) {
+  const task = getTask(type)
+  if (!task) return 'info'
+  const score = scoreOf(type)
+  return score != null && score >= 90 ? 'success' : 'danger'
+}
+function samplesOf(type) {
+  const task = getTask(type)
+  return task?.totalCount ?? '--'
+}
+function timeOf(type) {
+  const task = getTask(type)
+  return shortTime(task?.createTime)
+}
+
 const modules = computed(() => [
-  { id: 'jd', target: 'jd-evaluation', short: 'JD', title: 'JD 解析', sub: '岗位描述结构化', tone: '#0e9f8e', soft: '#e8faf4', score: show(score.value, '分'), success: show(success.value, '%'), status: !latest.value ? '暂无数据' : score.value >= 90 ? '已达标' : '未达标', tag: !latest.value ? 'info' : score.value >= 90 ? 'success' : 'danger', samples: latest.value?.totalCount ?? '--', time: shortTime(latest.value?.updateTime || latest.value?.createTime), issue: issue.value, level: scoreLevel(score.value) },
-  { id: 'resume', target: 'resume-evaluation', short: 'CV', title: '简历解析', sub: '候选人信息提取', tone: '#7057e8', soft: '#efedff', score: '--', success: '--', status: '待接入', tag: 'info', samples: '--', time: '--', issue: '后端暂未提供简历评测历史与总览接口', level: 0 },
-  { id: 'match', target: 'job-match-evaluation', short: 'AI', title: '人岗匹配', sub: '岗位与人才适配', tone: '#dc841b', soft: '#fff3e2', score: '--', success: '--', status: '待接入', tag: 'warning', samples: '--', time: '--', issue: '总览聚合数据待后端支持', level: 0 }
+  { id: 'jd', target: 'jd-evaluation', short: 'JD', title: 'JD 解析', sub: '岗位描述结构化', tone: '#0e9f8e', soft: '#e8faf4',
+    score: show(scoreOf('JD_PARSE'), '分'), success: show(successOf('JD_PARSE'), '%'),
+    status: statusOf('JD_PARSE'), tag: tagOf('JD_PARSE'), samples: samplesOf('JD_PARSE'),
+    time: timeOf('JD_PARSE'), issue: issueOf('JD_PARSE'), level: scoreLevel(scoreOf('JD_PARSE')) },
+  { id: 'resume', target: 'resume-evaluation', short: 'CV', title: '简历解析', sub: '候选人信息提取', tone: '#7057e8', soft: '#efedff',
+    score: show(scoreOf('RESUME_PARSE'), '分'), success: show(successOf('RESUME_PARSE'), '%'),
+    status: statusOf('RESUME_PARSE'), tag: tagOf('RESUME_PARSE'), samples: samplesOf('RESUME_PARSE'),
+    time: timeOf('RESUME_PARSE'), issue: issueOf('RESUME_PARSE'), level: scoreLevel(scoreOf('RESUME_PARSE')) },
+  { id: 'match', target: 'job-match-evaluation', short: 'AI', title: '人岗匹配', sub: '岗位与人才适配', tone: '#dc841b', soft: '#fff3e2',
+    score: show(scoreOf('JOB_MATCH'), '分'), success: show(successOf('JOB_MATCH'), '%'),
+    status: statusOf('JOB_MATCH'), tag: tagOf('JOB_MATCH'), samples: samplesOf('JOB_MATCH'),
+    time: timeOf('JOB_MATCH'), issue: issueOf('JOB_MATCH'), level: scoreLevel(scoreOf('JOB_MATCH')) }
 ])
-const riskRows = computed(() => weak.value.slice(0, 3).map(row => ({ label: `${row.groupName}低于验收阈值`, value: show(Number(row.metricValue) * 100, '%'), level: Number(row.metricValue) < .8 ? '高风险' : '中风险', tag: Number(row.metricValue) < .8 ? 'danger' : 'warning' })))
+
+const issue = computed(() => {
+  const jdIssue = issueOf('JD_PARSE')
+  const resumeTask = getTask('RESUME_PARSE')
+  const matchTask = getTask('JOB_MATCH')
+  const parts = [jdIssue]
+  if (!resumeTask) parts.push('简历解析尚无评测数据')
+  if (!matchTask) parts.push('人岗匹配尚无评测数据')
+  return parts.join('；')
+})
+
+const jdWeak = computed(() => weakOf('JD_PARSE'))
+const riskRows = computed(() => jdWeak.value.slice(0, 3).map(row => ({
+  label: `${row.groupName}低于验收阈值`,
+  value: show(Number(row.metricValue) * 100, '%'),
+  level: Number(row.metricValue) < .8 ? '高风险' : '中风险',
+  tag: Number(row.metricValue) < .8 ? 'danger' : 'warning'
+})))
+
+const tasks = computed(() => overview.value?.recentTasks || [])
 const passed = computed(() => modules.value.filter(item => item.status === '已达标').length)
-const health = computed(() => score.value == null ? '--' : score.value.toFixed(1))
+const health = computed(() => {
+  const s = scoreOf('JD_PARSE')
+  return s == null ? '--' : s.toFixed(1)
+})
+
 function goTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
-async function load() { loading.value = true; try { const response = await listEvaluationTasks(); tasks.value = response.data || []; latest.value = tasks.value.find(item => item.status === 'COMPLETED') || tasks.value[0] || null; if (latest.value) { const detail = await getEvaluationTask(latest.value.id); latest.value = detail.data.task; metrics.value = detail.data.metrics || [] } else metrics.value = []; updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) } finally { loading.value = false } }
+
+async function load() {
+  loading.value = true
+  try {
+    const response = await getEvaluationOverview()
+    overview.value = response.data || {}
+    updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  } finally {
+    loading.value = false
+  }
+}
 function show(value, suffix) { return value == null ? '--' : value.toFixed(1) + suffix }
 function scoreLevel(value) { return value == null ? 0 : Math.max(1, Math.min(4, Math.ceil(value / 25))) }
 function shortTime(value) { return value ? String(value).replace(/^\d{4}-/, '').slice(0, 11) : '--' }

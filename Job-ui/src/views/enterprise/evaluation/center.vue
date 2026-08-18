@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="evaluation-workbench">
     <nav class="side-nav">
       <a v-for="item in navItems" :key="item.id" :class="{ active: activeSection === item.id }" :style="{ '--nav-tone': item.tone, '--nav-soft': item.soft }" @click="scrollToSection(item.id)">
@@ -21,23 +21,23 @@
           <article :class="scoreTone(jdOverall?.metricValue)"><header><span>JD综合得分</span><el-tag :type="passType(jdOverall?.metricValue)">{{ passText(jdOverall?.metricValue) }}</el-tag></header><strong>{{ percent(jdOverall?.metricValue) }}</strong><p>岗位名称、地点、学历、经验与技能综合评分</p><footer>{{ latestTask?.taskCode || '暂无真实任务' }}</footer></article>
           <article><header><span>技能 Precision</span><el-tag type="info">JD解析</el-tag></header><strong>{{ percent(jdOverall?.precisionValue) }}</strong><p>系统识别的技能中，人工金标准确认正确的比例</p><footer>验收阈值 ≥90%</footer></article>
           <article><header><span>技能 Recall / F1</span><el-tag type="info">JD解析</el-tag></header><strong class="double">{{ percent(jdOverall?.recallValue) }} / {{ percent(jdOverall?.f1Value) }}</strong><p>技能覆盖能力与Precision、Recall调和平均值</p><footer>薪资字段当前暂不参与评分</footer></article>
-          <article class="pass"><header><span>简历解析评测</span><el-tag type="success">已实现</el-tag></header><strong>金标准对比</strong><p>上传简历ZIP与人工标注JSON，输出字段准确率及技能P/R/F1</p><footer>支持PDF / DOC / DOCX，最多200份</footer></article>
+          <article class="pass"><header><span>简历解析评测</span></header><strong>金标准对比</strong><p>上传简历ZIP与人工标注JSON，输出字段准确率及技能P/R/F1</p><footer>支持PDF / DOC / DOCX，最多200份</footer></article>
         </div>
         <div v-if="latestTask" class="latest-run"><span><small>数据集</small><b>{{ latestTask.datasetName }}</b></span><span><small>算法版本</small><b>{{ latestTask.algorithmVersion }}</b></span><span><small>评测分组</small><b>{{ latestTask.datasetSplit }}</b></span><span><small>样本进度</small><b>{{ latestTask.completedCount }}/{{ latestTask.totalCount }}</b></span><span><small>任务状态</small><b>{{ taskStatus(latestTask.status) }}</b></span><el-button link type="primary" @click="scrollToSection('jd-evaluation')">查看JD评测详情</el-button></div>
       </section>
 
       <section id="jd-evaluation" class="page-section jd-section">
-        <div class="section-title"><span>02</span><div><small>JD PARSING EVALUATION</small><h2>JD解析</h2><p>上传原始JD Excel与人工金标准JSON，执行预检、解析、评分和历史回归。</p></div><el-tag type="success" effect="plain">功能已实现</el-tag></div>
+        <div class="section-title"><span>02</span><div><small>JD PARSING EVALUATION</small><h2>JD解析</h2><p>上传原始JD Excel与人工金标准JSON，执行预检、解析、评分和历史回归。</p></div></div>
         <JdServerEvaluator />
       </section>
 
       <section id="resume-evaluation" class="page-section resume-section">
-        <div class="section-title"><span>03</span><div><small>RESUME PARSING</small><h2>简历解析</h2><p>上传原始简历ZIP与人工标注JSON，运行正式解析算法并逐字段计算准确率。</p></div><el-tag type="success" effect="plain">准确率评测已实现</el-tag></div>
+        <div class="section-title"><span>03</span><div><small>RESUME PARSING</small><h2>简历解析</h2><p>上传原始简历ZIP与人工标注JSON，运行正式解析算法并逐字段计算准确率。</p></div></div>
         <ResumeBatchEvaluator />
       </section>
 
       <section id="job-match-evaluation" class="page-section match-section">
-        <div class="section-title"><span>04</span><div><small>JOB MATCH EVALUATION</small><h2>人岗匹配</h2><p>用人工标注的简历—岗位样本验证正式匹配算法，输出准确率、P/R/F1及混淆矩阵。</p></div><el-tag type="warning" effect="plain">准确率评测</el-tag></div>
+        <div class="section-title"><span>04</span><div><small>JOB MATCH EVALUATION</small><h2>人岗匹配</h2><p>用人工标注的简历—岗位样本验证正式匹配算法，输出准确率、P/R/F1及混淆矩阵。</p></div></div>
         <JobMatchEvaluator />
       </section>
     </main>

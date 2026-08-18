@@ -1,20 +1,18 @@
 <template>
   <section class="server-evaluator">
-    <header class="heading">
-      <div><small>SERVER-SIDE JD EVALUATION</small><h3>上传金标准并由后端执行评测</h3><p>浏览器只选择文件；后端负责保存、预检、解析、评分和结果留痕。</p></div>
-      <el-tag type="success" effect="plain">真实后端评测</el-tag>
-    </header>
 
-    <div class="uploads">
+
+    <div class="uploads setup-grid">
       <article :class="{ ready: rawFile }"><b>① 原始JD输入</b><p>选择 <code>jd_raw_v1.0.xlsx</code>（需含 raw_jd 和 requirements）</p><el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx" @change="file => selectFile(file, 'raw')"><el-button><el-icon><Upload /></el-icon>{{ rawFile?.name || '选择JD Excel' }}</el-button></el-upload></article>
       <article :class="{ ready: goldFile }"><b>② 人工标注数据</b><p>选择 <code>jd_gold_v1.0.json</code></p><el-upload :auto-upload="false" :show-file-list="false" accept=".json" @change="file => selectFile(file, 'gold')"><el-button><el-icon><Upload /></el-icon>{{ goldFile?.name || '选择金标准 JSON' }}</el-button></el-upload></article>
-    </div>
-
-    <div class="toolbar">
-      <el-input v-model="datasetName" placeholder="数据集名称" style="width:220px" />
-      <el-input v-model="version" placeholder="版本" style="width:120px" />
-
-      <span>开始评测后自动上传并预检，文件保存在服务端</span>
+      <article class="dataset-card">
+        <b>③ 数据集信息</b>
+        <p>用于标识本次评测，便于在历史记录中查找。</p>
+        <div class="dataset-fields">
+          <label><span>数据集名称</span><el-input v-model="datasetName" placeholder="请输入数据集名称" /></label>
+          <label><span>版本</span><el-input v-model="version" placeholder="如 v1.0" /></label>
+        </div>
+      </article>
     </div>
 
     <el-alert v-if="notice.message" :type="notice.type" :closable="false" show-icon class="notice"><template #title>{{ notice.message }}</template><div class="checks"><i v-for="item in notice.details" :key="item">{{ item }}</i></div></el-alert>
@@ -126,4 +124,5 @@ onBeforeUnmount(clearTimer)
 <style scoped>
 .server-evaluator{margin:16px 0 20px;padding:20px;border:1px solid #d9e4ea;border-radius:14px;background:linear-gradient(145deg,#fbfefe,#f4f9fb)}.heading,.toolbar,.panel-head{display:flex;align-items:center;justify-content:space-between;gap:14px}.heading h3,.panel-head h3{margin:3px 0}.heading p{margin:0;color:#66778a;font-size:12px}.heading small{color:#16868b;font-weight:700;letter-spacing:1px}.uploads{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}.uploads article{padding:15px;border:1px dashed #bdcbd5;border-radius:10px;background:#fff}.uploads article.ready{border-color:#58af8d;background:#f4fcf8}.uploads p,.toolbar span,.panel-head span{color:#738295;font-size:12px}.uploads code{color:#156f75}.toolbar{justify-content:flex-start}.toolbar span{margin-left:auto}.notice{margin:14px 0}.checks{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}.checks i{padding:3px 7px;border-radius:5px;background:#fff;font-style:normal}.summary{display:grid;grid-template-columns:2fr repeat(5,1fr);gap:8px;margin:14px 0}.summary span{padding:10px;border-radius:7px;background:#fff}.summary small,.summary b{display:block}.summary small{color:#8290a0}.summary b{margin-top:4px;color:#17365d}.runbar{margin:16px 0}.history-panel{border:1px solid #e0e9ee}.history-panel .panel-head{margin-bottom:12px}.history-panel .panel-head>div span{display:block;margin-top:3px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.cards article{padding:16px;border-left:4px solid #2f75b5;border-radius:9px;background:#fff}.cards article.pass{border-color:#28a779}.cards article.warn{border-color:#e6a23c}.cards article.fail{border-color:#e05b64}.cards span,.cards small{display:block;color:#708093;font-size:11px}.cards strong{display:block;margin:7px 0;color:#17365d;font-size:24px}.panel{margin-top:18px;padding:15px;border-radius:10px;background:#fff}.good{color:#15966f}.bad{color:#d84f5a}@media(max-width:900px){.uploads,.cards,.summary{grid-template-columns:1fr}.heading,.toolbar{align-items:flex-start;flex-direction:column}.toolbar span{margin-left:0}}
 .detail-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0;padding:14px 16px;border:1px solid #e1e8ee;border-radius:11px;background:#f8fafc}.detail-toggle>div{display:flex;flex-direction:column}.detail-toggle b{color:#33485b;font-size:14px}.detail-toggle span{margin-top:3px;color:#84919e;font-size:11px}.detail-results{animation:detail-in .18s ease}@keyframes detail-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media(max-width:600px){.detail-toggle{align-items:flex-start;flex-direction:column}.detail-toggle .el-button{width:100%}}
+.setup-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.setup-grid article{display:flex;min-width:0;flex-direction:column}.setup-grid article>.el-upload{margin-top:auto}.dataset-card{border-style:solid!important;background:#f8fafc!important}.dataset-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr);gap:10px;margin-top:auto}.dataset-fields label{display:flex;min-width:0;flex-direction:column;gap:6px}.dataset-fields label>span{color:#66788a;font-size:12px;font-weight:600}@media(max-width:1100px){.setup-grid{grid-template-columns:1fr 1fr}.dataset-card{grid-column:1/-1}}@media(max-width:700px){.setup-grid{grid-template-columns:1fr}.dataset-card{grid-column:auto}.dataset-fields{grid-template-columns:1fr}}
 </style>

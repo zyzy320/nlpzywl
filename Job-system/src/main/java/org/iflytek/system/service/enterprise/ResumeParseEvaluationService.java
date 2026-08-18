@@ -3,7 +3,10 @@ package org.iflytek.system.service.enterprise;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.text.Normalizer;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -11,7 +14,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.iflytek.common.exception.ServiceException;
+import org.iflytek.system.domain.EvaluationTask;
+import org.iflytek.system.mapper.EvaluationMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -38,10 +44,12 @@ public class ResumeParseEvaluationService {
 
     private final ResumeBatchParseService batchParseService;
     private final ObjectMapper objectMapper;
+    private final EvaluationMapper mapper;
 
-    public ResumeParseEvaluationService(ResumeBatchParseService batchParseService, ObjectMapper objectMapper) {
+    public ResumeParseEvaluationService(ResumeBatchParseService batchParseService, ObjectMapper objectMapper, EvaluationMapper mapper) {
         this.batchParseService = batchParseService;
         this.objectMapper = objectMapper;
+        this.mapper = mapper;
     }
 
     public Map<String, Object> evaluate(MultipartFile zipFile, MultipartFile goldFile) {
@@ -198,7 +206,69 @@ public class ResumeParseEvaluationService {
         response.put("overall", overall);
         response.put("fieldMetrics", fieldMetrics);
         response.put("results", results);
+
+        saveEvaluationTask(parsed, overall, fieldMetrics, evaluatedSamples);
+
         return response;
+    }
+
+    private void saveEvaluationTask(Map<String, Object> parsed, Map<String, Object> overall, List<Map<String, Object>> fieldMetrics, int evaluatedSamples) {
+        try {
+            EvaluationTask task = new EvaluationTask();
+            task.setTaskCode("RESUME-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+            task.setTaskName("简历解析评测 - " + new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
+            task.setTaskType("RESUME_PARSE");
+            task.setAlgorithmVersion("candidate-resume-rule-parser-v1.1");
+            task.setStatus("COMPLETED");
+            task.setDatasetSplit("all");
+            Integer total = ((Number) parsed.getOrDefault("total", 0)).intValue();
+            Integer success = ((Number) parsed.getOrDefault("success", 0)).intValue();
+            Integer failed = ((Number) parsed.getOrDefault("failed", 0)).intValue();
+            task.setTotalCount(total);
+            task.setCompletedCount(total);
+            task.setSuccessCount(success);
+            task.setFailedCount(failed);
+            mapper.insertTaskWithoutDataset(task);
+
+            for (Map<String, Object> fm : fieldMetrics) {
+                Map<String, Object> metric = new HashMap<>();
+                metric.put("taskId", task.getId());
+                metric.put("scope", "FIELD");
+                metric.put("groupName", String.valueOf(fm.get("label")));
+                metric.put("metricName", String.valueOf(fm.get("field")));
+                metric.put("metricValue", fm.get("metricValue"));
+                metric.put("precision", fm.get("precision"));
+                metric.put("recall", fm.get("recall"));
+                metric.put("f1", fm.get("f1"));
+                metric.put("correct", fm.get("correct"));
+                metric.put("evaluated", fm.get("evaluated"));
+                metric.put("tp", fm.get("tp"));
+                metric.put("fp", fm.get("fp"));
+                metric.put("fn", fm.get("fn"));
+                metric.put("threshold", THRESHOLD);
+                metric.put("passed", fm.get("passed"));
+                mapper.insertMetric(metric);
+            }
+
+            Map<String, Object> overallMetric = new HashMap<>();
+            overallMetric.put("taskId", task.getId());
+            overallMetric.put("scope", "OVERALL");
+            overallMetric.put("groupName", "all");
+            overallMetric.put("metricName", "resume_parse");
+            overallMetric.put("metricValue", overall.get("metricValue"));
+            overallMetric.put("precision", overall.get("precision"));
+            overallMetric.put("recall", overall.get("recall"));
+            overallMetric.put("f1", overall.get("f1"));
+            overallMetric.put("correct", null);
+            overallMetric.put("evaluated", evaluatedSamples);
+            overallMetric.put("tp", null);
+            overallMetric.put("fp", null);
+            overallMetric.put("fn", null);
+            overallMetric.put("threshold", THRESHOLD);
+            overallMetric.put("passed", overall.get("passed"));
+            mapper.insertMetric(overallMetric);
+        } catch (Exception ignored) {
+        }
     }
 
     private GoldDataset readGold(MultipartFile file) {

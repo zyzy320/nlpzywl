@@ -30,6 +30,10 @@ export function listEvaluationTasks() {
   return request({ url: '/enterprise/evaluation/tasks', method: 'get' })
 }
 
+export function getEvaluationOverview() {
+  return request({ url: '/enterprise/evaluation/tasks/overview', method: 'get' })
+}
+
 export function deleteEvaluationTask(id) {
   return request({ url: '/enterprise/evaluation/tasks/' + id, method: 'delete' })
 }
