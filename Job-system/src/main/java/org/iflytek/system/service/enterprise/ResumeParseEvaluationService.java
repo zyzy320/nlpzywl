@@ -19,6 +19,7 @@ import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.EvaluationTask;
 import org.iflytek.system.mapper.EvaluationMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -52,6 +53,7 @@ public class ResumeParseEvaluationService {
         this.mapper = mapper;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> evaluate(MultipartFile zipFile, MultipartFile goldFile) {
         validateGoldFile(goldFile);
         GoldDataset goldDataset = readGold(goldFile);
@@ -207,14 +209,109 @@ public class ResumeParseEvaluationService {
         response.put("fieldMetrics", fieldMetrics);
         response.put("results", results);
 
-        saveEvaluationTask(parsed, overall, fieldMetrics, evaluatedSamples);
+        Long taskId = saveEvaluationTask(parsed, overall, fieldMetrics, results, evaluatedSamples);
+        response.put("taskId", taskId);
 
         return response;
     }
 
-    private void saveEvaluationTask(Map<String, Object> parsed, Map<String, Object> overall, List<Map<String, Object>> fieldMetrics, int evaluatedSamples) {
-        try {
-            EvaluationTask task = new EvaluationTask();
+    public Map<String, Object> latestEvaluation() {
+        Map<String, Object> task = mapper.selectLatestCompletedTaskByType("RESUME_PARSE");
+        if (task == null) return null;
+        Long taskId = ((Number) task.get("id")).longValue();
+        List<Map<String, Object>> storedMetrics = mapper.selectMetrics(taskId);
+        List<Map<String, Object>> fieldMetrics = new ArrayList<>();
+        Map<String, Object> overallMetric = null;
+        Map<String, Object> skillMetric = null;
+        int scalarCorrect = 0;
+        int scalarEvaluated = 0;
+        for (Map<String, Object> stored : storedMetrics) {
+            if ("OVERALL".equals(text(stored.get("metricScope")))) {
+                overallMetric = stored;
+                continue;
+            }
+            if (!"FIELD".equals(text(stored.get("metricScope")))) continue;
+            Map<String, Object> metric = new LinkedHashMap<>();
+            metric.put("field", stored.get("metricName"));
+            metric.put("label", stored.get("groupName"));
+            metric.put("type", "skills".equals(text(stored.get("metricName"))) ? "set" : "accuracy");
+            metric.put("metricValue", stored.get("metricValue"));
+            metric.put("precision", stored.get("precisionValue"));
+            metric.put("recall", stored.get("recallValue"));
+            metric.put("f1", stored.get("f1Value"));
+            metric.put("correct", stored.get("correctCount"));
+            metric.put("evaluated", stored.get("evaluatedCount"));
+            metric.put("tp", stored.get("tpCount"));
+            metric.put("fp", stored.get("fpCount"));
+            metric.put("fn", stored.get("fnCount"));
+            metric.put("threshold", stored.get("thresholdValue"));
+            metric.put("passed", truth(stored.get("passed")));
+            fieldMetrics.add(metric);
+            if ("skills".equals(text(stored.get("metricName")))) {
+                skillMetric = stored;
+            } else {
+                scalarCorrect += integer(stored.get("correctCount"));
+                scalarEvaluated += integer(stored.get("evaluatedCount"));
+            }
+        }
+
+        List<Map<String, Object>> results = new ArrayList<>();
+        for (Map<String, Object> stored : mapper.selectResumeParseResults(taskId)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("fileName", stored.get("fileName"));
+            row.put("status", stored.get("parseStatus"));
+            row.put("durationMs", stored.get("durationMs"));
+            row.put("fields", jsonMap(stored.get("parsedJson")));
+            row.put("gold", jsonMap(stored.get("goldJson")));
+            row.put("errors", jsonList(stored.get("comparisonJson")));
+            row.put("passed", truth(stored.get("passed")));
+            row.put("fieldAccuracy", stored.get("fieldAccuracy"));
+            row.put("errorCount", stored.get("errorCount"));
+            row.put("message", stored.get("errorMessage"));
+            row.put("evaluationStatus", "SUCCESS".equals(stored.get("parseStatus")) ? "EVALUATED" : "PARSE_FAILED");
+            results.add(row);
+        }
+
+        Map<String, Object> overall = new LinkedHashMap<>();
+        overall.put("metricValue", overallMetric == null ? 0D : overallMetric.get("metricValue"));
+        overall.put("scalarAccuracy", ratio(scalarCorrect, scalarEvaluated));
+        overall.put("precision", overallMetric == null ? 0D : overallMetric.get("precisionValue"));
+        overall.put("recall", overallMetric == null ? 0D : overallMetric.get("recallValue"));
+        overall.put("f1", overallMetric == null ? 0D : overallMetric.get("f1Value"));
+        overall.put("skillPrecision", skillMetric == null ? 0D : skillMetric.get("precisionValue"));
+        overall.put("skillRecall", skillMetric == null ? 0D : skillMetric.get("recallValue"));
+        overall.put("skillF1", skillMetric == null ? 0D : skillMetric.get("f1Value"));
+        overall.put("threshold", THRESHOLD);
+        overall.put("passed", overallMetric != null && truth(overallMetric.get("passed")));
+
+        int total = integer(task.get("totalCount"));
+        Map<String, Object> validation = new LinkedHashMap<>();
+        validation.put("valid", true);
+        validation.put("goldSampleCount", total);
+        validation.put("matchedSampleCount", total);
+        validation.put("recommendedSampleCountReached", total >= 60);
+        validation.put("restored", true);
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("taskId", taskId);
+        response.put("algorithmVersion", task.get("algorithmVersion"));
+        response.put("total", total);
+        response.put("success", task.get("successCount"));
+        response.put("failed", task.get("failedCount"));
+        response.put("ignored", 0);
+        response.put("evaluated", results.size());
+        response.put("validation", validation);
+        response.put("overall", overall);
+        response.put("fieldMetrics", fieldMetrics);
+        response.put("results", results);
+        response.put("restored", true);
+        response.put("createTime", task.get("createTime"));
+        return response;
+    }
+
+    private Long saveEvaluationTask(Map<String, Object> parsed, Map<String, Object> overall,
+            List<Map<String, Object>> fieldMetrics, List<Map<String, Object>> results, int evaluatedSamples) {
+        EvaluationTask task = new EvaluationTask();
             task.setTaskCode("RESUME-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
             task.setTaskName("简历解析评测 - " + new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
             task.setTaskType("RESUME_PARSE");
@@ -229,6 +326,10 @@ public class ResumeParseEvaluationService {
             task.setSuccessCount(success);
             task.setFailedCount(failed);
             mapper.insertTaskWithoutDataset(task);
+
+            for (Map<String, Object> row : results) {
+                mapper.insertResumeParseResult(toResumeParseResult(task.getId(), row));
+            }
 
             for (Map<String, Object> fm : fieldMetrics) {
                 Map<String, Object> metric = new HashMap<>();
@@ -267,8 +368,85 @@ public class ResumeParseEvaluationService {
             overallMetric.put("threshold", THRESHOLD);
             overallMetric.put("passed", overall.get("passed"));
             mapper.insertMetric(overallMetric);
-        } catch (Exception ignored) {
+        return task.getId();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> toResumeParseResult(Long taskId, Map<String, Object> row) {
+        Map<String, Object> fields = row.get("fields") instanceof Map<?, ?>
+                ? (Map<String, Object>) row.get("fields") : Map.of();
+        Map<String, Object> value = new HashMap<>();
+        value.put("taskId", taskId);
+        value.put("fileName", row.get("fileName"));
+        value.put("parseStatus", row.get("status"));
+        value.put("durationMs", row.get("durationMs"));
+        value.put("realName", fields.get("name"));
+        value.put("phone", fields.get("phone"));
+        value.put("email", fields.get("email"));
+        value.put("city", fields.get("city"));
+        value.put("jobIntent", fields.get("jobIntent"));
+        value.put("educationLevel", fields.get("educationLevel"));
+        value.put("school", fields.get("school"));
+        value.put("major", fields.get("major"));
+        value.put("educationExperience", fields.get("education"));
+        value.put("workYears", fields.get("workYears"));
+        value.put("workExperienceCount", fields.get("workExperienceCount"));
+        value.put("workExperience", fields.get("work"));
+        value.put("projectCount", fields.get("projectCount"));
+        value.put("projectExperience", fields.get("project"));
+        value.put("stabilityScore", fields.get("stabilityScore"));
+        value.put("stabilityLevel", fields.get("stabilityLevel"));
+        value.put("stabilityEvidence", fields.get("stabilityEvidence"));
+        value.put("skills", text(fields.get("skills")));
+        value.put("parsedJson", json(fields));
+        value.put("goldJson", json(row.get("gold")));
+        value.put("comparisonJson", json(row.get("errors")));
+        value.put("passed", Boolean.TRUE.equals(row.get("passed")));
+        value.put("fieldAccuracy", row.get("fieldAccuracy"));
+        value.put("errorCount", row.getOrDefault("errorCount", 0));
+        value.put("errorMessage", "FAILED".equals(row.get("status")) ? row.get("message") : null);
+        return value;
+    }
+
+    private String json(Object value) {
+        if (value == null) return null;
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception e) {
+            throw new ServiceException("序列化简历评测结果失败：" + shortMessage(e));
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> jsonMap(Object value) {
+        if (value == null || text(value).isBlank()) return new LinkedHashMap<>();
+        try {
+            Object parsed = objectMapper.readValue(text(value), Object.class);
+            return parsed instanceof Map<?, ?> ? (Map<String, Object>) parsed : new LinkedHashMap<>();
+        } catch (Exception e) {
+            throw new ServiceException("读取历史简历解析结果失败：" + shortMessage(e));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> jsonList(Object value) {
+        if (value == null || text(value).isBlank()) return new ArrayList<>();
+        try {
+            Object parsed = objectMapper.readValue(text(value), Object.class);
+            return parsed instanceof List<?> ? (List<Map<String, Object>>) parsed : new ArrayList<>();
+        } catch (Exception e) {
+            throw new ServiceException("读取历史简历差异结果失败：" + shortMessage(e));
+        }
+    }
+
+    private int integer(Object value) {
+        return value instanceof Number ? ((Number) value).intValue() : 0;
+    }
+
+    private boolean truth(Object value) {
+        if (value instanceof Boolean) return (Boolean) value;
+        if (value instanceof Number) return ((Number) value).intValue() != 0;
+        return "true".equalsIgnoreCase(text(value)) || "1".equals(text(value));
     }
 
     private GoldDataset readGold(MultipartFile file) {

@@ -62,8 +62,14 @@ public class DruidConfig
 
     /**
      * MySQL transaction manager. It is named explicitly because Neo4j also
-     * contributes a transaction manager to the same application context.
+     * contributes a transaction manager (named "transactionManager") to the same
+     * application context.
+     *
+     * Marked @Primary so that plain @Transactional (without a qualifier) on
+     * MyBatis services resolves to JDBC, while Spring Data Neo4j repositories
+     * continue to use the "transactionManager" (Neo4j) bean by name.
      */
+    @Primary
     @Bean(name = "jdbcTransactionManager")
     public DataSourceTransactionManager jdbcTransactionManager(DynamicDataSource dynamicDataSource)
     {

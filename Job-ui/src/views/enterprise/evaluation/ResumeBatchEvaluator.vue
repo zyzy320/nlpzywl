@@ -23,7 +23,7 @@
     </div>
     <el-alert v-if="errorMessage" type="error" :title="errorMessage" :closable="false" show-icon />
     <el-alert v-if="summary" class="validation-alert" :type="summary.validation?.recommendedSampleCountReached ? 'success' : 'warning'" :closable="false" show-icon>
-      <template #title>文件预检通过：{{ summary.validation?.matchedSampleCount }}份简历与人工标注完全对应</template>
+      <template #title>{{ summary.restored ? '已从数据库恢复最近一次评测：' : '文件预检通过：' }}{{ summary.validation?.matchedSampleCount }}份简历与人工标注完全对应</template>
       <span v-if="!summary.validation?.recommendedSampleCountReached">当前{{ summary.validation?.goldSampleCount }}份，建议补足到60～100份后用于正式验收。</span>
     </el-alert>
 
@@ -149,10 +149,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Files, Search, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { runResumeParseEvaluation } from '@/api/enterprise/evaluationBackend'
+import { getLatestResumeParseEvaluation, runResumeParseEvaluation } from '@/api/enterprise/evaluationBackend'
 
 const zipFile = ref(null), goldFile = ref(null), parsing = ref(false), summary = ref(null), errorMessage = ref('')
 const keyword = ref(''), statusFilter = ref('ALL'), activeItems = ref([]), detailsExpanded = ref(false)
@@ -185,6 +185,19 @@ async function startParse() {
   } catch (error) { errorMessage.value = error.message || '简历解析准确率评测失败' }
   finally { parsing.value = false }
 }
+async function restoreLatestResult() {
+  try {
+    const response = await getLatestResumeParseEvaluation()
+    if (!response.data) return
+    summary.value = response.data
+    const firstDifference = summary.value.results?.find(row => !row.passed)
+    const first = firstDifference || summary.value.results?.[0]
+    activeItems.value = first ? [first.fileName + summary.value.results.indexOf(first)] : []
+  } catch (error) {
+    errorMessage.value = error.message || '读取历史简历评测结果失败'
+  }
+}
+onMounted(restoreLatestResult)
 function downloadTemplate() {
   const template = { dataset: { name: '简历解析人工金标准', version: 'v1.0' }, samples: [{ sample_id: 'RES001', file_name: 'RES001.pdf', gold: { name: '张三', phone: '13800138000', email: 'zhangsan@example.com', job_intent: 'Java开发工程师', city: '合肥', education_level: '本科', school: 'XX理工大学', major: '计算机科学与技术', project_count: 4, work_years: 0.3, work_experience_count: 1, stability_level: '风险', skills: ['Java', 'Spring Boot', 'MySQL', 'Redis', 'MyBatis', 'Git'] } }] }
   const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json;charset=utf-8' })

@@ -66,6 +66,13 @@ public interface EvaluationMapper {
             "VALUES(#{taskId},#{sampleId},#{split},#{category},#{prediction},#{comparison},#{passed},#{errorCount},#{status},#{duration},#{errorMessage})")
     int insertResult(Map<String, Object> result);
 
+    @Insert("INSERT INTO evaluation_resume_parse_result(task_id,file_name,parse_status,duration_ms,real_name,phone,email,city,job_intent,education_level,school,major,education_experience,work_years,work_experience_count,work_experience,project_count,project_experience,stability_score,stability_level,stability_evidence,skills,parsed_json,gold_json,comparison_json,passed,field_accuracy,error_field_count,error_message) " +
+            "VALUES(#{taskId},#{fileName},#{parseStatus},#{durationMs},#{realName},#{phone},#{email},#{city},#{jobIntent},#{educationLevel},#{school},#{major},#{educationExperience},#{workYears},#{workExperienceCount},#{workExperience},#{projectCount},#{projectExperience},#{stabilityScore},#{stabilityLevel},#{stabilityEvidence},#{skills},#{parsedJson},#{goldJson},#{comparisonJson},#{passed},#{fieldAccuracy},#{errorCount},#{errorMessage})")
+    int insertResumeParseResult(Map<String, Object> result);
+
+    @Select("SELECT file_name fileName,parse_status parseStatus,duration_ms durationMs,parsed_json parsedJson,gold_json goldJson,comparison_json comparisonJson,passed,field_accuracy fieldAccuracy,error_field_count errorCount,error_message errorMessage FROM evaluation_resume_parse_result WHERE task_id=#{taskId} ORDER BY id")
+    List<Map<String, Object>> selectResumeParseResults(Long taskId);
+
     @Insert("INSERT INTO evaluation_metric(task_id,metric_scope,group_name,metric_name,metric_value,precision_value,recall_value,f1_value,correct_count,evaluated_count,tp_count,fp_count,fn_count,threshold_value,passed) " +
             "VALUES(#{taskId},#{scope},#{groupName},#{metricName},#{metricValue},#{precision},#{recall},#{f1},#{correct},#{evaluated},#{tp},#{fp},#{fn},#{threshold},#{passed})")
     int insertMetric(Map<String, Object> metric);
@@ -81,6 +88,9 @@ public interface EvaluationMapper {
 
     @Delete("DELETE FROM evaluation_result WHERE task_id=#{taskId}")
     int deleteResults(Long taskId);
+
+    @Delete("DELETE FROM evaluation_resume_parse_result WHERE task_id=#{taskId}")
+    int deleteResumeParseResults(Long taskId);
 
     @Delete("DELETE FROM evaluation_task WHERE id=#{taskId}")
     int deleteTask(Long taskId);

@@ -83,6 +83,11 @@ public class EnterpriseEvaluationController extends BaseController {
         return AjaxResult.success(resumeParseEvaluationService.evaluate(rawFile, goldFile));
     }
 
+    @GetMapping("/resumes/latest-evaluation")
+    public AjaxResult latestResumeEvaluation() {
+        return AjaxResult.success(resumeParseEvaluationService.latestEvaluation());
+    }
+
     @PostMapping("/job-match/run")
     public AjaxResult evaluateJobMatch(@RequestParam("file") MultipartFile file,
             @RequestParam(value = "threshold", required = false) Integer threshold) {

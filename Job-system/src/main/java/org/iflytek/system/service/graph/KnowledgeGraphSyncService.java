@@ -2,8 +2,8 @@ package org.iflytek.system.service.graph;
 
 import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.domain.graph.node.*;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.repository.*;
-import org.iflytek.system.service.IJobPositionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,11 +16,12 @@ import java.util.stream.Collectors;
 
 /**
  * 知识图谱同步服务
- * 负责将 MySQL 中的岗位数据抽取、清洗并写入 Neo4j 图数据库
+ * 负责将 MySQL 中的新兴岗位聚合数据（emerging_job_cluster + emerging_job_evidence）
+ * 抽取、清洗并写入 Neo4j 图数据库。
  *
  * <p>数据流向：
  * <pre>
- * MySQL (job_position) → 抽取 → 清洗 → Neo4j 图谱节点 + 关系
+ * MySQL (emerging_job_cluster/emerging_job_evidence) → 抽取 → 清洗 → Neo4j 图谱节点 + 关系
  * </pre>
  *
  * @author ruoyi
@@ -32,7 +33,7 @@ public class KnowledgeGraphSyncService {
     private static final Logger log = LoggerFactory.getLogger(KnowledgeGraphSyncService.class);
 
     @Autowired
-    private IJobPositionService jobPositionService;
+    private EmergingJobClusterMapper emergingJobClusterMapper;
 
     @Autowired
     private JobNodeRepository jobNodeRepository;
@@ -61,7 +62,7 @@ public class KnowledgeGraphSyncService {
         log.info("[图谱同步] 开始全量同步...");
 
         // 1. 从 MySQL 读取全部岗位
-        List<JobPosition> allPositions = jobPositionService.selectJobPositionList(new JobPosition());
+        List<JobPosition> allPositions = emergingJobClusterMapper.selectCurrentClusterList();
         stats.put("mysqlTotal", allPositions.size());
 
         // 2. 过滤有效数据（排除停用、无标题、无标签、低质量岗位）
@@ -69,7 +70,6 @@ public class KnowledgeGraphSyncService {
                 .filter(p -> p.getTitle() != null && !p.getTitle().isBlank())
                 .filter(p -> p.getTags() != null && !p.getTags().isBlank()
                         && !"[]".equals(p.getTags().trim())) // tags 空数组排除
-                .filter(p -> !"1".equals(p.getStatus())) // 排除停用状态
                 .filter(p -> p.getEmergingScore() == null || p.getEmergingScore() >= 50) // 新兴分≥50
                 .collect(Collectors.toList());
         stats.put("validCount", validPositions.size());
@@ -132,7 +132,7 @@ public class KnowledgeGraphSyncService {
      */
     @Transactional
     public void syncSingleJob(Long jobId) {
-        JobPosition pos = jobPositionService.selectJobPositionById(jobId);
+        JobPosition pos = emergingJobClusterMapper.selectCurrentClusterById(jobId);
         if (pos == null || pos.getTitle() == null || pos.getTitle().isBlank()) {
             log.warn("[图谱同步] 岗位ID={} 数据无效，跳过", jobId);
             return;
@@ -225,12 +225,35 @@ public class KnowledgeGraphSyncService {
         for (String item : items) {
             String name = item.trim();
             if (name.isEmpty() || name.length() > 100) continue;
+            // emerging_job_cluster.required_skills 可能混入"任职要求长文本"，过滤掉非技能标签
+            if (!isRealSkillTag(name)) continue;
 
             SkillNode skill = new SkillNode(name);
             skill.setCategory(categorizeSkill(name));
             skills.add(skill);
         }
         return skills;
+    }
+
+    /**
+     * 判断是否为真正的技能短标签。
+     * emerging_job_cluster.required_skills 可能混入"任职要求长文本"
+     * （如 "1. 3年以上Linux/QNX平台下的C/C++开发经验"），需要过滤，避免图谱出现脏技能节点。
+     */
+    private boolean isRealSkillTag(String t) {
+        if (t == null) return false;
+        String s = t.trim();
+        if (s.isEmpty()) return false;
+        if (s.length() > 18) return false;                                   // 标签不超过 18 字
+        if (s.matches("^\\d+[.、)）:：].*")) return false;                    // 开头是"1./2./一、"这种序号
+        if (s.contains("。") || s.contains("；") || s.contains(";")
+                || (s.contains("，") && s.length() > 10)) return false;       // 含完整句子标点
+        if (s.contains("以上") || s.contains("经验") || s.contains("学历")
+                || s.contains("专业") || s.contains("优先") || s.contains("熟悉")
+                || s.contains("掌握") || s.contains("了解") || s.contains("负责")) {
+            return s.length() <= 8;                                          // 带这些关键词的多半是任职要求
+        }
+        return true;
     }
 
     /**

@@ -56,6 +56,10 @@ export function runResumeParseEvaluation(data) {
   })
 }
 
+export function getLatestResumeParseEvaluation() {
+  return request({ url: '/enterprise/evaluation/resumes/latest-evaluation', method: 'get' })
+}
+
 export function runJobMatchEvaluation(data) {
   return request({
     url: '/enterprise/evaluation/job-match/run',

@@ -95,6 +95,7 @@ public class EvaluationTaskService {
             throw new ServiceException("任务正在执行，不能删除");
         }
         mapper.deleteMetrics(id);
+        mapper.deleteResumeParseResults(id);
         mapper.deleteResults(id);
         if (mapper.deleteTask(id) == 0) throw new ServiceException("删除评测任务失败");
     }
