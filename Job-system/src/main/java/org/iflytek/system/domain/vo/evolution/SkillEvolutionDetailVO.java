@@ -1,0 +1,91 @@
+package org.iflytek.system.domain.vo.evolution;
+
+import java.math.BigDecimal;
+
+public class SkillEvolutionDetailVO {
+
+    private String positionName;
+
+    private String standardPositionName;
+
+    private Integer startYear;
+
+    private Integer endYear;
+
+    private String evolutionRange;
+
+    private String skillName;
+
+    private String skillCategory;
+
+    private BigDecimal startDemandRate;
+
+    private BigDecimal endDemandRate;
+
+    private BigDecimal demandChangePp;
+
+    private String demandChangeDisplay;
+
+    private Integer startLevel;
+
+    private Integer endLevel;
+
+    private BigDecimal levelChange;
+
+    private String startLevelName;
+
+    private String endLevelName;
+
+    private String evolutionType;
+
+    private String visualGroup;
+
+    private BigDecimal graphImportance;
+
+    private Integer graphRank;
+
+    private Boolean defaultGraphShow;
+
+    public String getPositionName() { return positionName; }
+    public void setPositionName(String positionName) { this.positionName = positionName; }
+    public String getStandardPositionName() { return standardPositionName; }
+    public void setStandardPositionName(String standardPositionName) { this.standardPositionName = standardPositionName; }
+    public Integer getStartYear() { return startYear; }
+    public void setStartYear(Integer startYear) { this.startYear = startYear; }
+    public Integer getEndYear() { return endYear; }
+    public void setEndYear(Integer endYear) { this.endYear = endYear; }
+    public String getEvolutionRange() { return evolutionRange; }
+    public void setEvolutionRange(String evolutionRange) { this.evolutionRange = evolutionRange; }
+    public String getSkillName() { return skillName; }
+    public void setSkillName(String skillName) { this.skillName = skillName; }
+    public String getSkillCategory() { return skillCategory; }
+    public void setSkillCategory(String skillCategory) { this.skillCategory = skillCategory; }
+    public BigDecimal getStartDemandRate() { return startDemandRate; }
+    public void setStartDemandRate(BigDecimal startDemandRate) { this.startDemandRate = startDemandRate; }
+    public BigDecimal getEndDemandRate() { return endDemandRate; }
+    public void setEndDemandRate(BigDecimal endDemandRate) { this.endDemandRate = endDemandRate; }
+    public BigDecimal getDemandChangePp() { return demandChangePp; }
+    public void setDemandChangePp(BigDecimal demandChangePp) { this.demandChangePp = demandChangePp; }
+    public String getDemandChangeDisplay() { return demandChangeDisplay; }
+    public void setDemandChangeDisplay(String demandChangeDisplay) { this.demandChangeDisplay = demandChangeDisplay; }
+    public Integer getStartLevel() { return startLevel; }
+    public void setStartLevel(Integer startLevel) { this.startLevel = startLevel; }
+    public Integer getEndLevel() { return endLevel; }
+    public void setEndLevel(Integer endLevel) { this.endLevel = endLevel; }
+    public BigDecimal getLevelChange() { return levelChange; }
+    public void setLevelChange(BigDecimal levelChange) { this.levelChange = levelChange; }
+    public String getStartLevelName() { return startLevelName; }
+    public void setStartLevelName(String startLevelName) { this.startLevelName = startLevelName; }
+    public String getEndLevelName() { return endLevelName; }
+    public void setEndLevelName(String endLevelName) { this.endLevelName = endLevelName; }
+    public String getEvolutionType() { return evolutionType; }
+    public void setEvolutionType(String evolutionType) { this.evolutionType = evolutionType; }
+    public String getVisualGroup() { return visualGroup; }
+    public void setVisualGroup(String visualGroup) { this.visualGroup = visualGroup; }
+    public BigDecimal getGraphImportance() { return graphImportance; }
+    public void setGraphImportance(BigDecimal graphImportance) { this.graphImportance = graphImportance; }
+    public Integer getGraphRank() { return graphRank; }
+    public void setGraphRank(Integer graphRank) { this.graphRank = graphRank; }
+    public Boolean getDefaultGraphShow() { return defaultGraphShow; }
+    public void setDefaultGraphShow(Boolean defaultGraphShow) { this.defaultGraphShow = defaultGraphShow; }
+}

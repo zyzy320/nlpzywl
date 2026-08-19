@@ -4,13 +4,14 @@
       <div class="job-title">
         <span class="job-icon">{{ jobMark }}</span>
         <div>
-          <h2>{{ localJob.name }}能力演化</h2>
-          <p>样本 {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong></p>
+          <h2>{{ localJob.name }}能力演化 <span v-if="localJob.isDemo" class="demo-badge">演示样例</span></h2>
+          <p>{{ localJob.isDemo ? '演示样本' : '样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
+          <small class="timeline-note">时间轴：2024 · 2025 · 2026上半年 · 2026下半年；2024年前归入2024，2026上下半年沿用年度统计口径</small>
         </div>
       </div>
       <div class="head-actions">
         <div class="hero-actions">
-          <label class="control"><i class="fas fa-briefcase"></i><select :value="activeJobId" @change="$emit('update:active-job-id', $event.target.value)"><option v-for="job in jobs" :key="job.id" :value="job.id">{{ job.name }}</option></select></label>
+          <label class="control"><i class="fas fa-briefcase"></i><select :value="activeJobId" @change="$emit('update:active-job-id', $event.target.value)"><option v-for="job in jobs" :key="job.id" :value="job.id">{{ job.name }}（{{ job.sampleCount || '—' }}条{{ job.isDemo ? ' · 演示' : '' }}）</option></select></label>
           <button class="report-button" type="button" @click="$emit('report')"><i class="fas fa-file-waveform"></i> 生成演化报告</button>
         </div>
         <div class="mode-switch">
@@ -21,7 +22,7 @@
     </header>
 
     <div class="workspace-content">
-      <section class="graph-area">
+      <section ref="graphAreaRef" data-fullscreen-section="graph" class="graph-area">
         <div class="graph-toolbar">
           <div class="graph-toolbar-left">
             <strong>{{ viewMode === 'skill' ? '技能演变图谱' : '岗位演变路径' }}</strong>
@@ -55,12 +56,14 @@
           </div>
         </div>
 
+        <div v-if="unavailableStageLabels.length" class="graph-data-note"><i class="fas fa-circle-info"></i> {{ unavailableStageLabels.join('、') }}暂无该岗位的招聘数据，后续阶段仅作为时间轴占位</div>
         <SkillEvolutionGraph
           v-if="viewMode === 'skill'"
           :job-name="localJob.name"
           :nodes="localJob.nodes"
           :edges="localJob.edges"
           :stages="stages"
+          :stage-availability="localJob.stageAvailability"
           :status-map="statusMap"
           :selected-skill-index="selectedSkillIndex"
           :edit-mode="false"
@@ -97,7 +100,7 @@
                 v-for="(stage, index) in stages"
                 :key="stage"
                 class="stage-title job-stage-title"
-                :class="{ current: currentStage !== null && currentStage === index, past: currentStage !== null && index < currentStage }"
+                :class="{ current: currentStage !== null && currentStage === index, past: currentStage !== null && index < currentStage, unavailable: localJob.stageAvailability && localJob.stageAvailability[index] === false }"
                 role="button"
                 tabindex="0"
                 @click="setStage(index)"
@@ -160,17 +163,18 @@
 
         <footer class="graph-footer">
           <div></div>
-          <button type="button" @click="toggleFullscreen"><i :class="isFullscreen ? 'fas fa-compress' : 'fas fa-expand'"></i>{{ isFullscreen ? '退出全屏' : '全屏查看' }}</button>
+          <button type="button" @click="toggleSectionFullscreen(graphAreaRef, 'graph')"><i :class="fullscreenTarget === 'graph' ? 'fas fa-compress' : 'fas fa-expand'"></i>{{ fullscreenTarget === 'graph' ? '退出全屏' : '图谱全屏' }}</button>
         </footer>
       </section>
 
       <aside class="matrix-side">
-        <div class="matrix-heading">
-          <div><span>能力矩阵</span><h3>{{ localJob.name }}技能演变矩阵</h3></div>
-          <button type="button" title="导出表格" @click="exportTable"><i class="fas fa-download"></i></button>
-        </div>
-        <div class="matrix-body">
-          <div class="matrix-wrap">
+        <section ref="abilityMatrixRef" data-fullscreen-section="ability" class="matrix-section">
+          <div class="matrix-heading">
+            <div><span>能力矩阵</span><h3>{{ localJob.name }}技能演变矩阵</h3></div>
+            <div class="matrix-actions"><button type="button" title="导出表格" @click="exportTable"><i class="fas fa-download"></i></button><button type="button" title="全屏查看能力矩阵" @click="toggleSectionFullscreen(abilityMatrixRef, 'ability')"><i :class="fullscreenTarget === 'ability' ? 'fas fa-compress' : 'fas fa-expand'"></i></button></div>
+          </div>
+          <div class="matrix-body">
+            <div class="matrix-wrap">
             <table>
               <thead><tr><th>能力项</th><th v-for="stage in shortStages" :key="stage">{{ stage }}</th><th>判断</th></tr></thead>
               <tbody>
@@ -191,12 +195,42 @@
                 </tr>
               </tbody>
             </table>
-          </div>
-          <section class="ai-insight">
+            </div>
+            <section class="ai-insight">
             <h4><i class="fas fa-wand-magic-sparkles"></i> AI 演化洞察</h4>
             <ul><li v-for="item in insightItems" :key="item">{{ item }}</li></ul>
-          </section>
-        </div>
+            </section>
+          </div>
+        </section>
+
+        <section ref="demandMatrixRef" data-fullscreen-section="demand" class="matrix-section demand-matrix">
+          <div class="matrix-heading">
+            <div><span>需求占比矩阵</span><h3>{{ localJob.name }}技能需求演变矩阵</h3></div>
+            <div class="matrix-actions"><button type="button" title="导出表格" @click="exportDemandMatrix"><i class="fas fa-download"></i></button><button type="button" title="全屏查看需求矩阵" @click="toggleSectionFullscreen(demandMatrixRef, 'demand')"><i :class="fullscreenTarget === 'demand' ? 'fas fa-compress' : 'fas fa-expand'"></i></button></div>
+          </div>
+          <div class="matrix-wrap demand-matrix-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>技能</th>
+                  <th v-for="stage in shortStages" :key="stage">{{ stage }}</th>
+                  <th>变化</th>
+                  <th>强度变化</th>
+                  <th>判断</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, index) in localJob.demandMatrix" :key="index">
+                  <td><span class="matrix-skill">{{ item.skill }}</span></td>
+                  <td v-for="(value, stageIndex) in item.values" :key="stageIndex"><span class="demand-value" :class="{ current: stageIndex === shortStages.length - 1 }">{{ value }}</span></td>
+                  <td><span class="change-tag" :class="changeClass(item.change)">{{ item.change }}</span></td>
+                  <td><span class="intensity-tag" :class="intensityClass(item.intensity)">{{ item.intensity }}</span></td>
+                  <td><span class="demand-judge" :class="demandJudgeClass(item.judge)">{{ item.judge }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </aside>
     </div>
 
@@ -241,17 +275,37 @@ const currentStage = ref(null);
 const playing = ref(false);
 const timer = ref(null);
 const cardRef = ref(null);
-const isFullscreen = ref(false);
+const graphAreaRef = ref(null);
+const abilityMatrixRef = ref(null);
+const demandMatrixRef = ref(null);
+const fullscreenTarget = ref('');
 const selectedSkillIndex = ref(null);
 const selectedNode = ref(null);
 const detailVisible = ref(false);
 const rowRefs = new Map();
+const lowSampleWarning = computed(() => {
+  const sampleCount = Number.parseInt(String(localJob.value.sampleCount || '').replace(/,/g, ''), 10);
+  return Number.isFinite(sampleCount) && sampleCount > 0 && sampleCount < 30;
+});
 
 function stopPlay() {
   if (timer.value) window.clearInterval(timer.value);
   timer.value = null;
   playing.value = false;
 }
+
+watch(
+  () => props.job,
+  (value) => {
+    if (!value) return;
+    stopPlay();
+    localJob.value = JSON.parse(JSON.stringify(value));
+    selectedSkillIndex.value = null;
+    selectedNode.value = null;
+    detailVisible.value = false;
+  },
+  { deep: true },
+);
 
 watch(
   () => props.skillFilter,
@@ -281,40 +335,35 @@ const jobTypeFilters = [
   { key: 'future', label: '融合 / 升级', className: 'fusion-filter' },
   { key: 'new', label: '新兴岗位', className: 'emerging-job' },
 ];
-const shortStages = ['2024', '2025', '2026H1', '2026H2'];
+const shortStages = computed(() => props.stages && props.stages.length > 0 ? props.stages : ['2024', '2025', '2026上半年', '2026下半年']);
 const selectedRow = computed(() => selectedSkillIndex.value === null ? null : localJob.value.rows[selectedSkillIndex.value]);
-const jobMark = computed(() => localJob.value.id === 'python' ? 'Py' : localJob.value.id === 'analyst' ? 'DA' : 'AI');
-const insightItems = computed(() => localJob.value.rows.filter((row) => row.status !== 'retained').slice(0, 4).map((row) => `${row.name}：${row.reason}`));
-const jobPath = computed(() => {
-  const paths = {
-    python: [
-      { title: 'Python 开发工程师', description: '以 Web、数据处理与自动化脚本为核心，AI 技能多为加分项。', badge: '传统软件岗位', type: 'base' },
-      { title: 'Python + AI 应用工程师', description: '开始要求模型 API、RAG、Prompt 等 AI 应用集成能力。', badge: '岗位融合', type: 'future' },
-      { title: '大模型应用工程师', description: '岗位重心从调用模型转向构建可靠的大模型应用系统。', badge: '能力升级', type: 'future' },
-      { title: 'AI Agent 工程师', description: '围绕 Agent、工具调用、上下文工程与评测形成独立岗位方向。', badge: '新兴岗位', type: 'new' },
-    ],
-    analyst: [
-      { title: '数据分析师', description: '以 SQL、Excel、基础报表和业务取数为核心。', badge: '传统分析', type: 'base' },
-      { title: 'BI 数据分析师', description: '可视化、指标体系和自动化分析成为主要工作方式。', badge: '工具升级', type: 'future' },
-      { title: '数据产品分析师', description: '分析职责与数据产品、实验分析和指标治理融合。', badge: '岗位融合', type: 'future' },
-      { title: '智能决策分析师', description: '通过分析 Agent 和预测模型直接支持业务决策。', badge: '新兴岗位', type: 'new' },
-    ],
-    llm: [
-      { title: 'NLP 算法工程师', description: '以传统 NLP、特征工程和任务模型训练为核心。', badge: '算法岗位', type: 'base' },
-      { title: '大模型算法工程师', description: '预训练、微调与分布式训练进入核心能力范围。', badge: '技术升级', type: 'future' },
-      { title: '大模型平台工程师', description: '训练、推理、评测与模型服务形成平台化链路。', badge: '平台融合', type: 'future' },
-      { title: '大模型治理工程师', description: '评测、安全、审计和成本治理形成专业岗位方向。', badge: '新兴岗位', type: 'new' },
-    ],
-  };
-  return paths[localJob.value.id] || paths.python;
+const jobMark = computed(() => {
+  const name = String(localJob.value.name || '岗位').replace(/\s/g, '');
+  const latin = name.match(/[A-Za-z]+/);
+  return latin ? latin[0].slice(0, 2).toUpperCase() : name.slice(0, 2);
 });
+const insightItems = computed(() => localJob.value.rows.filter((row) => row.status !== 'retained').slice(0, 4).map((row) => `${row.name}：${row.reason}`));
+const unavailableStageLabels = computed(() => (props.stages || []).filter((_stage, index) => localJob.value.stageAvailability && localJob.value.stageAvailability[index] === false));
+const jobPath = computed(() => (props.stages || []).map((stage, index, stages) => {
+  const overview = (localJob.value.yearOverview || []).find((item) => String(item.year) === String(stage));
+  const sampleCount = overview && overview.sampleCount != null ? overview.sampleCount : localJob.value.sampleCount;
+  return {
+    title: `${localJob.value.name}（${stage}）`,
+    description: `${stage} 年度基于 ${sampleCount || '—'} 条招聘样本，展示该岗位的真实技能结构。`,
+    badge: index === 0 ? '起始阶段' : (index === stages.length - 1 ? '最新阶段' : '演化阶段'),
+    type: index === 0 ? 'base' : (index === stages.length - 1 ? 'new' : 'future'),
+  };
+}));
 const jobTypeMeta = {
   base: { typeClass: 'job-base', typeLabel: '基础岗位', iconClass: 'fas fa-building', marker: 'job-arrow-marker' },
   future: { typeClass: 'job-future', typeLabel: '演化中', iconClass: 'fas fa-layer-group', marker: 'job-arrow-marker-future' },
   new: { typeClass: 'job-new', typeLabel: '新兴方向', iconClass: 'fas fa-sparkles', marker: 'job-arrow-marker-new' },
 };
 const jobPathNodes = computed(() => jobPath.value.map((item, index) => {
-  const xs = [125, 375, 625, 875];
+  const stageCount = jobPath.value.length;
+  const xs = stageCount <= 1
+    ? [500]
+    : jobPath.value.map((_stage, stageIndex) => 125 + (750 / (stageCount - 1)) * stageIndex);
   const ys = [290, 200, 400, 280];
   const meta = jobTypeMeta[item.type] || jobTypeMeta.future;
   const muted = jobTypeFilter.value !== 'all' && item.type !== jobTypeFilter.value;
@@ -350,6 +399,7 @@ function judgement(row) {
 }
 
 function abilityLabel(row, index) {
+  if (row.knownStages && row.knownStages[index] === false) return '—';
   const level = row.levels[index];
   if (level === 'none') return '无';
   if (level === 'general') return index <= 1 ? '了解' : '掌握';
@@ -359,7 +409,7 @@ function abilityLabel(row, index) {
 
 function abilityClass(row, index) {
   const label = abilityLabel(row, index);
-  return { 无: 'none', 了解: 'basic', 掌握: 'know', 熟练: 'skilled', 精通: 'master' }[label];
+  return { '—': 'unknown', 无: 'none', 了解: 'basic', 掌握: 'know', 熟练: 'skilled', 精通: 'master' }[label];
 }
 
 function setViewMode(mode) { viewMode.value = mode; stopPlay(); }
@@ -393,8 +443,79 @@ function exportTable() {
   XLSX.writeFile(workbook, `${localJob.value.name}-技能演变矩阵.xlsx`);
 }
 
-async function toggleFullscreen() { if (!document.fullscreenElement) await cardRef.value?.requestFullscreen?.(); else await document.exitFullscreen?.(); }
-function onFullscreenChange() { isFullscreen.value = document.fullscreenElement === cardRef.value; }
+function changeClass(change) {
+  if (!change) return '';
+  if (change.startsWith('+')) {
+    const val = parseFloat(change);
+    if (val >= 20) return 'change-up-big';
+    if (val >= 10) return 'change-up-mid';
+    return 'change-up-small';
+  } else if (change.startsWith('-')) {
+    const val = Math.abs(parseFloat(change));
+    if (val >= 20) return 'change-down-big';
+    if (val >= 10) return 'change-down-mid';
+    return 'change-down-small';
+  }
+  return '';
+}
+
+function intensityClass(intensity) {
+  if (!intensity) return '';
+  if (intensity.startsWith('+')) {
+    const val = parseFloat(intensity);
+    if (val >= 1.0) return 'intensity-strong-up';
+    if (val >= 0.5) return 'intensity-mid-up';
+    return 'intensity-weak-up';
+  } else if (intensity.startsWith('-')) {
+    const val = Math.abs(parseFloat(intensity));
+    if (val >= 0.5) return 'intensity-strong-down';
+    return 'intensity-mid-down';
+  }
+  return '';
+}
+
+function demandJudgeClass(judge) {
+  if (!judge) return '';
+  if (judge.includes('爆发')) return 'dj-boom';
+  if (judge.includes('快速')) return 'dj-fast';
+  if (judge.includes('稳步')) return 'dj-steady';
+  if (judge.includes('稳定')) return 'dj-stable';
+  if (judge.includes('缓慢')) return 'dj-slow';
+  if (judge.includes('显著')) return 'dj-sharp-down';
+  if (judge.includes('持续')) return 'dj-continue-down';
+  if (judge.includes('减弱')) return 'dj-weak';
+  return '';
+}
+
+function exportDemandMatrix() {
+  const rows = localJob.value.demandMatrix.map((item) => ({
+    技能: item.skill,
+    ...Object.fromEntries(shortStages.value.map((stage, index) => [stage, item.values?.[index] || '—'])),
+    变化: item.change,
+    强度变化: item.intensity,
+    判断: item.judge,
+  }));
+  const sheet = XLSX.utils.json_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, '技能需求演变矩阵');
+  XLSX.writeFile(workbook, `${localJob.value.name}-技能需求演变矩阵.xlsx`);
+}
+
+async function toggleSectionFullscreen(targetRef, target) {
+  const element = targetRef && targetRef.value !== undefined ? targetRef.value : targetRef;
+  if (!element) return;
+  if (document.fullscreenElement === element) {
+    await document.exitFullscreen?.();
+    return;
+  }
+  if (document.fullscreenElement) await document.exitFullscreen?.();
+  await element.requestFullscreen?.();
+  fullscreenTarget.value = target;
+}
+function onFullscreenChange() {
+  const element = document.fullscreenElement;
+  fullscreenTarget.value = element && element.dataset ? element.dataset.fullscreenSection || '' : '';
+}
 document.addEventListener('fullscreenchange', onFullscreenChange);
 onBeforeUnmount(() => { stopPlay(); document.removeEventListener('fullscreenchange', onFullscreenChange); });
 </script>
@@ -402,8 +523,17 @@ onBeforeUnmount(() => { stopPlay(); document.removeEventListener('fullscreenchan
 <style scoped>
 .evolution-workspace { overflow: hidden; margin-top: 18px; background: #fff; border: 1px solid #e6edf3; border-radius: 16px; box-shadow: 0 10px 30px rgba(35,66,88,.08); }
 .evolution-workspace:fullscreen { padding: 12px; overflow: auto; background: #f5f8fb; }
+.graph-area:fullscreen, .matrix-section:fullscreen { width: 100vw; height: 100vh; box-sizing: border-box; margin: 0; padding: 20px; overflow: auto; background: #fff; }
+.graph-area:fullscreen { display: flex; flex-direction: column; overflow: hidden; }
+.graph-area:fullscreen .graph-toolbar { flex: 0 0 auto; }
+.graph-area:fullscreen :deep(.skill-graph) { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }
+.graph-area:fullscreen .graph-footer { position: static; flex: 0 0 auto; justify-content: flex-end; margin-top: 12px; }
+.matrix-section:fullscreen .matrix-wrap { max-height: calc(100vh - 130px); }
 .workspace-head { display: flex; align-items: center; justify-content: space-between; min-height: 78px; padding: 15px 20px; border-bottom: 1px solid #e6edf3; gap: 16px; }
 .job-title { display: flex; align-items: center; gap: 12px; }.job-icon { display: grid; width: 44px; height: 44px; place-items: center; color: #fff; background: linear-gradient(135deg,#12758a,#0d6072); border-radius: 12px; font-size: 13px; font-weight: 800; }.job-title h2 { margin: 0 0 5px; color: #17324d; font-size: 18px; }.job-title p { margin: 0; color: #7d8ea3; font-size: 12px; }.job-title p strong { margin-left: 7px; color: #2fa66d; }
+.job-title p em { margin-left: 8px; color: #c47a1b; font-style: normal; }
+.timeline-note { display: block; margin-top: 5px; color: #98a5b3; font-size: 10px; }
+.demo-badge { display: inline-flex; align-items: center; margin-left: 7px; padding: 3px 7px; color: #8a6a27; background: #fff5dc; border: 1px solid #f2dfad; border-radius: 999px; font-size: 10px; font-weight: 700; vertical-align: middle; }
 .head-actions { display: flex; align-items: center; gap: 16px; }
 .hero-actions { display: flex; align-items: center; gap: 10px; }
 .control { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; color: #718398; background: #fff; border: 1px solid #e0e8ef; border-radius: 10px; }
@@ -415,9 +545,10 @@ onBeforeUnmount(() => { stopPlay(); document.removeEventListener('fullscreenchan
 .workspace-content { display: flex; min-height: 610px; flex-direction: column; }.graph-area { position: relative; min-width: 0; padding: 16px 16px 48px; overflow: hidden; border-bottom: 1px solid #e6edf3; }.graph-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; min-height: 76px; }.graph-toolbar-left { display: flex; flex-direction: column; gap: 10px; }.graph-toolbar-left > strong { padding-top: 4px; color: #243d55; font-size: 15px; }.graph-tools { display: flex; align-items: flex-end; flex-direction: column; gap: 8px; }.legend { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 14px; color: #718398; font-size: 12px; }.legend span { display: inline-flex; align-items: center; gap: 5px; }.legend i { width: 9px; height: 9px; border-radius: 50%; }.legend .keep { background: #2fa66d; }.legend .upgrade { background: #4c83f3; }.legend .added { background: #ef6a6a; }.legend .removed { background: #9ba8b5; }
 .trend-filters { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }.trend-filters button { padding: 5px 11px; color: #657a8f; background: #fff; border: 1px solid #dde6ed; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; }.trend-filters button.active { color: #fff; background: #50677e; border-color: #50677e; }.trend-filters .emerging.active { background: #e86868; border-color: #e86868; }.trend-filters .upgrade-filter.active { background: #5a87ea; border-color: #5a87ea; }.trend-filters .decline.active { background: #8897a6; border-color: #8897a6; }
 .evolution-controls { display: flex; align-items: center; gap: 8px; }.evolution-controls button { height: 32px; color: #546b80; background: #fff; border: 1px solid #dce6ed; border-radius: 7px; cursor: pointer; font-size: 12px; }.evolution-controls button:disabled { opacity: .4; cursor: not-allowed; }.stage-arrow { width: 32px; }.play-button { min-width: 100px; color: #fff !important; background: #0e7185 !important; border-color: #0e7185 !important; font-size: 12px; font-weight: 700; }.play-button.playing { background: #d96c41 !important; border-color: #d96c41 !important; }.play-button i { margin-right: 5px; }.evolution-controls span { min-width: 110px; padding-left: 4px; color: #6f8295; font-size: 12px; font-weight: 600; }
-.graph-area :deep(.skill-graph) { min-height: 468px; }.graph-area :deep(.evolution-svg) { min-height: 520px; }.graph-area :deep(.graph-footnote) { display: none; }
+.graph-area :deep(.skill-graph) { min-height: 468px; max-height: 560px; overflow: auto; }.graph-area :deep(.evolution-svg) { min-height: 520px; }.graph-area :deep(.graph-footnote) { display: none; }
+.graph-data-note { margin: 0 0 8px; padding: 8px 12px; color: #846027; background: #fff7e9; border: 1px solid #f3dfbb; border-radius: 8px; font-size: 11px; }
 .graph-footer { position: absolute; right: 16px; bottom: 12px; left: 16px; display: flex; align-items: center; justify-content: space-between; }.graph-footer > div { display: flex; gap: 8px; }.graph-footer button { padding: 7px 11px; color: #607488; background: #fff; border: 1px solid #dce4ec; border-radius: 7px; font-size: 12px; cursor: pointer; }.graph-footer button i { margin-right: 5px; }.graph-footer button.active { color: #0e7185; background: #eaf6f8; border-color: #acd4dc; }.graph-footer button.danger { color: #d65353; }.graph-footer button:disabled { color: #b8c0c9; cursor: not-allowed; }
-.job-evolution-view { position: relative; min-height: 640px; padding: 8px 0 0; }
+.job-evolution-view { position: relative; min-height: 640px; max-height: 560px; padding: 8px 0 0; overflow: auto; }
 .job-evolution-svg { display: block; width: 100%; min-height: 550px; }
 .job-stage-title rect { fill: #f1f6fc; transition: fill .22s, transform .22s; transform-box: fill-box; transform-origin: center; }
 .job-stage-title text { fill: #40546c; font-size: 13px; font-weight: 700; transition: fill .22s; }
@@ -426,6 +557,8 @@ onBeforeUnmount(() => { stopPlay(); document.removeEventListener('fullscreenchan
 .job-stage-title.past text { fill: #378164; }
 .job-stage-title.current rect { fill: #0e7185; transform: translateY(-2px); }
 .job-stage-title.current text { fill: #fff; }
+.job-stage-title.unavailable rect { fill: #f7f8fa; stroke: #d7dee7; stroke-dasharray: 4 3; }
+.job-stage-title.unavailable text { fill: #9aa6b3; }
 .job-edge-layer path { fill: none; stroke-width: 2.2; transition: opacity .28s, stroke .2s, stroke-width .2s; }
 .job-edge-layer path.job-base { stroke: #9ab1c9; }
 .job-edge-layer path.job-future { stroke: #6f98f5; }
@@ -476,4 +609,56 @@ onBeforeUnmount(() => { stopPlay(); document.removeEventListener('fullscreenchan
 .drawer-header span { display: inline-block; padding: 5px 10px; color: #fff; border-radius: 5px; font-size: 11px; }.drawer-header .status-retained { background: #2fa66d; }.drawer-header .status-upgraded { background: #4c83f3; }.drawer-header .status-added { background: #ef6a6a; }.drawer-header .status-removed { background: #9ba8b5; }.drawer-header h2 { margin: 10px 0 4px; color: #21354d; font-size: 22px; }.drawer-header p { margin: 0; color: #8a97a8; font-size: 13px; }.detail-content { color: #526479; }.detail-summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; padding: 12px; background: #f4f8fc; border-radius: 10px; }.detail-summary div { display: flex; flex-direction: column; gap: 5px; }.detail-summary small { color: #909dad; font-size: 12px; }.detail-summary strong { color: #2e435a; font-size: 13px; }.detail-section { padding: 16px 0; border-bottom: 1px solid #edf1f5; }.detail-section h3 { margin: 0 0 9px; color: #2b4058; font-size: 13px; }.detail-section h3 i { width: 20px; color: #4c83f3; }.detail-section p { margin: 0; font-size: 12px; line-height: 1.8; }.relation-flow { display: flex; align-items: center; gap: 7px; padding: 10px; overflow: hidden; background: #f8fafc; border-radius: 8px; font-size: 12px; }.relation-flow span, .relation-flow strong { padding: 6px 9px; overflow: hidden; background: #fff; border: 1px solid #dfe6ef; border-radius: 5px; text-overflow: ellipsis; white-space: nowrap; }.relation-flow strong { color: #4c83f3; border-color: #bcd3ff; }.detail-section blockquote { margin: 0; padding: 11px; background: #f7f9fc; border-left: 3px solid #4c83f3; border-radius: 0 7px 7px 0; font-size: 12px; line-height: 1.7; }.mini-trend { display: flex; align-items: flex-end; gap: 5px; height: 55px; margin-bottom: 7px; }.mini-trend i { flex: 1; min-height: 10px; background: linear-gradient(#6aa9ee,#4c83f3); border-radius: 3px 3px 0 0; }.trend-value { color: #2fa66d; font-size: 12px; }
 @media (max-width: 1100px) { .graph-toolbar { flex-direction: column; }.graph-tools { align-items: flex-start; }.legend, .trend-filters { justify-content: flex-start; } .workspace-head { flex-direction: column; align-items: flex-start; } .head-actions { width: 100%; flex-wrap: wrap; } .matrix-body { grid-template-columns: 1fr; } .ai-insight { position: static; } }
 @media (max-width: 640px) { .control { flex: 1; } }
+
+.demand-matrix { margin-top: 20px; }
+.matrix-section { min-width: 0; padding: 16px; background: #fbfcfd; border: 1px solid #e6edf3; border-radius: 14px; }
+.matrix-section + .matrix-section { margin-top: 18px; }
+.matrix-actions { display: flex; gap: 6px; }
+.matrix-wrap { max-height: 420px; }
+.matrix-section:fullscreen { width: 100vw; height: 100vh; box-sizing: border-box; margin: 0; padding: 20px; overflow: auto; background: #fff; }
+.matrix-section:fullscreen .matrix-wrap { max-height: calc(100vh - 130px); }
+.demand-matrix-wrap table { min-width: 680px; }
+.demand-matrix-wrap th:first-child, .demand-matrix-wrap td:first-child { width: 32%; }
+.demand-matrix-wrap tbody tr { cursor: default; }
+.demand-value { display: inline-block; min-width: 56px; padding: 5px 10px; color: #3c536a; background: #f3f7fa; border-radius: 7px; font-weight: 600; font-size: 12px; }
+.demand-value.current { color: #0e7185; background: #e5f3f6; }
+.ability-tag.unknown { color: #99a6b4; background: #f7f8fa; border: 1px dashed #d5dce4; }
+.change-tag { display: inline-flex; align-items: center; gap: 3px; min-width: 64px; padding: 5px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+.change-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+.change-up-big { color: #cc3939; background: #ffecec; }
+.change-up-big::before { background: #ef5b5b; }
+.change-up-mid { color: #c0581d; background: #fff2e6; }
+.change-up-mid::before { background: #f08a40; }
+.change-up-small { color: #1a8258; background: #e6f7ee; }
+.change-up-small::before { background: #2fa66d; }
+.change-down-small { color: #7a8a99; background: #f1f4f7; }
+.change-down-small::before { background: #9aa8b6; }
+.change-down-mid { color: #546a80; background: #eef2f6; }
+.change-down-mid::before { background: #6b7d90; }
+.change-down-big { color: #3e4f60; background: #e6ebf0; }
+.change-down-big::before { background: #566778; }
+.intensity-tag { display: inline-block; min-width: 52px; padding: 5px 10px; border-radius: 7px; font-weight: 700; font-size: 12px; font-family: "SF Mono", Consolas, monospace; }
+.intensity-strong-up { color: #c63232; background: linear-gradient(135deg, #fff1f1 0%, #ffe2e2 100%); }
+.intensity-mid-up { color: #d15d22; background: linear-gradient(135deg, #fff6ee 0%, #ffe9d6 100%); }
+.intensity-weak-up { color: #1d7a53; background: linear-gradient(135deg, #ecfaf3 0%, #d6f3e3 100%); }
+.intensity-mid-down { color: #64778c; background: linear-gradient(135deg, #f3f6f9 0%, #e6ecf1 100%); }
+.intensity-strong-down { color: #45566a; background: linear-gradient(135deg, #eef2f6 0%, #dde4eb 100%); }
+.demand-judge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 11.5px; white-space: nowrap; }
+.demand-judge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+.dj-boom { color: #b92e2e; background: #ffecec; }
+.dj-boom::before { background: #ef5b5b; box-shadow: 0 0 0 3px rgba(239,91,91,.15); }
+.dj-fast { color: #c55420; background: #fff1e6; }
+.dj-fast::before { background: #f0833d; }
+.dj-steady { color: #2e69c9; background: #eaf1ff; }
+.dj-steady::before { background: #4c83f3; }
+.dj-stable { color: #1e8159; background: #e7f7ee; }
+.dj-stable::before { background: #2fa66d; }
+.dj-slow { color: #1a7f88; background: #e5f5f7; }
+.dj-slow::before { background: #2499a1; }
+.dj-sharp-down { color: #445467; background: #e7ecf1; }
+.dj-sharp-down::before { background: #5a6c80; }
+.dj-continue-down { color: #58687a; background: #eef2f6; }
+.dj-continue-down::before { background: #6c7f91; }
+.dj-weak { color: #6c7c8d; background: #f1f4f7; }
+.dj-weak::before { background: #8393a3; }
 </style>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.JobEvolutionCategoryMapper">
+
+    <resultMap type="org.iflytek.system.domain.vo.evolution.PositionCategoryEvolutionVO" id="PositionCategoryEvolutionResult">
+        <result property="positionName"              column="position_name" />
+        <result property="standardPositionName"      column="position_name" />
+        <result property="startYear"                 column="start_year" />
+        <result property="endYear"                   column="end_year" />
+        <result property="evolutionRange"            column="evolution_range" />
+        <result property="skillCategory"             column="skill_category" />
+        <result property="startCategoryDemandRate"   column="start_category_demand_rate" />
+        <result property="endCategoryDemandRate"     column="end_category_demand_rate" />
+        <result property="categoryDemandChangePp"    column="category_demand_change_pp" />
+        <result property="evolutionTrend"            column="evolution_trend" />
+    </resultMap>
+
+    <select id="selectList" resultMap="PositionCategoryEvolutionResult">
+        SELECT position_name, start_year, end_year, evolution_range,
+               skill_category, start_category_demand_rate, end_category_demand_rate,
+               category_demand_change_pp, category_evolution AS evolution_trend
+        FROM job_evolution_category
+        <where>
+            <if test="standardPositionName != null and standardPositionName != ''">
+                AND position_name = #{standardPositionName}
+            </if>
+            <if test="startYear != null">
+                AND start_year = #{startYear}
+            </if>
+            <if test="endYear != null">
+                AND end_year = #{endYear}
+            </if>
+        </where>
+        ORDER BY category_demand_change_pp DESC
+    </select>
+
+</mapper>

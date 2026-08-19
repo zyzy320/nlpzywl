@@ -1,0 +1,46 @@
+package org.iflytek.system.domain.vo.evolution;
+
+import org.iflytek.system.domain.vo.PositionYearOverviewVO;
+
+import java.util.List;
+
+public class JobEvolutionDataVO {
+
+    private String id;
+    private String name;
+    private String category;
+    private String trend;
+    private String sampleCount;
+    private String updatedAt;
+    private Integer startYear;
+    private Integer endYear;
+    private PositionEvolutionSummaryVO summary;
+    private List<SkillEvolutionDetailVO> skillDetails;
+    private List<PositionCategoryEvolutionVO> categoryEvolution;
+    private List<PositionYearOverviewVO> yearOverview;
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
+    public String getTrend() { return trend; }
+    public void setTrend(String trend) { this.trend = trend; }
+    public String getSampleCount() { return sampleCount; }
+    public void setSampleCount(String sampleCount) { this.sampleCount = sampleCount; }
+    public String getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
+    public Integer getStartYear() { return startYear; }
+    public void setStartYear(Integer startYear) { this.startYear = startYear; }
+    public Integer getEndYear() { return endYear; }
+    public void setEndYear(Integer endYear) { this.endYear = endYear; }
+    public PositionEvolutionSummaryVO getSummary() { return summary; }
+    public void setSummary(PositionEvolutionSummaryVO summary) { this.summary = summary; }
+    public List<SkillEvolutionDetailVO> getSkillDetails() { return skillDetails; }
+    public void setSkillDetails(List<SkillEvolutionDetailVO> skillDetails) { this.skillDetails = skillDetails; }
+    public List<PositionCategoryEvolutionVO> getCategoryEvolution() { return categoryEvolution; }
+    public void setCategoryEvolution(List<PositionCategoryEvolutionVO> categoryEvolution) { this.categoryEvolution = categoryEvolution; }
+    public List<PositionYearOverviewVO> getYearOverview() { return yearOverview; }
+    public void setYearOverview(List<PositionYearOverviewVO> yearOverview) { this.yearOverview = yearOverview; }
+}

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.JobEvolutionSummaryMapper">
+
+    <resultMap type="org.iflytek.system.domain.vo.evolution.PositionEvolutionSummaryVO" id="PositionEvolutionSummaryResult">
+        <result property="positionName"          column="position_name" />
+        <result property="standardPositionName"  column="position_name" />
+        <result property="startYear"             column="start_year" />
+        <result property="endYear"               column="end_year" />
+        <result property="evolutionRange"        column="evolution_range" />
+        <result property="totalSkillCount"       column="total_skill_count" />
+        <result property="addedSkillCount"       column="added_skill_count" />
+        <result property="enhancedSkillCount"    column="enhanced_skill_count" />
+        <result property="stableSkillCount"      column="stable_skill_count" />
+        <result property="weakenedSkillCount"    column="weakened_skill_count" />
+        <result property="avgDemandChange"       column="avg_demand_change" />
+        <result property="avgLevelChange"        column="avg_level_change" />
+        <result property="overallTrend"          column="overall_trend" />
+    </resultMap>
+
+    <select id="selectList" resultMap="PositionEvolutionSummaryResult">
+        SELECT position_name, start_year, end_year, evolution_range,
+               total_skill_count,
+               new_skill_count AS added_skill_count,
+               enhanced_skill_count,
+               stable_skill_count,
+               weakened_or_eliminated_skill_count AS weakened_skill_count,
+               avg_demand_change_pp AS avg_demand_change,
+               NULL AS avg_level_change,
+               NULL AS overall_trend
+        FROM job_evolution_summary
+        <where>
+            <if test="standardPositionName != null and standardPositionName != ''">
+                AND position_name = #{standardPositionName}
+            </if>
+            <if test="startYear != null">
+                AND start_year = #{startYear}
+            </if>
+            <if test="endYear != null">
+                AND end_year = #{endYear}
+            </if>
+        </where>
+        ORDER BY start_year DESC, end_year DESC
+    </select>
+
+</mapper>

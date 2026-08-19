@@ -3,10 +3,14 @@
     <CandidateNavbar />
 
     <main class="page-shell">
+      <div v-if="loadingJobs" class="data-state">正在加载数据库岗位演化数据…</div>
+      <el-empty v-else-if="loadError" :description="loadError" />
+
+      <template v-else-if="activeJob">
       <section class="stats-grid">
         <article :class="{ active: activeSkillFilter === 'all' }" @click="setSkillFilter('all')">
           <span class="stat-icon demand"><i class="fas fa-rectangle-list"></i></span>
-          <div><small>岗位需求量</small><strong>{{ activeJob.sampleCount }}</strong><em>条招聘样本</em></div>
+          <div><small>岗位需求量</small><strong>{{ activeJob.sampleCount }}</strong><em>条{{ activeJob.isDemo ? '演示' : '招聘' }}样本</em></div>
         </article>
         <article :class="{ active: activeSkillFilter === 'added' }" @click="setSkillFilter('added')">
           <span class="stat-icon added"><i class="fas fa-plus"></i></span>
@@ -22,7 +26,10 @@
         </article>
       </section>
 
+      <div v-if="detailLoading" class="data-state detail-state">正在加载该岗位的技能明细…</div>
+      <el-empty v-else-if="detailError || detailUnavailable" :description="detailError || '该岗位暂无可展示的技能明细'" />
       <EvolutionCard
+        v-else
         :key="activeJob.id"
         :job="activeJob"
         :stages="stages"
@@ -30,16 +37,17 @@
         :jobs="jobs"
         :active-job-id="activeJobId"
         v-model:skill-filter="activeSkillFilter"
-        @update:active-job-id="activeJobId = $event"
+        @update:active-job-id="handleActiveJobChange"
         @report="reportVisible = true"
       />
+      </template>
     </main>
 
-    <el-drawer v-model="reportVisible" :title="`${activeJob.name}演化报告`" size="460px">
+    <el-drawer v-if="activeJob" v-model="reportVisible" :title="`${activeJob.name}演化报告`" size="460px">
       <div class="report-drawer">
         <span class="report-period">2024 — 2026</span>
         <h2>{{ reportTitle }}</h2>
-        <p>系统结合 {{ activeJob.sampleCount }} 条招聘样本、技能共现关系与时间序列变化，形成以下岗位演化判断。</p>
+        <p>系统结合 {{ activeJob.sampleCount }} 条{{ activeJob.isDemo ? '演示' : '招聘' }}样本、技能共现关系与时间序列变化，形成以下岗位演化判断。</p>
         <div class="report-summary">
           <article><small>需求趋势</small><strong>{{ activeJob.trend }}</strong></article>
           <article><small>新兴技能</small><strong>{{ addedCount }} 项</strong></article>
@@ -54,21 +62,131 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
-import { evolutionStages, evolutionStatus, positionEvolutionJobs } from '@/data/positionEvolution';
+import { evolutionStages, evolutionStatus } from '@/data/positionEvolution';
 import EvolutionCard from './components/EvolutionCard.vue';
+import { listEvolutionJobs, getEvolutionDetail } from '@/api/candidate/jobEvolution';
+import { buildJobsFromBackend } from './evolutionAdapter';
+import { createDemoEvolutionJobs } from './demoEvolutionData';
 
-const jobs = positionEvolutionJobs;
-const stages = evolutionStages;
+const jobs = ref([]);
+const jobOptions = ref([]);
+const databaseJobOptions = ref([]);
+const detailByJob = ref({});
+const loadingJobs = ref(true);
+const loadError = ref('');
+const detailLoading = ref(false);
+const detailError = ref('');
+const stages = computed(() => {
+  const j = jobs.value.find((job) => job.id === activeJobId.value) || jobs.value[0];
+  return j && j.stages && j.stages.length > 0 ? j.stages : evolutionStages;
+});
 const statusMap = evolutionStatus;
-const activeJobId = ref('python');
+const activeJobId = ref('');
 const timeRange = ref('2024-2026');
 const reportVisible = ref(false);
 const activeSkillFilter = ref('all');
 
-const activeJob = computed(() => jobs.find((job) => job.id === activeJobId.value) || jobs[0]);
+async function loadData() {
+  loadingJobs.value = true;
+  loadError.value = '';
+  const demoJobs = createDemoEvolutionJobs();
+  const demoOptions = demoJobs.map((job) => ({ ...job, isDemo: true }));
+  try {
+    const jobRes = await listEvolutionJobs();
+    databaseJobOptions.value = normalizeJobOptions((jobRes && jobRes.data) || []);
+    jobOptions.value = [...demoOptions, ...databaseJobOptions.value];
+
+    if (databaseJobOptions.value.length > 0) await loadDetail(databaseJobOptions.value[0]);
+    const databaseJobs = buildJobsFromBackend(databaseJobOptions.value, detailByJob.value);
+    jobs.value = [...demoJobs, ...databaseJobs];
+    if (jobs.value.length === 0) throw new Error('数据库中没有岗位演化数据');
+    activeJobId.value = jobs.value[0] && jobs.value[0].id;
+  } catch (e) {
+    console.error('[JobEvolution] 数据库岗位演化数据加载失败：', e);
+    // 数据库暂不可用时仍保留演示岗位，避免页面空白；演示岗位不会写入数据库。
+    databaseJobOptions.value = [];
+    jobOptions.value = demoOptions;
+    jobs.value = demoJobs;
+    activeJobId.value = demoJobs[0] && demoJobs[0].id;
+  } finally {
+    loadingJobs.value = false;
+  }
+}
+
+async function loadDetail(job) {
+  const key = job && `${job.name}|${job.startYear}|${job.endYear}`;
+  if (!job || job.isDemo || detailByJob.value[key]) return;
+  const response = await getEvolutionDetail(job.name, job.startYear, job.endYear);
+  if (response && response.data) {
+    detailByJob.value = { ...detailByJob.value, [key]: response.data };
+  }
+}
+
+async function handleActiveJobChange(id) {
+  activeJobId.value = id;
+  const option = jobOptions.value.find((job) => job.id === id);
+  const key = option && `${option.name}|${option.startYear}|${option.endYear}`;
+  detailError.value = '';
+  if (!option || option.isDemo || detailByJob.value[key]) return;
+  detailLoading.value = true;
+  try {
+    await loadDetail(option);
+    jobs.value = [
+      ...createDemoEvolutionJobs(),
+      ...buildJobsFromBackend(databaseJobOptions.value, detailByJob.value),
+    ];
+  } catch (e) {
+    detailError.value = '技能明细加载失败，请稍后重试';
+    ElMessage.error(`岗位演化明细加载失败：${e && e.message ? e.message : '请稍后重试'}`);
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+function sortJobOptions(options) {
+  return options.slice().sort((a, b) => {
+    const sampleDiff = parseCount(b && b.sampleCount) - parseCount(a && a.sampleCount);
+    if (sampleDiff !== 0) return sampleDiff;
+    const skillDiff = parseCount(b && b.summary && b.summary.totalSkillCount)
+      - parseCount(a && a.summary && a.summary.totalSkillCount);
+    if (skillDiff !== 0) return skillDiff;
+    return String(a && a.name || '').localeCompare(String(b && b.name || ''), 'zh-CN');
+  });
+}
+
+function normalizeJobOptions(options) {
+  const grouped = new Map();
+  options.forEach((option) => {
+    const name = String(option && (option.name || option.standardPositionName) || '').trim();
+    if (!name) return;
+    const existing = grouped.get(name);
+    if (!existing || isPreferredTransition(option, existing)) grouped.set(name, { ...option, name });
+  });
+  return sortJobOptions(Array.from(grouped.values()));
+}
+
+function isPreferredTransition(candidate, current) {
+  const candidateEnd = Number(candidate && candidate.endYear) || 0;
+  const currentEnd = Number(current && current.endYear) || 0;
+  if (candidateEnd !== currentEnd) return candidateEnd > currentEnd;
+  const candidateStart = Number(candidate && candidate.startYear) || 0;
+  const currentStart = Number(current && current.startYear) || 0;
+  if (candidateStart !== currentStart) return candidateStart > currentStart;
+  return parseCount(candidate && candidate.sampleCount) > parseCount(current && current.sampleCount);
+}
+
+function parseCount(value) {
+  const count = Number.parseInt(String(value == null ? '' : value).replace(/,/g, ''), 10);
+  return Number.isFinite(count) ? count : 0;
+}
+
+onMounted(loadData);
+
+const activeJob = computed(() => jobs.value.find((job) => job.id === activeJobId.value) || jobs.value[0]);
+const detailUnavailable = computed(() => Boolean(activeJob.value && (!Array.isArray(activeJob.value.nodes) || activeJob.value.nodes.length === 0)));
 
 watch(activeJobId, () => { activeSkillFilter.value = 'all'; });
 
@@ -78,15 +196,21 @@ function setSkillFilter(filter) {
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-const addedCount = computed(() => activeJob.value.nodes.filter((node) => node.status === 'added').length);
-const upgradedCount = computed(() => activeJob.value.nodes.filter((node) => node.status === 'upgraded').length);
-const removedCount = computed(() => activeJob.value.nodes.filter((node) => node.status === 'removed').length);
-const reportTitle = computed(() => activeJob.value.id === 'python'
+const addedCount = computed(() => activeJob.value && activeJob.value.summary && activeJob.value.summary.addedSkillCount != null
+  ? activeJob.value.summary.addedSkillCount
+  : (activeJob.value && activeJob.value.nodes ? activeJob.value.nodes.filter((node) => node.status === 'added').length : 0));
+const upgradedCount = computed(() => activeJob.value && activeJob.value.summary && activeJob.value.summary.enhancedSkillCount != null
+  ? activeJob.value.summary.enhancedSkillCount
+  : (activeJob.value && activeJob.value.nodes ? activeJob.value.nodes.filter((node) => node.status === 'upgraded').length : 0));
+const removedCount = computed(() => activeJob.value && activeJob.value.summary && activeJob.value.summary.weakenedSkillCount != null
+  ? activeJob.value.summary.weakenedSkillCount
+  : (activeJob.value && activeJob.value.nodes ? activeJob.value.nodes.filter((node) => node.status === 'removed').length : 0));
+const reportTitle = computed(() => activeJob.value && activeJob.value.id === 'python'
   ? 'Python 岗位正从通用开发向 AI 应用与智能体工程融合'
-  : activeJob.value.id === 'analyst'
+  : activeJob.value && activeJob.value.id === 'analyst'
     ? '数据分析岗位正从报表交付走向智能决策支持'
-    : '大模型岗位正在形成工程交付、评测与安全治理闭环');
-const reportInsights = computed(() => activeJob.value.rows
+    : (activeJob.value ? `${activeJob.value.name}技能结构与要求深度演变分析` : ''));
+const reportInsights = computed(() => (activeJob.value && activeJob.value.rows ? activeJob.value.rows : [])
   .filter((row) => ['added', 'upgraded', 'removed'].includes(row.status))
   .slice(0, 4)
   .map((row) => `${row.name}：${row.reason}`));
@@ -107,6 +231,14 @@ function downloadReport() {
   width: min(1280px, calc(100% - 40px));
   margin: 0 auto;
   padding: 24px 0 42px;
+}
+
+.data-state {
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  color: #6f8295;
+  font-size: 14px;
 }
 
 .hero {

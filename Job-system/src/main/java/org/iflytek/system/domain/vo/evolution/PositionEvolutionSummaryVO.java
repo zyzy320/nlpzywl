@@ -1,0 +1,47 @@
+package org.iflytek.system.domain.vo.evolution;
+
+import java.math.BigDecimal;
+
+public class PositionEvolutionSummaryVO {
+
+    private String positionName;
+    private String standardPositionName;
+    private Integer startYear;
+    private Integer endYear;
+    private String evolutionRange;
+    private Integer totalSkillCount;
+    private Integer addedSkillCount;
+    private Integer enhancedSkillCount;
+    private Integer stableSkillCount;
+    private Integer weakenedSkillCount;
+    private BigDecimal avgDemandChange;
+    private BigDecimal avgLevelChange;
+    private String overallTrend;
+
+    public String getPositionName() { return positionName; }
+    public void setPositionName(String positionName) { this.positionName = positionName; }
+    public String getStandardPositionName() { return standardPositionName; }
+    public void setStandardPositionName(String standardPositionName) { this.standardPositionName = standardPositionName; }
+    public Integer getStartYear() { return startYear; }
+    public void setStartYear(Integer startYear) { this.startYear = startYear; }
+    public Integer getEndYear() { return endYear; }
+    public void setEndYear(Integer endYear) { this.endYear = endYear; }
+    public String getEvolutionRange() { return evolutionRange; }
+    public void setEvolutionRange(String evolutionRange) { this.evolutionRange = evolutionRange; }
+    public Integer getTotalSkillCount() { return totalSkillCount; }
+    public void setTotalSkillCount(Integer totalSkillCount) { this.totalSkillCount = totalSkillCount; }
+    public Integer getAddedSkillCount() { return addedSkillCount; }
+    public void setAddedSkillCount(Integer addedSkillCount) { this.addedSkillCount = addedSkillCount; }
+    public Integer getEnhancedSkillCount() { return enhancedSkillCount; }
+    public void setEnhancedSkillCount(Integer enhancedSkillCount) { this.enhancedSkillCount = enhancedSkillCount; }
+    public Integer getStableSkillCount() { return stableSkillCount; }
+    public void setStableSkillCount(Integer stableSkillCount) { this.stableSkillCount = stableSkillCount; }
+    public Integer getWeakenedSkillCount() { return weakenedSkillCount; }
+    public void setWeakenedSkillCount(Integer weakenedSkillCount) { this.weakenedSkillCount = weakenedSkillCount; }
+    public BigDecimal getAvgDemandChange() { return avgDemandChange; }
+    public void setAvgDemandChange(BigDecimal avgDemandChange) { this.avgDemandChange = avgDemandChange; }
+    public BigDecimal getAvgLevelChange() { return avgLevelChange; }
+    public void setAvgLevelChange(BigDecimal avgLevelChange) { this.avgLevelChange = avgLevelChange; }
+    public String getOverallTrend() { return overallTrend; }
+    public void setOverallTrend(String overallTrend) { this.overallTrend = overallTrend; }
+}

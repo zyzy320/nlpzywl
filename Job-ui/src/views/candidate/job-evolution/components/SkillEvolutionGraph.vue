@@ -11,7 +11,7 @@
       <svg
         ref="svgRef"
         class="evolution-svg"
-        viewBox="0 0 1000 520"
+        :viewBox="`0 0 1000 ${graphHeight}`"
         role="img"
         :aria-label="`${jobName}技能演化图谱`"
         @pointermove="handlePointerMove"
@@ -19,8 +19,8 @@
         @pointerleave="finishDrag"
       >
         <defs>
-          <marker :id="markerId" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-            <path d="M0,0 L8,4 L0,8 z" fill="#b5c2d3" />
+          <marker v-for="status in ['retained', 'upgraded', 'added', 'removed']" :key="status" :id="`${markerId}-${status}`" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 z" :fill="statusMap[status]?.color || '#b5c2d3'" />
           </marker>
           <filter :id="shadowId" x="-20%" y="-30%" width="140%" height="160%">
             <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#183b56" flood-opacity=".12" />
@@ -28,19 +28,19 @@
         </defs>
 
         <g class="stage-layer">
-          <line v-for="x in [250, 500, 750]" :key="x" :x1="x" y1="48" :x2="x" y2="506" />
+          <line v-for="x in stageGuides" :key="x" :x1="x" y1="48" :x2="x" :y2="graphHeight - 14" />
           <g
             v-for="(stage, index) in stages"
             :key="stage"
             class="stage-title"
-            :class="{ current: activeStage !== null && activeStage === index, past: activeStage !== null && index < activeStage }"
+            :class="{ current: activeStage !== null && activeStage === index, past: activeStage !== null && index < activeStage, unavailable: stageAvailability.length > 0 && stageAvailability[index] === false }"
             role="button"
             tabindex="0"
             @click="emit('stage-change', index)"
             @keydown.enter="emit('stage-change', index)"
           >
-            <rect :x="index * 250 + 63" y="8" width="124" height="30" rx="15" />
-            <text :x="index * 250 + 125" y="28" text-anchor="middle">{{ stage }}</text>
+            <rect :x="stagePositions[index] - 62" y="8" width="124" height="30" rx="15" />
+            <text :x="stagePositions[index]" y="28" text-anchor="middle">{{ stage }}</text>
           </g>
         </g>
 
@@ -49,7 +49,7 @@
             v-for="item in renderedEdges"
             :key="item.id"
             :d="item.path"
-            :marker-end="`url(#${markerId})`"
+            :marker-end="`url(#${markerId}-${item.status})`"
             :class="[
               `status-${item.status}`,
               {
@@ -66,7 +66,7 @@
         </g>
 
         <g
-          v-for="item in localNodes"
+          v-for="item in renderedNodes"
           :key="item.id"
           class="skill-node"
           :class="[
@@ -134,6 +134,7 @@ const props = defineProps({
   nodes: { type: Array, required: true },
   edges: { type: Array, required: true },
   stages: { type: Array, required: true },
+  stageAvailability: { type: Array, default: () => [] },
   statusMap: { type: Object, required: true },
   selectedSkillIndex: { type: Number, default: null },
   editMode: { type: Boolean, default: false },
@@ -154,6 +155,29 @@ const uid = Math.random().toString(36).slice(2, 9);
 const markerId = `evolution-arrow-${uid}`;
 const shadowId = `evolution-shadow-${uid}`;
 
+const stagePositions = computed(() => {
+  const count = props.stages.length;
+  if (count <= 1) return [500];
+  const step = 750 / (count - 1);
+  return props.stages.map((_stage, index) => 125 + step * index);
+});
+const stageGuides = computed(() => stagePositions.value.slice(0, -1).map((x, index) => (x + stagePositions.value[index + 1]) / 2));
+
+function defaultStageX(stage) {
+  return 125 + stage * 250;
+}
+
+function nodeRenderX(item) {
+  const defaultX = defaultStageX(item.stage);
+  return item.x === defaultX ? (stagePositions.value[item.stage] || defaultX) : item.x;
+}
+
+const renderedNodes = computed(() => localNodes.value.map((item) => ({ ...item, x: nodeRenderX(item) })));
+const graphHeight = computed(() => {
+  const maxY = renderedNodes.value.reduce((max, item) => Math.max(max, Number(item.y) || 0), 0);
+  return Math.max(520, maxY + 70);
+});
+
 watch(() => props.nodes, (value) => {
   localNodes.value = value.map((item) => ({ ...item }));
 }, { deep: true });
@@ -170,8 +194,8 @@ watch(() => props.editMode, (value) => {
 });
 
 const renderedEdges = computed(() => localEdges.value.map((item) => {
-  const from = localNodes.value.find((nodeItem) => nodeItem.id === item.from);
-  const to = localNodes.value.find((nodeItem) => nodeItem.id === item.to);
+  const from = renderedNodes.value.find((nodeItem) => nodeItem.id === item.from);
+  const to = renderedNodes.value.find((nodeItem) => nodeItem.id === item.to);
   if (!from || !to) return { ...item, path: '' };
   const x1 = from.x + 78;
   const y1 = from.y;
@@ -180,7 +204,9 @@ const renderedEdges = computed(() => localEdges.value.map((item) => {
   const bend = Math.max(45, (x2 - x1) * 0.45);
   return {
     ...item,
-    status: to.status,
+    // 连线表达的是这条技能关系的演化类型，优先使用数据层标注的状态；
+    // 只有编辑模式中新建、尚未带状态的关系才回退到目标节点状态。
+    status: item.status || to.status,
     fromStage: from.stage,
     toStage: to.stage,
     path: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
@@ -214,7 +240,7 @@ function handlePointerMove(event) {
   const target = localNodes.value.find((item) => item.id === dragging.value.id);
   if (!target) return;
   const nextX = Math.min(920, Math.max(80, point.x - dragging.value.dx));
-  const nextY = Math.min(490, Math.max(70, point.y - dragging.value.dy));
+  const nextY = Math.min(Math.max(70, graphHeight.value - 30), Math.max(70, point.y - dragging.value.dy));
   if (Math.abs(nextX - target.x) > 1 || Math.abs(nextY - target.y) > 1) moved.value = true;
   target.x = nextX;
   target.y = nextY;
@@ -283,7 +309,13 @@ function stageStats(stageIndex) {
 .stage-title.past text { fill: #378164; }
 .stage-title.current rect { fill: #0e7185; transform: translateY(-2px); }
 .stage-title.current text { fill: #fff; }
+.stage-title.unavailable rect { fill: #f7f8fa; stroke: #d7dee7; stroke-dasharray: 4 3; }
+.stage-title.unavailable text { fill: #9aa6b3; }
 .edge-layer path { fill: none; stroke: #b5c2d3; stroke-width: 2; transition: opacity .28s, stroke .2s, stroke-width .2s; }
+.edge-layer path.status-retained { stroke: #71bf99; }
+.edge-layer path.status-upgraded { stroke: #6f98f5; }
+.edge-layer path.status-added { stroke: #ef7a7a; }
+.edge-layer path.status-removed { stroke: #aab7c4; }
 .edge-layer path.stage-future { opacity: .14; }
 .edge-layer path.stage-past { opacity: .42; }
 .edge-layer path.stage-current { opacity: .95; stroke-width: 3; stroke-dasharray: 9 8; animation: link-flow 1.1s linear infinite; }

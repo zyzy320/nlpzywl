@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.iflytek.system.mapper.JobEvolutionSkillDetailMapper">
+
+    <resultMap type="org.iflytek.system.domain.vo.evolution.SkillEvolutionDetailVO" id="SkillEvolutionDetailResult">
+        <result property="positionName"          column="position_name" />
+        <result property="standardPositionName"  column="position_name" />
+        <result property="startYear"             column="start_year" />
+        <result property="endYear"               column="end_year" />
+        <result property="evolutionRange"        column="evolution_range" />
+        <result property="skillName"             column="skill_name" />
+        <result property="skillCategory"         column="skill_category" />
+        <result property="startDemandRate"       column="start_demand_rate" />
+        <result property="endDemandRate"         column="end_demand_rate" />
+        <result property="demandChangePp"        column="demand_change_pp" />
+        <result property="demandChangeDisplay"   column="demand_change_display" />
+        <result property="startLevel"            column="start_level" />
+        <result property="endLevel"              column="end_level" />
+        <result property="levelChange"           column="level_change" />
+        <result property="startLevelName"        column="start_level_name" />
+        <result property="endLevelName"          column="end_level_name" />
+        <result property="evolutionType"         column="evolution_type" />
+        <result property="visualGroup"           column="visual_group" />
+        <result property="graphImportance"       column="graph_importance" />
+        <result property="graphRank"             column="graph_rank" />
+        <result property="defaultGraphShow"      column="default_graph_show" />
+    </resultMap>
+
+    <select id="selectList" resultMap="SkillEvolutionDetailResult">
+        SELECT position_name, start_year, end_year, evolution_range,
+               skill_name, skill_category, start_demand_rate, end_demand_rate, demand_change_pp,
+               demand_change_display, start_level, end_level, level_change,
+               start_level_name, end_level_name, evolution_type, visual_group,
+               graph_importance, graph_rank, default_graph_show
+        FROM job_evolution_skill_detail
+        <where>
+            <if test="standardPositionName != null and standardPositionName != ''">
+                AND position_name = #{standardPositionName}
+            </if>
+            <if test="startYear != null">
+                AND start_year = #{startYear}
+            </if>
+            <if test="endYear != null">
+                AND end_year = #{endYear}
+            </if>
+        </where>
+        ORDER BY graph_rank ASC, graph_importance DESC
+    </select>
+
+</mapper>
