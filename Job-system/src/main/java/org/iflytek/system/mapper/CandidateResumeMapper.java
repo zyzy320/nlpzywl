@@ -19,4 +19,6 @@ public interface CandidateResumeMapper
     int setDefaultForUser(@Param("id") Long id, @Param("userId") Long userId);
 
     int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    List<CandidateResume> selectAllForEvaluation();
 }

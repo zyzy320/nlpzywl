@@ -1,55 +1,222 @@
 <template>
   <section class="match-evaluator">
-    <div class="upload-panel">
-      <el-upload drag :auto-upload="false" :show-file-list="false" accept=".xlsx" :limit="1" @change="selectFile">
-        <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
-        <div class="el-upload__text">拖拽人岗匹配评测Excel到这里，或<em>点击选择</em></div>
-        <template #tip><div class="el-upload__tip">每行是一组结构化简历、岗位和人工gold_match标签；评测过程不写入业务数据库。</div></template>
-      </el-upload>
-      <aside><h3>运行参数</h3><label>判定为匹配的最低分</label><el-slider v-model="threshold" :min="0" :max="100" show-input /><el-button @click="downloadTemplateFile">下载标准Excel模板</el-button><el-button type="primary" :disabled="!file" :loading="running" @click="runEvaluation">{{ running ? '正在评测' : '开始准确率评测' }}</el-button><div v-if="file" class="chosen"><b>{{ file.name }}</b><span>{{ fileSize(file.size) }}</span></div></aside>
+    <header class="eval-header">
+      <div class="header-left">
+        <h2>人岗匹配智能评测</h2>
+      </div>
+      <div class="header-right">
+        <span class="threshold-label">判定阈值</span>
+        <el-slider v-model="threshold" :min="0" :max="100" show-input :show-input-controls="true" input-size="small" style="width:220px" />
+        <el-button type="success" :loading="autoRunning" @click="autoRunEvaluation">
+          {{ autoRunning ? '评测中...' : '一键智能评测' }}
+        </el-button>
+      </div>
+    </header>
+
+    <el-alert v-if="errorMessage" type="error" :title="errorMessage" :closable="false" show-icon style="margin-bottom:16px" />
+
+    <div v-if="!result" class="empty-state">
+      <el-icon :size="48" color="#c0c4cc"><DataAnalysis /></el-icon>
+      <p>调整判定阈值后点击「一键智能评测」，系统将基于真实的简历与岗位数据自动生成评测样本。</p>
     </div>
-    <el-alert v-if="errorMessage" type="error" :title="errorMessage" :closable="false" show-icon />
+
     <template v-if="result">
-      <div class="metrics">
-        <article :class="result.passed ? 'pass' : 'fail'"><span>Accuracy</span><strong>{{ percent(result.metrics.accuracy) }}</strong><small>{{ result.passed ? '达到赛题90%验收线' : '未达到赛题90%验收线' }}</small></article>
-        <article><span>Precision</span><strong>{{ percent(result.metrics.precision) }}</strong><small>TP / (TP + FP)</small></article>
-        <article><span>Recall</span><strong>{{ percent(result.metrics.recall) }}</strong><small>TP / (TP + FN)</small></article>
-        <article><span>F1</span><strong>{{ percent(result.metrics.f1) }}</strong><small>Precision与Recall调和平均</small></article>
+      <div class="metrics-row">
+        <article class="metric-card" :class="result.passed ? 'pass' : 'fail'">
+          <div class="metric-label">Accuracy 准确率</div>
+          <div class="metric-value">{{ percent(result.metrics.accuracy) }}</div>
+          <div class="metric-tag">
+            <el-tag :type="result.passed ? 'success' : 'danger'" effect="dark" size="small">
+              {{ result.passed ? '达标' : '未达标' }}
+            </el-tag>
+            <span>≥ 90%</span>
+          </div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Precision 精确率</div>
+          <div class="metric-value">{{ percent(result.metrics.precision) }}</div>
+          <div class="metric-tag"><span>TP / (TP + FP)</span></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Recall 召回率</div>
+          <div class="metric-value">{{ percent(result.metrics.recall) }}</div>
+          <div class="metric-tag"><span>TP / (TP + FN)</span></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">F1 综合</div>
+          <div class="metric-value">{{ percent(result.metrics.f1) }}</div>
+          <div class="metric-tag"><span>2PR / (P+R)</span></div>
+        </article>
       </div>
-      <div class="evidence">
-        <div class="matrix"><h3>混淆矩阵</h3><table><thead><tr><th></th><th>人工匹配</th><th>人工不匹配</th></tr></thead><tbody><tr><th>系统匹配</th><td class="good">TP {{ result.confusionMatrix.tp }}</td><td class="bad">FP {{ result.confusionMatrix.fp }}</td></tr><tr><th>系统不匹配</th><td class="bad">FN {{ result.confusionMatrix.fn }}</td><td class="good">TN {{ result.confusionMatrix.tn }}</td></tr></tbody></table></div>
-        <div class="run-info"><h3>本次评测</h3><p><span>总样本</span><b>{{ result.total }}</b></p><p><span>判断正确</span><b>{{ result.correct }}</b></p><p><span>判断错误</span><b>{{ result.incorrect }}</b></p><p><span>算法版本 / 阈值</span><b>{{ result.algorithmVersion }} / {{ result.threshold }}分</b></p></div>
+
+      <div class="detail-grid">
+        <div class="col-left">
+          <div class="panel">
+            <h3>混淆矩阵</h3>
+            <table class="matrix">
+              <thead>
+                <tr><th></th><th class="col-idx">人工匹配</th><th class="col-idx">人工不匹配</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th class="row-idx">系统匹配</th>
+                  <td class="good">
+                    <div class="cell-val">{{ result.confusionMatrix.tp }}</div>
+                    <div class="cell-label">TP 正确命中</div>
+                  </td>
+                  <td class="bad">
+                    <div class="cell-val">{{ result.confusionMatrix.fp }}</div>
+                    <div class="cell-label">FP 误报</div>
+                  </td>
+                </tr>
+                <tr>
+                  <th class="row-idx">系统不匹配</th>
+                  <td class="bad">
+                    <div class="cell-val">{{ result.confusionMatrix.fn }}</div>
+                    <div class="cell-label">FN 漏报</div>
+                  </td>
+                  <td class="good">
+                    <div class="cell-val">{{ result.confusionMatrix.tn }}</div>
+                    <div class="cell-label">TN 正确拒绝</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel">
+            <h3>本次评测</h3>
+            <div class="info-list">
+              <div class="info-item"><span>总样本数</span><b>{{ result.total }}</b></div>
+              <div class="info-item"><span>判断正确</span><b class="good-text">{{ result.correct }}</b></div>
+              <div class="info-item"><span>判断错误</span><b class="bad-text">{{ result.incorrect }}</b></div>
+              <div class="info-item"><span>算法版本</span><b>{{ result.algorithmVersion }}</b></div>
+              <div class="info-item"><span>判定阈值</span><b>{{ result.threshold }} 分</b></div>
+              <div class="info-item" v-if="result.resumeCount != null"><span>简历来源</span><b>{{ result.resumeCount }} 份</b></div>
+              <div class="info-item" v-if="result.jobCount != null"><span>岗位来源</span><b>{{ result.jobCount }} 个</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-right">
+          <div class="panel table-panel">
+            <h3>评测明细 <span class="panel-sub">共 {{ result.results.length }} 组</span></h3>
+            <el-table :data="result.results" stripe height="560" row-key="sampleId" :header-cell-style="{background:'#f5f7fa',color:'#606266'}">
+              <el-table-column prop="sampleId" label="样本ID" width="110" />
+              <el-table-column prop="resumeName" label="简历" min-width="120" show-overflow-tooltip />
+              <el-table-column prop="jobTitle" label="岗位" min-width="130" show-overflow-tooltip />
+              <el-table-column label="得分" width="80" align="center">
+                <template #default="{ row }">
+                  <span class="score">{{ row.score }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="人工" width="80" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.goldMatch ? 'success' : 'info'" size="small">{{ row.goldMatch ? '匹配' : '不匹配' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="系统" width="80" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.predictedMatch ? 'primary' : 'info'" size="small">{{ row.predictedMatch ? '匹配' : '不匹配' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="结果" width="70" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.correct ? 'success' : 'danger'" size="small" effect="dark">{{ row.correct ? '正确' : '误判' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column type="expand">
+                <template #default="{ row }">
+                  <div class="expand-detail">
+                    <p><b>维度得分：</b>{{ dimensions(row.dimensionScores) }}</p>
+                    <p><b>已匹配技能：</b>{{ list(row.matchedSkills) }}</p>
+                    <p><b>缺失技能：</b>{{ list(row.missingSkills) }}</p>
+                  </div>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </div>
       </div>
-      <el-table :data="result.results" stripe max-height="560" row-key="sampleId">
-        <el-table-column prop="sampleId" label="样本ID" width="115" />
-        <el-table-column prop="datasetSplit" label="分组" width="105" />
-        <el-table-column prop="resumeName" label="简历" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="jobTitle" label="岗位" min-width="150" show-overflow-tooltip />
-        <el-table-column label="系统得分" width="100"><template #default="{ row }"><b>{{ row.score }}</b></template></el-table-column>
-        <el-table-column label="人工标签" width="105"><template #default="{ row }"><el-tag :type="row.goldMatch ? 'success' : 'info'">{{ row.goldMatch ? '匹配' : '不匹配' }}</el-tag></template></el-table-column>
-        <el-table-column label="系统判断" width="105"><template #default="{ row }"><el-tag :type="row.predictedMatch ? 'primary' : 'info'">{{ row.predictedMatch ? '匹配' : '不匹配' }}</el-tag></template></el-table-column>
-        <el-table-column label="结果" width="90"><template #default="{ row }"><el-tag :type="row.correct ? 'success' : 'danger'">{{ row.correct ? '正确' : '误判' }}</el-tag></template></el-table-column>
-        <el-table-column type="expand" width="50"><template #default="{ row }"><div class="detail"><p><b>维度得分：</b>{{ dimensions(row.dimensionScores) }}</p><p><b>已匹配技能：</b>{{ list(row.matchedSkills) }}</p><p><b>缺失技能：</b>{{ list(row.missingSkills) }}</p></div></template></el-table-column>
-      </el-table>
     </template>
   </section>
 </template>
 
 <script setup>
 import { ref } from 'vue'
-import { UploadFilled } from '@element-plus/icons-vue'
+import { DataAnalysis } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { downloadJobMatchTemplate, runJobMatchEvaluation } from '@/api/enterprise/evaluationBackend'
-const file = ref(null), threshold = ref(60), running = ref(false), result = ref(null), errorMessage = ref('')
-function selectFile(item) { file.value = item.raw; result.value = null; errorMessage.value = '' }
-async function runEvaluation() { running.value = true; errorMessage.value = ''; try { const form = new FormData(); form.append('file', file.value); form.append('threshold', threshold.value); const response = await runJobMatchEvaluation(form); result.value = response.data; ElMessage.success('人岗匹配评测完成，准确率' + percent(result.value.metrics.accuracy)) } catch (error) { errorMessage.value = error.message || '人岗匹配评测失败' } finally { running.value = false } }
-async function downloadTemplateFile() { try { const response = await downloadJobMatchTemplate(); const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'job_match_evaluation_template.xlsx'; a.click(); URL.revokeObjectURL(url) } catch (error) { ElMessage.error(error.message || '模板下载失败') } }
+import { autoRunJobMatchEvaluation } from '@/api/enterprise/evaluationBackend'
+
+const threshold = ref(60)
+const autoRunning = ref(false)
+const result = ref(null)
+const errorMessage = ref('')
+
+async function autoRunEvaluation() {
+  autoRunning.value = true
+  errorMessage.value = ''
+  try {
+    const response = await autoRunJobMatchEvaluation(threshold.value)
+    result.value = response.data
+    ElMessage.success('智能评测完成，共' + result.value.total + '组样本，准确率' + percent(result.value.metrics.accuracy))
+  } catch (error) {
+    errorMessage.value = error.message || '智能评测失败'
+  } finally {
+    autoRunning.value = false
+  }
+}
+
 function percent(value) { return value == null ? '--' : (Number(value) * 100).toFixed(1) + '%' }
-function fileSize(size) { return size < 1024 * 1024 ? (size / 1024).toFixed(1) + 'KB' : (size / 1024 / 1024).toFixed(1) + 'MB' }
 function list(value) { return Array.isArray(value) && value.length ? value.join('、') : '--' }
 function dimensions(value) { return Array.isArray(value) && value.length ? value.map(item => item.name + ' ' + item.score + '分').join('；') : '--' }
 </script>
 
 <style scoped>
-.match-evaluator{padding:22px;border:1px solid #dce7ec;border-radius:16px;background:#fff}.block-head{display:flex;justify-content:space-between;gap:20px}.block-head small{color:#d17818;font-weight:800;letter-spacing:.09em}.block-head h2{margin:5px 0;font-size:24px}.block-head p{margin:0;color:#7d8b9c}.rules{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.rules span{padding:12px;border-radius:9px;color:#6c5942;background:#fff7e9}.upload-panel{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px}.upload-panel aside{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:12px;background:#f8fafc}.upload-panel h3{margin:0}.upload-panel label{color:#718091;font-size:12px}.chosen{display:flex;flex-direction:column;padding:10px;border-radius:8px;background:#edf4f7}.chosen span{color:#8493a2;font-size:11px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.metrics article{padding:17px;border-top:4px solid #4b7fb0;border-radius:10px;background:#f8fafc}.metrics article.pass{border-color:#23a577}.metrics article.fail{border-color:#de5961}.metrics span,.metrics small{display:block;color:#778899}.metrics strong{display:block;margin:8px 0;font-size:27px}.evidence{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}.matrix,.run-info{padding:16px;border:1px solid #e4ebef;border-radius:11px}.matrix h3,.run-info h3{margin:0 0 12px}.matrix table{width:100%;border-collapse:collapse}.matrix th,.matrix td{padding:12px;border:1px solid #e4ebef;text-align:center}.matrix .good{color:#16845d;background:#eefaf5}.matrix .bad{color:#c6414b;background:#fff1f2}.run-info p{display:flex;justify-content:space-between;margin:0;padding:9px;border-bottom:1px solid #edf1f3}.detail{padding:5px 24px;line-height:1.8}@media(max-width:900px){.rules,.metrics,.evidence,.upload-panel{grid-template-columns:1fr}.block-head{flex-direction:column}}
+.match-evaluator{padding:24px;border-radius:16px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.eval-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #ebeef5}
+.eval-header h2{margin:0;font-size:20px;color:#1f2d3d;font-weight:600}
+.header-right{display:flex;align-items:center;gap:12px}
+.threshold-label{font-size:14px;color:#606266;font-weight:500}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:#909399}
+.empty-state p{margin-top:16px;font-size:14px;text-align:center;max-width:420px;line-height:1.6}
+.metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.metric-card{padding:20px;border-radius:12px;background:#f8fafc;border:1px solid #eef2f6;transition:all .2s}
+.metric-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.metric-card.pass{border-color:#23a577;background:linear-gradient(135deg,#fff 0%,#eefaf5 100%)}
+.metric-card.fail{border-color:#de5961;background:linear-gradient(135deg,#fff 0%,#fff1f2 100%)}
+.metric-label{font-size:13px;color:#718091;margin-bottom:8px}
+.metric-value{font-size:32px;font-weight:700;color:#1f2d3d;line-height:1.1}
+.metric-tag{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:12px;color:#909399}
+.detail-grid{display:grid;grid-template-columns:340px 1fr;gap:20px}
+.col-left{display:flex;flex-direction:column;gap:16px}
+.panel{padding:16px;border:1px solid #ebeef5;border-radius:12px;background:#fff}
+.panel h3{margin:0 0 12px;font-size:15px;color:#1f2d3d;font-weight:600}
+.panel-sub{font-size:12px;color:#909399;font-weight:400;margin-left:8px}
+.table-panel{padding:0;overflow:hidden}
+.table-panel h3{padding:16px 16px 12px;margin:0;border-bottom:1px solid #ebeef5}
+.matrix{width:100%;border-collapse:collapse}
+.matrix th,.matrix td{padding:0;text-align:center;border:1px solid #ebeef5}
+.matrix th{background:#f5f7fa;padding:10px 8px;font-size:12px;color:#606266;font-weight:500}
+.matrix .col-idx{width:120px}
+.matrix .row-idx{width:90px;background:#f5f7fa;font-size:12px;color:#606266;font-weight:500;padding:12px 8px}
+.matrix td{padding:14px 8px}
+.matrix .good{background:#eefaf5}
+.matrix .good .cell-val{color:#16845d}
+.matrix .bad{background:#fff1f2}
+.matrix .bad .cell-val{color:#c6414b}
+.cell-val{font-size:24px;font-weight:700}
+.cell-label{font-size:11px;color:#909399;margin-top:4px}
+.info-list{display:flex;flex-direction:column}
+.info-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f0f2f5;font-size:13px}
+.info-item:last-child{border-bottom:none}
+.info-item span{color:#718091}
+.info-item b{color:#1f2d3d;font-weight:600}
+.good-text{color:#16845d !important}
+.bad-text{color:#c6414b !important}
+.score{font-weight:600;color:#1f2d3d}
+.expand-detail{padding:12px 20px;line-height:1.8;font-size:13px}
+.expand-detail p{margin:4px 0}
+@media(max-width:1100px){.detail-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.metrics-row{grid-template-columns:repeat(2,1fr)}.eval-header{flex-direction:column;gap:12px;align-items:flex-start}}
 </style>

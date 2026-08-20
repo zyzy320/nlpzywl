@@ -18,4 +18,6 @@ public interface EmergingJobClusterMapper
     int updateAdminClusterStatus(@Param("id") Long id, @Param("status") String status);
     int deleteAdminClusterById(Long id);
     int countAdminClusterByStatus(@Param("status") String status);
+
+    List<JobPosition> selectAllForEvaluation();
 }

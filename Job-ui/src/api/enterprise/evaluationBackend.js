@@ -77,3 +77,12 @@ export function downloadJobMatchTemplate() {
     responseType: 'blob'
   })
 }
+
+export function autoRunJobMatchEvaluation(threshold) {
+  return request({
+    url: '/enterprise/evaluation/job-match/auto-run',
+    method: 'post',
+    params: { threshold },
+    timeout: 600000
+  })
+}

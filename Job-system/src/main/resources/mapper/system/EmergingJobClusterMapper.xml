@@ -175,4 +175,13 @@
         from emerging_job_cluster
         where is_current = 1 and status = #{status}
     </select>
+
+    <select id="selectAllForEvaluation" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where <include refid="currentClusterWhere"/>
+          and c.required_skills is not null and c.required_skills != ''
+        order by c.id desc
+        limit 500
+    </select>
 </mapper>

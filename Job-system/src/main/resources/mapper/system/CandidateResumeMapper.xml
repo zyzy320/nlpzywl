@@ -117,4 +117,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         delete from candidate_resume
         where id = #{id} and user_id = #{userId}
     </delete>
+
+    <select id="selectAllForEvaluation" resultMap="CandidateResumeResult">
+        select <include refid="resumeColumns"/>
+        from candidate_resume
+        where skills is not null and skills != ''
+        order by id desc
+        limit 500
+    </select>
 </mapper>

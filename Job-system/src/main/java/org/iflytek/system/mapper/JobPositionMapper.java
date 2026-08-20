@@ -92,4 +92,6 @@ public interface JobPositionMapper
      * @return 岗位集合
      */
     public List<JobPosition> selectEmergingJobTrends(int limit);
+
+    public List<JobPosition> selectAllForEvaluation();
 }

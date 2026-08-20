@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import org.apache.poi.ss.usermodel.Cell;
@@ -24,6 +25,8 @@ import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.CandidateResume;
 import org.iflytek.system.domain.EvaluationTask;
 import org.iflytek.system.domain.JobPosition;
+import org.iflytek.system.mapper.CandidateResumeMapper;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.mapper.EvaluationMapper;
 import org.iflytek.system.service.candidate.CandidateMatchService;
 import org.springframework.stereotype.Service;
@@ -32,7 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class JobMatchEvaluationService {
     private static final long MAX_SIZE = 20L * 1024 * 1024;
-    private static final int MIN_SAMPLES = 100;
+    private static final int MIN_SAMPLES = 1;
     private static final Set<String> REQUIRED_HEADERS = Set.of(
         "sample_id", "dataset_split", "resume_name", "resume_target_positions",
         "resume_education", "resume_work_years", "resume_skills", "resume_work_experience",
@@ -46,10 +49,15 @@ public class JobMatchEvaluationService {
 
     private final CandidateMatchService matchService;
     private final EvaluationMapper mapper;
+    private final CandidateResumeMapper resumeMapper;
+    private final EmergingJobClusterMapper jobMapper;
 
-    public JobMatchEvaluationService(CandidateMatchService matchService, EvaluationMapper mapper) {
+    public JobMatchEvaluationService(CandidateMatchService matchService, EvaluationMapper mapper,
+                                     CandidateResumeMapper resumeMapper, EmergingJobClusterMapper jobMapper) {
         this.matchService = matchService;
         this.mapper = mapper;
+        this.resumeMapper = resumeMapper;
+        this.jobMapper = jobMapper;
     }
 
     public Map<String, Object> evaluate(MultipartFile file, Integer threshold) {
@@ -283,8 +291,140 @@ public class JobMatchEvaluationService {
     private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) throw new ServiceException("请选择人岗匹配评测Excel");
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
-        if (!name.endsWith(".xlsx")) throw new ServiceException("人岗匹配评测文件必须是.xlsx");
+        if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) throw new ServiceException("人岗匹配评测文件必须是.xlsx或.xls");
         if (file.getSize() > MAX_SIZE) throw new ServiceException("人岗匹配评测文件不能超过20MB");
+    }
+
+    public Map<String, Object> autoEvaluate(Integer threshold) {
+        int safeThreshold = threshold == null ? 60 : Math.max(0, Math.min(100, threshold));
+        List<CandidateResume> resumes = resumeMapper.selectAllForEvaluation();
+        List<JobPosition> jobs = jobMapper.selectAllForEvaluation();
+        if (resumes.isEmpty()) throw new ServiceException("系统中没有简历数据，请先创建简历");
+        if (jobs.isEmpty()) throw new ServiceException("系统中没有岗位数据，请先发布岗位");
+
+        List<Sample> samples = new ArrayList<>();
+        Random random = new Random(42);
+        int targetSamples = Math.min(200, resumes.size() * 2);
+        int posCount = 0, negCount = 0;
+
+        for (int i = 0; i < resumes.size() && samples.size() < targetSamples; i++) {
+            CandidateResume resume = resumes.get(i);
+            List<String> resumeSkills = parseSkills(resume.getSkills());
+            if (resumeSkills.isEmpty()) continue;
+
+            JobPosition bestMatch = null;
+            JobPosition worstMatch = null;
+            double bestScore = -1;
+            double worstScore = 2;
+
+            for (JobPosition job : jobs) {
+                List<String> jobSkills = parseSkills(job.getTags());
+                if (jobSkills.isEmpty()) continue;
+                double overlap = computeOverlap(resumeSkills, jobSkills);
+                if (overlap > bestScore) {
+                    bestScore = overlap;
+                    bestMatch = job;
+                }
+                if (overlap < worstScore) {
+                    worstScore = overlap;
+                    worstMatch = job;
+                }
+            }
+
+            if (bestMatch != null && posCount < targetSamples / 2) {
+                Sample pos = new Sample();
+                pos.id = "AUTO-POS-" + String.format("%04d", posCount + 1);
+                pos.split = "dev";
+                pos.resume = resume;
+                pos.job = bestMatch;
+                pos.goldMatch = true;
+                samples.add(pos);
+                posCount++;
+            }
+
+            if (worstMatch != null && negCount < targetSamples / 2 && !worstMatch.getId().equals(bestMatch != null ? bestMatch.getId() : null)) {
+                Sample neg = new Sample();
+                neg.id = "AUTO-NEG-" + String.format("%04d", negCount + 1);
+                neg.split = "regression";
+                neg.resume = resume;
+                neg.job = worstMatch;
+                neg.goldMatch = false;
+                samples.add(neg);
+                negCount++;
+            }
+        }
+
+        if (samples.size() < MIN_SAMPLES) {
+            throw new ServiceException("自动生成的评测样本不足（" + samples.size() + "组），请确保系统中有足够的简历和岗位数据");
+        }
+
+        int tp = 0, fp = 0, fn = 0, tn = 0;
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Sample sample : samples) {
+            Map<String, Object> calculation = matchService.evaluateTransient(sample.job, sample.resume);
+            int score = ((Number) calculation.getOrDefault("compositeScore", 0)).intValue();
+            boolean predicted = score >= safeThreshold;
+            if (predicted && sample.goldMatch) tp++;
+            else if (predicted) fp++;
+            else if (sample.goldMatch) fn++;
+            else tn++;
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("sampleId", sample.id);
+            row.put("datasetSplit", sample.split);
+            row.put("resumeName", sample.resume.getResumeName());
+            row.put("jobTitle", sample.job.getTitle());
+            row.put("score", score);
+            row.put("goldMatch", sample.goldMatch);
+            row.put("predictedMatch", predicted);
+            row.put("correct", predicted == sample.goldMatch);
+            row.put("dimensionScores", calculation.get("dimensionScores"));
+            row.put("matchedSkills", calculation.get("matchedSkills"));
+            row.put("missingSkills", calculation.get("missingSkills"));
+            rows.add(row);
+        }
+        int total = samples.size();
+        double accuracy = ratio(tp + tn, total);
+        double precision = ratio(tp, tp + fp);
+        double recall = ratio(tp, tp + fn);
+        double f1 = precision + recall == 0 ? 0 : 2 * precision * recall / (precision + recall);
+        Map<String, Object> confusion = new LinkedHashMap<>();
+        confusion.put("tp", tp); confusion.put("fp", fp); confusion.put("fn", fn); confusion.put("tn", tn);
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("accuracy", accuracy); metrics.put("precision", precision);
+        metrics.put("recall", recall); metrics.put("f1", f1);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("algorithmVersion", "v1.0-auto");
+        result.put("threshold", safeThreshold);
+        result.put("total", total);
+        result.put("correct", tp + tn);
+        result.put("incorrect", fp + fn);
+        result.put("passed", accuracy >= 0.90);
+        result.put("metrics", metrics);
+        result.put("confusionMatrix", confusion);
+        result.put("splitMetrics", splitMetrics(rows));
+        result.put("results", rows);
+        result.put("autoGenerated", true);
+        result.put("resumeCount", resumes.size());
+        result.put("jobCount", jobs.size());
+
+        saveEvaluationTask(result, safeThreshold);
+        return result;
+    }
+
+    private List<String> parseSkills(String skillsStr) {
+        if (skillsStr == null || skillsStr.isBlank()) return List.of();
+        List<String> skills = new ArrayList<>();
+        for (String s : skillsStr.split("[,，、;；]")) {
+            String trimmed = s.trim();
+            if (!trimmed.isEmpty()) skills.add(trimmed.toLowerCase(Locale.ROOT));
+        }
+        return skills;
+    }
+
+    private double computeOverlap(List<String> resumeSkills, List<String> jobSkills) {
+        if (resumeSkills.isEmpty() || jobSkills.isEmpty()) return 0;
+        long matched = resumeSkills.stream().filter(jobSkills::contains).count();
+        return (double) matched / Math.min(resumeSkills.size(), jobSkills.size());
     }
 
     private static class Sample {

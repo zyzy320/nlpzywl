@@ -97,6 +97,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		limit #{limit}
 	</select>
 
+	<select id="selectAllForEvaluation" resultMap="JobPositionResult">
+		<include refid="selectJobPositionVo"/>
+		where jp.tags is not null and jp.tags != ''
+		and jp.status in ('published', 'approved', 'online', 'active')
+		order by jp.id desc
+		limit 500
+	</select>
+
 	<delete id="deleteJobPositionById" parameterType="Long">
  		delete from job_position where id = #{id}
  	</delete>

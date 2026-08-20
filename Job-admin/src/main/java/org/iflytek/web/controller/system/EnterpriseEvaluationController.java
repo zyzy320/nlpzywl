@@ -103,6 +103,11 @@ public class EnterpriseEvaluationController extends BaseController {
         response.getOutputStream().write(content);
     }
 
+    @PostMapping("/job-match/auto-run")
+    public AjaxResult autoEvaluateJobMatch(@RequestParam(value = "threshold", required = false) Integer threshold) {
+        return AjaxResult.success(jobMatchEvaluationService.autoEvaluate(threshold));
+    }
+
     private String currentUser() {
         try { return getUsername(); } catch (Exception ignored) { return "enterprise"; }
     }
