@@ -95,7 +95,7 @@ spring:
           max-wait: -1ms
   # Neo4j图数据库配置（默认关闭，开启需先部署Neo4j）
   neo4j:
-    enabled: true
+    enabled: false
     uri: bolt://localhost:7687
     database: neo4j
     authentication:

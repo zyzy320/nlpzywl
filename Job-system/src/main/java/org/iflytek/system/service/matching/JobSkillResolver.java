@@ -3,7 +3,9 @@ package org.iflytek.system.service.matching;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.springframework.stereotype.Component;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Component;
 public class JobSkillResolver
 {
     private final EmergingJobClusterMapper jobMapper;
+    private final Map<String, ResolvedSkills> resolveCache = new ConcurrentHashMap<>();
 
     public JobSkillResolver(EmergingJobClusterMapper jobMapper)
     {
@@ -25,6 +28,12 @@ public class JobSkillResolver
             return ResolvedSkills.empty();
         }
 
+        String cacheKey = String.join("|", targetPositions);
+        return resolveCache.computeIfAbsent(cacheKey, k -> doResolve(targetPositions));
+    }
+
+    private ResolvedSkills doResolve(List<String> targetPositions)
+    {
         Set<String> requiredSkills = new LinkedHashSet<>();
         Set<String> preferredSkills = new LinkedHashSet<>();
         List<Long> matchedJobIds = new ArrayList<>();
@@ -57,6 +66,11 @@ public class JobSkillResolver
             matchedJobIds,
             matchedJobTitles
         );
+    }
+
+    public void clearCache()
+    {
+        resolveCache.clear();
     }
 
     private List<String> parseSkills(String skillsStr)

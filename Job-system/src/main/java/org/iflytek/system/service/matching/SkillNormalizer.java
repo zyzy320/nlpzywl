@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
-/** Normalizes aliases and extracts conservative, explainable skill mentions. */
 @Component
 public class SkillNormalizer
 {
@@ -20,6 +20,9 @@ public class SkillNormalizer
     private static final Map<String, String> FAMILIES = families();
     private static final Set<String> TOKEN_SENSITIVE = Set.of(
         "java", "javascript", "typescript", "c", "c++", "c#", "go", "sql", "ai", "ml", "nlp", "r", "py", "cs", "cpp");
+
+    private final Map<String, Pattern> compiledPatternCache = new ConcurrentHashMap<>();
+    private final Map<String, List<String>> extractCache = new ConcurrentHashMap<>();
 
     public String canonicalName(String value)
     {
@@ -90,18 +93,22 @@ public class SkillNormalizer
         List<SkillEvidence> evidence = new ArrayList<>();
         if (text == null || text.isBlank()) return evidence;
         Set<String> seen = new LinkedHashSet<>();
+        String lowerText = text.toLowerCase(Locale.ROOT);
+        
         for (Map.Entry<String, List<String>> entry : ALIASES.entrySet())
         {
             String canonical = entry.getKey();
+            boolean found = false;
             for (String alias : entry.getValue())
             {
-                if (containsMention(text, alias))
+                if (containsMentionFast(lowerText, alias))
                 {
                     if (seen.add(normalizeKey(canonical)))
                     {
                         evidence.add(new SkillEvidence(canonical, source,
                             evidenceSnippet(text, alias), confidence));
                     }
+                    found = true;
                     break;
                 }
             }
@@ -130,7 +137,7 @@ public class SkillNormalizer
         fuzzyPatterns.put("后端", List.of("后端开发", "后端工程师", "backend"));
         fuzzyPatterns.put("全栈", List.of("全栈开发", "全栈工程师", "full stack"));
         fuzzyPatterns.put("算法", List.of("算法工程师", "algo", "algorithm"));
-        fuzzyPatterns.put("数据", List.of("数据分析", "data analysis", "数据分析"));
+        fuzzyPatterns.put("数据", List.of("数据分析", "data analysis"));
         fuzzyPatterns.put("运维", List.of("运维工程师", "sre", "devops"));
         fuzzyPatterns.put("测试", List.of("测试工程师", "qa", "质量保证"));
         fuzzyPatterns.put("架构", List.of("架构师", "architecture", "系统架构"));
@@ -164,12 +171,13 @@ public class SkillNormalizer
     {
         List<SkillEvidence> evidence = new ArrayList<>();
         if (text == null || text.isBlank() || trackedSkills == null) return evidence;
+        String lowerText = text.toLowerCase(Locale.ROOT);
         for (String skill : normalizeDistinct(trackedSkills))
         {
             List<String> aliases = ALIASES.getOrDefault(canonicalName(skill), List.of(skill));
             for (String alias : aliases)
             {
-                if (containsMention(text, alias))
+                if (containsMentionFast(lowerText, alias))
                 {
                     evidence.add(new SkillEvidence(canonicalName(skill), source,
                         evidenceSnippet(text, alias), confidence));
@@ -205,6 +213,20 @@ public class SkillNormalizer
             }
         }
         return new ArrayList<>(merged.values());
+    }
+
+    private boolean containsMentionFast(String lowerText, String alias)
+    {
+        String lowerAlias = alias.toLowerCase(Locale.ROOT);
+        String key = normalizeKey(alias);
+        if (TOKEN_SENSITIVE.contains(key) || lowerAlias.matches("[a-z0-9+#.]+"))
+        {
+            String patternKey = "WORD_" + lowerAlias;
+            Pattern pattern = compiledPatternCache.computeIfAbsent(patternKey, k ->
+                Pattern.compile("(?i)(?<![a-z0-9+#])" + Pattern.quote(lowerAlias) + "(?![a-z0-9+#])"));
+            return pattern.matcher(lowerText).find();
+        }
+        return lowerText.contains(lowerAlias);
     }
 
     private boolean containsMention(String text, String alias)
