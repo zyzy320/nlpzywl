@@ -39,9 +39,7 @@ public class UnifiedMatchEngine
 
         List<Map<String, Object>> dimensions = new ArrayList<>();
         double requiredScore = coverageScore(requiredResult, required.size());
-        addDimension(dimensions, "必备技能", requiredScore, 0.40D, !required.isEmpty());
-        addDimension(dimensions, "加分技能", coverageScore(preferredResult, preferred.size()),
-            0.10D, !preferred.isEmpty());
+        addDimension(dimensions, "必备技能", requiredScore, 0.50D, !required.isEmpty());
 
         int projectScore = projectEvidenceScore(input, required);
         boolean hasProjectData = hasText(input.getProjectExperience()) || hasText(input.getWorkExperience());
@@ -53,14 +51,14 @@ public class UnifiedMatchEngine
         addDimension(dimensions, "工作经验",
             requiredYears == null || workYears == null ? 0D
                 : workYears.doubleValue() / Math.max(requiredYears, 0.5D) * 100D,
-            0.15D, requiredYears != null && workYears != null);
+            0.12D, requiredYears != null && workYears != null);
 
         Integer requiredEducation = educationRank(input.getJobRequirements());
         Integer candidateEducation = educationRank(input.getEducation());
         addDimension(dimensions, "学历要求",
             requiredEducation == null || candidateEducation == null ? 0D
                 : (double) candidateEducation / requiredEducation * 100D,
-            0.10D, requiredEducation != null && candidateEducation != null);
+            0.08D, requiredEducation != null && candidateEducation != null);
 
         addDimension(dimensions, "岗位方向", directionScore(input, requiredResult), 0.10D,
             hasText(input.getJobTitle()));

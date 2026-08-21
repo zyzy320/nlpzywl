@@ -184,4 +184,26 @@
         order by c.id desc
         limit 500
     </select>
+
+    <select id="selectByJobNameLike" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where <include refid="currentClusterWhere"/>
+          and c.job_name like concat('%', #{jobName}, '%')
+        order by c.emerging_score desc, c.last_discovered_at desc
+        limit 10
+    </select>
+
+    <select id="selectByJobNames" resultMap="ClusterJobResult">
+        select <include refid="clusterJobColumns"/>
+        from emerging_job_cluster c
+        where <include refid="currentClusterWhere"/>
+          and (
+            <foreach collection="jobNames" item="name" separator=" or ">
+              c.job_name like concat('%', #{name}, '%')
+            </foreach>
+          )
+        order by c.emerging_score desc, c.last_discovered_at desc
+        limit 30
+    </select>
 </mapper>

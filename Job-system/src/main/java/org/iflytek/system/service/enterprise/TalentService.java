@@ -9,9 +9,11 @@ import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.apache.commons.io.FilenameUtils;
 import org.iflytek.common.config.RuoYiConfig;
 import org.iflytek.common.exception.ServiceException;
@@ -29,9 +31,11 @@ import org.iflytek.system.mapper.EntCandidateRemarkMapper;
 import org.iflytek.system.mapper.EntJobMapper;
 import org.iflytek.system.service.candidate.CandidateResumeAnalysisService;
 import org.iflytek.system.service.candidate.CandidateResumeStorageService;
+import org.iflytek.system.service.matching.JobSkillResolver;
 import org.iflytek.system.service.matching.MatchInput;
 import org.iflytek.system.service.matching.MatchResult;
 import org.iflytek.system.service.matching.SkillEvidence;
+import org.iflytek.system.service.matching.SkillNormalizer;
 import org.iflytek.system.service.matching.UnifiedMatchEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,6 +81,12 @@ public class TalentService
 
     @Autowired
     private UnifiedMatchEngine unifiedMatchEngine;
+
+    @Autowired
+    private JobSkillResolver jobSkillResolver;
+
+    @Autowired
+    private SkillNormalizer skillNormalizer;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -260,38 +270,52 @@ public class TalentService
     {
         List<String> skills = new ArrayList<>();
         skills.addAll(parseTextList(resume.getSkills()));
-        skills.addAll(parseKeywords(resume.getProfessionalSummary()));
-        skills.addAll(parseKeywords(resume.getProjectExperience()));
-        skills.addAll(parseKeywords(resume.getWorkExperience()));
+        skills.addAll(extractSkillsFromText(resume.getProfessionalSummary()));
+        skills.addAll(extractSkillsFromText(resume.getProjectExperience()));
+        skills.addAll(extractSkillsFromText(resume.getWorkExperience()));
+        skills.addAll(extractSkillsFromText(resume.getEducationExperience()));
         return distinctNonEmpty(skills);
     }
 
     private Map<String, Object> evaluateMatch(EntJob job, CandidateResume resume)
     {
-        List<String> requiredSkills = parseTextList(job.getRequiredSkills());
-        List<String> preferredSkills = parseTextList(job.getPreferredSkills());
-        if (requiredSkills.isEmpty())
+        List<String> resumeTargetPositions = parseTextList(resume.getTargetPositions());
+
+        Set<String> mergedRequiredSkills = new LinkedHashSet<>(parseTextList(job.getRequiredSkills()));
+        Set<String> mergedPreferredSkills = new LinkedHashSet<>(parseTextList(job.getPreferredSkills()));
+
+        if (mergedRequiredSkills.isEmpty())
         {
-            requiredSkills.addAll(preferredSkills);
-            preferredSkills.clear();
+            mergedRequiredSkills.addAll(mergedPreferredSkills);
+            mergedPreferredSkills.clear();
         }
-        if (requiredSkills.isEmpty()) requiredSkills.addAll(parseTextList(job.getRequirements()));
+        if (mergedRequiredSkills.isEmpty()) mergedRequiredSkills.addAll(parseTextList(job.getRequirements()));
+
+        if (!resumeTargetPositions.isEmpty())
+        {
+            JobSkillResolver.ResolvedSkills resolved = jobSkillResolver.resolveByTargetPositions(resumeTargetPositions);
+            if (resolved.hasMatchedJobs())
+            {
+                mergedRequiredSkills.addAll(resolved.getRequiredSkills());
+                mergedPreferredSkills.addAll(resolved.getPreferredSkills());
+            }
+        }
 
         MatchInput input = new MatchInput();
         input.setJobTitle(job.getName());
-        input.setRequiredSkills(requiredSkills);
-        input.setPreferredSkills(preferredSkills);
+        input.setRequiredSkills(new ArrayList<>(mergedRequiredSkills));
+        input.setPreferredSkills(new ArrayList<>(mergedPreferredSkills));
         input.setJobRequirements(job.getRequirements());
         input.setJobDescription(String.join(" ", defaultString(job.getIntro()),
                 defaultString(job.getResponsibilities())));
-        input.setDeclaredSkills(parseTextList(resume.getSkills()));
+        input.setDeclaredSkills(parseResumeSkills(resume));
         input.setProfessionalSummary(resume.getProfessionalSummary());
         input.setProjectExperience(resume.getProjectExperience());
         input.setWorkExperience(resume.getWorkExperience());
         input.setEducation(String.join(" ", defaultString(resume.getEducation()),
                 defaultString(resume.getEducationExperience())));
         input.setWorkYears(resume.getWorkYears());
-        input.setTargetPositions(parseTextList(resume.getTargetPositions()));
+        input.setTargetPositions(resumeTargetPositions);
 
         MatchResult result = unifiedMatchEngine.match(input);
         int matchScore = result.getCompositeScore();
@@ -318,7 +342,7 @@ public class TalentService
         evaluatedSkills.addAll(result.getPartialMatchedSkills());
         evaluatedSkills.addAll(result.getMissingSkills());
         match.put("evaluatedSkills", evaluatedSkills);
-        match.put("algorithmVersion", MatchResult.ALGORITHM_VERSION);
+        match.put("algorithmVersion", MatchResult.ALGORITHM_VERSION + "-intent");
         return match;
     }
 
@@ -573,21 +597,16 @@ public class TalentService
         }
     }
 
-    private List<String> parseKeywords(String text)
+    private List<String> extractSkillsFromText(String text)
     {
-        String lower = defaultString(text).toLowerCase(Locale.ROOT);
-        if (StringUtils.isEmpty(lower)) return new ArrayList<>();
-        List<String> dictionary = List.of(
-                "Java", "Spring Boot", "MySQL", "Redis", "Python", "大模型", "LLM",
-                "RAG", "Prompt", "Agent", "Vue", "TypeScript", "React", "SQL",
-                "数据分析", "机器学习", "深度学习", "NLP", "Docker", "Kubernetes",
-                "云原生", "产品规划", "需求分析", "PCB", "嵌入式", "STM32", "ESP32");
-        List<String> out = new ArrayList<>();
-        for (String keyword : dictionary)
+        if (StringUtils.isEmpty(text)) return new ArrayList<>();
+        List<SkillEvidence> evidenceList = skillNormalizer.extractEvidence(text, "resume", 80);
+        List<String> skills = new ArrayList<>();
+        for (SkillEvidence evidence : evidenceList)
         {
-            if (lower.contains(keyword.toLowerCase(Locale.ROOT))) out.add(keyword);
+            skills.add(evidence.skill());
         }
-        return out;
+        return skills;
     }
 
     private List<String> distinctNonEmpty(List<String> values)

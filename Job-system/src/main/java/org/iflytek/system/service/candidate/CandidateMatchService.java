@@ -24,6 +24,7 @@ import org.iflytek.system.mapper.CandidateLearningPlanMapper;
 import org.iflytek.system.mapper.CandidateMatchMapper;
 import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
+import org.iflytek.system.service.matching.JobSkillResolver;
 import org.iflytek.system.service.matching.MatchInput;
 import org.iflytek.system.service.matching.MatchResult;
 import org.iflytek.system.service.matching.UnifiedMatchEngine;
@@ -35,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CandidateMatchService
 {
     /** 同时标识 job_id 的含义为 emerging_job_cluster.id，隔离旧 job_position 匹配记录。 */
-    private static final String ALGORITHM_VERSION = MatchResult.ALGORITHM_VERSION;
+    private static final String ALGORITHM_VERSION = MatchResult.ALGORITHM_VERSION + "-v2";
     private static final String LEGACY_ALGORITHM_VERSION = "cluster-v1";
     @Autowired private CandidateResumeMapper resumeMapper;
     @Autowired private EmergingJobClusterMapper jobMapper;
@@ -44,6 +45,7 @@ public class CandidateMatchService
     @Autowired private BilibiliResourceService bilibiliResourceService;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UnifiedMatchEngine unifiedMatchEngine;
+    @Autowired private JobSkillResolver jobSkillResolver;
 
     @Transactional(transactionManager = "jdbcTransactionManager")
     public Map<String, Object> compute(Long userId, Long resumeId, Long jobId, boolean regeneratePlan)
@@ -230,10 +232,25 @@ public class CandidateMatchService
 
     private MatchCalculation calculate(JobPosition job, CandidateResume resume)
     {
+        List<String> resumeTargetPositions = parseArray(resume.getTargetPositions());
+
+        Set<String> mergedRequiredSkills = new LinkedHashSet<>(parseArray(job.getTags()));
+        Set<String> mergedPreferredSkills = new LinkedHashSet<>(parseArray(job.getRequirements()));
+
+        if (!resumeTargetPositions.isEmpty())
+        {
+            JobSkillResolver.ResolvedSkills resolved = jobSkillResolver.resolveByTargetPositions(resumeTargetPositions);
+            if (resolved.hasMatchedJobs())
+            {
+                mergedRequiredSkills.addAll(resolved.getRequiredSkills());
+                mergedPreferredSkills.addAll(resolved.getPreferredSkills());
+            }
+        }
+
         MatchInput input = new MatchInput();
         input.setJobTitle(job.getTitle());
-        input.setRequiredSkills(parseArray(job.getTags()));
-        input.setPreferredSkills(parseArray(job.getRequirements()));
+        input.setRequiredSkills(new ArrayList<>(mergedRequiredSkills));
+        input.setPreferredSkills(new ArrayList<>(mergedPreferredSkills));
         input.setJobRequirements(job.getRequirements());
         input.setJobDescription(String.join(" ", Arrays.asList(
             safe(job.getIntroduction()), safe(job.getJd()))));
@@ -244,7 +261,7 @@ public class CandidateMatchService
         input.setEducation(String.join(" ", Arrays.asList(
             safe(resume.getEducation()), safe(resume.getEducationExperience()))));
         input.setWorkYears(resume.getWorkYears());
-        input.setTargetPositions(parseArray(resume.getTargetPositions()));
+        input.setTargetPositions(resumeTargetPositions);
 
         MatchResult result = unifiedMatchEngine.match(input);
         return new MatchCalculation(result.getCompositeScore(), result.getDimensionScores(),

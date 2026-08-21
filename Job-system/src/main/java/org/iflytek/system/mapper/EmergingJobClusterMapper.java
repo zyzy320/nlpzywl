@@ -20,4 +20,8 @@ public interface EmergingJobClusterMapper
     int countAdminClusterByStatus(@Param("status") String status);
 
     List<JobPosition> selectAllForEvaluation();
+
+    List<JobPosition> selectByJobNameLike(@Param("jobName") String jobName);
+
+    List<JobPosition> selectByJobNames(@Param("jobNames") List<String> jobNames);
 }
