@@ -105,12 +105,6 @@ const navItems = [
         icon: 'fas fa-compass',
         description: '结合职业偏好完善个人画像',
       },
-      {
-        label: '既有岗位能力变化',
-        path: '/candidate/job-capability-evolution',
-        icon: 'fas fa-chart-line',
-        description: '比较岗位不同版本的技能要求与市场变化',
-      },
     ],
   },
   {

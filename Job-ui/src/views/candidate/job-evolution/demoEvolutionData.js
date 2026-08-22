@@ -24,12 +24,34 @@ function visibleBounds(status, startStage, endStage) {
   return { startStage, endStage };
 }
 
+function normalizeStageIndex(value) {
+  const stage = Number.isFinite(Number(value)) ? Number(value) : 0;
+  return Math.max(0, Math.min(evolutionStages.length - 1, stage));
+}
+
+function normalizeDemoLevels(levels) {
+  const source = Array.isArray(levels) && levels.length > 0 ? levels : ['general'];
+  if (source.length === evolutionStages.length) return source.slice();
+  if (source.length > evolutionStages.length) {
+    return source.slice(0, evolutionStages.length - 1).concat(source[source.length - 1]);
+  }
+  return source.concat(new Array(evolutionStages.length - source.length).fill(source[source.length - 1]));
+}
+
+function normalizeDemoYearOverview(items) {
+  const source = Array.isArray(items) ? items : [];
+  if (source.length === 4 && evolutionStages.length === 3) {
+    return [source[0], source[1], source[3]];
+  }
+  return evolutionStages.map((_stage, index) => source[index] || 0);
+}
+
 function makeDemoJob(config) {
   const rows = config.skills.map((skill, index) => {
-    const startStage = skill.startStage ?? 0;
-    const endStage = skill.endStage ?? evolutionStages.length - 1;
+    const startStage = normalizeStageIndex(skill.startStage ?? 0);
+    const endStage = normalizeStageIndex(skill.endStage ?? evolutionStages.length - 1);
     const bounds = visibleBounds(skill.status, startStage, endStage);
-    const levels = [...(skill.levels || ['general', 'general', 'core', 'core'])];
+    const levels = normalizeDemoLevels(skill.levels || ['general', 'general', 'core', 'core']);
     if (skill.status === 'removed') levels[endStage] = 'none';
     return {
       id: `${config.id}-row-${index + 1}`,
@@ -56,8 +78,8 @@ function makeDemoJob(config) {
   const edges = [];
   const nodeId = (skillIndex, stageIndex) => `${config.id}-node-${skillIndex}-${stageIndex}`;
   config.skills.forEach((skill, skillIndex) => {
-    const rawStartStage = skill.startStage ?? 0;
-    const rawEndStage = skill.endStage ?? evolutionStages.length - 1;
+    const rawStartStage = normalizeStageIndex(skill.startStage ?? 0);
+    const rawEndStage = normalizeStageIndex(skill.endStage ?? evolutionStages.length - 1);
     const { startStage, endStage } = visibleBounds(skill.status, rawStartStage, rawEndStage);
     let previousNode = null;
     for (let stage = startStage; stage <= endStage; stage += 1) {
@@ -88,8 +110,8 @@ function makeDemoJob(config) {
     .sort((a, b) => (b.importance || 0) - (a.importance || 0))
     .slice(0, 12)
     .map((skill) => {
-      const rawStartStage = skill.startStage ?? 0;
-      const rawEndStage = skill.endStage ?? evolutionStages.length - 1;
+      const rawStartStage = normalizeStageIndex(skill.startStage ?? 0);
+      const rawEndStage = normalizeStageIndex(skill.endStage ?? evolutionStages.length - 1);
       const { startStage, endStage } = visibleBounds(skill.status, rawStartStage, rawEndStage);
       const values = evolutionStages.map((_stage, stageIndex) => {
         if (stageIndex < startStage || stageIndex > endStage) return '—';
@@ -132,7 +154,7 @@ function makeDemoJob(config) {
       avgDemandChange: config.averageChange,
     },
     categoryEvolution: [],
-    yearOverview: config.yearOverview.map((sampleCount, index) => ({ year: evolutionStages[index], sampleCount })),
+    yearOverview: normalizeDemoYearOverview(config.yearOverview).map((sampleCount, index) => ({ year: evolutionStages[index], sampleCount })),
     stageAvailability: evolutionStages.map(() => true),
     isDemo: true,
   };

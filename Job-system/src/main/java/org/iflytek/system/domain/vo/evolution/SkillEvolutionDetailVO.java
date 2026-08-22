@@ -26,9 +26,9 @@ public class SkillEvolutionDetailVO {
 
     private String demandChangeDisplay;
 
-    private Integer startLevel;
+    private BigDecimal startLevel;
 
-    private Integer endLevel;
+    private BigDecimal endLevel;
 
     private BigDecimal levelChange;
 
@@ -38,7 +38,21 @@ public class SkillEvolutionDetailVO {
 
     private String evolutionType;
 
+    private String demandEvolution;
+
+    private String levelEvolution;
+
+    private String evolutionConfidence;
+
+    private String evolutionScope;
+
+    private Integer startJobPostingCount;
+
+    private Integer endJobPostingCount;
+
     private String visualGroup;
+
+    private String colorKey;
 
     private BigDecimal graphImportance;
 
@@ -68,10 +82,10 @@ public class SkillEvolutionDetailVO {
     public void setDemandChangePp(BigDecimal demandChangePp) { this.demandChangePp = demandChangePp; }
     public String getDemandChangeDisplay() { return demandChangeDisplay; }
     public void setDemandChangeDisplay(String demandChangeDisplay) { this.demandChangeDisplay = demandChangeDisplay; }
-    public Integer getStartLevel() { return startLevel; }
-    public void setStartLevel(Integer startLevel) { this.startLevel = startLevel; }
-    public Integer getEndLevel() { return endLevel; }
-    public void setEndLevel(Integer endLevel) { this.endLevel = endLevel; }
+    public BigDecimal getStartLevel() { return startLevel; }
+    public void setStartLevel(BigDecimal startLevel) { this.startLevel = startLevel; }
+    public BigDecimal getEndLevel() { return endLevel; }
+    public void setEndLevel(BigDecimal endLevel) { this.endLevel = endLevel; }
     public BigDecimal getLevelChange() { return levelChange; }
     public void setLevelChange(BigDecimal levelChange) { this.levelChange = levelChange; }
     public String getStartLevelName() { return startLevelName; }
@@ -80,8 +94,22 @@ public class SkillEvolutionDetailVO {
     public void setEndLevelName(String endLevelName) { this.endLevelName = endLevelName; }
     public String getEvolutionType() { return evolutionType; }
     public void setEvolutionType(String evolutionType) { this.evolutionType = evolutionType; }
+    public String getDemandEvolution() { return demandEvolution; }
+    public void setDemandEvolution(String demandEvolution) { this.demandEvolution = demandEvolution; }
+    public String getLevelEvolution() { return levelEvolution; }
+    public void setLevelEvolution(String levelEvolution) { this.levelEvolution = levelEvolution; }
+    public String getEvolutionConfidence() { return evolutionConfidence; }
+    public void setEvolutionConfidence(String evolutionConfidence) { this.evolutionConfidence = evolutionConfidence; }
+    public String getEvolutionScope() { return evolutionScope; }
+    public void setEvolutionScope(String evolutionScope) { this.evolutionScope = evolutionScope; }
+    public Integer getStartJobPostingCount() { return startJobPostingCount; }
+    public void setStartJobPostingCount(Integer startJobPostingCount) { this.startJobPostingCount = startJobPostingCount; }
+    public Integer getEndJobPostingCount() { return endJobPostingCount; }
+    public void setEndJobPostingCount(Integer endJobPostingCount) { this.endJobPostingCount = endJobPostingCount; }
     public String getVisualGroup() { return visualGroup; }
     public void setVisualGroup(String visualGroup) { this.visualGroup = visualGroup; }
+    public String getColorKey() { return colorKey; }
+    public void setColorKey(String colorKey) { this.colorKey = colorKey; }
     public BigDecimal getGraphImportance() { return graphImportance; }
     public void setGraphImportance(BigDecimal graphImportance) { this.graphImportance = graphImportance; }
     public Integer getGraphRank() { return graphRank; }

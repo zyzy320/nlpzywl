@@ -14,6 +14,14 @@ public class JobEvolutionDataVO {
     private String updatedAt;
     private Integer startYear;
     private Integer endYear;
+
+    private Integer startJobPostingCount;
+
+    private Integer endJobPostingCount;
+
+    private String evolutionConfidence;
+
+    private String evolutionScope;
     private PositionEvolutionSummaryVO summary;
     private List<SkillEvolutionDetailVO> skillDetails;
     private List<PositionCategoryEvolutionVO> categoryEvolution;
@@ -35,6 +43,14 @@ public class JobEvolutionDataVO {
     public void setStartYear(Integer startYear) { this.startYear = startYear; }
     public Integer getEndYear() { return endYear; }
     public void setEndYear(Integer endYear) { this.endYear = endYear; }
+    public Integer getStartJobPostingCount() { return startJobPostingCount; }
+    public void setStartJobPostingCount(Integer startJobPostingCount) { this.startJobPostingCount = startJobPostingCount; }
+    public Integer getEndJobPostingCount() { return endJobPostingCount; }
+    public void setEndJobPostingCount(Integer endJobPostingCount) { this.endJobPostingCount = endJobPostingCount; }
+    public String getEvolutionConfidence() { return evolutionConfidence; }
+    public void setEvolutionConfidence(String evolutionConfidence) { this.evolutionConfidence = evolutionConfidence; }
+    public String getEvolutionScope() { return evolutionScope; }
+    public void setEvolutionScope(String evolutionScope) { this.evolutionScope = evolutionScope; }
     public PositionEvolutionSummaryVO getSummary() { return summary; }
     public void setSummary(PositionEvolutionSummaryVO summary) { this.summary = summary; }
     public List<SkillEvolutionDetailVO> getSkillDetails() { return skillDetails; }

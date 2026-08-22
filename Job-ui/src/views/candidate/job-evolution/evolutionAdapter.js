@@ -74,8 +74,7 @@ function detailKey(item) {
 }
 
 function inferStages(startYear, endYear) {
-  // 统一使用产品时间轴：2024、2025、2026 上半年、2026 下半年。
-  // 2024 年以前的数据在适配时归入 2024，不再把数据库的年度区间直接当作展示列。
+  // 统一使用产品年度时间轴。原始数据没有半年度粒度，不能人为拆分 2026。
   return evolutionStages;
 }
 
@@ -83,7 +82,7 @@ function stageIndexForYear(year, isEnd = false) {
   const value = Number(year);
   if (!Number.isFinite(value) || value <= 2024) return 0;
   if (value === 2025) return 1;
-  return isEnd ? 3 : 2;
+  return 2;
 }
 
 function visibleStageIndexes(status, startStage, endStage) {
@@ -126,13 +125,10 @@ function normalizeYearOverview(items) {
   const byYear = (year) => source
     .filter((item) => Number(item.year) === year)
     .reduce((total, item) => total + (Number(item.sampleCount) || 0), 0);
-  const sample2026 = byYear(2026);
   return [
     { year: '2024', sampleCount: before2024 },
     { year: '2025', sampleCount: byYear(2025) },
-    // 原始数据按年度统计，未细分 2026 上下半年；两个展示阶段使用同一年度口径。
-    { year: '2026上半年', sampleCount: sample2026 },
-    { year: '2026下半年', sampleCount: sample2026 },
+    { year: '2026', sampleCount: byYear(2026) },
   ];
 }
 
@@ -188,9 +184,6 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
       weakenedSkillCount: skills.filter((skill) => visualGroupToStatus(skill.visualGroup) === 'removed').length,
     } : job.summary;
 
-    const defaultShowSkills = skills.filter((s) => s.defaultGraphShow).sort((a, b) => (a.graphRank || 999) - (b.graphRank || 999)).slice(0, 10);
-    const graphSkills = defaultShowSkills.length > 0 ? defaultShowSkills : skills.slice(0, 10);
-
     const rows = skills.map((s, idx) => {
       const levels = inferLevelsFromDetail(s, stageCount);
       const status = visualGroupToStatus(s.visualGroup);
@@ -214,7 +207,7 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
         reason,
         jd: `要求：${s.endLevelName || '掌握'} ${s.skillName}，相关需求率 ${formatRate(s.endDemandRate)}。`,
         trend: `需求变化 ${s.demandChangeDisplay || '±0pp'}`,
-        evidence: `基于 ${job.sampleCount || ''} 条 ${job.endYear || ''} 招聘样本分析。`,
+        evidence: `基于 ${job.endJobPostingCount || job.sampleCount || ''} 条 ${job.endYear || ''} 招聘样本分析。`,
         demandChangePp: s.demandChangePp,
         levelChange: s.levelChange,
       };
@@ -225,6 +218,9 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
     const nodes = [];
     const edges = [];
     const rowGap = 88;
+
+    // 使用所有技能构建图谱，与能力矩阵保持一致
+    const graphSkills = skills.slice().sort((a, b) => (a.graphRank || 999) - (b.graphRank || 999));
 
     graphSkills.forEach((s, sIdx) => {
       const skillRowIndex = rows.findIndex((r) => r.name === s.skillName);
@@ -254,42 +250,20 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
       });
     });
 
-    const demandMatrix = skills
-      .slice()
-      .sort((a, b) => (b.graphImportance || 0) - (a.graphImportance || 0))
-      .slice(0, 12)
-      .map((s) => {
-        const startYearKey = job.startYear != null ? String(job.startYear) : 'year2024';
-        const endYearKey = job.endYear != null ? String(job.endYear) : 'year2025';
-        const status = visualGroupToStatus(s.visualGroup);
-        const rawStartStage = Math.min(evolutionStages.length - 1, stageIndexForYear(s.startYear || job.startYear));
-        const rawEndStage = Math.max(rawStartStage, Math.min(evolutionStages.length - 1, stageIndexForYear(s.endYear || job.endYear, true)));
-        const visibleStages = visibleStageIndexes(status, rawStartStage, rawEndStage);
-        const values = evolutionStages.map((_stage, stageIndex) => {
-          if (!visibleStages.includes(stageIndex)) return '—';
-          if (status === 'added') return formatRate(s.endDemandRate);
-          return formatRate(stageIndex === rawStartStage ? s.startDemandRate : s.endDemandRate);
-        });
-        return {
-          skill: s.skillName,
-          year2024: formatRate(s.startDemandRate),
-          year2025: formatRate(s.endDemandRate),
-          [startYearKey]: formatRate(s.startDemandRate),
-          [endYearKey]: formatRate(s.endDemandRate),
-          change: s.demandChangeDisplay || formatPp(s.demandChangePp),
-          intensity: formatIntensity(s.levelChange),
-          judge: judgeLabel(s.demandChangePp, s.levelChange),
-          values,
-        };
-      });
-
     const yearOverview = normalizeYearOverview(detail.yearOverview);
+    const calculatedTrend = summaryTrend(job.summary);
     return {
       id: job.id,
       name: job.name,
       category: job.category || '',
-      trend: job.trend || job.summary?.overallTrend || summaryTrend(job.summary),
+      trend: calculatedTrend === '暂无趋势数据'
+        ? (job.trend || job.summary?.overallTrend || calculatedTrend)
+        : calculatedTrend,
       sampleCount: job.sampleCount || '—',
+      startJobPostingCount: job.startJobPostingCount,
+      endJobPostingCount: job.endJobPostingCount,
+      evolutionConfidence: job.evolutionConfidence,
+      evolutionScope: job.evolutionScope,
       updatedAt: job.updatedAt || new Date().toISOString().slice(0, 10),
       startYear: job.startYear,
       endYear: job.endYear,
@@ -297,7 +271,6 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
       rows,
       nodes,
       edges,
-      demandMatrix,
       summary: displaySummary,
       categoryEvolution: detail.categoryEvolution || [],
       yearOverview,

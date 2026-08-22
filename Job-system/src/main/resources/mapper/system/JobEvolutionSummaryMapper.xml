@@ -10,6 +10,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="startYear"             column="start_year" />
         <result property="endYear"               column="end_year" />
         <result property="evolutionRange"        column="evolution_range" />
+        <result property="startJobPostingCount"  column="start_job_posting_count" />
+        <result property="endJobPostingCount"    column="end_job_posting_count" />
+        <result property="evolutionConfidence"   column="evolution_confidence" />
+        <result property="evolutionScope"        column="evolution_scope" />
         <result property="totalSkillCount"       column="total_skill_count" />
         <result property="addedSkillCount"       column="added_skill_count" />
         <result property="enhancedSkillCount"    column="enhanced_skill_count" />
@@ -21,28 +25,41 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <select id="selectList" resultMap="PositionEvolutionSummaryResult">
-        SELECT position_name, start_year, end_year, evolution_range,
-               total_skill_count,
-               new_skill_count AS added_skill_count,
-               enhanced_skill_count,
-               stable_skill_count,
-               weakened_or_eliminated_skill_count AS weakened_skill_count,
-               avg_demand_change_pp AS avg_demand_change,
-               NULL AS avg_level_change,
-               NULL AS overall_trend
-        FROM job_evolution_summary
+        SELECT s.position_name, s.start_year, s.end_year, s.evolution_range,
+               s.start_job_posting_count, s.end_job_posting_count,
+               s.evolution_confidence, s.evolution_scope,
+               s.total_skill_count,
+               s.new_skill_count AS added_skill_count,
+               s.enhanced_skill_count,
+               s.stable_skill_count,
+               s.weakened_or_eliminated_skill_count AS weakened_skill_count,
+               s.avg_demand_change_pp AS avg_demand_change,
+               (SELECT AVG(d.level_change)
+                  FROM job_evolution_skill_detail d
+                 WHERE d.position_name = s.position_name
+                   AND d.start_year = s.start_year
+                   AND d.end_year = s.end_year) AS avg_level_change,
+               CASE
+                   WHEN s.avg_demand_change_pp &gt;= 10 THEN '快速增强'
+                   WHEN s.avg_demand_change_pp &gt;= 3 THEN '需求增强'
+                   WHEN s.avg_demand_change_pp &lt;= -10 THEN '快速减弱'
+                   WHEN s.avg_demand_change_pp &lt;= -3 THEN '需求减弱'
+                   WHEN s.avg_demand_change_pp IS NULL THEN NULL
+                   ELSE '基本稳定'
+               END AS overall_trend
+        FROM job_evolution_summary s
         <where>
             <if test="standardPositionName != null and standardPositionName != ''">
-                AND position_name = #{standardPositionName}
+                AND s.position_name = #{standardPositionName}
             </if>
             <if test="startYear != null">
-                AND start_year = #{startYear}
+                AND s.start_year = #{startYear}
             </if>
             <if test="endYear != null">
-                AND end_year = #{endYear}
+                AND s.end_year = #{endYear}
             </if>
         </where>
-        ORDER BY start_year DESC, end_year DESC
+        ORDER BY s.start_year DESC, s.end_year DESC
     </select>
 
 </mapper>

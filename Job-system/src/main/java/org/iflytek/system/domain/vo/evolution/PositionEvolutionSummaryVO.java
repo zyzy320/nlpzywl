@@ -9,6 +9,14 @@ public class PositionEvolutionSummaryVO {
     private Integer startYear;
     private Integer endYear;
     private String evolutionRange;
+
+    private Integer startJobPostingCount;
+
+    private Integer endJobPostingCount;
+
+    private String evolutionConfidence;
+
+    private String evolutionScope;
     private Integer totalSkillCount;
     private Integer addedSkillCount;
     private Integer enhancedSkillCount;
@@ -28,6 +36,14 @@ public class PositionEvolutionSummaryVO {
     public void setEndYear(Integer endYear) { this.endYear = endYear; }
     public String getEvolutionRange() { return evolutionRange; }
     public void setEvolutionRange(String evolutionRange) { this.evolutionRange = evolutionRange; }
+    public Integer getStartJobPostingCount() { return startJobPostingCount; }
+    public void setStartJobPostingCount(Integer startJobPostingCount) { this.startJobPostingCount = startJobPostingCount; }
+    public Integer getEndJobPostingCount() { return endJobPostingCount; }
+    public void setEndJobPostingCount(Integer endJobPostingCount) { this.endJobPostingCount = endJobPostingCount; }
+    public String getEvolutionConfidence() { return evolutionConfidence; }
+    public void setEvolutionConfidence(String evolutionConfidence) { this.evolutionConfidence = evolutionConfidence; }
+    public String getEvolutionScope() { return evolutionScope; }
+    public void setEvolutionScope(String evolutionScope) { this.evolutionScope = evolutionScope; }
     public Integer getTotalSkillCount() { return totalSkillCount; }
     public void setTotalSkillCount(Integer totalSkillCount) { this.totalSkillCount = totalSkillCount; }
     public Integer getAddedSkillCount() { return addedSkillCount; }

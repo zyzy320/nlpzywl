@@ -21,19 +21,19 @@
             <!-- 左侧插图/描述 -->
             <div class="left-panel">
               <h1 class="main-title">加入职引未来</h1>
-              <p class="subtitle">多源异构数据驱动岗位和能力图谱构建，覆盖岗位匹配、简历优化、模拟面试和笔试训练。</p>
+              <p class="subtitle">AI 驱动的新兴岗位智能发现引擎，基于知识图谱与多源数据融合，让岗位能力演化看得见、人岗匹配更精准。</p>
               <div class="features">
                 <div class="feature-item">
                   <i class="fas fa-check-circle feature-icon"></i>
-                  <span class="feature-text">岗位智能推荐</span>
+                  <span class="feature-text">新兴岗位智能发现</span>
                 </div>
                 <div class="feature-item">
                   <i class="fas fa-check-circle feature-icon"></i>
-                  <span class="feature-text">简历智能优化</span>
+                  <span class="feature-text"> 能力演化动态追踪</span>
                 </div>
                 <div class="feature-item">
                   <i class="fas fa-check-circle feature-icon"></i>
-                  <span class="feature-text">求职能力画像</span>
+                  <span class="feature-text">全景图谱精准匹配</span>
                 </div>
               </div>
 

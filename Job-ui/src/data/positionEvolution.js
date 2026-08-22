@@ -1,4 +1,5 @@
-export const evolutionStages = ['2024', '2025', '2026上半年', '2026下半年'];
+// 原始数据按年度统计，当前没有 2026 年上下半年拆分数据。
+export const evolutionStages = ['2024', '2025', '2026'];
 
 export const evolutionStatus = {
   retained: { label: '保留', color: '#22a06b' },

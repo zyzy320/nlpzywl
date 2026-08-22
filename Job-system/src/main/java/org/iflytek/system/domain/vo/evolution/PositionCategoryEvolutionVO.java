@@ -15,6 +15,10 @@ public class PositionCategoryEvolutionVO {
     private BigDecimal categoryDemandChangePp;
     private String evolutionTrend;
 
+    private String visualGroup;
+
+    private String colorKey;
+
     public String getPositionName() { return positionName; }
     public void setPositionName(String positionName) { this.positionName = positionName; }
     public String getStandardPositionName() { return standardPositionName; }
@@ -35,4 +39,8 @@ public class PositionCategoryEvolutionVO {
     public void setCategoryDemandChangePp(BigDecimal categoryDemandChangePp) { this.categoryDemandChangePp = categoryDemandChangePp; }
     public String getEvolutionTrend() { return evolutionTrend; }
     public void setEvolutionTrend(String evolutionTrend) { this.evolutionTrend = evolutionTrend; }
+    public String getVisualGroup() { return visualGroup; }
+    public void setVisualGroup(String visualGroup) { this.visualGroup = visualGroup; }
+    public String getColorKey() { return colorKey; }
+    public void setColorKey(String colorKey) { this.colorKey = colorKey; }
 }

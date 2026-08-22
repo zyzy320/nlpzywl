@@ -8,91 +8,101 @@
     </div>
 
     <template v-if="view === 'graph'">
-      <svg
-        ref="svgRef"
-        class="evolution-svg"
-        :viewBox="`0 0 1000 ${graphHeight}`"
-        role="img"
-        :aria-label="`${jobName}技能演化图谱`"
-        @pointermove="handlePointerMove"
-        @pointerup="finishDrag"
-        @pointerleave="finishDrag"
-      >
-        <defs>
-          <marker v-for="status in ['retained', 'upgraded', 'added', 'removed']" :key="status" :id="`${markerId}-${status}`" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-            <path d="M0,0 L8,4 L0,8 z" :fill="statusMap[status]?.color || '#b5c2d3'" />
-          </marker>
-          <filter :id="shadowId" x="-20%" y="-30%" width="140%" height="160%">
-            <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#183b56" flood-opacity=".12" />
-          </filter>
-        </defs>
-
-        <g class="stage-layer">
-          <line v-for="x in stageGuides" :key="x" :x1="x" y1="48" :x2="x" :y2="graphHeight - 14" />
-          <g
-            v-for="(stage, index) in stages"
-            :key="stage"
-            class="stage-title"
-            :class="{ current: activeStage !== null && activeStage === index, past: activeStage !== null && index < activeStage, unavailable: stageAvailability.length > 0 && stageAvailability[index] === false }"
-            role="button"
-            tabindex="0"
-            @click="emit('stage-change', index)"
-            @keydown.enter="emit('stage-change', index)"
+      <div class="graph-container">
+        <div class="graph-header">
+          <svg class="header-svg" :viewBox="`0 0 1000 48`" preserveAspectRatio="xMidYMid meet">
+            <g class="stage-layer">
+              <g
+                v-for="(stage, index) in stages"
+                :key="stage"
+                class="stage-title"
+                :class="{ current: activeStage !== null && activeStage === index, past: activeStage !== null && index < activeStage, unavailable: stageAvailability.length > 0 && stageAvailability[index] === false }"
+                role="button"
+                tabindex="0"
+                @click="emit('stage-change', index)"
+                @keydown.enter="emit('stage-change', index)"
+              >
+                <rect :x="stagePositions[index] - 62" y="8" width="124" height="30" rx="15" />
+                <text :x="stagePositions[index]" y="28" text-anchor="middle">{{ stage }}</text>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <div class="graph-scroll">
+          <svg
+            ref="svgRef"
+            class="evolution-svg"
+            :viewBox="`0 0 1000 ${graphHeight}`"
+            role="img"
+            :aria-label="`${jobName}技能演化图谱`"
+            @pointermove="handlePointerMove"
+            @pointerup="finishDrag"
+            @pointerleave="finishDrag"
           >
-            <rect :x="stagePositions[index] - 62" y="8" width="124" height="30" rx="15" />
-            <text :x="stagePositions[index]" y="28" text-anchor="middle">{{ stage }}</text>
-          </g>
-        </g>
+            <defs>
+              <marker v-for="status in ['retained', 'upgraded', 'added', 'removed']" :key="status" :id="`${markerId}-${status}`" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 z" :fill="statusMap[status]?.color || '#b5c2d3'" />
+              </marker>
+              <filter :id="shadowId" x="-20%" y="-30%" width="140%" height="160%">
+                <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#183b56" flood-opacity=".12" />
+              </filter>
+            </defs>
 
-        <g class="edge-layer">
-          <path
-            v-for="item in renderedEdges"
-            :key="item.id"
-            :d="item.path"
-            :marker-end="`url(#${markerId}-${item.status})`"
-            :class="[
-              `status-${item.status}`,
-              {
-                removable: editMode,
-                active: activeEdgeId === item.id,
-                'stage-future': activeStage !== null && item.toStage > activeStage,
-                'stage-current': activeStage !== null && item.toStage === activeStage,
-                'stage-past': activeStage !== null && item.toStage < activeStage,
-                'filter-muted': statusFilter !== 'all' && item.status !== statusFilter,
-              },
-            ]"
-            @click.stop="handleEdgeClick(item)"
-          />
-        </g>
+            <g class="stage-layer">
+              <line v-for="x in stageGuides" :key="x" :x1="x" y1="48" :x2="x" :y2="graphHeight - 14" />
+            </g>
 
-        <g
-          v-for="item in renderedNodes"
-          :key="item.id"
-          class="skill-node"
-          :class="[
-            `status-${item.status}`,
-            {
-              selected: selectedSkillIndex === item.skillIndex,
-              'relation-source': relationStart?.id === item.id,
-              'stage-future': activeStage !== null && item.stage > activeStage,
-              'stage-current': activeStage !== null && item.stage === activeStage,
-              'stage-past': activeStage !== null && item.stage < activeStage,
-              'filter-muted': statusFilter !== 'all' && item.status !== statusFilter,
-            },
-          ]"
-          :transform="`translate(${item.x - 78}, ${item.y - 19})`"
-          tabindex="0"
-          role="button"
-          @pointerdown="startDrag($event, item)"
-          @click.stop="handleNodeClick(item)"
-          @keydown.enter="handleNodeClick(item)"
-        >
-          <rect width="156" height="38" rx="9" :filter="`url(#${shadowId})`" />
-          <circle cx="15" cy="19" r="4" />
-          <text x="27" y="24">{{ truncate(item.label) }}</text>
-          <title>{{ item.label }} · {{ statusMap[item.status]?.label }}</title>
-        </g>
-      </svg>
+            <g class="edge-layer">
+              <path
+                v-for="item in renderedEdges"
+                :key="item.id"
+                :d="item.path"
+                :marker-end="`url(#${markerId}-${item.status})`"
+                :class="[
+                  `status-${item.status}`,
+                  {
+                    removable: editMode,
+                    active: activeEdgeId === item.id,
+                    'stage-future': activeStage !== null && item.toStage > activeStage,
+                    'stage-current': activeStage !== null && item.toStage === activeStage,
+                    'stage-past': activeStage !== null && item.toStage < activeStage,
+                    'filter-muted': statusFilter !== 'all' && item.status !== statusFilter,
+                  },
+                ]"
+                @click.stop="handleEdgeClick(item)"
+              />
+            </g>
+
+            <g
+              v-for="item in renderedNodes"
+              :key="item.id"
+              class="skill-node"
+              :class="[
+                `status-${item.status}`,
+                {
+                  selected: selectedSkillIndex === item.skillIndex,
+                  'relation-source': relationStart?.id === item.id,
+                  'stage-future': activeStage !== null && item.stage > activeStage,
+                  'stage-current': activeStage !== null && item.stage === activeStage,
+                  'stage-past': activeStage !== null && item.stage < activeStage,
+                  'filter-muted': statusFilter !== 'all' && item.status !== statusFilter,
+                },
+              ]"
+              :transform="`translate(${item.x - 78}, ${item.y - 19})`"
+              tabindex="0"
+              role="button"
+              @pointerdown="startDrag($event, item)"
+              @click.stop="handleNodeClick(item)"
+              @keydown.enter="handleNodeClick(item)"
+            >
+              <rect width="156" height="38" rx="9" :filter="`url(#${shadowId})`" />
+              <circle cx="15" cy="19" r="4" />
+              <text x="27" y="24">{{ truncate(item.label) }}</text>
+              <title>{{ item.label }} · {{ statusMap[item.status]?.label }}</title>
+            </g>
+          </svg>
+        </div>
+      </div>
     </template>
 
     <div v-else class="timeline-view">
@@ -298,7 +308,15 @@ function stageStats(stageIndex) {
 </script>
 
 <style scoped>
-.skill-graph { position: relative; min-height: 486px; }
+.skill-graph { position: relative; min-height: 486px; overflow: hidden; }
+.graph-container { display: flex; flex-direction: column; height: 100%; }
+.graph-header { position: sticky; top: 0; z-index: 2; background: #fff; flex-shrink: 0; }
+.header-svg { display: block; width: 100%; }
+.graph-scroll { overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; }
+.graph-scroll::-webkit-scrollbar { width: 6px; }
+.graph-scroll::-webkit-scrollbar-track { background: #f1f4f8; border-radius: 3px; }
+.graph-scroll::-webkit-scrollbar-thumb { background: #c5d0dc; border-radius: 3px; }
+.graph-scroll::-webkit-scrollbar-thumb:hover { background: #a0b0c0; }
 .evolution-svg { display: block; width: 100%; min-height: 450px; user-select: none; touch-action: none; }
 .stage-layer line { stroke: #e5ebf3; stroke-width: 1; stroke-dasharray: 5 6; }
 .stage-title { cursor: pointer; }

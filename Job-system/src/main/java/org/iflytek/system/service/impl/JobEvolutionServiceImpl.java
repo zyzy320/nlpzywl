@@ -5,6 +5,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.iflytek.system.domain.vo.PositionYearOverviewVO;
@@ -105,7 +107,13 @@ public class JobEvolutionServiceImpl implements IJobEvolutionService {
         opt.setName(summary.getStandardPositionName());
         opt.setStartYear(summary.getStartYear());
         opt.setEndYear(summary.getEndYear());
-        opt.setTrend(summary.getOverallTrend());
+        opt.setTrend(summary.getOverallTrend() == null
+                ? buildOverallTrend(summary.getAvgDemandChange())
+                : summary.getOverallTrend());
+        opt.setStartJobPostingCount(summary.getStartJobPostingCount());
+        opt.setEndJobPostingCount(summary.getEndJobPostingCount());
+        opt.setEvolutionConfidence(summary.getEvolutionConfidence());
+        opt.setEvolutionScope(summary.getEvolutionScope());
         if (years != null && !years.isEmpty()) {
             PositionYearOverviewVO sampleYear = null;
             for (PositionYearOverviewVO year : years) {
@@ -115,11 +123,26 @@ public class JobEvolutionServiceImpl implements IJobEvolutionService {
                 }
             }
             if (sampleYear == null) sampleYear = years.get(years.size() - 1);
-            opt.setSampleCount(String.format("%,d", sampleYear.getSampleCount() == null ? 0 : sampleYear.getSampleCount()));
+            int sampleCount = summary.getEndJobPostingCount() == null
+                    ? (sampleYear.getSampleCount() == null ? 0 : sampleYear.getSampleCount())
+                    : summary.getEndJobPostingCount();
+            opt.setSampleCount(String.format("%,d", sampleCount));
+        } else if (summary.getEndJobPostingCount() != null) {
+            opt.setSampleCount(String.format("%,d", summary.getEndJobPostingCount()));
         }
-        opt.setUpdatedAt("2026-08-19");
+        opt.setUpdatedAt(LocalDate.now(ZoneId.of("Asia/Shanghai")).toString());
         opt.setSummary(summary);
         return opt;
+    }
+
+    private String buildOverallTrend(java.math.BigDecimal avgDemandChange) {
+        if (avgDemandChange == null) return "暂无趋势数据";
+        int comparison = avgDemandChange.compareTo(java.math.BigDecimal.TEN);
+        if (comparison >= 0) return "快速增强";
+        if (avgDemandChange.compareTo(java.math.BigDecimal.valueOf(3)) >= 0) return "需求增强";
+        if (avgDemandChange.compareTo(java.math.BigDecimal.valueOf(-10)) <= 0) return "快速减弱";
+        if (avgDemandChange.compareTo(java.math.BigDecimal.valueOf(-3)) <= 0) return "需求减弱";
+        return "基本稳定";
     }
 
     private String toId(String name) {

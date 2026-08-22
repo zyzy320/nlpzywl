@@ -15,12 +15,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="endCategoryDemandRate"     column="end_category_demand_rate" />
         <result property="categoryDemandChangePp"    column="category_demand_change_pp" />
         <result property="evolutionTrend"            column="evolution_trend" />
+        <result property="visualGroup"                column="visual_group" />
+        <result property="colorKey"                   column="color_key" />
     </resultMap>
 
     <select id="selectList" resultMap="PositionCategoryEvolutionResult">
         SELECT position_name, start_year, end_year, evolution_range,
                skill_category, start_category_demand_rate, end_category_demand_rate,
-               category_demand_change_pp, category_evolution AS evolution_trend
+               category_demand_change_pp, category_evolution AS evolution_trend,
+               visual_group, color_key
         FROM job_evolution_category
         <where>
             <if test="standardPositionName != null and standardPositionName != ''">

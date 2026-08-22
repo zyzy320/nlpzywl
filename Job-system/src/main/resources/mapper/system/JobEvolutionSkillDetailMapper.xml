@@ -22,7 +22,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="startLevelName"        column="start_level_name" />
         <result property="endLevelName"          column="end_level_name" />
         <result property="evolutionType"         column="evolution_type" />
+        <result property="demandEvolution"       column="demand_evolution" />
+        <result property="levelEvolution"        column="level_evolution" />
+        <result property="evolutionConfidence"   column="evolution_confidence" />
+        <result property="evolutionScope"        column="evolution_scope" />
+        <result property="startJobPostingCount"  column="start_job_posting_count" />
+        <result property="endJobPostingCount"    column="end_job_posting_count" />
         <result property="visualGroup"           column="visual_group" />
+        <result property="colorKey"              column="color_key" />
         <result property="graphImportance"       column="graph_importance" />
         <result property="graphRank"             column="graph_rank" />
         <result property="defaultGraphShow"      column="default_graph_show" />
@@ -32,7 +39,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT position_name, start_year, end_year, evolution_range,
                skill_name, skill_category, start_demand_rate, end_demand_rate, demand_change_pp,
                demand_change_display, start_level, end_level, level_change,
-               start_level_name, end_level_name, evolution_type, visual_group,
+               start_level_name, end_level_name, evolution_type, demand_evolution,
+               level_evolution, evolution_confidence, evolution_scope,
+               start_job_posting_count, end_job_posting_count, visual_group, color_key,
                graph_importance, graph_rank, default_graph_show
         FROM job_evolution_skill_detail
         <where>

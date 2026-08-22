@@ -5,8 +5,8 @@
         <span class="job-icon">{{ jobMark }}</span>
         <div>
           <h2>{{ localJob.name }}能力演化 <span v-if="localJob.isDemo" class="demo-badge">演示样例</span></h2>
-          <p>{{ localJob.isDemo ? '演示样本' : '样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
-          <small class="timeline-note">时间轴：2024 · 2025 · 2026上半年 · 2026下半年；2024年前归入2024，2026上下半年沿用年度统计口径</small>
+          <p>{{ localJob.isDemo ? '演示样本' : '样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><span v-if="confidenceLabel" class="confidence-badge">{{ confidenceLabel }}</span><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
+          <small class="timeline-note">时间轴：2024 · 2025 · 2026；2024年前归入2024，原始数据按年度统计</small>
         </div>
       </div>
       <div class="head-actions">
@@ -34,9 +34,9 @@
                 <span><i class="removed"></i>弱化 / 淘汰</span>
               </template>
               <template v-else>
-                <span><i class="keep"></i>传统岗位</span>
-                <span><i class="upgrade"></i>融合 / 升级岗位</span>
-                <span><i class="added"></i>新兴岗位方向</span>
+                <span><i class="keep"></i>基线阶段</span>
+                <span><i class="upgrade"></i>需求上升</span>
+                <span><i class="added"></i>需求下降</span>
               </template>
             </div>
           </div>
@@ -158,7 +158,7 @@
             </g>
           </svg>
 
-          <div class="job-note"><i class="fas fa-circle-info"></i><p><strong>如何理解两种视图？</strong><span>岗位演变回答“这个岗位未来会变成什么”；技能演变回答“岗位对某项能力的要求如何升级”。两者共享同一时间轴和招聘数据。</span></p></div>
+          <div class="job-note"><i class="fas fa-circle-info"></i><p><strong>如何理解两种视图？</strong><span>岗位演变展示该岗位年度招聘需求量的真实变化；技能演变展示岗位对具体能力的要求如何升级。当前数据没有岗位名称迁移记录，因此不会虚构岗位名称的新增、消失或合并。</span></p></div>
         </div>
 
         <footer class="graph-footer">
@@ -203,34 +203,6 @@
           </div>
         </section>
 
-        <section ref="demandMatrixRef" data-fullscreen-section="demand" class="matrix-section demand-matrix">
-          <div class="matrix-heading">
-            <div><span>需求占比矩阵</span><h3>{{ localJob.name }}技能需求演变矩阵</h3></div>
-            <div class="matrix-actions"><button type="button" title="导出表格" @click="exportDemandMatrix"><i class="fas fa-download"></i></button><button type="button" title="全屏查看需求矩阵" @click="toggleSectionFullscreen(demandMatrixRef, 'demand')"><i :class="fullscreenTarget === 'demand' ? 'fas fa-compress' : 'fas fa-expand'"></i></button></div>
-          </div>
-          <div class="matrix-wrap demand-matrix-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>技能</th>
-                  <th v-for="stage in shortStages" :key="stage">{{ stage }}</th>
-                  <th>变化</th>
-                  <th>强度变化</th>
-                  <th>判断</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(item, index) in localJob.demandMatrix" :key="index">
-                  <td><span class="matrix-skill">{{ item.skill }}</span></td>
-                  <td v-for="(value, stageIndex) in item.values" :key="stageIndex"><span class="demand-value" :class="{ current: stageIndex === shortStages.length - 1 }">{{ value }}</span></td>
-                  <td><span class="change-tag" :class="changeClass(item.change)">{{ item.change }}</span></td>
-                  <td><span class="intensity-tag" :class="intensityClass(item.intensity)">{{ item.intensity }}</span></td>
-                  <td><span class="demand-judge" :class="demandJudgeClass(item.judge)">{{ item.judge }}</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
       </aside>
     </div>
 
@@ -239,7 +211,7 @@
         <div class="drawer-header"><span :class="`status-${selectedRow?.status}`">{{ statusMap[selectedRow?.status]?.label || '技能详情' }}</span><h2>{{ selectedNode?.label || selectedRow?.name }}</h2><p>{{ localJob.name }} · {{ selectedNode ? stages[selectedNode.stage] : '全阶段' }}</p></div>
       </template>
       <div v-if="selectedRow" class="detail-content">
-        <section class="detail-summary"><div><small>技能等级</small><strong>{{ abilityLabel(selectedRow, selectedNode?.stage ?? 3) }}</strong></div><div><small>首次出现</small><strong>{{ selectedRow.firstSeen }}</strong></div><div><small>变化类型</small><strong :class="`judge-${selectedRow.status}`">{{ judgement(selectedRow) }}</strong></div></section>
+        <section class="detail-summary"><div><small>技能等级</small><strong>{{ abilityLabel(selectedRow, selectedNode?.stage ?? 2) }}</strong></div><div><small>首次出现</small><strong>{{ selectedRow.firstSeen }}</strong></div><div><small>变化类型</small><strong :class="`judge-${selectedRow.status}`">{{ judgement(selectedRow) }}</strong></div></section>
         <section class="detail-section"><h3><i class="fas fa-code-branch"></i> 技能继承关系</h3><div class="relation-flow"><span>{{ selectedRow.previous }}</span><i class="fas fa-arrow-right"></i><strong>{{ selectedNode?.label || selectedRow.name }}</strong><i class="fas fa-arrow-right"></i><span>{{ selectedRow.next }}</span></div></section>
         <section class="detail-section"><h3><i class="fas fa-lightbulb"></i> 变化原因</h3><p>{{ selectedRow.reason }}</p></section>
         <section class="detail-section"><h3><i class="fas fa-file-lines"></i> 典型招聘 JD</h3><blockquote>{{ selectedRow.jd }}</blockquote></section>
@@ -277,15 +249,24 @@ const timer = ref(null);
 const cardRef = ref(null);
 const graphAreaRef = ref(null);
 const abilityMatrixRef = ref(null);
-const demandMatrixRef = ref(null);
 const fullscreenTarget = ref('');
 const selectedSkillIndex = ref(null);
 const selectedNode = ref(null);
 const detailVisible = ref(false);
 const rowRefs = new Map();
 const lowSampleWarning = computed(() => {
+  const confidence = String(localJob.value.evolutionConfidence || '').trim();
+  const scope = String(localJob.value.evolutionScope || '').trim();
+  if (confidence || scope) return confidence === '低' || scope === '参考';
   const sampleCount = Number.parseInt(String(localJob.value.sampleCount || '').replace(/,/g, ''), 10);
-  return Number.isFinite(sampleCount) && sampleCount > 0 && sampleCount < 30;
+  return Number.isFinite(sampleCount) && sampleCount > 0 && sampleCount < 10;
+});
+
+const confidenceLabel = computed(() => {
+  const confidence = String(localJob.value.evolutionConfidence || '').trim();
+  const scope = String(localJob.value.evolutionScope || '').trim();
+  if (!confidence && !scope) return '';
+  return `置信度${confidence || '未标注'}${scope ? ` · ${scope}` : ''}`;
 });
 
 function stopPlay() {
@@ -330,12 +311,12 @@ const filters = [
   { key: 'removed', label: '弱化 / 没落', className: 'decline' },
 ];
 const jobTypeFilters = [
-  { key: 'all', label: '全部类型', className: '' },
-  { key: 'base', label: '传统岗位', className: 'base-filter' },
-  { key: 'future', label: '融合 / 升级', className: 'fusion-filter' },
-  { key: 'new', label: '新兴岗位', className: 'emerging-job' },
+  { key: 'all', label: '全部阶段', className: '' },
+  { key: 'base', label: '基线阶段', className: 'base-filter' },
+  { key: 'future', label: '需求上升', className: 'fusion-filter' },
+  { key: 'new', label: '需求下降', className: 'emerging-job' },
 ];
-const shortStages = computed(() => props.stages && props.stages.length > 0 ? props.stages : ['2024', '2025', '2026上半年', '2026下半年']);
+const shortStages = computed(() => props.stages && props.stages.length > 0 ? props.stages : ['2024', '2025', '2026']);
 const selectedRow = computed(() => selectedSkillIndex.value === null ? null : localJob.value.rows[selectedSkillIndex.value]);
 const jobMark = computed(() => {
   const name = String(localJob.value.name || '岗位').replace(/\s/g, '');
@@ -347,17 +328,22 @@ const unavailableStageLabels = computed(() => (props.stages || []).filter((_stag
 const jobPath = computed(() => (props.stages || []).map((stage, index, stages) => {
   const overview = (localJob.value.yearOverview || []).find((item) => String(item.year) === String(stage));
   const sampleCount = overview && overview.sampleCount != null ? overview.sampleCount : localJob.value.sampleCount;
+  const previousOverview = index > 0 ? (localJob.value.yearOverview || []).find((item) => String(item.year) === String(stages[index - 1])) : null;
+  const previousCount = previousOverview && previousOverview.sampleCount != null ? Number(previousOverview.sampleCount) : null;
+  const currentCount = Number(sampleCount) || 0;
+  const change = previousCount == null ? null : currentCount - previousCount;
+  const changeText = change == null ? '作为基线阶段' : (change > 0 ? `较上一年度增加 ${change} 条` : (change < 0 ? `较上一年度减少 ${Math.abs(change)} 条` : '较上一年度基本稳定'));
   return {
     title: `${localJob.value.name}（${stage}）`,
-    description: `${stage} 年度基于 ${sampleCount || '—'} 条招聘样本，展示该岗位的真实技能结构。`,
+    description: `${stage} 年度有 ${sampleCount || '—'} 条真实招聘样本，${changeText}。`,
     badge: index === 0 ? '起始阶段' : (index === stages.length - 1 ? '最新阶段' : '演化阶段'),
-    type: index === 0 ? 'base' : (index === stages.length - 1 ? 'new' : 'future'),
+    type: index === 0 ? 'base' : (change != null && change < 0 ? 'new' : 'future'),
   };
 }));
 const jobTypeMeta = {
-  base: { typeClass: 'job-base', typeLabel: '基础岗位', iconClass: 'fas fa-building', marker: 'job-arrow-marker' },
-  future: { typeClass: 'job-future', typeLabel: '演化中', iconClass: 'fas fa-layer-group', marker: 'job-arrow-marker-future' },
-  new: { typeClass: 'job-new', typeLabel: '新兴方向', iconClass: 'fas fa-sparkles', marker: 'job-arrow-marker-new' },
+  base: { typeClass: 'job-base', typeLabel: '基线阶段', iconClass: 'fas fa-building', marker: 'job-arrow-marker' },
+  future: { typeClass: 'job-future', typeLabel: '需求上升', iconClass: 'fas fa-arrow-trend-up', marker: 'job-arrow-marker-future' },
+  new: { typeClass: 'job-new', typeLabel: '需求下降', iconClass: 'fas fa-arrow-trend-down', marker: 'job-arrow-marker-new' },
 };
 const jobPathNodes = computed(() => jobPath.value.map((item, index) => {
   const stageCount = jobPath.value.length;
@@ -441,64 +427,6 @@ function exportTable() {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, '技能演变矩阵');
   XLSX.writeFile(workbook, `${localJob.value.name}-技能演变矩阵.xlsx`);
-}
-
-function changeClass(change) {
-  if (!change) return '';
-  if (change.startsWith('+')) {
-    const val = parseFloat(change);
-    if (val >= 20) return 'change-up-big';
-    if (val >= 10) return 'change-up-mid';
-    return 'change-up-small';
-  } else if (change.startsWith('-')) {
-    const val = Math.abs(parseFloat(change));
-    if (val >= 20) return 'change-down-big';
-    if (val >= 10) return 'change-down-mid';
-    return 'change-down-small';
-  }
-  return '';
-}
-
-function intensityClass(intensity) {
-  if (!intensity) return '';
-  if (intensity.startsWith('+')) {
-    const val = parseFloat(intensity);
-    if (val >= 1.0) return 'intensity-strong-up';
-    if (val >= 0.5) return 'intensity-mid-up';
-    return 'intensity-weak-up';
-  } else if (intensity.startsWith('-')) {
-    const val = Math.abs(parseFloat(intensity));
-    if (val >= 0.5) return 'intensity-strong-down';
-    return 'intensity-mid-down';
-  }
-  return '';
-}
-
-function demandJudgeClass(judge) {
-  if (!judge) return '';
-  if (judge.includes('爆发')) return 'dj-boom';
-  if (judge.includes('快速')) return 'dj-fast';
-  if (judge.includes('稳步')) return 'dj-steady';
-  if (judge.includes('稳定')) return 'dj-stable';
-  if (judge.includes('缓慢')) return 'dj-slow';
-  if (judge.includes('显著')) return 'dj-sharp-down';
-  if (judge.includes('持续')) return 'dj-continue-down';
-  if (judge.includes('减弱')) return 'dj-weak';
-  return '';
-}
-
-function exportDemandMatrix() {
-  const rows = localJob.value.demandMatrix.map((item) => ({
-    技能: item.skill,
-    ...Object.fromEntries(shortStages.value.map((stage, index) => [stage, item.values?.[index] || '—'])),
-    变化: item.change,
-    强度变化: item.intensity,
-    判断: item.judge,
-  }));
-  const sheet = XLSX.utils.json_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, '技能需求演变矩阵');
-  XLSX.writeFile(workbook, `${localJob.value.name}-技能需求演变矩阵.xlsx`);
 }
 
 async function toggleSectionFullscreen(targetRef, target) {
@@ -610,55 +538,11 @@ onBeforeUnmount(() => { stopPlay(); document.removeEventListener('fullscreenchan
 @media (max-width: 1100px) { .graph-toolbar { flex-direction: column; }.graph-tools { align-items: flex-start; }.legend, .trend-filters { justify-content: flex-start; } .workspace-head { flex-direction: column; align-items: flex-start; } .head-actions { width: 100%; flex-wrap: wrap; } .matrix-body { grid-template-columns: 1fr; } .ai-insight { position: static; } }
 @media (max-width: 640px) { .control { flex: 1; } }
 
-.demand-matrix { margin-top: 20px; }
 .matrix-section { min-width: 0; padding: 16px; background: #fbfcfd; border: 1px solid #e6edf3; border-radius: 14px; }
 .matrix-section + .matrix-section { margin-top: 18px; }
 .matrix-actions { display: flex; gap: 6px; }
 .matrix-wrap { max-height: 420px; }
 .matrix-section:fullscreen { width: 100vw; height: 100vh; box-sizing: border-box; margin: 0; padding: 20px; overflow: auto; background: #fff; }
 .matrix-section:fullscreen .matrix-wrap { max-height: calc(100vh - 130px); }
-.demand-matrix-wrap table { min-width: 680px; }
-.demand-matrix-wrap th:first-child, .demand-matrix-wrap td:first-child { width: 32%; }
-.demand-matrix-wrap tbody tr { cursor: default; }
-.demand-value { display: inline-block; min-width: 56px; padding: 5px 10px; color: #3c536a; background: #f3f7fa; border-radius: 7px; font-weight: 600; font-size: 12px; }
-.demand-value.current { color: #0e7185; background: #e5f3f6; }
 .ability-tag.unknown { color: #99a6b4; background: #f7f8fa; border: 1px dashed #d5dce4; }
-.change-tag { display: inline-flex; align-items: center; gap: 3px; min-width: 64px; padding: 5px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; }
-.change-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
-.change-up-big { color: #cc3939; background: #ffecec; }
-.change-up-big::before { background: #ef5b5b; }
-.change-up-mid { color: #c0581d; background: #fff2e6; }
-.change-up-mid::before { background: #f08a40; }
-.change-up-small { color: #1a8258; background: #e6f7ee; }
-.change-up-small::before { background: #2fa66d; }
-.change-down-small { color: #7a8a99; background: #f1f4f7; }
-.change-down-small::before { background: #9aa8b6; }
-.change-down-mid { color: #546a80; background: #eef2f6; }
-.change-down-mid::before { background: #6b7d90; }
-.change-down-big { color: #3e4f60; background: #e6ebf0; }
-.change-down-big::before { background: #566778; }
-.intensity-tag { display: inline-block; min-width: 52px; padding: 5px 10px; border-radius: 7px; font-weight: 700; font-size: 12px; font-family: "SF Mono", Consolas, monospace; }
-.intensity-strong-up { color: #c63232; background: linear-gradient(135deg, #fff1f1 0%, #ffe2e2 100%); }
-.intensity-mid-up { color: #d15d22; background: linear-gradient(135deg, #fff6ee 0%, #ffe9d6 100%); }
-.intensity-weak-up { color: #1d7a53; background: linear-gradient(135deg, #ecfaf3 0%, #d6f3e3 100%); }
-.intensity-mid-down { color: #64778c; background: linear-gradient(135deg, #f3f6f9 0%, #e6ecf1 100%); }
-.intensity-strong-down { color: #45566a; background: linear-gradient(135deg, #eef2f6 0%, #dde4eb 100%); }
-.demand-judge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 11.5px; white-space: nowrap; }
-.demand-judge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
-.dj-boom { color: #b92e2e; background: #ffecec; }
-.dj-boom::before { background: #ef5b5b; box-shadow: 0 0 0 3px rgba(239,91,91,.15); }
-.dj-fast { color: #c55420; background: #fff1e6; }
-.dj-fast::before { background: #f0833d; }
-.dj-steady { color: #2e69c9; background: #eaf1ff; }
-.dj-steady::before { background: #4c83f3; }
-.dj-stable { color: #1e8159; background: #e7f7ee; }
-.dj-stable::before { background: #2fa66d; }
-.dj-slow { color: #1a7f88; background: #e5f5f7; }
-.dj-slow::before { background: #2499a1; }
-.dj-sharp-down { color: #445467; background: #e7ecf1; }
-.dj-sharp-down::before { background: #5a6c80; }
-.dj-continue-down { color: #58687a; background: #eef2f6; }
-.dj-continue-down::before { background: #6c7f91; }
-.dj-weak { color: #6c7c8d; background: #f1f4f7; }
-.dj-weak::before { background: #8393a3; }
 </style>
