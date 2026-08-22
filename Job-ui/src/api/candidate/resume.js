@@ -22,6 +22,14 @@ export function listCandidateResumes() {
   });
 }
 
+export function getCandidateTalentDiagnosis(params) {
+  return request({
+    url: '/candidate/resume/talent-diagnosis/preview',
+    method: 'get',
+    params,
+  });
+}
+
 export function getCandidateResume(resumeId) {
   return request({
     url: `/candidate/resume/${resumeId}`,

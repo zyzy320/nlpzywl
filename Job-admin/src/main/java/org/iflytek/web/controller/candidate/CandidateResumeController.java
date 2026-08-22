@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.iflytek.common.core.domain.AjaxResult;
@@ -250,6 +251,16 @@ public class CandidateResumeController
     public R<List<Map<String, Object>>> deliveries()
     {
         return R.ok(talentService.listCurrentCandidateDeliveries());
+    }
+
+    /**
+     * 使用 emerging_job_cluster 岗位和企业人才管理相同的后端诊断口径进行预览，不创建投递记录。
+     */
+    @GetMapping("/talent-diagnosis/preview")
+    public R<Map<String, Object>> talentDiagnosis(@RequestParam Long jobId,
+                                                  @RequestParam Long resumeId)
+    {
+        return R.ok(talentService.previewCandidateDiagnosis(jobId, resumeId));
     }
 
     @GetMapping("/{id}")

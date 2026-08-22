@@ -30,10 +30,12 @@ import org.iflytek.system.domain.CandidateResume;
 import org.iflytek.system.domain.EntJob;
 import org.iflytek.system.domain.EntCandidate;
 import org.iflytek.system.domain.EntCandidateRemark;
+import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.mapper.EntCandidateMapper;
 import org.iflytek.system.mapper.EntCandidateRemarkMapper;
 import org.iflytek.system.mapper.EntJobMapper;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.service.candidate.CandidateResumeAnalysisService;
 import org.iflytek.system.service.candidate.CandidateResumeStorageService;
 import org.iflytek.system.service.matching.JobSkillResolver;
@@ -81,6 +83,9 @@ public class TalentService
 
     @Autowired
     private EntJobMapper entJobMapper;
+
+    @Autowired
+    private EmergingJobClusterMapper emergingJobClusterMapper;
 
     @Autowired
     private CandidateResumeStorageService candidateResumeStorageService;
@@ -149,6 +154,50 @@ public class TalentService
             out.add(item);
         }
         return out;
+    }
+
+    /**
+     * 为求职者端预览企业人才管理所使用的同源诊断。
+     * 该方法不创建投递记录，只复用正式投递时的岗位解析、统一匹配引擎和诊断口径。
+     */
+    public Map<String, Object> previewCandidateDiagnosis(Long rawJobId, Long resumeId)
+    {
+        Long userId = SecurityUtils.getUserId();
+        CandidateResume resume = resolveResumeForDelivery(userId, resumeId);
+        JobPosition clusterJob = rawJobId == null ? null
+                : emergingJobClusterMapper.selectCurrentClusterById(rawJobId);
+        if (clusterJob == null)
+        {
+            throw new ServiceException("岗位不存在或尚未通过审核，暂不能生成人才诊断");
+        }
+        Long jobId = clusterJob.getId();
+        EntJob job = adaptClusterJob(clusterJob);
+
+        Map<String, Object> match = evaluateMatch(job, resume);
+        Map<String, Object> diagnosis = buildDiagnosisFromResumeAndJob(
+                resume, job, parseObject(job.getRemark()), match);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("jobId", jobId);
+        result.put("resumeId", resume.getId());
+        result.put("matchScore", number(match.get("matchScore"), 0));
+        result.put("skillCoverage", number(match.get("skillCoverage"), 0));
+        result.put("diagnosis", diagnosis);
+        return result;
+    }
+
+    /** 将 emerging_job_cluster 岗位适配为企业诊断引擎所需的岗位结构，评判口径保持一致。 */
+    private EntJob adaptClusterJob(JobPosition source)
+    {
+        EntJob job = new EntJob();
+        job.setId(source.getId());
+        job.setName(firstNonEmpty(source.getTitle(), "未命名岗位"));
+        job.setResponsibilities(firstNonEmpty(source.getJd(), source.getIntroduction()));
+        job.setRequirements(defaultString(source.getRequirements()));
+        job.setRequiredSkills(defaultString(source.getTags()));
+        job.setPreferredSkills("[]");
+        job.setCity(defaultString(source.getLocation()));
+        job.setPublishStatus("published");
+        return job;
     }
 
     @Transactional(rollbackFor = Exception.class)
