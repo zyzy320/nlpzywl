@@ -101,9 +101,21 @@ class CandidateResumeAnalysisServiceTest
                         + "负责电商核心交易链路的重构与优化。");
 
         assertEquals("1", facts.get("workExperienceCount"));
+        assertEquals("0", facts.get("jobChangeCount"));
         assertTrue(Double.parseDouble(facts.get("workYears")) > 4D);
         assertTrue(Integer.parseInt(facts.get("stabilityScore")) > 0);
         assertTrue(facts.get("stabilityEvidence").contains("有效任职"));
+    }
+
+    @Test
+    void countsCompanyChangesAndIgnoresInternalPositionChanges()
+    {
+        Map<String, String> facts = new CandidateResumeAnalysisService().analyzeWorkFacts(
+                "2020.01-2021.06 星河科技有限公司 · Java开发工程师\n"
+                        + "2021.07-2022.12 星河科技 · 高级Java开发工程师\n"
+                        + "2023.01-至今 云杉网络有限公司 · 架构师");
+
+        assertEquals("1", facts.get("jobChangeCount"));
     }
 
     private void addParagraph(XWPFDocument document, String text)

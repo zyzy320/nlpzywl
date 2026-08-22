@@ -217,7 +217,8 @@ class TalentServiceTest
         candidate.setResumeObjectKey("enterprise/seed/resume.docx");
         candidate.setDiagnosisJson("{\"profile\":{\"experience\":\"待补充\"},"
                 + "\"assessmentMetrics\":[{\"label\":\"工作年限\","
-                + "\"candidateFact\":\"工作年限待补充\"}]}");
+                + "\"candidateFact\":\"工作年限待补充\"},{\"label\":\"稳定性\","
+                + "\"candidateFact\":\"近3年公司数、年龄信息待核验\"}]}");
         candidateMapper.candidate = candidate;
         minioStorage.bytes = new byte[] { 1, 2, 3 };
         ReflectionTestUtils.setField(service, "candidateResumeAnalysisService",
@@ -226,16 +227,19 @@ class TalentServiceTest
                     @Override
                     public Map<String, String> analyze(org.springframework.web.multipart.MultipartFile file)
                     {
-                        return Map.of("workYears", "5.7");
+                        return Map.of("workYears", "5.7", "jobChangeCount", "2");
                     }
                 });
 
         Map<String, Object> diagnosis = service.getCandidateDiagnosis(1L);
         Map<?, ?> profile = (Map<?, ?>) diagnosis.get("profile");
+        Map<?, ?> stability = (Map<?, ?>) diagnosis.get("stability");
         List<?> metrics = (List<?>) diagnosis.get("assessmentMetrics");
 
         assertEquals("5.7年", profile.get("experience"));
+        assertEquals(2, stability.get("jobChangeCount"));
         assertEquals("5.7年", ((Map<?, ?>) metrics.get(0)).get("candidateFact"));
+        assertEquals("跳槽公司数：2家", ((Map<?, ?>) metrics.get(1)).get("candidateFact"));
         assertEquals("5.7年", candidate.getExperience());
     }
 

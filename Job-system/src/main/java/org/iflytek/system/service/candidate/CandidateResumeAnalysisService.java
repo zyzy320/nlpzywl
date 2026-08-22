@@ -140,6 +140,7 @@ public class CandidateResumeAnalysisService
         result.put("projectCount", String.valueOf(countEntries(project)));
         result.put("workYears", workAnalysis.workYears);
         result.put("workExperienceCount", String.valueOf(workAnalysis.jobCount));
+        result.put("jobChangeCount", String.valueOf(workAnalysis.jobChangeCount));
         result.put("stabilityScore", String.valueOf(workAnalysis.stabilityScore));
         result.put("stabilityLevel", workAnalysis.stabilityLevel);
         result.put("stabilityEvidence", workAnalysis.evidence);
@@ -176,6 +177,7 @@ public class CandidateResumeAnalysisService
         Map<String, String> result = new LinkedHashMap<>();
         result.put("workYears", analysis.workYears);
         result.put("workExperienceCount", String.valueOf(analysis.jobCount));
+        result.put("jobChangeCount", String.valueOf(analysis.jobChangeCount));
         result.put("stabilityScore", String.valueOf(analysis.stabilityScore));
         result.put("stabilityLevel", analysis.stabilityLevel);
         result.put("stabilityEvidence", analysis.evidence);
@@ -208,13 +210,14 @@ public class CandidateResumeAnalysisService
             if (start == null || end == null || end.isBefore(start)) continue;
             long months = ChronoUnit.MONTHS.between(start, end) + 1;
             if (months < 12) shortJobs++;
-            periods.add(new WorkPeriod(start, end));
+            periods.add(new WorkPeriod(start, end, item.getCompany()));
         }
         if (periods.isEmpty())
         {
-            return new WorkAnalysis("0", timeline.size(), 0, "待核验", "未识别到完整任职起止日期，暂不生成稳定性结论");
+            return new WorkAnalysis("0", timeline.size(), -1, 0, "待核验", "未识别到完整任职起止日期，暂不生成稳定性结论");
         }
         periods.sort((left, right) -> left.start.compareTo(right.start));
+        int jobChangeCount = calculateJobChanges(periods);
         long totalMonths = 0;
         int longGaps = 0;
         YearMonth mergedStart = periods.get(0).start;
@@ -251,7 +254,30 @@ public class CandidateResumeAnalysisService
         String evidence = "识别" + periods.size() + "段有效任职，累计" + formatYears(years)
                 + "年，平均任职" + Math.round(averageMonths) + "个月，短期任职"
                 + shortJobs + "段，超过6个月空档" + longGaps + "处";
-        return new WorkAnalysis(formatYears(years), timeline.size(), score, level, evidence);
+        return new WorkAnalysis(formatYears(years), timeline.size(), jobChangeCount, score, level, evidence);
+    }
+
+    private int calculateJobChanges(List<WorkPeriod> periods)
+    {
+        int changes = 0;
+        String previousCompany = "";
+        for (WorkPeriod period : periods)
+        {
+            String company = normalizeCompany(period.company);
+            if (StringUtils.isEmpty(company)) continue;
+            if (StringUtils.isNotEmpty(previousCompany) && !previousCompany.equals(company)) changes++;
+            previousCompany = company;
+        }
+        return StringUtils.isEmpty(previousCompany) ? -1 : changes;
+    }
+
+    private String normalizeCompany(String value)
+    {
+        if (StringUtils.isEmpty(value)) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("[（(][^）)]*[）)]", "")
+                .replaceAll("股份有限公司|有限责任公司|有限公司|集团|公司", "")
+                .replaceAll("[^\\p{IsHan}a-z0-9]", "");
     }
 
     private YearMonth parseYearMonth(String value)
@@ -528,21 +554,29 @@ public class CandidateResumeAnalysisService
     {
         private final YearMonth start;
         private final YearMonth end;
-        private WorkPeriod(YearMonth start, YearMonth end) { this.start = start; this.end = end; }
+        private final String company;
+        private WorkPeriod(YearMonth start, YearMonth end, String company)
+        {
+            this.start = start;
+            this.end = end;
+            this.company = company;
+        }
     }
 
     private static class WorkAnalysis
     {
         private final String workYears;
         private final int jobCount;
+        private final int jobChangeCount;
         private final int stabilityScore;
         private final String stabilityLevel;
         private final String evidence;
-        private WorkAnalysis(String workYears, int jobCount, int stabilityScore,
+        private WorkAnalysis(String workYears, int jobCount, int jobChangeCount, int stabilityScore,
                 String stabilityLevel, String evidence)
         {
             this.workYears = workYears;
             this.jobCount = jobCount;
+            this.jobChangeCount = jobChangeCount;
             this.stabilityScore = stabilityScore;
             this.stabilityLevel = stabilityLevel;
             this.evidence = evidence;

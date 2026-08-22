@@ -465,6 +465,7 @@ public class TalentService
         Map<String, Object> stability = new LinkedHashMap<>();
         stability.put("score", stabilityScore);
         stability.put("target", 75);
+        stability.put("jobChangeCount", number(workFacts.get("jobChangeCount"), -1));
         stability.put("level", firstNonEmpty(workFacts.get("stabilityLevel"), "待核验"));
         stability.put("evidence", firstNonEmpty(workFacts.get("stabilityEvidence"), "未识别到完整任职日期"));
 
@@ -1279,34 +1280,37 @@ public class TalentService
         diagnosis.put("assessmentMetrics", metrics);
     }
 
-    /**
-     * 兼容修复前已经入库的企业简历：旧记录保存了原文件，但没有把解析出的 workYears
-     * 写入候选人和诊断。首次查看诊断时从结构化工作经历或原始文件回填并持久化。
-     */
+    /** 兼容修复前已入库的简历，首次查看时从工作经历或原始文件回填年限与跳槽公司数。 */
     private void backfillMissingWorkYears(Map<String, Object> diagnosis, EntCandidate candidate)
     {
         if (candidateResumeAnalysisService == null || candidate == null) return;
         Map<String, Object> profile = asMap(diagnosis.get("profile"));
+        Map<String, Object> stability = asMap(diagnosis.get("stability"));
         String currentExperience = firstNonEmpty(
                 stringValue(profile.get("experience")), candidate.getExperience());
-        if (StringUtils.isNotEmpty(currentExperience)
-                && !currentExperience.matches(".*(?:待补充|待核验|未识别|未知|应届|在校).*$"))
-        {
-            return;
-        }
+        boolean missingWorkYears = StringUtils.isEmpty(currentExperience)
+                || currentExperience.matches(".*(?:待补充|待核验|未识别|未知|应届|在校).*$");
+        boolean missingJobChangeCount = number(stability.get("jobChangeCount"), -1) < 0;
+        if (!missingWorkYears && !missingJobChangeCount) return;
 
         try
         {
             CandidateResume linkedResume = resolveLinkedResume(candidate);
             BigDecimal workYears = linkedResume == null ? null : linkedResume.getWorkYears();
-            if ((workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0)
-                    && linkedResume != null && StringUtils.isNotEmpty(linkedResume.getWorkExperience()))
+            int jobChangeCount = -1;
+            if (linkedResume != null && StringUtils.isNotEmpty(linkedResume.getWorkExperience()))
             {
-                workYears = positiveWorkYears(candidateResumeAnalysisService
-                        .analyzeWorkFacts(linkedResume.getWorkExperience()).get("workYears"));
+                Map<String, String> workFacts = candidateResumeAnalysisService
+                        .analyzeWorkFacts(linkedResume.getWorkExperience());
+                if (workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0)
+                {
+                    workYears = positiveWorkYears(workFacts.get("workYears"));
+                }
+                jobChangeCount = number(workFacts.get("jobChangeCount"), -1);
             }
 
-            if (workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0)
+            if ((missingWorkYears && (workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0))
+                    || (missingJobChangeCount && jobChangeCount < 0))
             {
                 String objectKey = linkedResume != null
                         ? linkedResume.getResumeObjectKey() : candidate.getResumeObjectKey();
@@ -1331,40 +1335,63 @@ public class TalentService
                 {
                     Map<String, String> analysis = candidateResumeAnalysisService.analyze(
                             new StoredResumeMultipartFile(fileName, bytes));
-                    workYears = positiveWorkYears(analysis.get("workYears"));
+                    if (workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0)
+                    {
+                        workYears = positiveWorkYears(analysis.get("workYears"));
+                    }
+                    jobChangeCount = number(analysis.get("jobChangeCount"), -1);
                 }
             }
 
-            if (workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0) return;
-            String formatted = formatWorkYears(workYears);
-            profile.put("experience", formatted);
-            diagnosis.put("profile", profile);
+            boolean changed = false;
+            String formatted = null;
+            if (missingWorkYears && workYears != null && workYears.compareTo(BigDecimal.ZERO) > 0)
+            {
+                formatted = formatWorkYears(workYears);
+                profile.put("experience", formatted);
+                diagnosis.put("profile", profile);
+                changed = true;
+            }
+            if (missingJobChangeCount && jobChangeCount >= 0)
+            {
+                stability.put("jobChangeCount", jobChangeCount);
+                diagnosis.put("stability", stability);
+                changed = true;
+            }
+            if (!changed) return;
 
             List<Map<String, Object>> metrics = metricList(diagnosis.get("assessmentMetrics"));
             for (Map<String, Object> metric : metrics)
             {
-                if ("工作年限".equals(stringValue(metric.get("label"))))
+                String label = stringValue(metric.get("label"));
+                if (formatted != null && "工作年限".equals(label))
                 {
                     metric.put("candidateFact", formatted);
                     metric.put("evidence", formatted + "，根据简历任职日期计算");
+                }
+                if (jobChangeCount >= 0 && "稳定性".equals(label))
+                {
+                    String fact = "跳槽公司数：" + jobChangeCount + "家";
+                    metric.put("candidateFact", fact);
+                    metric.put("evidence", fact);
                 }
             }
             if (!metrics.isEmpty()) diagnosis.put("assessmentMetrics", metrics);
 
             EntCandidate update = new EntCandidate();
             update.setId(candidate.getId());
-            update.setExperience(formatted);
+            if (formatted != null) update.setExperience(formatted);
             update.setProfileJson(toJson(profile));
             update.setDiagnosisJson(toJson(diagnosis));
             update.setUpdateBy(currentUsername());
             candidateMapper.updateEntCandidate(update);
-            candidate.setExperience(formatted);
+            if (formatted != null) candidate.setExperience(formatted);
             candidate.setProfileJson(update.getProfileJson());
             candidate.setDiagnosisJson(update.getDiagnosisJson());
         }
         catch (Exception e)
         {
-            log.warn("回填候选人工作年限失败 candidateId={}", candidate.getId(), e);
+            log.warn("回填候选人履历事实失败 candidateId={}", candidate.getId(), e);
         }
     }
 

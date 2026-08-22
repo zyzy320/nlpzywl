@@ -1246,22 +1246,17 @@ const assessmentMetrics = computed(() => {
     ),
   };
 
-  const recentCompanyCount =
-    profile.recentCompanyCount ??
-    profile.companyCount3Years ??
-    d.stability?.companyCount3Years;
-  const age = profile.age ?? d.stability?.age;
-  const hasStabilityFacts =
-    recentCompanyCount !== undefined || age !== undefined;
+  const rawJobChangeCount = Number(d.stability?.jobChangeCount);
+  const hasJobChangeCount =
+    Number.isFinite(rawJobChangeCount) && rawJobChangeCount >= 0;
+  const jobChangeCount = hasJobChangeCount ? Math.round(rawJobChangeCount) : null;
   const stability = {
     score: normalizeScore(
       d.stability?.score ?? d.stabilityScore,
-      hasStabilityFacts
-        ? scoreStability(recentCompanyCount, age)
-        : Math.max(60, Math.min(82, baseScore.value - 8)),
+      Math.max(60, Math.min(82, baseScore.value - 8)),
     ),
     target: normalizeScore(d.stability?.target, 75),
-    pending: !hasStabilityFacts,
+    pending: !hasJobChangeCount,
   };
 
   const rows = [
@@ -1299,11 +1294,11 @@ const assessmentMetrics = computed(() => {
       ...stability,
       jobStandard: jobStandardFor("稳定性"),
       candidateFact: stability.pending
-        ? "近3年公司数、年龄信息待核验"
-        : `近3年${recentCompanyCount ?? "未识别"}家公司，年龄${age ?? "未识别"}`,
+        ? "跳槽公司数：待核验"
+        : `跳槽公司数：${jobChangeCount}家`,
       evidence: stability.pending
-        ? "近3年公司数、年龄信息待核验"
-        : `近3年${recentCompanyCount ?? "未识别"}家公司，年龄${age ?? "未识别"}`,
+        ? "跳槽公司数：待核验"
+        : `跳槽公司数：${jobChangeCount}家`,
     },
     {
       label: "专业技能",
@@ -1377,23 +1372,6 @@ function metricFitScore(metric) {
   const target = normalizeScore(metric?.target ?? metric?.baseScore, 0);
   if (target <= 0) return score;
   return Math.min(100, Math.round((score / target) * 100));
-}
-
-function scoreStability(companyCount, age) {
-  const count = Number(companyCount);
-  let score = Number.isFinite(count)
-    ? count <= 1
-      ? 90
-      : count === 2
-        ? 78
-        : count === 3
-          ? 66
-          : 54
-    : 72;
-  const ageNum = Number(age);
-  if (Number.isFinite(ageNum) && ageNum >= 24 && ageNum <= 42) score += 4;
-  if (Number.isFinite(ageNum) && ageNum > 48) score -= 4;
-  return score;
 }
 
 function metricStatus(score, target, pending = false) {
