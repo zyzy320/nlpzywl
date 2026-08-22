@@ -1199,6 +1199,8 @@ const assessmentMetrics = computed(() => {
   const candidateValues = radar.candidate || [];
   const requirementValues = radar.requirement || [];
   const skillCoverage = current.value?.skillCoverage ?? baseScore.value;
+  const jobStandards = d.jobStandards || {};
+  const jobStandardFor = (label) => String(jobStandards[label] || "\\");
   const savedMetrics = Array.isArray(d.assessmentMetrics) ? d.assessmentMetrics : [];
   const savedMetricMap = savedMetrics.reduce((map, item) => {
     if (item?.label) map[item.label] = item;
@@ -1266,7 +1268,7 @@ const assessmentMetrics = computed(() => {
     {
       label: "学历专业",
       ...education,
-      jobStandard: "学历层次、专业方向与岗位要求匹配，能支撑岗位基础知识",
+      jobStandard: jobStandardFor("学历专业"),
       candidateFact: profile.education || "学历、专业信息待补充",
       evidence: profile.education
         ? `${profile.education}，看专业背景与岗位方向`
@@ -1275,7 +1277,7 @@ const assessmentMetrics = computed(() => {
     {
       label: "项目经历",
       ...project,
-      jobStandard: "有与岗位方向相关的项目经历，能证明实际交付能力",
+      jobStandard: jobStandardFor("项目经历"),
       candidateFact: d.projects?.length
         ? `${d.projects.length}段相关项目，最高匹配${Math.max(...d.projects.map((p) => Number(p.match) || 0))}%`
         : "项目经历待补充",
@@ -1286,7 +1288,7 @@ const assessmentMetrics = computed(() => {
     {
       label: "工作年限",
       ...experience,
-      jobStandard: "工作年限和岗位层级相符，能覆盖岗位上手成本",
+      jobStandard: jobStandardFor("工作年限"),
       candidateFact: profile.experience || "工作年限待补充",
       evidence: profile.experience
         ? `${profile.experience}，看年限与岗位层级`
@@ -1295,7 +1297,7 @@ const assessmentMetrics = computed(() => {
     {
       label: "稳定性",
       ...stability,
-      jobStandard: "近年履历稳定，跳槽频率和年龄信息处于可接受范围",
+      jobStandard: jobStandardFor("稳定性"),
       candidateFact: stability.pending
         ? "近3年公司数、年龄信息待核验"
         : `近3年${recentCompanyCount ?? "未识别"}家公司，年龄${age ?? "未识别"}`,
@@ -1306,7 +1308,7 @@ const assessmentMetrics = computed(() => {
     {
       label: "专业技能",
       ...skill,
-      jobStandard: `岗位核心技能覆盖度达到${skill.target}%左右`,
+      jobStandard: jobStandardFor("专业技能"),
       candidateFact: d.skillTags?.length
         ? `识别${d.skillTags.length}项技能，覆盖率${skillCoverage}%`
         : `技能覆盖率${skillCoverage}%`,
@@ -1332,7 +1334,7 @@ const assessmentMetrics = computed(() => {
       override.target !== undefined ? normalizeScore(override.target, row.target) : row.target;
     return {
       ...row,
-      jobStandard: override.jobStandard || row.jobStandard,
+      jobStandard: row.jobStandard,
       candidateFact: override.candidateFact || row.candidateFact,
       score: finalScore,
       target: finalTarget,

@@ -93,6 +93,19 @@ class CandidateResumeAnalysisServiceTest
         assertTrue(!Arrays.asList(result.get("skills").split("\\n")).contains("Java"));
     }
 
+    @Test
+    void recognizesYearOnlyCurrentWorkRange()
+    {
+        Map<String, String> facts = new CandidateResumeAnalysisService().analyzeWorkFacts(
+                "网易（杭州） · 高级Java开发工程师（2021-至今）\n"
+                        + "负责电商核心交易链路的重构与优化。");
+
+        assertEquals("1", facts.get("workExperienceCount"));
+        assertTrue(Double.parseDouble(facts.get("workYears")) > 4D);
+        assertTrue(Integer.parseInt(facts.get("stabilityScore")) > 0);
+        assertTrue(facts.get("stabilityEvidence").contains("有效任职"));
+    }
+
     private void addParagraph(XWPFDocument document, String text)
     {
         document.createParagraph().createRun().setText(text);

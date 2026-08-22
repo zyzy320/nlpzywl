@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -14,12 +15,15 @@ import org.iflytek.system.domain.EntCandidateRemark;
 import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.mapper.EntCandidateMapper;
 import org.iflytek.system.mapper.EntCandidateRemarkMapper;
+import org.iflytek.system.mapper.EntJobMapper;
+import org.iflytek.system.service.candidate.CandidateResumeAnalysisService;
 import org.iflytek.system.service.candidate.CandidateResumeStorageService;
 import org.iflytek.system.domain.EntJob;
 import org.iflytek.system.service.matching.SkillNormalizer;
 import org.iflytek.system.service.matching.UnifiedMatchEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class TalentServiceTest
@@ -29,6 +33,7 @@ class TalentServiceTest
     private StubResumeMapper candidateResumeMapper;
     private StubStorageService storageService;
     private StubMinioStorage minioStorage;
+    private StubJobMapper entJobMapper;
 
     @BeforeEach
     void setUp()
@@ -38,13 +43,17 @@ class TalentServiceTest
         candidateResumeMapper = new StubResumeMapper();
         storageService = new StubStorageService();
         minioStorage = new StubMinioStorage();
+        entJobMapper = new StubJobMapper();
         ReflectionTestUtils.setField(service, "candidateMapper", candidateMapper);
         ReflectionTestUtils.setField(service, "candidateResumeMapper", candidateResumeMapper);
         ReflectionTestUtils.setField(service, "candidateResumeStorageService", storageService);
         ReflectionTestUtils.setField(service, "minioStorageUtils", minioStorage);
         ReflectionTestUtils.setField(service, "remarkMapper", new EmptyRemarkMapper());
+        ReflectionTestUtils.setField(service, "entJobMapper", entJobMapper);
+        SkillNormalizer skillNormalizer = new SkillNormalizer();
+        ReflectionTestUtils.setField(service, "skillNormalizer", skillNormalizer);
         ReflectionTestUtils.setField(service, "unifiedMatchEngine",
-                new UnifiedMatchEngine(new SkillNormalizer()));
+                new UnifiedMatchEngine(skillNormalizer));
     }
 
     @Test
@@ -138,6 +147,98 @@ class TalentServiceTest
         assertEquals("unified-match-v1", match.get("algorithmVersion"));
     }
 
+    @Test
+    void jobStandardsUseCurrentPublishedRequirementsAndStabilityIsEmpty()
+    {
+        EntCandidate candidate = seedCandidate();
+        candidate.setApplyJobId(null);
+        candidate.setApplyJob("Android研发工程师");
+        candidate.setParseStatus("success");
+        candidate.setDiagnosisJson("{\"assessmentMetrics\":["
+                + "{\"label\":\"学历专业\",\"jobStandard\":\"旧学历标准\"},"
+                + "{\"label\":\"稳定性\",\"jobStandard\":\"旧稳定性标准\"}]} ");
+        candidateMapper.candidate = candidate;
+
+        EntJob job = new EntJob();
+        job.setId(20L);
+        job.setName("Android研发工程师");
+        job.setCreateBy("seed");
+        job.setRequirements("["
+                + "\"大学本科及以上学历，计算机以及相关专业\","
+                + "\"8年以上工作经验，6年以上Android研发经验\","
+                + "\"有大型客户端项目交付经验\","
+                + "\"扎实的Java基础，熟悉Android SDK\","
+                + "\"熟练掌握Java/Kotlin编程语言\"]");
+        entJobMapper.job = job;
+
+        Map<String, Object> diagnosis = service.getCandidateDiagnosis(1L);
+        Map<?, ?> standards = (Map<?, ?>) diagnosis.get("jobStandards");
+        List<?> metrics = (List<?>) diagnosis.get("assessmentMetrics");
+
+        assertEquals("大学本科及以上学历，计算机以及相关专业", standards.get("学历专业"));
+        assertEquals("8年以上工作经验，6年以上Android研发经验", standards.get("工作年限"));
+        assertEquals("有大型客户端项目交付经验", standards.get("项目经历"));
+        assertEquals("扎实的Java基础，熟悉Android SDK；熟练掌握Java/Kotlin编程语言",
+                standards.get("专业技能"));
+        assertEquals("\\", standards.get("稳定性"));
+        assertEquals("大学本科及以上学历，计算机以及相关专业",
+                ((Map<?, ?>) metrics.get(0)).get("jobStandard"));
+        assertEquals("\\", ((Map<?, ?>) metrics.get(1)).get("jobStandard"));
+    }
+
+    @Test
+    void parsedUploadCarriesAnalyzedWorkYearsIntoResume()
+    {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "李四简历.docx", "application/octet-stream", new byte[] { 1 });
+        MinioStorageUtils.MinioObject uploaded = new MinioStorageUtils.MinioObject(
+                "enterprise/test/resume.docx", "https://example.test/resume.docx",
+                "李四简历.docx", "application/octet-stream", 1L);
+        Map<String, String> analysis = Map.of(
+                "name", "李四",
+                "work", "网易（杭州） · 高级Java开发工程师（2021-至今）",
+                "workYears", "5.7",
+                "project", "交易链路重构项目");
+
+        CandidateResume resume = ReflectionTestUtils.invokeMethod(
+                service, "buildParsedResume", file, uploaded, analysis);
+
+        assertEquals(new BigDecimal("5.7"), resume.getWorkYears());
+        assertEquals("网易（杭州） · 高级Java开发工程师（2021-至今）", resume.getWorkExperience());
+        assertEquals("交易链路重构项目", resume.getProjectExperience());
+    }
+
+    @Test
+    void existingCandidateBackfillsMissingWorkYearsFromStoredResume()
+    {
+        EntCandidate candidate = seedCandidate();
+        candidate.setParseStatus("success");
+        candidate.setResumeName("李四简历.docx");
+        candidate.setResumeObjectKey("enterprise/seed/resume.docx");
+        candidate.setDiagnosisJson("{\"profile\":{\"experience\":\"待补充\"},"
+                + "\"assessmentMetrics\":[{\"label\":\"工作年限\","
+                + "\"candidateFact\":\"工作年限待补充\"}]}");
+        candidateMapper.candidate = candidate;
+        minioStorage.bytes = new byte[] { 1, 2, 3 };
+        ReflectionTestUtils.setField(service, "candidateResumeAnalysisService",
+                new CandidateResumeAnalysisService()
+                {
+                    @Override
+                    public Map<String, String> analyze(org.springframework.web.multipart.MultipartFile file)
+                    {
+                        return Map.of("workYears", "5.7");
+                    }
+                });
+
+        Map<String, Object> diagnosis = service.getCandidateDiagnosis(1L);
+        Map<?, ?> profile = (Map<?, ?>) diagnosis.get("profile");
+        List<?> metrics = (List<?>) diagnosis.get("assessmentMetrics");
+
+        assertEquals("5.7年", profile.get("experience"));
+        assertEquals("5.7年", ((Map<?, ?>) metrics.get(0)).get("candidateFact"));
+        assertEquals("5.7年", candidate.getExperience());
+    }
+
     private EntCandidate seedCandidate()
     {
         EntCandidate candidate = new EntCandidate();
@@ -182,6 +283,7 @@ class TalentServiceTest
         public int updateByIdAndUserId(CandidateResume resume) { return 1; }
         public int setDefaultForUser(Long id, Long userId) { return 1; }
         public int deleteByIdAndUserId(Long id, Long userId) { return 1; }
+        public List<CandidateResume> selectAllForEvaluation() { return resume == null ? List.of() : List.of(resume); }
     }
 
     private static class StubStorageService extends CandidateResumeStorageService
@@ -202,5 +304,15 @@ class TalentServiceTest
     {
         public List<EntCandidateRemark> selectByCandidateId(Long candidateId) { return Collections.emptyList(); }
         public int insertEntCandidateRemark(EntCandidateRemark remark) { return 1; }
+    }
+
+    private static class StubJobMapper implements EntJobMapper
+    {
+        private EntJob job;
+        public List<EntJob> selectEntJobList(EntJob query) { return job == null ? List.of() : List.of(job); }
+        public EntJob selectEntJobById(Long id) { return job; }
+        public int insertEntJob(EntJob job) { this.job = job; return 1; }
+        public int updateEntJob(EntJob job) { this.job = job; return 1; }
+        public int deleteEntJobById(Long id) { this.job = null; return 1; }
     }
 }

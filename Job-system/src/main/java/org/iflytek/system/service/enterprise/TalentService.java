@@ -2,6 +2,10 @@ package org.iflytek.system.service.enterprise;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.apache.commons.io.FilenameUtils;
 import org.iflytek.common.config.RuoYiConfig;
 import org.iflytek.common.exception.ServiceException;
@@ -57,6 +62,13 @@ public class TalentService
     private static final String DOCX_CONTENT_TYPE =
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private static final long ENTERPRISE_JOB_SYNTHETIC_OFFSET = 1_000_000_000L;
+    private static final String EMPTY_JOB_STANDARD = "\\";
+    private static final Pattern EDUCATION_REQUIREMENT_PATTERN = Pattern.compile(
+            "学历|本科|硕士|博士|大专|专科|研究生|(?:计算机|软件|电子|通信|数学|统计|自动化|人工智能|相关)专业");
+    private static final Pattern PROJECT_REQUIREMENT_PATTERN = Pattern.compile(
+            "项目|案例|作品|实战|落地|交付");
+    private static final Pattern EXPERIENCE_REQUIREMENT_PATTERN = Pattern.compile(
+            "工作经验|开发经验|研发经验|从业经验|任职经验|经验年限|(?:\\d+|[一二三四五六七八九十]+)\\s*年(?:以上|及以上)?.{0,12}经验");
 
     @Autowired
     private EntCandidateMapper candidateMapper;
@@ -367,11 +379,20 @@ public class TalentService
         int projectScore = dimensionScore(engineDimensions, "项目经验",
                 scoreResumeFact(StringUtils.isNotEmpty(resume.getProjectExperience())
                         || StringUtils.isNotEmpty(resume.getWorkExperience()), 80, 65, resume));
-        int experienceScore = dimensionScore(engineDimensions, "工作经验",
-                scoreResumeFact(resume.getWorkYears() != null, 78, 64, resume));
         Map<String, String> workFacts = candidateResumeAnalysisService == null
                 ? Map.of()
                 : candidateResumeAnalysisService.analyzeWorkFacts(resume.getWorkExperience());
+        BigDecimal effectiveWorkYears = resume.getWorkYears();
+        if (effectiveWorkYears == null)
+        {
+            BigDecimal analyzedWorkYears = parseWorkYears(workFacts.get("workYears"));
+            if (analyzedWorkYears != null && analyzedWorkYears.compareTo(BigDecimal.ZERO) > 0)
+            {
+                effectiveWorkYears = analyzedWorkYears;
+            }
+        }
+        int experienceScore = dimensionScore(engineDimensions, "工作经验",
+                scoreResumeFact(effectiveWorkYears != null, 78, 64, resume));
         int calculatedStabilityScore = number(workFacts.get("stabilityScore"), 0);
         int stabilityScore = calculatedStabilityScore > 0
                 ? calculatedStabilityScore
@@ -380,7 +401,7 @@ public class TalentService
 
         Map<String, Object> profile = new LinkedHashMap<>();
         profile.put("currentTitle", firstNonEmpty(firstTargetPosition(resume), job.getName()));
-        profile.put("experience", formatWorkYears(resume.getWorkYears()));
+        profile.put("experience", formatWorkYears(effectiveWorkYears));
         profile.put("education", firstNonEmpty(resume.getEducationExperience(), resume.getEducation(), "学历待补充"));
         profile.put("location", firstNonEmpty(resume.getCity(), stringValue(jobMeta.get("city")), "地点待补充"));
         profile.put("expectedSalary", "");
@@ -467,6 +488,7 @@ public class TalentService
                 dimension("工作年限", experienceScore),
                 dimension("稳定性", stabilityScore),
                 dimension("专业技能", skillScore)));
+        diag.put("jobStandards", buildJobStandards(job));
         diag.put("fullMatch", fullMatch);
         diag.put("partialMatch", partialMatch);
         diag.put("noMatch", noMatch);
@@ -711,6 +733,9 @@ public class TalentService
             }
         }
 
+        backfillMissingWorkYears(diag, c);
+        applyCurrentJobStandards(diag, c);
+
         List<EntCandidateRemark> remarks = remarkMapper.selectByCandidateId(id);
         List<Map<String, Object>> remarkList = new ArrayList<>();
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
@@ -914,8 +939,7 @@ public class TalentService
             }
 
             CandidateResume parsedResume = buildParsedResume(file, uploaded, analysis);
-            EntJob job = applyJobId == null ? null : entJobMapper.selectEntJobById(
-                    resolveEnterpriseJobId(applyJobId));
+            EntJob job = resolveCandidateJob(applyJobId, applyJob, username);
             Map<String, Object> match = analysis.isEmpty() || job == null
                     ? new LinkedHashMap<>() : evaluateMatch(job, parsedResume);
             Map<String, Object> diagnosis = analysis.isEmpty()
@@ -932,6 +956,7 @@ public class TalentService
             c.setEmail(defaultString(parsedResume.getEmail()));
             c.setEducation(firstNonEmpty(parsedResume.getEducation(),
                     inferEducation(parsedResume.getEducationExperience())));
+            c.setExperience(formatWorkYears(parsedResume.getWorkYears()));
             c.setLocation(defaultString(parsedResume.getCity()));
             c.setCurrentTitle(firstTargetPosition(parsedResume));
             c.setApplyJob(firstNonEmpty(applyJob, job == null ? "" : job.getName()));
@@ -996,7 +1021,12 @@ public class TalentService
         resume.setEducationExperience(analysis.getOrDefault("education", ""));
         resume.setSkills(toJson(parseTextList(analysis.get("skills"))));
         resume.setWorkExperience(analysis.getOrDefault("work", ""));
-        resume.setProjectExperience("");
+        resume.setProjectExperience(analysis.getOrDefault("project", ""));
+        BigDecimal analyzedWorkYears = parseWorkYears(analysis.get("workYears"));
+        if (analyzedWorkYears != null && analyzedWorkYears.compareTo(BigDecimal.ZERO) > 0)
+        {
+            resume.setWorkYears(analyzedWorkYears);
+        }
         resume.setProfessionalSummary("");
         resume.setCertificates("[]");
         return resume;
@@ -1054,6 +1084,7 @@ public class TalentService
                 diagnosis.put("matchScore", baseline.get("matchScore"));
                 diagnosis.put("conclusion", baseline.get("conclusion"));
             }
+            applyCurrentJobStandards(diagnosis, candidate);
             int resetScore = clamp(number(diagnosis.get("matchScore"), candidate.getMatchScore() != null ? candidate.getMatchScore() : 0));
             String resetConclusion = firstNonEmpty(stringValue(diagnosis.get("conclusion")), conclusionByScore(resetScore));
             return persistCandidateAssessment(candidate, diagnosis, resetScore, resetConclusion);
@@ -1061,6 +1092,13 @@ public class TalentService
 
         List<Map<String, Object>> metrics = metricList(payload.get("metrics"));
         if (metrics.isEmpty()) throw new ServiceException("指标明细不能为空");
+        Map<String, String> jobStandards = currentJobStandards(candidate);
+        diagnosis.put("jobStandards", jobStandards);
+        for (Map<String, Object> metric : metrics)
+        {
+            String label = firstNonEmpty(stringValue(metric.get("label")), "评估项");
+            metric.put("jobStandard", jobStandards.getOrDefault(label, EMPTY_JOB_STANDARD));
+        }
 
         int score = averageMetricScore(metrics);
         String conclusion = conclusionByScore(score);
@@ -1114,6 +1152,226 @@ public class TalentService
         diagnosis.put("conclusion", conclusion);
 
         return persistCandidateAssessment(candidate, diagnosis, score, conclusion);
+    }
+
+    /**
+     * 岗位达标标准只取岗位发布中的任职要求原文，不在前端或诊断结果中维护静态文案。
+     * 稳定性不是岗位任职要求，因此按产品口径固定显示反斜杠。
+     */
+    private Map<String, String> buildJobStandards(EntJob job)
+    {
+        List<String> requirements = job == null
+                ? new ArrayList<>() : parseTextList(job.getRequirements());
+        List<String> education = new ArrayList<>();
+        List<String> projects = new ArrayList<>();
+        List<String> experience = new ArrayList<>();
+        List<String> skills = new ArrayList<>();
+
+        for (String requirement : requirements)
+        {
+            String text = defaultString(requirement).trim();
+            if (StringUtils.isEmpty(text)) continue;
+            boolean categorized = false;
+            if (EDUCATION_REQUIREMENT_PATTERN.matcher(text).find())
+            {
+                education.add(text);
+                categorized = true;
+            }
+            if (PROJECT_REQUIREMENT_PATTERN.matcher(text).find())
+            {
+                projects.add(text);
+                categorized = true;
+            }
+            if (EXPERIENCE_REQUIREMENT_PATTERN.matcher(text).find())
+            {
+                experience.add(text);
+                categorized = true;
+            }
+            if (!categorized)
+            {
+                skills.add(text);
+            }
+        }
+
+        Map<String, String> standards = new LinkedHashMap<>();
+        standards.put("学历专业", joinJobRequirements(education));
+        standards.put("项目经历", joinJobRequirements(projects));
+        standards.put("工作年限", joinJobRequirements(experience));
+        standards.put("稳定性", EMPTY_JOB_STANDARD);
+        standards.put("专业技能", joinJobRequirements(skills));
+        return standards;
+    }
+
+    private String joinJobRequirements(List<String> requirements)
+    {
+        return requirements.isEmpty() ? EMPTY_JOB_STANDARD : String.join("；", requirements);
+    }
+
+    private Map<String, String> currentJobStandards(EntCandidate candidate)
+    {
+        if (candidate == null)
+        {
+            return buildJobStandards(null);
+        }
+        return buildJobStandards(resolveCandidateJob(
+                candidate.getApplyJobId(), candidate.getApplyJob(), candidate.getCreateBy()));
+    }
+
+    /**
+     * 历史上传记录可能只保存了岗位名称，没有 applyJobId；岗位被重新发布后旧 ID 也可能失效。
+     * 先按 ID 精确查询，失败后按岗位名称和所属企业回查，保证与“岗位信息”弹窗使用同一岗位。
+     */
+    private EntJob resolveCandidateJob(Long applyJobId, String applyJob, String owner)
+    {
+        if (entJobMapper == null) return null;
+        if (applyJobId != null)
+        {
+            EntJob byId = entJobMapper.selectEntJobById(resolveEnterpriseJobId(applyJobId));
+            if (byId != null) return byId;
+        }
+
+        String jobName = defaultString(applyJob).trim();
+        if (StringUtils.isEmpty(jobName)) return null;
+        EntJob query = new EntJob();
+        query.setName(jobName);
+        List<EntJob> jobs = entJobMapper.selectEntJobList(query);
+        if (jobs == null || jobs.isEmpty()) return null;
+
+        for (EntJob job : jobs)
+        {
+            if (jobName.equals(defaultString(job.getName()).trim())
+                    && (StringUtils.isEmpty(owner) || owner.equals(job.getCreateBy())))
+            {
+                return job;
+            }
+        }
+        for (EntJob job : jobs)
+        {
+            if (jobName.equals(defaultString(job.getName()).trim())) return job;
+        }
+
+        String normalizedName = jobName.replaceAll("初级|中级|高级|资深|专家|技术", "");
+        for (EntJob job : jobs)
+        {
+            String candidateName = defaultString(job.getName()).trim()
+                    .replaceAll("初级|中级|高级|资深|专家|技术", "");
+            if (StringUtils.isNotEmpty(candidateName)
+                    && (normalizedName.contains(candidateName) || candidateName.contains(normalizedName)))
+            {
+                return job;
+            }
+        }
+        return null;
+    }
+
+    private void applyCurrentJobStandards(Map<String, Object> diagnosis, EntCandidate candidate)
+    {
+        Map<String, String> standards = currentJobStandards(candidate);
+        diagnosis.put("jobStandards", standards);
+
+        List<Map<String, Object>> metrics = metricList(diagnosis.get("assessmentMetrics"));
+        if (metrics.isEmpty()) return;
+        for (Map<String, Object> metric : metrics)
+        {
+            String label = firstNonEmpty(stringValue(metric.get("label")), "评估项");
+            metric.put("jobStandard", standards.getOrDefault(label, EMPTY_JOB_STANDARD));
+        }
+        diagnosis.put("assessmentMetrics", metrics);
+    }
+
+    /**
+     * 兼容修复前已经入库的企业简历：旧记录保存了原文件，但没有把解析出的 workYears
+     * 写入候选人和诊断。首次查看诊断时从结构化工作经历或原始文件回填并持久化。
+     */
+    private void backfillMissingWorkYears(Map<String, Object> diagnosis, EntCandidate candidate)
+    {
+        if (candidateResumeAnalysisService == null || candidate == null) return;
+        Map<String, Object> profile = asMap(diagnosis.get("profile"));
+        String currentExperience = firstNonEmpty(
+                stringValue(profile.get("experience")), candidate.getExperience());
+        if (StringUtils.isNotEmpty(currentExperience)
+                && !currentExperience.matches(".*(?:待补充|待核验|未识别|未知|应届|在校).*$"))
+        {
+            return;
+        }
+
+        try
+        {
+            CandidateResume linkedResume = resolveLinkedResume(candidate);
+            BigDecimal workYears = linkedResume == null ? null : linkedResume.getWorkYears();
+            if ((workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0)
+                    && linkedResume != null && StringUtils.isNotEmpty(linkedResume.getWorkExperience()))
+            {
+                workYears = positiveWorkYears(candidateResumeAnalysisService
+                        .analyzeWorkFacts(linkedResume.getWorkExperience()).get("workYears"));
+            }
+
+            if (workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0)
+            {
+                String objectKey = linkedResume != null
+                        ? linkedResume.getResumeObjectKey() : candidate.getResumeObjectKey();
+                String fileName = linkedResume != null
+                        ? firstNotEmpty(linkedResume.getOriginalFileName(), linkedResume.getResumeName())
+                        : candidate.getResumeName();
+                byte[] bytes = null;
+                if (StringUtils.isNotEmpty(objectKey))
+                {
+                    bytes = minioStorageUtils.readObject(objectKey);
+                }
+                else if (linkedResume == null && StringUtils.isNotEmpty(candidate.getResumePath()))
+                {
+                    ResumeFile local = readLegacyLocalFile(candidate);
+                    if (local != null)
+                    {
+                        bytes = local.getBytes();
+                        fileName = local.getFileName();
+                    }
+                }
+                if (bytes != null && bytes.length > 0)
+                {
+                    Map<String, String> analysis = candidateResumeAnalysisService.analyze(
+                            new StoredResumeMultipartFile(fileName, bytes));
+                    workYears = positiveWorkYears(analysis.get("workYears"));
+                }
+            }
+
+            if (workYears == null || workYears.compareTo(BigDecimal.ZERO) <= 0) return;
+            String formatted = formatWorkYears(workYears);
+            profile.put("experience", formatted);
+            diagnosis.put("profile", profile);
+
+            List<Map<String, Object>> metrics = metricList(diagnosis.get("assessmentMetrics"));
+            for (Map<String, Object> metric : metrics)
+            {
+                if ("工作年限".equals(stringValue(metric.get("label"))))
+                {
+                    metric.put("candidateFact", formatted);
+                    metric.put("evidence", formatted + "，根据简历任职日期计算");
+                }
+            }
+            if (!metrics.isEmpty()) diagnosis.put("assessmentMetrics", metrics);
+
+            EntCandidate update = new EntCandidate();
+            update.setId(candidate.getId());
+            update.setExperience(formatted);
+            update.setProfileJson(toJson(profile));
+            update.setDiagnosisJson(toJson(diagnosis));
+            update.setUpdateBy(currentUsername());
+            candidateMapper.updateEntCandidate(update);
+            candidate.setExperience(formatted);
+            candidate.setProfileJson(update.getProfileJson());
+            candidate.setDiagnosisJson(update.getDiagnosisJson());
+        }
+        catch (Exception e)
+        {
+            log.warn("回填候选人工作年限失败 candidateId={}", candidate.getId(), e);
+        }
+    }
+
+    private BigDecimal positiveWorkYears(Object value)
+    {
+        BigDecimal years = parseWorkYears(value);
+        return years != null && years.compareTo(BigDecimal.ZERO) > 0 ? years : null;
     }
 
     private Map<String, Object> persistCandidateAssessment(EntCandidate candidate,
@@ -1571,6 +1829,30 @@ public class TalentService
         catch (NumberFormatException e)
         {
             return null;
+        }
+    }
+
+    private static class StoredResumeMultipartFile implements MultipartFile
+    {
+        private final String fileName;
+        private final byte[] bytes;
+
+        private StoredResumeMultipartFile(String fileName, byte[] bytes)
+        {
+            this.fileName = StringUtils.isNotEmpty(fileName) ? fileName : "resume.docx";
+            this.bytes = bytes;
+        }
+
+        @Override public String getName() { return "file"; }
+        @Override public String getOriginalFilename() { return fileName; }
+        @Override public String getContentType() { return "application/octet-stream"; }
+        @Override public boolean isEmpty() { return bytes == null || bytes.length == 0; }
+        @Override public long getSize() { return bytes == null ? 0 : bytes.length; }
+        @Override public byte[] getBytes() { return bytes; }
+        @Override public InputStream getInputStream() { return new ByteArrayInputStream(bytes); }
+        @Override public void transferTo(File dest) throws IOException
+        {
+            Files.write(dest.toPath(), bytes);
         }
     }
 

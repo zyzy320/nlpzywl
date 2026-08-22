@@ -86,5 +86,6 @@ class CandidateProfileBetaServiceTest
         @Override public int updateByIdAndUserId(CandidateResume resume) { throw new UnsupportedOperationException(); }
         @Override public int setDefaultForUser(Long id, Long userId) { throw new UnsupportedOperationException(); }
         @Override public int deleteByIdAndUserId(Long id, Long userId) { throw new UnsupportedOperationException(); }
+        @Override public List<CandidateResume> selectAllForEvaluation() { return resumes; }
     }
 }

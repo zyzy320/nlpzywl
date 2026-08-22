@@ -110,6 +110,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<update id="updateEntCandidate" parameterType="EntCandidate">
 		update ent_candidate
 		<set>
+			<if test="experience != null">experience = #{experience},</if>
 			<if test="stage != null and stage != ''">stage = #{stage},</if>
 			<if test="parseStatus != null and parseStatus != ''">parse_status = #{parseStatus},</if>
 			<if test="conclusion != null">conclusion = #{conclusion},</if>
@@ -123,6 +124,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="resumeName != null">resume_name = #{resumeName},</if>
 			<if test="resumeObjectKey != null">resume_object_key = #{resumeObjectKey},</if>
 			<if test="resumeSource != null">resume_source = #{resumeSource},</if>
+			<if test="profileJson != null">profile_json = #{profileJson},</if>
 			<if test="updateBy != null">update_by = #{updateBy},</if>
 			update_time = now()
 		</set>
