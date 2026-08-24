@@ -3,6 +3,8 @@ package org.iflytek.system.service.enterprise;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,10 +33,19 @@ public class ResumeBatchParseService {
 
     public Map<String, Object> parse(MultipartFile zipFile) {
         validateZip(zipFile);
+        try {
+            return parseEntries(zipFile, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            if (!e.getMessage().toLowerCase(Locale.ROOT).contains("malformed input")) throw e;
+            return parseEntries(zipFile, Charset.forName("GB18030"));
+        }
+    }
+
+    private Map<String, Object> parseEntries(MultipartFile zipFile, Charset charset) {
         List<Map<String, Object>> results = new ArrayList<>();
         int ignored = 0;
         long totalBytes = 0;
-        try (ZipInputStream zip = new ZipInputStream(zipFile.getInputStream())) {
+        try (ZipInputStream zip = new ZipInputStream(zipFile.getInputStream(), charset)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (entry.isDirectory()) continue;
@@ -62,6 +73,8 @@ public class ResumeBatchParseService {
                 results.add(row);
             }
         } catch (ServiceException e) {
+            throw e;
+        } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
             throw new ServiceException("ZIP读取失败：" + shortMessage(e));

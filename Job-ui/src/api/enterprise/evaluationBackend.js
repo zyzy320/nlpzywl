@@ -22,6 +22,16 @@ export function startJdEvaluation(data) {
   return request({ url: '/enterprise/evaluation/tasks/run', method: 'post', data })
 }
 
+export function runJdEvaluationInMemory(data) {
+  return request({
+    url: '/enterprise/evaluation/jd/evaluate',
+    method: 'post',
+    data,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 600000
+  })
+}
+
 export function getEvaluationTask(id) {
   return request({ url: `/enterprise/evaluation/tasks/${id}`, method: 'get' })
 }

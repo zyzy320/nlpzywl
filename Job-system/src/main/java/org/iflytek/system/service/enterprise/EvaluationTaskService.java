@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class EvaluationTaskService {
@@ -46,12 +47,54 @@ public class EvaluationTaskService {
         task.setDatasetId(dataset.getId());
         task.setDatasetSplit(split);
         task.setTaskType("JD_PARSE");
-        task.setAlgorithmVersion(parser.version());
+        task.setAlgorithmVersion("jd-excel-json-matcher-v1.0");
         task.setStatus("PENDING");
         task.setCreateBy(username == null ? "" : username);
         mapper.insertTask(task);
         executor.execute(() -> runner.run(task.getId()));
         return task;
+    }
+
+    public Map<String, Object> evaluateInMemory(MultipartFile rawFile, MultipartFile goldFile,
+            String datasetName, String version, String datasetSplit, String username) {
+        EvaluationDatasetService.DatasetContent content = datasetService.readAndValidate(rawFile, goldFile);
+        String split = blank(datasetSplit) ? "all" : datasetSplit;
+        if (!List.of("all", "dev", "regression", "blind_test").contains(split)) {
+            throw new ServiceException("不支持的数据集分组");
+        }
+        int selectedCount = (int) content.samples.stream()
+                .filter(item -> "all".equals(split) || split.equals(item.split))
+                .count();
+        if (selectedCount == 0) throw new ServiceException("所选分组没有评测样本");
+
+        EvaluationTask task = new EvaluationTask();
+        task.setTaskCode("EVAL-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+        task.setTaskName(blank(datasetName) ? "岗位JD金标准数据集-JD解析评测" : datasetName.trim() + "-JD解析评测");
+        task.setDatasetId(null);
+        task.setDatasetSplit(split);
+        task.setTaskType("JD_PARSE");
+        task.setAlgorithmVersion("jd-excel-json-matcher-v1.0");
+        task.setStatus("PENDING");
+        task.setTotalCount(selectedCount);
+        task.setCompletedCount(0);
+        task.setSuccessCount(0);
+        task.setFailedCount(0);
+        task.setCreateBy(username == null ? "" : username);
+        mapper.insertTaskWithoutDataset(task);
+
+        runner.runInMemory(task.getId(), content, split);
+
+        Map<String, Object> result = getTaskDetail(task.getId());
+        Map<String, Object> validation = new LinkedHashMap<>();
+        validation.put("valid", true);
+        validation.put("sampleCount", content.samples.size());
+        validation.put("rawAndGoldMatched", true);
+        validation.put("splitCounts", content.splitCounts);
+        validation.put("checks", List.of("文件格式正确", "必需列完整", "sample_id唯一且完全对应", "金标准结构完整", "样本数不少于100"));
+        result.put("validation", validation);
+        result.put("datasetName", blank(datasetName) ? "岗位JD金标准数据集" : datasetName.trim());
+        result.put("version", blank(version) ? "v1.0" : version.trim());
+        return result;
     }
 
     public List<Map<String, Object>> listTasks() { return mapper.selectTasks(); }

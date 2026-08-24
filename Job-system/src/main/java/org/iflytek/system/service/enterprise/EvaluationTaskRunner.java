@@ -19,8 +19,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class EvaluationTaskRunner {
     private static final double THRESHOLD = 0.9;
-    private static final List<String> SCALAR_FIELDS = List.of("job_name", "education", "location",
-            "experience.min_years", "experience.max_years");
+    private static final List<String> SCALAR_FIELDS = List.of("job_name", "education", "major", "experience");
     private final EvaluationMapper mapper;
     private final EvaluationDatasetService datasetService;
     private final JdParserService parser;
@@ -33,14 +32,31 @@ public class EvaluationTaskRunner {
 
     public void run(Long taskId) {
         long taskStart = System.currentTimeMillis();
-        int success = 0, failed = 0;
         try {
             EvaluationTask task = mapper.selectTask(taskId);
             EvaluationDataset dataset = datasetService.getDataset(task.getDatasetId());
             DatasetContent content = datasetService.loadDataset(dataset);
+            runContent(taskId, content, task.getDatasetSplit(), taskStart);
+        } catch (Exception e) {
+            mapper.markTaskFailed(taskId, System.currentTimeMillis() - taskStart, shortMessage(e));
+        }
+    }
+
+    public void runInMemory(Long taskId, DatasetContent content, String split) {
+        long taskStart = System.currentTimeMillis();
+        try {
+            runContent(taskId, content, split, taskStart);
+        } catch (Exception e) {
+            mapper.markTaskFailed(taskId, System.currentTimeMillis() - taskStart, shortMessage(e));
+        }
+    }
+
+    private void runContent(Long taskId, DatasetContent content, String split, long taskStart) {
+        int success = 0, failed = 0;
+        try {
             List<EvaluationSample> samples = new ArrayList<>();
             for (EvaluationSample item : content.samples) {
-                if ("all".equals(task.getDatasetSplit()) || task.getDatasetSplit().equals(item.split)) samples.add(item);
+                if ("all".equals(split) || split.equals(item.split)) samples.add(item);
             }
             if (samples.isEmpty()) throw new IllegalStateException("所选分组没有评测样本");
             mapper.markTaskRunning(taskId, samples.size());
@@ -52,11 +68,13 @@ public class EvaluationTaskRunner {
                 EvaluationSample sample = samples.get(index);
                 long started = System.currentTimeMillis();
                 try {
-                    String parserInput = "岗位名称：" + sample.jobTitle
-                            + "\n工作地点：" + sample.jobLocation
-                            + "\n岗位描述：\n" + sample.rawJd
-                            + "\n任职要求：\n" + sample.requirements;
-                    Map<String, Object> prediction = parser.parse(parserInput);
+                    Map<String, Object> prediction = new LinkedHashMap<>();
+                    prediction.put("job_name", sample.jobTitle);
+                    prediction.put("education", sample.education);
+                    prediction.put("major", splitList(sample.major));
+                    prediction.put("experience", sample.experience);
+                    prediction.put("required_skills", splitList(sample.skills));
+                    prediction.put("preferred_skills", splitList(sample.actionSkills));
                     CompareResult comparison = compare(prediction, sample.gold, fields, skills);
                     Map<String, Object> row = new HashMap<>();
                     row.put("taskId", taskId); row.put("sampleId", sample.sampleId); row.put("split", sample.split);
@@ -88,16 +106,20 @@ public class EvaluationTaskRunner {
         CompareResult result = new CompareResult();
         JsonNode predicted = objectMapper.valueToTree(prediction);
         for (String field : SCALAR_FIELDS) {
-            JsonNode expected = at(gold, field);
+            JsonNode expected = fieldValue(gold, field);
             if (isEmpty(expected)) continue;
-            JsonNode actual = at(predicted, field);
+            JsonNode actual = fieldValue(predicted, field);
             Counter counter = fields.get(field); counter.evaluated++;
             boolean matches = equalValue(actual, expected);
             if (matches) counter.correct++;
             else result.errors.add(error(field, expected, actual));
         }
-        Set<String> expectedSkills = stringSet(gold.path("required_skills"));
+        Set<String> expectedSkills = stringSet(gold.path("技能"));
+        expectedSkills.addAll(stringSet(gold.path("skills")));
+        expectedSkills.addAll(stringSet(gold.path("required_skills")));
         expectedSkills.addAll(stringSet(gold.path("preferred_skills")));
+        expectedSkills.addAll(stringSet(gold.path("动词+技能")));
+        expectedSkills.addAll(stringSet(gold.path("action_skills")));
         Set<String> actualSkills = stringSet(predicted.path("required_skills"));
         actualSkills.addAll(stringSet(predicted.path("preferred_skills")));
         Set<String> intersection = new HashSet<>(actualSkills); intersection.retainAll(expectedSkills);
@@ -147,12 +169,29 @@ public class EvaluationTaskRunner {
         return current;
     }
 
+    private JsonNode fieldValue(JsonNode node, String field) {
+        String[] aliases;
+        switch (field) {
+            case "job_name" -> aliases = new String[]{"job_name", "job_title", "岗位名称"};
+            case "education" -> aliases = new String[]{"education", "学历"};
+            case "major" -> aliases = new String[]{"major", "专业"};
+            case "experience" -> aliases = new String[]{"experience", "工作年限"};
+            default -> aliases = new String[]{field};
+        }
+        for (String alias : aliases) {
+            JsonNode value = at(node, alias);
+            if (!isEmpty(value)) return value;
+        }
+        return at(node, aliases[0]);
+    }
+
     private boolean isEmpty(JsonNode node) {
         return node == null || node.isMissingNode() || node.isNull() || (node.isTextual() && (node.asText().trim().isEmpty() || "未明确".equals(node.asText().trim())));
     }
 
     private boolean equalValue(JsonNode actual, JsonNode expected) {
         if (isEmpty(actual)) return false;
+        if (actual.isArray() || expected.isArray()) return stringSet(actual).equals(stringSet(expected));
         if (actual.isNumber() && expected.isNumber()) return Math.abs(actual.asDouble() - expected.asDouble()) < 0.00001;
         return normalize(actual.asText()).equals(normalize(expected.asText()));
     }
@@ -163,8 +202,26 @@ public class EvaluationTaskRunner {
 
     private Set<String> stringSet(JsonNode array) {
         Set<String> values = new HashSet<>();
-        if (array != null && array.isArray()) for (JsonNode item : array) if (!item.asText().trim().isEmpty()) values.add(normalize(item.asText()));
+        if (array == null || array.isMissingNode() || array.isNull()) return values;
+        if (array.isArray()) {
+            for (JsonNode item : array) values.addAll(stringSet(item));
+        } else {
+            for (String item : array.asText("").split("[;；、,，\\n]")) if (!item.trim().isEmpty()) values.add(normalizeSkill(item));
+        }
         return values;
+    }
+
+    private List<String> splitList(String value) {
+        List<String> result = new ArrayList<>();
+        if (value == null) return result;
+        for (String item : value.split("[;；、,，\\n]")) if (!item.trim().isEmpty()) result.add(normalizeSkill(item));
+        return result;
+    }
+
+    private String normalizeSkill(String value) {
+        String normalized = normalize(value);
+        Map<String, String> aliases = Map.of("springboot", "springboot", "k8s", "kubernetes", "golang", "go");
+        return aliases.getOrDefault(normalized, normalized);
     }
 
     private Map<String, Object> error(String field, JsonNode expected, JsonNode actual) {

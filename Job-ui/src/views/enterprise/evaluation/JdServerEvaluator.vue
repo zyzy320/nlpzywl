@@ -3,8 +3,8 @@
 
 
     <div class="uploads setup-grid">
-      <article :class="{ ready: rawFile }"><b>① 原始JD输入</b><p>选择 <code>jd_raw_v1.0.xlsx</code>（需含 raw_jd 和 requirements）</p><el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx" @change="file => selectFile(file, 'raw')"><el-button><el-icon><Upload /></el-icon>{{ rawFile?.name || '选择JD Excel' }}</el-button></el-upload></article>
-      <article :class="{ ready: goldFile }"><b>② 人工标注数据</b><p>选择 <code>jd_gold_v1.0.json</code></p><el-upload :auto-upload="false" :show-file-list="false" accept=".json" @change="file => selectFile(file, 'gold')"><el-button><el-icon><Upload /></el-icon>{{ goldFile?.name || '选择金标准 JSON' }}</el-button></el-upload></article>
+      <article :class="{ ready: rawFile }"><b>① 算法解析结果</b><p>选择算法抽取结果 Excel（需含 sample_id、岗位名称、学历、专业、工作年限、技能、动词+技能）</p><el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx" @change="file => selectFile(file, 'raw')"><el-button><el-icon><Upload /></el-icon>{{ rawFile?.name || '选择算法结果 Excel' }}</el-button></el-upload></article>
+      <article :class="{ ready: goldFile }"><b>② 人工标注数据</b><p>选择人工标注 JSON（与 sample_id 一一对应）</p><el-upload :auto-upload="false" :show-file-list="false" accept=".json" @change="file => selectFile(file, 'gold')"><el-button><el-icon><Upload /></el-icon>{{ goldFile?.name || '选择金标准 JSON' }}</el-button></el-upload></article>
       <article class="dataset-card">
         <b>③ 数据集信息</b>
         <p>用于标识本次评测，便于在历史记录中查找。</p>
@@ -22,7 +22,7 @@
     <div class="toolbar runbar">
 
 
-      <el-button type="primary" :disabled="!rawFile || !goldFile || uploading || running" :loading="uploading || running" @click="startEvaluation"><el-icon><VideoPlay /></el-icon>{{ uploading ? '正在上传并预检' : running ? '后端正在评测' : '开始评测' }}</el-button>
+      <el-button type="primary" :disabled="!rawFile || !goldFile || uploading || running" :loading="uploading || running" @click="startEvaluation"><el-icon><VideoPlay /></el-icon>{{ uploading || running ? '正在读取并评测' : '开始评测' }}</el-button>
       <span v-if="task">{{ task.taskCode }} · {{ statusText }}</span>
     </div>
     <el-progress v-if="task && running" :percentage="progress" />
@@ -56,7 +56,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Upload, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { deleteEvaluationTask, getEvaluationTask, listEvaluationTasks, startJdEvaluation, uploadEvaluationDataset } from '@/api/enterprise/evaluationBackend'
+import { deleteEvaluationTask, getEvaluationTask, listEvaluationTasks, runJdEvaluationInMemory } from '@/api/enterprise/evaluationBackend'
 
 const rawFile = ref(null), goldFile = ref(null), uploading = ref(false), running = ref(false), dataset = ref(null), task = ref(null), metrics = ref([]), errors = ref([]), timer = ref(null), history = ref([]), historyLoading = ref(false), completionNoticeTaskId = ref(null), detailsExpanded = ref(false), historyExpanded = ref(false)
 const datasetName = ref('岗位JD金标准数据集'), version = ref('v1.0')
@@ -67,20 +67,56 @@ const fieldMetrics = computed(() => metrics.value.filter(item => item.metricScop
 const statusText = computed(() => ({ PENDING: '等待执行', RUNNING: '执行中', COMPLETED: '已完成', FAILED: '执行失败' }[task.value?.status] || ''))
 
 function selectFile(file, type) { type === 'raw' ? rawFile.value = file.raw : goldFile.value = file.raw; dataset.value = null; task.value = null; detailsExpanded.value = false; notice.message = '' }
-async function upload() {
+async function startEvaluation() {
   uploading.value = true
-  try { const form = new FormData(); form.append('rawFile', rawFile.value); form.append('goldFile', goldFile.value); form.append('datasetName', datasetName.value); form.append('version', version.value); const response = await uploadEvaluationDataset(form); dataset.value = response.data.dataset; const checked = response.data.validation; notice.type = 'success'; notice.message = `服务端预检通过：${checked.sampleCount}条JD与金标准完全对应`; notice.details = [...(checked.checks || []), `dev ${dataset.value.devCount}`, `regression ${dataset.value.regressionCount}`, `blind_test ${dataset.value.blindCount}`]; return true }
-  catch (error) { notice.type = 'error'; notice.message = error.message || '上传预检失败'; notice.details = []; return false }
-  finally { uploading.value = false }
+  running.value = true
+  notice.message = ''
+  try {
+    clearTimer()
+    const form = new FormData()
+    form.append('rawFile', rawFile.value)
+    form.append('goldFile', goldFile.value)
+    form.append('datasetName', datasetName.value)
+    form.append('version', version.value)
+    form.append('datasetSplit', 'all')
+    const response = await runJdEvaluationInMemory(form)
+    const payload = response.data
+    task.value = payload.task
+    metrics.value = payload.metrics || []
+    errors.value = payload.errors || []
+    detailsExpanded.value = false
+    completionNoticeTaskId.value = payload.task?.id
+    const counts = payload.validation?.splitCounts || {}
+    dataset.value = {
+      datasetCode: payload.task?.taskCode,
+      datasetName: payload.datasetName,
+      sampleCount: payload.validation?.sampleCount || payload.task?.totalCount || 0,
+      devCount: counts.dev || 0,
+      regressionCount: counts.regression || 0,
+      blindCount: counts.blind_test || 0,
+      status: 'IN_MEMORY'
+    }
+    notice.type = 'success'
+    notice.message = `内存评测完成：${payload.validation?.sampleCount || payload.task?.totalCount || 0}条JD与金标准完全对应，原始文件未保存`
+    notice.details = [...(payload.validation?.checks || []), '原始 Excel/JSON 仅在本次请求内读取']
+    await loadHistory()
+    ElMessage.success('评测完成，结果已入库')
+  } catch (error) {
+    notice.type = 'error'
+    notice.message = error.message || 'JD评测失败'
+    notice.details = []
+    ElMessage.error(notice.message)
+  } finally {
+    uploading.value = false
+    running.value = false
+  }
 }
-async function startEvaluation() { if (!dataset.value && !(await upload())) return; await start() }
-async function start() { try { clearTimer(); const response = await startJdEvaluation({ datasetId: dataset.value.id, datasetSplit: 'all' }); task.value = response.data; metrics.value = []; errors.value = []; detailsExpanded.value = false; completionNoticeTaskId.value = null; running.value = true; await refresh(); if (running.value) timer.value = window.setInterval(() => refresh(true), 1500) } catch (error) { ElMessage.error(error.message || '启动失败') } }
 async function refresh(showCompletionMessage = true) { try { const response = await getEvaluationTask(task.value.id); task.value = response.data.task; metrics.value = response.data.metrics || []; errors.value = response.data.errors || []; running.value = ['PENDING', 'RUNNING'].includes(task.value.status); if (!running.value) { clearTimer(); await loadHistory(); if (showCompletionMessage && completionNoticeTaskId.value !== task.value.id) { completionNoticeTaskId.value = task.value.id; task.value.status === 'COMPLETED' ? ElMessage.success('评测完成，结果已入库') : ElMessage.error(task.value.errorMessage || '评测失败') } } } catch (error) { running.value = false; clearTimer(); ElMessage.error(error.message || '读取任务失败') } }
 async function loadHistory(restoreLatest = false) {
   historyLoading.value = true
   try {
     const response = await listEvaluationTasks()
-    history.value = response.data || []
+    history.value = (response.data || []).filter(item => item.taskType === 'JD_PARSE')
     if (restoreLatest && !task.value && history.value.length) await selectHistoryTask(history.value[0], false)
   } catch (error) { ElMessage.error(error.message || '读取历史评测记录失败') }
   finally { historyLoading.value = false }

@@ -34,9 +34,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class EvaluationDatasetService {
-    private static final Set<String> REQUIRED_HEADERS = Set.of("sample_id", "dataset_split", "job_category",
-            "job_title", "job_location", "source_type", "source_name", "source_url", "original_id",
-            "raw_jd", "requirements");
+    private static final Set<String> REQUIRED_HEADERS = Set.of("sample_id", "岗位名称", "学历", "专业", "工作年限", "技能", "动词+技能");
     private static final long MAX_SIZE = 20L * 1024 * 1024;
 
     private final EvaluationMapper mapper;
@@ -123,10 +121,34 @@ public class EvaluationDatasetService {
         return readAndValidate(Paths.get(dataset.getRawFilePath()), Paths.get(dataset.getGoldFilePath()));
     }
 
+    public DatasetContent readAndValidate(MultipartFile rawFile, MultipartFile goldFile) {
+        validateFile(rawFile, ".xlsx", "原始JD");
+        validateFile(goldFile, ".json", "金标准");
+        try (InputStream rawInput = rawFile.getInputStream();
+                InputStream goldInput = goldFile.getInputStream()) {
+            return readAndValidate(rawInput, goldInput);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("读取评测文件失败：" + e.getMessage());
+        }
+    }
+
     private DatasetContent readAndValidate(Path rawPath, Path goldPath) {
+        try (InputStream rawInput = Files.newInputStream(rawPath);
+                InputStream goldInput = Files.newInputStream(goldPath)) {
+            return readAndValidate(rawInput, goldInput);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("读取评测文件失败：" + e.getMessage());
+        }
+    }
+
+    private DatasetContent readAndValidate(InputStream rawInput, InputStream goldInput) {
         try {
-            Map<String, EvaluationSample> raw = readRaw(rawPath);
-            JsonNode root = objectMapper.readTree(goldPath.toFile());
+            Map<String, EvaluationSample> raw = readRaw(rawInput);
+            JsonNode root = objectMapper.readTree(goldInput);
             JsonNode nodes = root.isArray() ? root : root.path("samples");
             if (!nodes.isArray()) throw new ServiceException("金标准JSON缺少samples数组");
             Map<String, JsonNode> gold = new LinkedHashMap<>();
@@ -134,7 +156,7 @@ public class EvaluationDatasetService {
                 String id = item.path("sample_id").asText("").trim();
                 if (id.isEmpty()) throw new ServiceException("金标准存在空sample_id");
                 if (gold.put(id, item) != null) throw new ServiceException("金标准sample_id重复：" + id);
-                if (!item.path("gold").isObject()) throw new ServiceException("样本" + id + "缺少gold标注");
+                if (!item.path("gold").isObject() && !item.isObject()) throw new ServiceException("样本" + id + "标注结构不完整");
             }
             if (!raw.keySet().equals(gold.keySet())) {
                 Set<String> rawOnly = new HashSet<>(raw.keySet()); rawOnly.removeAll(gold.keySet());
@@ -147,7 +169,7 @@ public class EvaluationDatasetService {
                 JsonNode item = gold.get(sample.sampleId);
                 String split = item.path("dataset_split").asText(sample.split);
                 if (!sample.split.equals(split)) throw new ServiceException("样本" + sample.sampleId + "的分组不一致");
-                sample.gold = item.path("gold");
+                sample.gold = item.path("gold").isObject() ? item.path("gold") : item;
                 counts.merge(sample.split, 1, Integer::sum);
                 samples.add(sample);
             }
@@ -160,10 +182,10 @@ public class EvaluationDatasetService {
         }
     }
 
-    private Map<String, EvaluationSample> readRaw(Path path) throws Exception {
+    private Map<String, EvaluationSample> readRaw(InputStream input) throws Exception {
         Map<String, EvaluationSample> result = new LinkedHashMap<>();
         DataFormatter formatter = new DataFormatter(Locale.CHINA);
-        try (Workbook workbook = WorkbookFactory.create(path.toFile())) {
+        try (Workbook workbook = WorkbookFactory.create(input)) {
             Sheet sheet = workbook.getSheet("JD输入");
             if (sheet == null) sheet = workbook.getSheetAt(0);
             Row header = sheet.getRow(sheet.getFirstRowNum());
@@ -181,18 +203,15 @@ public class EvaluationDatasetService {
                 if (id.isEmpty()) continue;
                 EvaluationSample sample = new EvaluationSample();
                 sample.sampleId = id;
-                sample.split = cell(row, columns.get("dataset_split"), formatter).trim();
-                sample.category = cell(row, columns.get("job_category"), formatter).trim();
-                sample.jobTitle = cell(row, columns.get("job_title"), formatter).trim();
-                sample.jobLocation = cell(row, columns.get("job_location"), formatter).trim();
-                sample.rawJd = cell(row, columns.get("raw_jd"), formatter).trim();
-                sample.requirements = cell(row, columns.get("requirements"), formatter).trim();
-                List<String> missingFields = new ArrayList<>();
-                if (sample.split.isEmpty()) missingFields.add("dataset_split");
-                if (sample.jobTitle.isEmpty()) missingFields.add("job_title");
-                if (sample.jobLocation.isEmpty()) missingFields.add("job_location");
-                if (sample.rawJd.isEmpty()) missingFields.add("raw_jd");
-                if (!missingFields.isEmpty()) throw new ServiceException("样本" + id + "缺少字段：" + String.join("、", missingFields));
+                sample.split = "all";
+                sample.category = cell(row, columns.get("专业"), formatter).trim();
+                sample.jobTitle = cell(row, columns.get("岗位名称"), formatter).trim();
+                sample.education = cell(row, columns.get("学历"), formatter).trim();
+                sample.major = cell(row, columns.get("专业"), formatter).trim();
+                sample.experience = cell(row, columns.get("工作年限"), formatter).trim();
+                sample.skills = cell(row, columns.get("技能"), formatter).trim();
+                sample.actionSkills = cell(row, columns.get("动词+技能"), formatter).trim();
+                sample.jobLocation = ""; sample.rawJd = ""; sample.requirements = "";
                 if (result.put(id, sample) != null) throw new ServiceException("Excel sample_id重复：" + id);
             }
         }
@@ -253,6 +272,11 @@ public class EvaluationDatasetService {
         public String jobLocation;
         public String rawJd;
         public String requirements;
+        public String education;
+        public String major;
+        public String experience;
+        public String skills;
+        public String actionSkills;
         public JsonNode gold;
     }
 }

@@ -27,7 +27,7 @@
       </section>
 
       <section id="jd-evaluation" class="page-section jd-section">
-        <div class="section-title"><span>02</span><div><small>JD PARSING EVALUATION</small><h2>JD解析</h2><p>上传原始JD Excel与人工金标准JSON，执行预检、解析、评分和历史回归。</p></div></div>
+        <div class="section-title"><span>02</span><div><small>JD PARSING EVALUATION</small><h2>JD解析</h2><p>上传算法抽取结果 Excel 与人工标注 JSON，按 sample_id 对齐并计算字段准确率和技能 F1。</p></div></div>
         <JdServerEvaluator />
       </section>
 

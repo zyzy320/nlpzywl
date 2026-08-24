@@ -72,38 +72,31 @@
 
             <div v-if="row.status === 'FAILED'" class="failure-detail"><b>失败原因</b><p>{{ row.message || '未返回失败原因' }}</p></div>
             <div v-else class="resume-detail">
-              <div class="identity-strip">
-                <span><small>求职意向</small><b>{{ row.fields?.jobIntent || '--' }}</b></span>
-                <span><small>联系电话</small><b>{{ row.fields?.phone || '--' }}</b></span>
-                <span><small>电子邮箱</small><b>{{ row.fields?.email || '--' }}</b></span>
-                <span><small>所在城市</small><b>{{ row.fields?.city || '--' }}</b></span>
-              </div>
-
               <div class="dimension-grid">
                 <article class="dimension-card education" role="button" tabindex="0" @click="openDimension('education', row)" @keydown.enter="openDimension('education', row)">
-                  <header><span>01</span><b>学历专业</b></header>
-                  <strong>{{ [row.fields?.educationLevel, row.fields?.major].filter(Boolean).join(' · ') || '待补充' }}</strong>
-                  <p>{{ row.fields?.school || compact(row.fields?.education, 80) }}</p>
+                  <header><span>01</span><b>学历</b></header>
+                  <strong>{{ row.fields?.educationLevel || '待补充' }}</strong>
+                  <p>人工标注：{{ goldValue(row.gold, 'education_level', 'educationLevel', '学历') }}</p>
                 </article>
-                <article class="dimension-card project" role="button" tabindex="0" @click="openDimension('project', row)" @keydown.enter="openDimension('project', row)">
-                  <header><span>02</span><b>项目经历</b></header>
-                  <strong>{{ row.fields?.projectCount || 0 }} 个项目</strong>
-                  <p>{{ compact(row.fields?.project, 100) }}</p>
+                <article class="dimension-card major" role="button" tabindex="0" @click="openDimension('major', row)" @keydown.enter="openDimension('major', row)">
+                  <header><span>02</span><b>专业</b></header>
+                  <strong>{{ row.fields?.major || '待补充' }}</strong>
+                  <p>人工标注：{{ goldValue(row.gold, 'major', 'specialty', '专业') }}</p>
                 </article>
                 <article class="dimension-card experience" role="button" tabindex="0" @click="openDimension('experience', row)" @keydown.enter="openDimension('experience', row)">
                   <header><span>03</span><b>工作年限</b></header>
                   <strong>{{ row.fields?.workYears ? row.fields.workYears + ' 年' : '待补充' }}</strong>
-                  <p>识别 {{ row.fields?.workExperienceCount || 0 }} 段任职经历</p>
+                  <p>人工标注：{{ goldValue(row.gold, 'work_years', 'workYears', '工作年限') }}</p>
                 </article>
-                <article class="dimension-card stability" role="button" tabindex="0" @click="openDimension('stability', row)" @keydown.enter="openDimension('stability', row)">
-                  <header><span>04</span><b>稳定性</b><el-tag :type="stabilityType(row.fields?.stabilityScore)" size="small">{{ row.fields?.stabilityLevel || '待核验' }}</el-tag></header>
-                  <strong>{{ Number(row.fields?.stabilityScore || 0) > 0 ? row.fields.stabilityScore + ' 分' : '暂无评分' }}</strong>
-                  <p>{{ row.fields?.stabilityEvidence || '未识别到完整任职日期' }}</p>
+                <article class="dimension-card company" role="button" tabindex="0" @click="openDimension('company', row)" @keydown.enter="openDimension('company', row)">
+                  <header><span>04</span><b>几家公司</b></header>
+                  <strong>{{ row.fields?.workExperienceCount || 0 }} 家</strong>
+                  <p>人工标注：{{ goldValue(row.gold, 'work_experience_count', 'workExperienceCount', 'company_count', '几家公司') }}</p>
                 </article>
                 <article class="dimension-card skills" role="button" tabindex="0" @click="openDimension('skills', row)" @keydown.enter="openDimension('skills', row)">
-                  <header><span>05</span><b>专业技能</b></header>
-                  <strong>{{ row.fields?.skillCount || 0 }} 项技能</strong>
-                  <p>{{ compact(row.fields?.skills, 100) }}</p>
+                  <header><span>05</span><b>技能</b></header>
+                  <strong>{{ skillCount(row.fields?.skills) }} 项技能</strong>
+                  <p>人工标注：{{ compact(goldValue(row.gold, 'skills', 'skill', 'professional_skills', 'professionalSkills', '专业技能', '技能'), 100) }}</p>
                 </article>
               </div>
 
@@ -199,7 +192,7 @@ async function restoreLatestResult() {
 }
 onMounted(restoreLatestResult)
 function downloadTemplate() {
-  const template = { dataset: { name: '简历解析人工金标准', version: 'v1.0' }, samples: [{ sample_id: 'RES001', file_name: 'RES001.pdf', gold: { name: '张三', phone: '13800138000', email: 'zhangsan@example.com', job_intent: 'Java开发工程师', city: '合肥', education_level: '本科', school: 'XX理工大学', major: '计算机科学与技术', project_count: 4, work_years: 0.3, work_experience_count: 1, stability_level: '风险', skills: ['Java', 'Spring Boot', 'MySQL', 'Redis', 'MyBatis', 'Git'] } }] }
+  const template = { dataset: { name: '简历五字段人工金标准', version: 'v1.0' }, samples: [{ sample_id: 'RES001', file_name: 'RES001.pdf', gold: { education_level: '本科', major: '计算机科学与技术', work_years: 3, work_experience_count: 2, skills: ['Java', 'Spring Boot', 'MySQL'] } }] }
   const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -212,20 +205,20 @@ function fileSize(size) { return size < 1024 * 1024 ? (size / 1024).toFixed(1) +
 function compact(value, length = 100) { return value ? value.replace(/\s+/g, ' ').slice(0, length) : '--' }
 function percent(value) { return value == null ? '--' : (Number(value) * 100).toFixed(1) + '%' }
 function scoreTone(value) { return value >= .9 ? 'success' : value >= .8 ? 'warning' : 'failed' }
-function stabilityType(value) { const score = Number(value || 0); return score >= 80 ? 'success' : score >= 60 ? 'warning' : score > 0 ? 'danger' : 'info' }
-function fieldLabel(field) { return ({ name: '姓名', phone: '联系电话', email: '电子邮箱', jobIntent: '求职意向', city: '所在城市', educationLevel: '最高学历', school: '毕业院校', major: '所学专业', projectCount: '项目数量', workYears: '工作年限', workExperienceCount: '任职段数', stabilityLevel: '稳定性等级', skills: '专业技能', parse: '文件解析' }[field] || field) }
+function skillCount(value) { return value ? new Set(String(value).split(/[,，、;；|\n]+/).map(item => item.trim()).filter(Boolean)).size : 0 }
+function fieldLabel(field) { return ({ educationLevel: '学历', major: '专业', workYears: '工作年限', workExperienceCount: '几家公司', skills: '技能', parse: '文件解析' }[field] || field) }
 function stringify(value) { if (value == null || value === '') return '--'; return typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value) }
-function displayExpected(error) { return error.field === 'skills' ? '缺少：' + stringify(error.missing) : stringify(error.expected) }
-function displayActual(error) { return error.field === 'skills' ? '多识别：' + stringify(error.extra) : stringify(error.actual) }
+function displayExpected(error) { return stringify(error.expected) }
+function displayActual(error) { return stringify(error.actual) }
 function goldValue(gold, ...keys) { for (const key of keys) if (gold?.[key] !== undefined && gold?.[key] !== '') return gold[key]; return '--' }
 function openDimension(type, row) {
   const fields = row.fields || {}, gold = row.gold || {}
   const detail = { type, title: '', index: '', headline: '', description: '同时展示算法解析内容与人工标注，便于人工复核。', metrics: [], sections: [] }
-  if (type === 'education') Object.assign(detail, { title: '学历专业对比详情', index: '01', headline: [fields.educationLevel, fields.major].filter(Boolean).join(' · ') || '待补充', metrics: [{ label: '算法最高学历', value: fields.educationLevel || '--' }, { label: '人工最高学历', value: goldValue(gold, 'education_level', 'educationLevel') }, { label: '人工专业', value: goldValue(gold, 'major', 'specialty') }], sections: [{ label: '算法提取的完整教育经历', content: fields.education }, { label: '人工标注', content: stringify({ education_level: goldValue(gold, 'education_level', 'educationLevel'), school: goldValue(gold, 'school', 'university'), major: goldValue(gold, 'major', 'specialty') }) }] })
-  if (type === 'project') Object.assign(detail, { title: '项目经历对比详情', index: '02', headline: (fields.projectCount || 0) + ' 个项目', metrics: [{ label: '算法项目数', value: fields.projectCount || 0 }, { label: '人工项目数', value: goldValue(gold, 'project_count', 'projectCount') }], sections: [{ label: '算法提取的完整项目经历', content: fields.project }, { label: '人工标注', content: stringify({ project_count: goldValue(gold, 'project_count', 'projectCount') }) }] })
+  if (type === 'education') Object.assign(detail, { title: '学历对比详情', index: '01', headline: fields.educationLevel || '待补充', metrics: [{ label: '算法学历', value: fields.educationLevel || '--' }, { label: '人工学历', value: goldValue(gold, 'education_level', 'educationLevel', '学历') }], sections: [] })
+  if (type === 'major') Object.assign(detail, { title: '专业对比详情', index: '02', headline: fields.major || '待补充', metrics: [{ label: '算法专业', value: fields.major || '--' }, { label: '人工专业', value: goldValue(gold, 'major', 'specialty', '专业') }], sections: [] })
+  if (type === 'company') Object.assign(detail, { title: '公司数量对比详情', index: '04', headline: (fields.workExperienceCount || 0) + ' 家公司', metrics: [{ label: '算法识别公司数', value: fields.workExperienceCount || 0 }, { label: '人工公司数', value: goldValue(gold, 'work_experience_count', 'workExperienceCount', 'company_count', '几家公司') }], sections: [{ label: '算法识别的工作经历', content: fields.work }, { label: '人工标注', content: stringify({ work_experience_count: goldValue(gold, 'work_experience_count', 'workExperienceCount', 'company_count', '几家公司') }) }] })
   if (type === 'experience') Object.assign(detail, { title: '工作年限对比详情', index: '03', headline: fields.workYears ? fields.workYears + ' 年' : '待补充', metrics: [{ label: '算法工作年限', value: fields.workYears ? fields.workYears + ' 年' : '--' }, { label: '人工工作年限', value: goldValue(gold, 'work_years', 'workYears') }, { label: '人工任职段数', value: goldValue(gold, 'work_experience_count', 'workExperienceCount') }], sections: [{ label: '算法提取的完整工作经历', content: fields.work }, { label: '人工标注', content: stringify({ work_years: goldValue(gold, 'work_years', 'workYears'), work_experience_count: goldValue(gold, 'work_experience_count', 'workExperienceCount') }) }] })
-  if (type === 'stability') Object.assign(detail, { title: '稳定性分析对比详情', index: '04', headline: Number(fields.stabilityScore || 0) > 0 ? fields.stabilityScore + ' 分 · ' + fields.stabilityLevel : '待核验', metrics: [{ label: '算法评分', value: fields.stabilityScore ? fields.stabilityScore + ' 分' : '--' }, { label: '算法等级', value: fields.stabilityLevel || '--' }, { label: '人工等级', value: goldValue(gold, 'stability_level', 'stabilityLevel') }], sections: [{ label: '算法计算证据', content: fields.stabilityEvidence }, { label: '对应工作经历', content: fields.work }] })
-  if (type === 'skills') Object.assign(detail, { title: '专业技能对比详情', index: '05', headline: (fields.skillCount || 0) + ' 项技能', metrics: [{ label: '算法技能数', value: fields.skillCount || 0 }, { label: '人工技能数', value: Array.isArray(gold.skills) ? gold.skills.length : '--' }], sections: [{ label: '算法提取的完整技能', content: fields.skills }, { label: '人工标注技能', content: stringify(goldValue(gold, 'skills', 'professional_skills', 'professionalSkills')) }] })
+  if (type === 'skills') Object.assign(detail, { title: '技能对比详情', index: '05', headline: skillCount(fields.skills) + ' 项技能', metrics: [{ label: '算法技能数', value: skillCount(fields.skills) }, { label: '人工技能数', value: skillCount(goldValue(gold, 'skills', 'skill', 'professional_skills', 'professionalSkills', '专业技能', '技能')) }], sections: [{ label: '算法提取技能', content: fields.skills }, { label: '人工标注技能', content: stringify(goldValue(gold, 'skills', 'skill', 'professional_skills', 'professionalSkills', '专业技能', '技能')) }] })
   dimensionDetail.value = detail
   dimensionDialogVisible.value = true
 }

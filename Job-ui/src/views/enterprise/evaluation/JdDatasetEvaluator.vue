@@ -4,7 +4,7 @@
       <div>
         <small>JD DATASET RUNNER</small>
         <h3>上传金标准并运行真实评测</h3>
-        <p>原始输入与金标准分开读取；解析阶段只使用 raw_jd，完成预测后才加载答案计算指标。</p>
+        <p>左侧读取算法抽取字段，右侧读取人工标注金标准，按 sample_id 对齐后计算字段准确率和技能 F1。</p>
       </div>
       <el-tag type="warning" effect="plain">浏览器规则基线 v1.0</el-tag>
     </div>
@@ -12,14 +12,14 @@
     <div class="upload-grid">
       <article :class="{ ready: rawRows.length }">
         <header><b>① 原始JD输入</b><el-tag v-if="rawRows.length" type="success">{{ rawRows.length }}条</el-tag></header>
-        <p>上传 <code>jd_raw_v1.0.xlsx</code>，必须包含 sample_id、dataset_split、raw_jd。</p>
+        <p>上传算法抽取结果 Excel，必须包含 sample_id、岗位名称、学历、专业、工作年限、技能、动词+技能。</p>
         <el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx,.xls" @change="handleRawFile">
-          <el-button :loading="readingRaw"><el-icon><Upload /></el-icon>{{ rawFileName || '选择原始JD Excel' }}</el-button>
+          <el-button :loading="readingRaw"><el-icon><Upload /></el-icon>{{ rawFileName || '选择算法结果 Excel' }}</el-button>
         </el-upload>
       </article>
       <article :class="{ ready: goldSamples.length }">
         <header><b>② 人工金标准</b><el-tag v-if="goldSamples.length" type="success">{{ goldSamples.length }}条</el-tag></header>
-        <p>上传 <code>jd_gold_v1.0.json</code>，只在预测完成后用于评分。</p>
+        <p>上传与 sample_id 对应的人工标注 JSON，作为金标准参与评分。</p>
         <el-upload :auto-upload="false" :show-file-list="false" accept=".json" @change="handleGoldFile">
           <el-button :loading="readingGold"><el-icon><Upload /></el-icon>{{ goldFileName || '选择金标准 JSON' }}</el-button>
         </el-upload>
@@ -103,9 +103,14 @@ async function handleRawFile(file) {
     const sheetName = workbook.SheetNames.includes("JD输入") ? "JD输入" : workbook.SheetNames[0];
     const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: "" });
     rawRows.value = rows.map(row => ({
-      sample_id: String(row.sample_id || "").trim(), dataset_split: String(row.dataset_split || "").trim(),
-      job_category: String(row.job_category || "").trim(), source_type: String(row.source_type || "").trim(),
-      raw_jd: String(row.raw_jd || "").trim()
+      sample_id: String(row.sample_id || row["样本编号"] || "").trim(),
+      dataset_split: String(row.dataset_split || row["数据集分组"] || "").trim(),
+      job_name: row["岗位名称"] ?? row.job_name ?? row.job_title ?? "",
+      education: row["学历"] ?? row.education ?? "",
+      major: row["专业"] ?? row.major ?? "",
+      experience: row["工作年限"] ?? row.experience ?? "",
+      skills: row["技能"] ?? row.skills ?? "",
+      action_skills: row["动词+技能"] ?? row.action_skills ?? ""
     }));
     rawFileName.value = file.name;
     validateFiles();
@@ -129,36 +134,41 @@ async function handleGoldFile(file) {
 function validateFiles() {
   validation.details = [];
   if (!rawRows.value.length || !goldSamples.value.length) {
-    validation.type = "info"; validation.message = "请分别上传原始JD Excel和金标准JSON"; return;
+    validation.type = "info"; validation.message = "请分别上传算法结果 Excel 和人工标注 JSON"; return;
   }
-  const required = ["sample_id", "dataset_split", "raw_jd"];
+  const required = ["sample_id", "job_name", "education", "major", "experience", "skills", "action_skills"];
   const missingColumns = required.filter(key => !Object.prototype.hasOwnProperty.call(rawRows.value[0], key));
   const rawIds = rawRows.value.map(row => row.sample_id).filter(Boolean);
   const goldIds = goldSamples.value.map(row => String(row.sample_id || "").trim()).filter(Boolean);
   const duplicates = rawIds.filter((id, index) => rawIds.indexOf(id) !== index);
   const unmatched = rawIds.filter(id => !new Set(goldIds).has(id));
-  const emptyJd = rawRows.value.filter(row => !row.raw_jd).length;
   const leaked = Object.keys(rawRows.value[0] || {}).filter(key => /gold|expected/i.test(key));
-  if (missingColumns.length || duplicates.length || unmatched.length || emptyJd || leaked.length) {
+  if (missingColumns.length || duplicates.length || unmatched.length || leaked.length) {
     validation.type = "error"; validation.message = "数据预检未通过，暂不能执行";
     if (missingColumns.length) validation.details.push(`缺少列：${missingColumns.join("、")}`);
     if (duplicates.length) validation.details.push(`重复ID：${[...new Set(duplicates)].slice(0, 5).join("、")}`);
-    if (unmatched.length) validation.details.push(`${unmatched.length}条原始JD找不到金标准`);
-    if (emptyJd) validation.details.push(`${emptyJd}条raw_jd为空`);
+    if (unmatched.length) validation.details.push(`${unmatched.length}条算法结果找不到金标准`);
     if (leaked.length) validation.details.push(`原始输入存在答案泄漏列：${leaked.join("、")}`);
     return;
   }
   const splitCount = type => rawRows.value.filter(row => row.dataset_split === type).length;
-  validation.type = "success"; validation.message = `预检通过：${rawRows.value.length}条原始JD与${goldSamples.value.length}条金标准可一一匹配`;
-  validation.details.push(`dev ${splitCount("dev")}条`, `regression ${splitCount("regression")}条`, `blind_test ${splitCount("blind_test")}条`, "原始输入未发现答案泄漏");
+  validation.type = "success"; validation.message = `预检通过：${rawRows.value.length}条算法结果与${goldSamples.value.length}条金标准可一一匹配`;
+  validation.details.push(`dev ${splitCount("dev")}条`, `regression ${splitCount("regression")}条`, `blind_test ${splitCount("blind_test")}条`, "未发现答案泄漏列");
 }
 
 const skills = ["Java","Python","C++","C","Go","JavaScript","TypeScript","Spring Boot","Spring Cloud","MyBatis","Vue","React","MySQL","PostgreSQL","Redis","MongoDB","Neo4j","Hadoop","Spark","Flink","Kafka","Hive","Docker","Kubernetes","Linux","Git","PyTorch","TensorFlow","机器学习","深度学习","LLM","RAG","Agent","NLP","CV","ROS","SLAM","RTOS","AUTOSAR","MCU","FPGA","ASIC","CAN","LIN","UART","I2C","SPI","MQTT","WiFi","蓝牙","PCB","CUDA","OpenCV","FastAPI","Django"];
 const aliases = { "springboot":"Spring Boot", "k8s":"Kubernetes", "golang":"Go", "大模型":"LLM", "智能体":"Agent", "自然语言处理":"NLP", "计算机视觉":"CV" };
 const normalizeSkill = value => aliases[String(value).toLowerCase().replace(/\s+/g, "")] || String(value).trim();
-const list = value => Array.isArray(value) ? value.map(normalizeSkill).filter(Boolean) : [];
+const list = value => {
+  if (Array.isArray(value)) return value.flatMap(item => list(item));
+  if (value === undefined || value === null || value === "") return [];
+  const text = String(value).trim();
+  if (!text) return [];
+  try { const parsed = JSON.parse(text); if (Array.isArray(parsed)) return list(parsed); } catch (_) {}
+  return text.split(/[;；、,，\n]/).map(normalizeSkill).filter(Boolean);
+};
 const scalar = value => value === undefined || value === null || value === "" || value === "未明确" ? null : String(value).trim();
-const number = value => value === undefined || value === null || value === "" ? null : Number(value);
+const number = value => { const match = String(value ?? "").match(/\d+(?:\.\d+)?/); return match ? Number(match[0]) : null; };
 
 function parseJd(raw) {
   const text = String(raw || "").replace(/\s+/g, " ");
@@ -180,12 +190,15 @@ function parseJd(raw) {
 }
 
 const fieldDefs = [
-  ["job_name","岗位名称", g => scalar(g.job_name), p => scalar(p.job_name)], ["education","学历",g=>scalar(g.education),p=>scalar(p.education)],
-  ["experience_min","最低经验",g=>number(g.experience?.min_years),p=>number(p.experience?.min_years)], ["experience_max","最高经验",g=>number(g.experience?.max_years),p=>number(p.experience?.max_years)],
-  ["location","地点",g=>scalar(g.location),p=>scalar(p.location)], ["salary_min","最低薪资",g=>number(g.salary?.min),p=>number(p.salary?.min)], ["salary_max","最高薪资",g=>number(g.salary?.max),p=>number(p.salary?.max)]
+  ["job_name", "岗位名称", g => scalar(g.job_name ?? g.job_title ?? g["岗位名称"]), p => scalar(p.job_name)],
+  ["education", "学历", g => scalar(g.education ?? g["学历"]), p => scalar(p.education)],
+  ["major", "专业", g => list(g.major ?? g["专业"]), p => list(p.major)],
+  ["experience", "工作年限", g => number(g.experience ?? g["工作年限"]), p => number(p.experience)],
+  ["skills", "技能", g => list(g.skills ?? g["技能"]), p => list(p.required_skills)],
 ];
 const equal = (a,b) => typeof a === "string" ? a.replace(/\s+/g, "").toLowerCase() === String(b || "").replace(/\s+/g, "").toLowerCase() : a === b;
 const show = value => value === null || value === undefined ? "未识别" : Array.isArray(value) ? value.join(" / ") || "空集合" : String(value);
+const equalList = (a, b) => JSON.stringify([...new Set(list(a))].sort()) === JSON.stringify([...new Set(list(b))].sort());
 
 async function runEvaluation() {
   if (!canRun.value || !runnableRows.value.length) return;
@@ -193,10 +206,10 @@ async function runEvaluation() {
   const predictions = [], errors = [], fieldStats = Object.fromEntries(fieldDefs.map(([key,label]) => [key,{ key,label,evaluated:0,correct:0,accuracy:0 }]));
   let tp=0,fp=0,fn=0, passed=0;
   for (let i=0;i<runnableRows.value.length;i++) {
-    const row=runnableRows.value[i], goldItem=normalizedGold.value.get(row.sample_id), gold=goldItem?.gold || goldItem || {}, prediction=parseJd(row.raw_jd);
+    const row=runnableRows.value[i], goldItem=normalizedGold.value.get(row.sample_id), gold=goldItem?.gold || goldItem || {}, prediction={job_name:row.job_name,education:row.education,major:row.major,experience:row.experience,required_skills:row.skills,preferred_skills:row.action_skills};
     let sampleOk=true;
-    fieldDefs.forEach(([key,,getGold,getPred])=>{const expected=getGold(gold);if(expected===null)return;const actual=getPred(prediction);fieldStats[key].evaluated++;if(equal(expected,actual))fieldStats[key].correct++;else{sampleOk=false;errors.push({sampleId:row.sample_id,split:row.dataset_split,field:fieldStats[key].label,expected:show(expected),actual:show(actual)});}});
-    const expectedSkills=new Set([...list(gold.required_skills),...list(gold.preferred_skills)]), predictedSkills=new Set([...list(prediction.required_skills),...list(prediction.preferred_skills)]);
+    fieldDefs.forEach(([key,,getGold,getPred])=>{const expected=getGold(gold);if(expected===null || (Array.isArray(expected) && !expected.length))return;const actual=getPred(prediction);fieldStats[key].evaluated++;const matched=Array.isArray(expected)?equalList(expected,actual):equal(expected,actual);if(matched)fieldStats[key].correct++;else{sampleOk=false;errors.push({sampleId:row.sample_id,split:row.dataset_split,field:fieldStats[key].label,expected:show(expected),actual:show(actual)});}});
+    const expectedSkills=new Set([...list(gold.skills ?? gold["技能"]),...list(gold.required_skills),...list(gold.preferred_skills),...list(gold.action_skills ?? gold["动词+技能"])]), predictedSkills=new Set([...list(prediction.required_skills),...list(prediction.preferred_skills)]);
     expectedSkills.forEach(skill=>{if(predictedSkills.has(skill))tp++;else{fn++;sampleOk=false;errors.push({sampleId:row.sample_id,split:row.dataset_split,field:"技能漏提",expected:skill,actual:"未识别"});}});
     predictedSkills.forEach(skill=>{if(!expectedSkills.has(skill)){fp++;sampleOk=false;errors.push({sampleId:row.sample_id,split:row.dataset_split,field:"技能误提",expected:"不应提取",actual:skill});}});
     if(sampleOk)passed++;

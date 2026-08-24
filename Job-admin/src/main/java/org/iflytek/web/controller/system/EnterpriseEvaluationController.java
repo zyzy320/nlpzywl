@@ -58,6 +58,16 @@ public class EnterpriseEvaluationController extends BaseController {
         return AjaxResult.success(taskService.createAndRun(request, currentUser()));
     }
 
+    @PostMapping("/jd/evaluate")
+    public AjaxResult evaluateJdInMemory(@RequestParam("rawFile") MultipartFile rawFile,
+            @RequestParam("goldFile") MultipartFile goldFile,
+            @RequestParam(value = "datasetName", required = false) String datasetName,
+            @RequestParam(value = "version", required = false) String version,
+            @RequestParam(value = "datasetSplit", required = false) String datasetSplit) {
+        return AjaxResult.success(taskService.evaluateInMemory(rawFile, goldFile, datasetName, version,
+                datasetSplit, currentUser()));
+    }
+
     @GetMapping("/tasks")
     public AjaxResult listTasks() { return AjaxResult.success(taskService.listTasks()); }
 

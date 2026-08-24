@@ -65,10 +65,12 @@ public class CandidateResumeAnalysisService
             "(?:所学专业|专业名称|主修专业|专业|主修)\\s*[:：]?\\s*([\\p{IsHan}A-Za-z0-9+#.\\-]{2,35})");
     private static final Pattern INLINE_MAJOR_PATTERN = Pattern.compile(
             "(?:大学|学院|学校|研究院|研究所)[\\s·|｜]+([\\p{IsHan}A-Za-z0-9+#.\\-]{2,35})(?=[\\s·|｜]+(?:博士|硕士|研究生|本科|学士|大专|专科))");
+    private static final Pattern SCHOOL_MAJOR_PATTERN = Pattern.compile(
+            "(?:大学|学院|学校|研究院|研究所)[\\s·|｜,，:：-]*([\\p{IsHan}A-Za-z0-9+#.\\-]{2,40}?)(?=[\\s·|｜,，:：-]*(?:博士研究生|博士|硕士研究生|硕士|研究生|本科|学士|大专|专科))");
 
     private static final List<SectionRule> SECTION_RULES = Arrays.asList(
             new SectionRule("education", Pattern.compile("^(?:教育背景|教育经历|学历信息|学习经历)(?:\\s+(?:EDUCATION(?:\\s+BACKGROUND)?|ACADEMIC\\s+BACKGROUND))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
-            new SectionRule("work", Pattern.compile("^(?:工作经历|工作经验|实习经历|实习经验)(?:\\s+(?:WORK(?:\\s+EXPERIENCE)?|EMPLOYMENT|INTERNSHIP))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
+            new SectionRule("work", Pattern.compile("^(?:工作经历|工作经验|实习经历|实习经验|工作/实习经历|工作\\s*/\\s*实习经历)(?:\\s+(?:WORK(?:\\s+EXPERIENCE)?|EMPLOYMENT|INTERNSHIP))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
             new SectionRule("project", Pattern.compile("^(?:项目经历|项目经验|项目实践|科研项目|课程项目)(?:\\s+(?:PROJECT(?:\\s+EXPERIENCE)?|RESEARCH))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
             new SectionRule("skills", Pattern.compile("^(?:专业技能|个人技能|技能特长|技能清单|技术能力|核心技能)(?:\\s+(?:PROFESSIONAL\\s+SKILLS|SKILLS|TECHNICAL\\s+SKILLS))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
             new SectionRule("other", Pattern.compile("^(?:个人信息|基本信息|联系方式|求职意向|目标岗位|个人简介|自我评价|自我介绍|获奖经历|荣誉奖项|证书|兴趣爱好|语言能力)(?:\\s+[A-Z][A-Z ]+)?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE))
@@ -119,34 +121,29 @@ public class CandidateResumeAnalysisService
                 .collect(Collectors.toList());
 
         Map<String, String> result = new LinkedHashMap<>();
-        result.put("name", findName(lines));
-        result.put("jobIntent", cleanLabeledValue(findLabeledValue(lines, JOB_LABEL_PATTERN)));
-        result.put("email", findFirst(text, EMAIL_PATTERN));
-        result.put("phone", findPhone(lines, text));
-        result.put("city", cleanLabeledValue(findLabeledValue(lines, CITY_LABEL_PATTERN)));
         String education = extractSections(lines, Collections.singleton("education"));
         String work = extractSections(lines, Collections.singleton("work"));
         String project = extractSections(lines, Collections.singleton("project"));
         String skillSection = extractSections(lines, Collections.singleton("skills"));
-        String skills = mergeExtractedSkills(skillSection, work + "\n" + project);
-        if (StringUtils.isEmpty(skills)) skills = inferSkills(work + "\n" + project);
-        WorkAnalysis workAnalysis = analyzeWork(work);
-        result.put("education", education);
-        result.put("educationLevel", findFirst(education, EDUCATION_LEVEL_PATTERN));
-        result.put("school", findFirst(education, SCHOOL_PATTERN));
-        result.put("major", findMajor(education));
-        result.put("work", work);
-        result.put("project", project);
-        result.put("projectCount", String.valueOf(countEntries(project)));
+        String educationEvidence = StringUtils.isNotEmpty(education) ? education : text;
+        String workEvidence = StringUtils.isNotEmpty(work) ? work : text;
+        String skillEvidence = StringUtils.isNotEmpty(skillSection) ? skillSection : text;
+        String skills = mergeExtractedSkills(skillSection, StringUtils.isNotEmpty(skillSection) ? "" : skillEvidence);
+        String dictionarySkills = inferSkills(skillEvidence);
+        if (StringUtils.isNotEmpty(dictionarySkills)) {
+            List<String> mergedSkills = new ArrayList<>();
+            if (StringUtils.isNotEmpty(skills)) mergedSkills.addAll(Arrays.asList(skills.split("\\n")));
+            mergedSkills.addAll(Arrays.asList(dictionarySkills.split("、")));
+            skills = String.join("\n", skillNormalizer.normalizeDistinct(mergedSkills));
+        }
+        WorkAnalysis workAnalysis = analyzeWork(workEvidence);
+        String major = findMajor(educationEvidence);
+        if (StringUtils.isEmpty(major) && educationEvidence != text) major = findMajor(text);
+        result.put("educationLevel", findFirst(educationEvidence, EDUCATION_LEVEL_PATTERN));
+        result.put("major", major);
         result.put("workYears", workAnalysis.workYears);
         result.put("workExperienceCount", String.valueOf(workAnalysis.jobCount));
-        result.put("jobChangeCount", String.valueOf(workAnalysis.jobChangeCount));
-        result.put("stabilityScore", String.valueOf(workAnalysis.stabilityScore));
-        result.put("stabilityLevel", workAnalysis.stabilityLevel);
-        result.put("stabilityEvidence", workAnalysis.evidence);
         result.put("skills", skills);
-        result.put("skillCount", String.valueOf(countSkills(skills)));
-        result.put("rawText", limit(text, MAX_PREVIEW_LENGTH));
         return result;
     }
 
@@ -177,7 +174,6 @@ public class CandidateResumeAnalysisService
         Map<String, String> result = new LinkedHashMap<>();
         result.put("workYears", analysis.workYears);
         result.put("workExperienceCount", String.valueOf(analysis.jobCount));
-        result.put("jobChangeCount", String.valueOf(analysis.jobChangeCount));
         result.put("stabilityScore", String.valueOf(analysis.stabilityScore));
         result.put("stabilityLevel", analysis.stabilityLevel);
         result.put("stabilityEvidence", analysis.evidence);
@@ -189,7 +185,9 @@ public class CandidateResumeAnalysisService
         Matcher labeled = LABELED_MAJOR_PATTERN.matcher(education);
         if (labeled.find()) return cleanMajor(labeled.group(1));
         Matcher inline = INLINE_MAJOR_PATTERN.matcher(education.replace('\n', ' '));
-        return inline.find() ? cleanMajor(inline.group(1)) : "";
+        if (inline.find()) return cleanMajor(inline.group(1));
+        Matcher schoolMajor = SCHOOL_MAJOR_PATTERN.matcher(education.replace('\n', ' '));
+        return schoolMajor.find() ? cleanMajor(schoolMajor.group(1)) : "";
     }
 
     private String cleanMajor(String value)
@@ -205,6 +203,7 @@ public class CandidateResumeAnalysisService
         int shortJobs = 0;
         for (TimelineItem item : timeline)
         {
+            if (isEducationTimeline(item)) continue;
             YearMonth start = parseYearMonth(item.getStartDate());
             YearMonth end = isCurrent(item.getEndDate()) ? YearMonth.now() : parseYearMonth(item.getEndDate());
             if (start == null || end == null || end.isBefore(start)) continue;
@@ -214,10 +213,9 @@ public class CandidateResumeAnalysisService
         }
         if (periods.isEmpty())
         {
-            return new WorkAnalysis("0", timeline.size(), -1, 0, "待核验", "未识别到完整任职起止日期，暂不生成稳定性结论");
+            return new WorkAnalysis("0", timeline.size(), 0, "待核验", "未识别到完整任职起止日期，暂不生成稳定性结论");
         }
         periods.sort((left, right) -> left.start.compareTo(right.start));
-        int jobChangeCount = calculateJobChanges(periods);
         long totalMonths = 0;
         int longGaps = 0;
         YearMonth mergedStart = periods.get(0).start;
@@ -254,30 +252,17 @@ public class CandidateResumeAnalysisService
         String evidence = "识别" + periods.size() + "段有效任职，累计" + formatYears(years)
                 + "年，平均任职" + Math.round(averageMonths) + "个月，短期任职"
                 + shortJobs + "段，超过6个月空档" + longGaps + "处";
-        return new WorkAnalysis(formatYears(years), timeline.size(), jobChangeCount, score, level, evidence);
+        long companyCount = periods.stream().map(period -> period.company)
+                .filter(StringUtils::isNotEmpty).distinct().count();
+        return new WorkAnalysis(formatYears(years), (int) Math.max(companyCount, periods.size()), score, level, evidence);
     }
 
-    private int calculateJobChanges(List<WorkPeriod> periods)
+    private boolean isEducationTimeline(TimelineItem item)
     {
-        int changes = 0;
-        String previousCompany = "";
-        for (WorkPeriod period : periods)
-        {
-            String company = normalizeCompany(period.company);
-            if (StringUtils.isEmpty(company)) continue;
-            if (StringUtils.isNotEmpty(previousCompany) && !previousCompany.equals(company)) changes++;
-            previousCompany = company;
-        }
-        return StringUtils.isEmpty(previousCompany) ? -1 : changes;
-    }
-
-    private String normalizeCompany(String value)
-    {
-        if (StringUtils.isEmpty(value)) return "";
-        return value.toLowerCase(Locale.ROOT)
-                .replaceAll("[（(][^）)]*[）)]", "")
-                .replaceAll("股份有限公司|有限责任公司|有限公司|集团|公司", "")
-                .replaceAll("[^\\p{IsHan}a-z0-9]", "");
+        String company = item.getCompany() == null ? "" : item.getCompany();
+        String position = item.getPosition() == null ? "" : item.getPosition();
+        return company.matches(".*(?:大学|学院|学校|研究院|研究所)$")
+                && position.matches(".*(?:专业|本科|硕士|博士|研究生|学士|大专|专科).*");
     }
 
     private YearMonth parseYearMonth(String value)
@@ -297,8 +282,7 @@ public class CandidateResumeAnalysisService
     private String formatYears(double years)
     {
         if (years <= 0) return "0";
-        return years == Math.floor(years) ? String.valueOf((int) years)
-                : String.format(Locale.ROOT, "%.1f", years);
+        return String.valueOf(Math.round(years));
     }
 
     private int countEntries(String value)
@@ -321,12 +305,18 @@ public class CandidateResumeAnalysisService
         String[] dictionary = {"Java", "Python", "C++", "C#", "JavaScript", "TypeScript", "Go",
                 "Spring Boot", "Spring Cloud", "MySQL", "Redis", "MongoDB", "Oracle", "Vue", "React",
                 "Docker", "Kubernetes", "Linux", "Git", "Kafka", "Flink", "Spark", "Hadoop", "PyTorch",
-                "TensorFlow", "机器学习", "深度学习", "大模型", "NLP", "计算机视觉", "ROS", "嵌入式",
+                "TensorFlow", "Transformer", "BERT", "GPT", "LLaMA", "CLIP", "LoRA", "模型量化", "Shell",
+                "Pandas", "NumPy", "LLM", "RAG", "Agent", "Prompt Engineering", "REST API", "多模态模型API",
+                "机器学习", "深度学习", "大模型", "NLP", "计算机视觉", "ROS", "嵌入式",
                 "物联网", "数据分析", "SQL", "微服务"};
         Set<String> found = new LinkedHashSet<>();
         for (String skill : dictionary)
         {
-            if (lower.contains(skill.toLowerCase(Locale.ROOT))) found.add(skill);
+            String token = skill.toLowerCase(Locale.ROOT);
+            boolean matched = token.matches("[a-z0-9+#. ]+")
+                    ? Pattern.compile("(?i)(?<![a-z0-9+#])" + Pattern.quote(token) + "(?![a-z0-9+#])").matcher(lower).find()
+                    : lower.contains(token);
+            if (matched) found.add(skill);
         }
         return String.join("、", found);
     }
@@ -487,7 +477,7 @@ public class CandidateResumeAnalysisService
     {
         String compact = line.trim()
                 .replaceAll("^(?:0?\\d{1,2}[.、\\s-]*)", "")
-                .replaceAll("^[#*•·—–_\\s]+|[#*•·—–_\\s]+$", "")
+                .replaceAll("^[#*•·▶—–_\\s]+|[#*•·▶—–_\\s]+$", "")
                 .replaceAll("^[【\\[（(]\\s*|\\s*[】\\]）)]$", "")
                 .trim();
         for (SectionRule rule : SECTION_RULES)
@@ -557,9 +547,7 @@ public class CandidateResumeAnalysisService
         private final String company;
         private WorkPeriod(YearMonth start, YearMonth end, String company)
         {
-            this.start = start;
-            this.end = end;
-            this.company = company;
+            this.start = start; this.end = end; this.company = company == null ? "" : company.trim();
         }
     }
 
@@ -567,16 +555,14 @@ public class CandidateResumeAnalysisService
     {
         private final String workYears;
         private final int jobCount;
-        private final int jobChangeCount;
         private final int stabilityScore;
         private final String stabilityLevel;
         private final String evidence;
-        private WorkAnalysis(String workYears, int jobCount, int jobChangeCount, int stabilityScore,
-                String stabilityLevel, String evidence)
+        private WorkAnalysis(String workYears, int jobCount, int stabilityScore,
+                             String stabilityLevel, String evidence)
         {
             this.workYears = workYears;
             this.jobCount = jobCount;
-            this.jobChangeCount = jobChangeCount;
             this.stabilityScore = stabilityScore;
             this.stabilityLevel = stabilityLevel;
             this.evidence = evidence;

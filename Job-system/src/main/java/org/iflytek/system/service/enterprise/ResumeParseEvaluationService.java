@@ -15,6 +15,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.EvaluationTask;
 import org.iflytek.system.mapper.EvaluationMapper;
@@ -30,18 +32,10 @@ public class ResumeParseEvaluationService {
     private static final double THRESHOLD = 0.90D;
     private static final long MAX_GOLD_SIZE = 10L * 1024 * 1024;
     private static final List<FieldDefinition> FIELDS = List.of(
-            field("name", "姓名", "name", "candidate_name"),
-            field("phone", "联系电话", "phone", "mobile", "contact_phone"),
-            field("email", "电子邮箱", "email", "contact_email"),
-            field("jobIntent", "求职意向", "job_intent", "jobIntent"),
-            field("city", "所在城市", "city", "location"),
-            field("educationLevel", "最高学历", "education_level", "educationLevel", "education"),
-            field("school", "毕业院校", "school", "university"),
-            field("major", "所学专业", "major", "specialty"),
-            numericField("projectCount", "项目数量", 0D, "project_count", "projectCount"),
-            numericField("workYears", "工作年限", 0.11D, "work_years", "workYears"),
-            numericField("workExperienceCount", "任职段数", 0D, "work_experience_count", "workExperienceCount"),
-            field("stabilityLevel", "稳定性等级", "stability_level", "stabilityLevel"));
+            field("educationLevel", "学历", "education_level", "educationLevel", "education", "学历"),
+            field("major", "专业", "major", "specialty", "专业"),
+            numericField("workYears", "工作年限", 0.11D, "work_years", "workYears", "工作年限"),
+            numericField("workExperienceCount", "几家公司", 0D, "work_experience_count", "workExperienceCount", "company_count", "公司数量", "几家公司"));
 
     private final ResumeBatchParseService batchParseService;
     private final ObjectMapper objectMapper;
@@ -113,7 +107,9 @@ public class ResumeParseEvaluationService {
                 }
             }
 
-            Set<String> expectedSkills = skills(goldValue(gold, List.of("skills", "professional_skills", "professionalSkills")));
+            Set<String> expectedSkills = skills(goldValue(gold, List.of(
+                    "skills", "skill", "professional_skills", "professionalSkills",
+                    "professional_skill", "professionalSkill", "技能", "专业技能")));
             Set<String> actualSkills = skills(objectMapper.valueToTree(prediction.get("skills")));
             Set<String> matchedSkills = intersection(actualSkills, expectedSkills);
             Set<String> extraSkills = difference(actualSkills, expectedSkills);
@@ -127,6 +123,8 @@ public class ResumeParseEvaluationService {
                 Map<String, Object> skillError = new LinkedHashMap<>();
                 skillError.put("field", "skills");
                 skillError.put("label", "专业技能");
+                skillError.put("expected", expectedSkills);
+                skillError.put("actual", actualSkills);
                 skillError.put("missing", missingSkills);
                 skillError.put("extra", extraSkills);
                 errors.add(skillError);
@@ -137,9 +135,14 @@ public class ResumeParseEvaluationService {
             output.put("errors", errors);
             output.put("errorCount", errors.size());
             output.put("passed", errors.isEmpty());
-            output.put("fieldAccuracy", ratio(correctFields, evaluatedFields));
+            int accuracyDimensions = evaluatedFields + (expectedSkills.isEmpty() ? 0 : 1);
+            double dimensionAccuracy = accuracyDimensions == 0 ? 0D
+                    : (correctFields + (expectedSkills.isEmpty() ? 0D : ratio(matchedSkills.size(), expectedSkills.size())))
+                    / accuracyDimensions;
+            output.put("fieldAccuracy", dimensionAccuracy);
             output.put("skillPrecision", ratio(matchedSkills.size(), matchedSkills.size() + extraSkills.size()));
             output.put("skillRecall", ratio(matchedSkills.size(), matchedSkills.size() + missingSkills.size()));
+            output.put("skillAccuracy", ratio(matchedSkills.size(), expectedSkills.size()));
             results.add(output);
             evaluatedSamples++;
         }
@@ -161,7 +164,7 @@ public class ResumeParseEvaluationService {
             fieldMetrics.add(metric(definition.key, definition.label, "accuracy", ratio(counter.correct, counter.evaluated),
                     precision(counter), recall(counter), f1(counter), counter));
         }
-        if (skillCounter.evaluated > 0) {
+        if (skillCounter.evaluated > 0 || !parsedRows.isEmpty()) {
             fieldMetrics.add(metric("skills", "专业技能", "set", f1(skillCounter), precision(skillCounter),
                     recall(skillCounter), f1(skillCounter), skillCounter));
         }
@@ -170,7 +173,9 @@ public class ResumeParseEvaluationService {
         double skillPrecision = precision(skillCounter);
         double skillRecall = recall(skillCounter);
         double skillF1 = f1(skillCounter);
-        double overallScore = skillCounter.evaluated == 0 ? scalarAccuracy : (scalarAccuracy + skillF1) / 2D;
+        double skillAccuracy = recall(skillCounter);
+        double overallScore = skillCounter.evaluated == 0 ? scalarAccuracy
+                : scalarAccuracy * 0.60D + skillAccuracy * 0.40D;
         Counter micro = new Counter();
         micro.tp = scalarTp + skillCounter.tp;
         micro.fp = scalarFp + skillCounter.fp;
@@ -185,6 +190,9 @@ public class ResumeParseEvaluationService {
         overall.put("skillPrecision", skillPrecision);
         overall.put("skillRecall", skillRecall);
         overall.put("skillF1", skillF1);
+        overall.put("skillAccuracy", skillAccuracy);
+        overall.put("scalarWeight", 0.60D);
+        overall.put("skillWeight", 0.40D);
         overall.put("threshold", THRESHOLD);
         overall.put("passed", overallScore >= THRESHOLD);
 
@@ -234,11 +242,16 @@ public class ResumeParseEvaluationService {
             Map<String, Object> metric = new LinkedHashMap<>();
             metric.put("field", stored.get("metricName"));
             metric.put("label", stored.get("groupName"));
-            metric.put("type", "skills".equals(text(stored.get("metricName"))) ? "set" : "accuracy");
-            metric.put("metricValue", stored.get("metricValue"));
-            metric.put("precision", stored.get("precisionValue"));
-            metric.put("recall", stored.get("recallValue"));
-            metric.put("f1", stored.get("f1Value"));
+            boolean skillMetricRow = "skills".equals(text(stored.get("metricName")));
+            Counter restoredCounter = counter(stored);
+            double restoredPrecision = skillMetricRow ? precision(restoredCounter) : decimal(stored.get("precisionValue"));
+            double restoredRecall = skillMetricRow ? recall(restoredCounter) : decimal(stored.get("recallValue"));
+            double restoredF1 = skillMetricRow ? f1(restoredCounter) : decimal(stored.get("f1Value"));
+            metric.put("type", skillMetricRow ? "set" : "accuracy");
+            metric.put("metricValue", skillMetricRow ? restoredF1 : stored.get("metricValue"));
+            metric.put("precision", restoredPrecision);
+            metric.put("recall", restoredRecall);
+            metric.put("f1", restoredF1);
             metric.put("correct", stored.get("correctCount"));
             metric.put("evaluated", stored.get("evaluatedCount"));
             metric.put("tp", stored.get("tpCount"));
@@ -247,7 +260,7 @@ public class ResumeParseEvaluationService {
             metric.put("threshold", stored.get("thresholdValue"));
             metric.put("passed", truth(stored.get("passed")));
             fieldMetrics.add(metric);
-            if ("skills".equals(text(stored.get("metricName")))) {
+            if (skillMetricRow) {
                 skillMetric = stored;
             } else {
                 scalarCorrect += integer(stored.get("correctCount"));
@@ -278,9 +291,10 @@ public class ResumeParseEvaluationService {
         overall.put("precision", overallMetric == null ? 0D : overallMetric.get("precisionValue"));
         overall.put("recall", overallMetric == null ? 0D : overallMetric.get("recallValue"));
         overall.put("f1", overallMetric == null ? 0D : overallMetric.get("f1Value"));
-        overall.put("skillPrecision", skillMetric == null ? 0D : skillMetric.get("precisionValue"));
-        overall.put("skillRecall", skillMetric == null ? 0D : skillMetric.get("recallValue"));
-        overall.put("skillF1", skillMetric == null ? 0D : skillMetric.get("f1Value"));
+        Counter restoredSkillCounter = counter(skillMetric);
+        overall.put("skillPrecision", skillMetric == null ? 0D : precision(restoredSkillCounter));
+        overall.put("skillRecall", skillMetric == null ? 0D : recall(restoredSkillCounter));
+        overall.put("skillF1", skillMetric == null ? 0D : f1(restoredSkillCounter));
         overall.put("threshold", THRESHOLD);
         overall.put("passed", overallMetric != null && truth(overallMetric.get("passed")));
 
@@ -443,6 +457,21 @@ public class ResumeParseEvaluationService {
         return value instanceof Number ? ((Number) value).intValue() : 0;
     }
 
+    private double decimal(Object value) {
+        return value instanceof Number ? ((Number) value).doubleValue() : 0D;
+    }
+
+    private Counter counter(Map<String, Object> value) {
+        Counter counter = new Counter();
+        if (value == null) return counter;
+        counter.correct = integer(value.get("correctCount"));
+        counter.evaluated = integer(value.get("evaluatedCount"));
+        counter.tp = integer(value.get("tpCount"));
+        counter.fp = integer(value.get("fpCount"));
+        counter.fn = integer(value.get("fnCount"));
+        return counter;
+    }
+
     private boolean truth(Object value) {
         if (value instanceof Boolean) return (Boolean) value;
         if (value instanceof Number) return ((Number) value).intValue() != 0;
@@ -540,7 +569,15 @@ public class ResumeParseEvaluationService {
         Set<String> result = new LinkedHashSet<>();
         if (empty(value)) return result;
         if (value.isArray()) {
-            for (JsonNode item : value) addSkills(result, item.asText(""));
+            for (JsonNode item : value) {
+                if (item.isObject()) {
+                    addSkills(result, firstText(item, "name", "skill", "value", "技能"));
+                } else {
+                    addSkills(result, item.asText(""));
+                }
+            }
+        } else if (value.isObject()) {
+            addSkills(result, firstText(value, "name", "skill", "value", "技能"));
         } else addSkills(result, value.asText(""));
         return result;
     }
@@ -647,10 +684,20 @@ public class ResumeParseEvaluationService {
         private boolean matches(Object actual, JsonNode expected) {
             if (blank(actual)) return false;
             if (numeric) {
-                try { return Math.abs(Double.parseDouble(String.valueOf(actual)) - expected.asDouble()) <= tolerance; }
+                try {
+                    Double actualNumber = number(actual);
+                    Double expectedNumber = number(expected.isNumber() ? expected.numberValue() : expected.asText());
+                    return actualNumber != null && expectedNumber != null
+                            && Math.abs(actualNumber - expectedNumber) <= tolerance;
+                }
                 catch (Exception ignored) { return false; }
             }
             return normalize(String.valueOf(actual)).equals(normalize(expected.asText()));
+        }
+        private Double number(Object value) {
+            if (value == null) return null;
+            Matcher matcher = Pattern.compile("-?\\d+(?:\\.\\d+)?").matcher(String.valueOf(value));
+            return matcher.find() ? Double.valueOf(matcher.group()) : null;
         }
     }
     private static class Counter { int correct; int evaluated; int tp; int fp; int fn; }
