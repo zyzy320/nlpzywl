@@ -7,8 +7,8 @@
       <div class="header-right">
         <span class="threshold-label">判定阈值</span>
         <el-slider v-model="threshold" :min="0" :max="100" show-input :show-input-controls="true" input-size="small" style="width:220px" />
-        <el-button type="success" :loading="autoRunning" @click="autoRunEvaluation">
-          {{ autoRunning ? '评测中...' : '一键智能评测' }}
+        <el-button type="primary" :loading="linkedRunning" @click="runLatestParsedEvaluation">
+          {{ linkedRunning ? '匹配中...' : '匹配上方解析结果' }}
         </el-button>
       </div>
     </header>
@@ -17,11 +17,33 @@
 
     <div v-if="!result" class="empty-state">
       <el-icon :size="48" color="#c0c4cc"><DataAnalysis /></el-icon>
-      <p>调整判定阈值后点击「一键智能评测」，系统将基于真实的简历与岗位数据自动生成评测样本。</p>
+      <p>先完成上方简历解析和JD解析后点击「匹配上方解析结果」，系统只判断简历求职岗位与JD岗位是否匹配。</p>
     </div>
 
     <template v-if="result">
-      <div class="metrics-row">
+      <div v-if="result.linkedFromLatestParse" class="metrics-row">
+        <article class="metric-card pass">
+          <div class="metric-label">平均技能匹配分</div>
+          <div class="metric-value">{{ scoreValue(result.metrics.averageScore) }}</div>
+          <div class="metric-tag"><span>每份简历只匹配一个相关JD</span></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">技能匹配率</div>
+          <div class="metric-value">{{ percent(result.metrics.matchRate) }}</div>
+          <div class="metric-tag"><span>{{ result.metrics.reachedThreshold || 0 }} / {{ result.total }}</span></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">简历来源</div>
+          <div class="metric-value">{{ result.resumeCount || 0 }}</div>
+          <div class="metric-tag"><span>{{ taskLabel(result.resumeTask) }}</span></div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">JD来源</div>
+          <div class="metric-value">{{ result.jobCount || 0 }}</div>
+          <div class="metric-tag"><span>{{ taskLabel(result.jdTask) }}</span></div>
+        </article>
+      </div>
+      <div v-else class="metrics-row">
         <article class="metric-card" :class="result.passed ? 'pass' : 'fail'">
           <div class="metric-label">Accuracy 准确率</div>
           <div class="metric-value">{{ percent(result.metrics.accuracy) }}</div>
@@ -51,7 +73,7 @@
 
       <div class="detail-grid">
         <div class="col-left">
-          <div class="panel">
+          <div v-if="!result.linkedFromLatestParse" class="panel">
             <h3>混淆矩阵</h3>
             <table class="matrix">
               <thead>
@@ -88,12 +110,15 @@
             <h3>本次评测</h3>
             <div class="info-list">
               <div class="info-item"><span>总样本数</span><b>{{ result.total }}</b></div>
-              <div class="info-item"><span>判断正确</span><b class="good-text">{{ result.correct }}</b></div>
-              <div class="info-item"><span>判断错误</span><b class="bad-text">{{ result.incorrect }}</b></div>
+              <div v-if="!result.linkedFromLatestParse" class="info-item"><span>判断正确</span><b class="good-text">{{ result.correct }}</b></div>
+              <div v-if="!result.linkedFromLatestParse" class="info-item"><span>判断错误</span><b class="bad-text">{{ result.incorrect }}</b></div>
+              <div v-if="result.linkedFromLatestParse" class="info-item"><span>平均技能匹配分</span><b>{{ scoreValue(result.metrics.averageScore) }}</b></div>
+              <div v-if="result.linkedFromLatestParse" class="info-item"><span>技能匹配成功</span><b>{{ result.metrics.reachedThreshold || 0 }} 份</b></div>
               <div class="info-item"><span>算法版本</span><b>{{ result.algorithmVersion }}</b></div>
               <div class="info-item"><span>判定阈值</span><b>{{ result.threshold }} 分</b></div>
               <div class="info-item" v-if="result.resumeCount != null"><span>简历来源</span><b>{{ result.resumeCount }} 份</b></div>
               <div class="info-item" v-if="result.jobCount != null"><span>岗位来源</span><b>{{ result.jobCount }} 个</b></div>
+              <div class="info-item" v-if="result.truncated"><span>展示限制</span><b>前 300 组</b></div>
             </div>
           </div>
         </div>
@@ -101,37 +126,89 @@
         <div class="col-right">
           <div class="panel table-panel">
             <h3>评测明细 <span class="panel-sub">共 {{ result.results.length }} 组</span></h3>
-            <el-table :data="result.results" stripe height="560" row-key="sampleId" :header-cell-style="{background:'#f5f7fa',color:'#606266'}">
-              <el-table-column prop="sampleId" label="样本ID" width="110" />
-              <el-table-column prop="resumeName" label="简历" min-width="120" show-overflow-tooltip />
-              <el-table-column prop="jobTitle" label="岗位" min-width="130" show-overflow-tooltip />
-              <el-table-column label="得分" width="80" align="center">
+            <el-table ref="matchTable" :data="result.results" stripe height="560" row-key="sampleId" :header-cell-style="{background:'#f5f7fa',color:'#606266'}">
+              <el-table-column type="expand" width="48">
                 <template #default="{ row }">
-                  <span class="score">{{ row.score }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="人工" width="80" align="center">
-                <template #default="{ row }">
-                  <el-tag :type="row.goldMatch ? 'success' : 'info'" size="small">{{ row.goldMatch ? '匹配' : '不匹配' }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="系统" width="80" align="center">
-                <template #default="{ row }">
-                  <el-tag :type="row.predictedMatch ? 'primary' : 'info'" size="small">{{ row.predictedMatch ? '匹配' : '不匹配' }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="结果" width="70" align="center">
-                <template #default="{ row }">
-                  <el-tag :type="row.correct ? 'success' : 'danger'" size="small" effect="dark">{{ row.correct ? '正确' : '误判' }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column type="expand">
-                <template #default="{ row }">
-                  <div class="expand-detail">
+                  <div v-if="result.linkedFromLatestParse" class="match-detail">
+                    <div class="match-detail-summary">
+                      <span><b>岗位匹配度</b>{{ row.roleMatchScore ?? 0 }} 分</span>
+                      <span><b>技能覆盖</b>{{ row.matchedSkillCount || 0 }} / {{ row.requiredSkillCount || 0 }} 项</span>
+                      <span><b>判断结论</b>{{ row.matchReason || '--' }}</span>
+                    </div>
+                    <div class="skill-detail-grid">
+                      <section>
+                        <h4>简历技能</h4>
+                        <div class="skill-tags">
+                          <el-tag v-for="skill in skillItems(row.resumeSkills)" :key="'resume-' + skill" size="small">{{ skill }}</el-tag>
+                          <span v-if="!skillItems(row.resumeSkills).length" class="empty-detail">未识别到技能</span>
+                        </div>
+                      </section>
+                      <section>
+                        <h4>JD要求技能</h4>
+                        <div class="skill-tags">
+                          <el-tag v-for="skill in skillItems(row.requiredSkills)" :key="'required-' + skill" size="small" type="info">{{ skill }}</el-tag>
+                          <span v-if="!skillItems(row.requiredSkills).length" class="empty-detail">未识别到技能要求</span>
+                        </div>
+                      </section>
+                      <section class="matched-detail">
+                        <h4>已匹配技能</h4>
+                        <div class="skill-tags">
+                          <el-tag v-for="skill in skillItems(row.matchedSkills)" :key="'matched-' + skill" size="small" type="success">{{ skill }}</el-tag>
+                          <span v-if="!skillItems(row.matchedSkills).length" class="empty-detail">暂无匹配技能</span>
+                        </div>
+                      </section>
+                      <section class="missing-detail">
+                        <h4>缺失技能</h4>
+                        <div class="skill-tags">
+                          <el-tag v-for="skill in skillItems(row.missingSkills)" :key="'missing-' + skill" size="small" type="danger">{{ skill }}</el-tag>
+                          <span v-if="!skillItems(row.missingSkills).length" class="empty-detail">无缺失技能</span>
+                        </div>
+                      </section>
+                    </div>
+                    <p v-if="row.jobDescription" class="job-description"><b>JD摘要：</b>{{ row.jobDescription }}</p>
+                  </div>
+                  <div v-else class="expand-detail">
                     <p><b>维度得分：</b>{{ dimensions(row.dimensionScores) }}</p>
                     <p><b>已匹配技能：</b>{{ list(row.matchedSkills) }}</p>
                     <p><b>缺失技能：</b>{{ list(row.missingSkills) }}</p>
                   </div>
+                </template>
+              </el-table-column>
+              <el-table-column prop="sampleId" label="样本ID" width="110" />
+              <el-table-column prop="resumeName" label="简历" min-width="120" show-overflow-tooltip />
+              <el-table-column v-if="result.linkedFromLatestParse" prop="resumeTargetPosition" label="简历求职岗位" min-width="150" show-overflow-tooltip />
+              <el-table-column prop="jobTitle" label="岗位" min-width="130" show-overflow-tooltip />
+              <el-table-column label="技能匹配分" width="100" align="center">
+                <template #default="{ row }">
+                  <span class="score">{{ row.score }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column v-if="!result.linkedFromLatestParse" label="人工" width="80" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.goldMatch ? 'success' : 'info'" size="small">{{ row.goldMatch ? '匹配' : '不匹配' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="技能判断" width="90" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.predictedMatch ? 'primary' : 'info'" size="small">{{ row.predictedMatch ? '匹配' : '不匹配' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column v-if="!result.linkedFromLatestParse" label="结果" width="70" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.correct ? 'success' : 'danger'" size="small" effect="dark">{{ row.correct ? '正确' : '误判' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="详情" width="78" align="center">
+                <template #default="{ row }">
+                  <el-button link type="primary" size="small" title="查看详情" @click="showDetail(row)">
+                    <el-icon><View /></el-icon>
+                    查看
+                  </el-button>
+                </template>
+              </el-table-column>
+              <el-table-column label="判断说明" min-width="220" show-overflow-tooltip>
+                <template #default="{ row }">
+                  <span>{{ result.linkedFromLatestParse ? row.matchReason : (row.correct ? '系统判断与人工标注一致' : '系统判断与人工标注不一致') }}</span>
                 </template>
               </el-table-column>
             </el-table>
@@ -144,36 +221,46 @@
 
 <script setup>
 import { ref } from 'vue'
-import { DataAnalysis } from '@element-plus/icons-vue'
+import { DataAnalysis, View } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { autoRunJobMatchEvaluation } from '@/api/enterprise/evaluationBackend'
+import { runLatestParsedJobMatchEvaluation } from '@/api/enterprise/evaluationBackend'
 
 const threshold = ref(60)
-const autoRunning = ref(false)
+const linkedRunning = ref(false)
 const result = ref(null)
 const errorMessage = ref('')
+const matchTable = ref(null)
 
-async function autoRunEvaluation() {
-  autoRunning.value = true
+async function runLatestParsedEvaluation() {
+  linkedRunning.value = true
   errorMessage.value = ''
   try {
-    const response = await autoRunJobMatchEvaluation(threshold.value)
+    const response = await runLatestParsedJobMatchEvaluation(threshold.value)
     result.value = response.data
-    ElMessage.success('智能评测完成，共' + result.value.total + '组样本，准确率' + percent(result.value.metrics.accuracy))
+    ElMessage.success('技能匹配完成，共' + result.value.total + '份简历，匹配率' + percent(result.value.metrics.matchRate))
   } catch (error) {
-    errorMessage.value = error.message || '智能评测失败'
+    errorMessage.value = error.message || '匹配上方解析结果失败'
   } finally {
-    autoRunning.value = false
+    linkedRunning.value = false
   }
+
 }
 
 function percent(value) { return value == null ? '--' : (Number(value) * 100).toFixed(1) + '%' }
+function scoreValue(value) { return value == null ? '--' : Number(value).toFixed(1) + '分' }
+function taskLabel(value) { return value && value.taskName ? value.taskName : '--' }
 function list(value) { return Array.isArray(value) && value.length ? value.join('、') : '--' }
+function skillItems(value) {
+  if (Array.isArray(value)) return value.filter(item => item != null && String(item).trim()).map(item => String(item).trim())
+  if (typeof value === 'string' && value.trim()) return value.split(/[,，、;；|\n]+/).map(item => item.trim()).filter(Boolean)
+  return []
+}
 function dimensions(value) { return Array.isArray(value) && value.length ? value.map(item => item.name + ' ' + item.score + '分').join('；') : '--' }
+function showDetail(row) { matchTable.value?.toggleRowExpansion(row) }
 </script>
 
 <style scoped>
-.match-evaluator{padding:24px;border-radius:16px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.match-evaluator{box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:24px;border-radius:16px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.06)}
 .eval-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #ebeef5}
 .eval-header h2{margin:0;font-size:20px;color:#1f2d3d;font-weight:600}
 .header-right{display:flex;align-items:center;gap:12px}
@@ -188,13 +275,17 @@ function dimensions(value) { return Array.isArray(value) && value.length ? value
 .metric-label{font-size:13px;color:#718091;margin-bottom:8px}
 .metric-value{font-size:32px;font-weight:700;color:#1f2d3d;line-height:1.1}
 .metric-tag{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:12px;color:#909399}
-.detail-grid{display:grid;grid-template-columns:340px 1fr;gap:20px}
+.detail-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0;max-width:100%}
 .col-left{display:flex;flex-direction:column;gap:16px}
+.col-right,.panel{box-sizing:border-box;min-width:0;max-width:100%}
 .panel{padding:16px;border:1px solid #ebeef5;border-radius:12px;background:#fff}
 .panel h3{margin:0 0 12px;font-size:15px;color:#1f2d3d;font-weight:600}
 .panel-sub{font-size:12px;color:#909399;font-weight:400;margin-left:8px}
 .table-panel{padding:0;overflow:hidden}
 .table-panel h3{padding:16px 16px 12px;margin:0;border-bottom:1px solid #ebeef5}
+:deep(.table-panel .el-table),:deep(.table-panel .el-table__inner-wrapper),:deep(.table-panel .el-table__header-wrapper),:deep(.table-panel .el-table__body-wrapper){box-sizing:border-box;max-width:100%;min-width:0}
+:deep(.table-panel .el-table__header),:deep(.table-panel .el-table__body){table-layout:fixed;max-width:100%}
+:deep(.table-panel .el-table__cell){min-width:0}
 .matrix{width:100%;border-collapse:collapse}
 .matrix th,.matrix td{padding:0;text-align:center;border:1px solid #ebeef5}
 .matrix th{background:#f5f7fa;padding:10px 8px;font-size:12px;color:#606266;font-weight:500}
@@ -217,6 +308,20 @@ function dimensions(value) { return Array.isArray(value) && value.length ? value
 .score{font-weight:600;color:#1f2d3d}
 .expand-detail{padding:12px 20px;line-height:1.8;font-size:13px}
 .expand-detail p{margin:4px 0}
+.match-detail{box-sizing:border-box;max-width:100%;min-width:0;overflow:hidden;padding:16px 22px;background:#fbfcfe;border-top:1px solid #edf1f5}
+.match-detail-summary{display:flex;flex-wrap:wrap;gap:12px 28px;min-width:0;max-width:100%;padding-bottom:13px;border-bottom:1px solid #e9eef3;color:#536576;font-size:13px}
+.match-detail-summary span{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.match-detail-summary b{color:#263d50}
+.skill-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;max-width:100%;margin-top:13px}
+.skill-detail-grid section{box-sizing:border-box;min-width:0;max-width:100%;overflow:hidden;padding:12px;border:1px solid #e5ebf0;border-radius:8px;background:#fff}
+.skill-detail-grid h4{margin:0 0 9px;color:#526576;font-size:12px}
+.skill-tags{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%;min-height:24px;overflow:hidden}
+:deep(.skill-tags .el-tag){box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.empty-detail{color:#9aa7b3;font-size:12px;line-height:22px}
+.job-description{max-width:100%;margin:13px 0 0;padding-top:12px;border-top:1px solid #e9eef3;color:#637586;font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.matched-detail{border-color:#d9eee5!important}
+.missing-detail{border-color:#f3d9dd!important}
+@media(max-width:800px){.skill-detail-grid{grid-template-columns:1fr}.match-detail-summary{gap:8px 16px}}
 @media(max-width:1100px){.detail-grid{grid-template-columns:1fr}}
 @media(max-width:700px){.metrics-row{grid-template-columns:repeat(2,1fr)}.eval-header{flex-direction:column;gap:12px;align-items:flex-start}}
 </style>

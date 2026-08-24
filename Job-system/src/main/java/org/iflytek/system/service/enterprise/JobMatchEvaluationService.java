@@ -2,6 +2,7 @@ package org.iflytek.system.service.enterprise;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -9,12 +10,17 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
@@ -30,6 +36,7 @@ import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.mapper.EvaluationMapper;
 import org.iflytek.system.service.candidate.CandidateMatchService;
+import org.iflytek.system.service.matching.SkillNormalizer;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -47,18 +54,24 @@ public class JobMatchEvaluationService {
         "resume_education", "resume_work_years", "resume_skills", "resume_work_experience",
         "resume_project_experience", "resume_summary", "job_title", "job_tags",
         "job_requirements", "job_jd", "gold_match");
+    private static final Pattern NUMBER_PATTERN = Pattern.compile("-?\\d+(?:\\.\\d+)?");
 
     private final CandidateMatchService matchService;
     private final EvaluationMapper mapper;
     private final CandidateResumeMapper resumeMapper;
     private final EmergingJobClusterMapper jobMapper;
+    private final ObjectMapper objectMapper;
+    private final SkillNormalizer skillNormalizer;
 
     public JobMatchEvaluationService(CandidateMatchService matchService, EvaluationMapper mapper,
-                                     CandidateResumeMapper resumeMapper, EmergingJobClusterMapper jobMapper) {
+                                     CandidateResumeMapper resumeMapper, EmergingJobClusterMapper jobMapper,
+                                     ObjectMapper objectMapper, SkillNormalizer skillNormalizer) {
         this.matchService = matchService;
         this.mapper = mapper;
         this.resumeMapper = resumeMapper;
         this.jobMapper = jobMapper;
+        this.objectMapper = objectMapper;
+        this.skillNormalizer = skillNormalizer;
     }
 
     public Map<String, Object> evaluate(MultipartFile file, Integer threshold) {
@@ -424,6 +437,447 @@ public class JobMatchEvaluationService {
 
         saveEvaluationTask(result, safeThreshold);
         return result;
+    }
+
+    public Map<String, Object> evaluateLatestParsed(Integer threshold) {
+        int safeThreshold = threshold == null ? 60 : Math.max(0, Math.min(100, threshold));
+        Map<String, Object> resumeTask = mapper.selectLatestCompletedTaskByType("RESUME_PARSE");
+        Map<String, Object> jdTask = mapper.selectLatestCompletedTaskByType("JD_PARSE");
+        if (resumeTask == null || resumeTask.isEmpty()) throw new ServiceException("请先完成上方简历解析评测");
+        if (jdTask == null || jdTask.isEmpty()) throw new ServiceException("请先完成上方JD解析评测");
+
+        Long resumeTaskId = numberAsLong(resumeTask.get("id"));
+        Long jdTaskId = numberAsLong(jdTask.get("id"));
+        List<Map<String, Object>> resumeRows = mapper.selectResumeParseResults(resumeTaskId);
+        List<Map<String, Object>> jdRows = mapper.selectResults(jdTaskId);
+
+        List<CandidateResume> resumes = new ArrayList<>();
+        for (int i = 0; i < resumeRows.size(); i++) {
+            Map<String, Object> row = resumeRows.get(i);
+            if (success(row.get("parseStatus"))) {
+                CandidateResume resume = resumeFromParsed(row, i + 1);
+                if (hasText(resume.getResumeName())) resumes.add(resume);
+            }
+        }
+
+        List<JobPosition> jobs = new ArrayList<>();
+        for (int i = 0; i < jdRows.size(); i++) {
+            Map<String, Object> row = jdRows.get(i);
+            if (success(row.get("executionStatus"))) {
+                JobPosition job = jobFromParsed(row, i + 1);
+                if (usableJob(job)) jobs.add(job);
+            }
+        }
+
+        if (resumes.isEmpty()) throw new ServiceException("最近一次简历解析没有成功的简历结果");
+        if (jobs.isEmpty()) throw new ServiceException("最近一次JD解析没有可用于匹配的成功结果");
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        int sampleNo = 1;
+        for (CandidateResume resume : resumes) {
+            JobPosition job = bestRoleJob(resume.getTargetPositions(), jobs);
+            RoleMatch roleMatch = matchRole(resume.getTargetPositions(), job == null ? "" : job.getTitle());
+            SkillMatch skillMatch = job == null
+                ? SkillMatch.empty(stringList(resume.getSkills()), "没有找到与简历求职岗位对应的JD")
+                : matchRequiredSkills(resume.getSkills(), job.getTags(), job.getRequirements());
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("sampleId", "LINK-" + String.format("%04d", sampleNo++));
+            row.put("datasetSplit", "latest_parse");
+            row.put("resumeName", resume.getResumeName());
+            row.put("resumeTargetPosition", roleMatch.resumePosition);
+            row.put("jobTitle", job == null ? "--" : job.getTitle());
+            row.put("score", skillMatch.score);
+            row.put("skillMatchScore", skillMatch.score);
+            row.put("predictedMatch", skillMatch.score >= safeThreshold);
+            row.put("matchedSkillCount", skillMatch.matched);
+            row.put("requiredSkillCount", skillMatch.required);
+            row.put("matchReason", skillMatch.reason);
+            row.put("roleMatchScore", roleMatch.score);
+            row.put("roleMatchReason", roleMatch.reason);
+            row.put("resumeSkills", skillMatch.resumeSkills);
+            row.put("requiredSkills", skillMatch.requiredSkills);
+            row.put("matchedSkills", skillMatch.matchedSkills);
+            row.put("missingSkills", skillMatch.missingSkills);
+            row.put("jobDescription", job == null ? "" : job.getJd());
+            rows.add(row);
+        }
+
+        double averageScore = rows.stream().mapToInt(row -> ((Number) row.getOrDefault("score", 0)).intValue())
+            .average().orElse(0D);
+        long reachedThreshold = rows.stream().filter(row -> Boolean.TRUE.equals(row.get("predictedMatch"))).count();
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("averageScore", BigDecimal.valueOf(averageScore).setScale(1, RoundingMode.HALF_UP).doubleValue());
+        metrics.put("matchRate", ratio(reachedThreshold, rows.size()));
+        metrics.put("reachedThreshold", reachedThreshold);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("algorithmVersion", "skill-match-v1");
+        result.put("threshold", safeThreshold);
+        result.put("total", rows.size());
+        result.put("results", rows);
+        result.put("linkedFromLatestParse", true);
+        result.put("truncated", false);
+        result.put("resumeCount", resumes.size());
+        result.put("jobCount", jobs.size());
+        result.put("metrics", metrics);
+        result.put("resumeTask", taskSummary(resumeTask));
+        result.put("jdTask", taskSummary(jdTask));
+        return result;
+    }
+
+    private CandidateResume resumeFromParsed(Map<String, Object> row, int index) {
+        Map<String, Object> parsed = jsonMap(row.get("parsedJson"));
+        CandidateResume resume = new CandidateResume();
+        String fallbackName = firstText(row.get("fileName"), "解析简历" + index);
+        resume.setResumeName(firstText(parsed, row, List.of("resumeName", "realName", "name", "fileName"), fallbackName));
+        resume.setRealName(firstText(parsed, row, List.of("realName", "name"), ""));
+        Object targetPositionValue = firstNonNull(parsed, row,
+            "targetPositions", "jobIntent", "job_intent", "expectedPosition", "position");
+        String targetPositions = listText(targetPositionValue);
+        if (stringList(targetPositions).isEmpty()) targetPositions = inferPositionFromFileName(fallbackName);
+        resume.setTargetPositions(targetPositions);
+        resume.setEducation(firstText(parsed, row, List.of("education", "educationLevel", "education_level"), ""));
+        resume.setEducationExperience(firstText(parsed, row, List.of("educationExperience", "education_experience", "school", "major"), ""));
+        resume.setWorkYears(parseDecimal(firstNonNull(parsed, row, "workYears", "work_years")));
+        resume.setSkills(listText(firstNonNull(parsed, row, "skills", "skill", "professionalSkills", "professional_skills")));
+        resume.setWorkExperience(firstText(parsed, row, List.of("workExperience", "work_experience", "work"), ""));
+        resume.setProjectExperience(firstText(parsed, row, List.of("projectExperience", "project_experience", "project"), ""));
+        resume.setProfessionalSummary(firstText(parsed, row, List.of("professionalSummary", "summary", "selfEvaluation", "self_evaluation"), ""));
+        return resume;
+    }
+
+    private JobPosition jobFromParsed(Map<String, Object> row, int index) {
+        Map<String, Object> parsed = jsonMap(row.get("predictionJson"));
+        JobPosition job = new JobPosition();
+        String title = firstText(parsed, List.of("job_name", "jobName", "jobTitle", "title", "name"), "解析岗位" + index);
+        List<String> required = stringList(firstNonNull(parsed, "required_skills", "requiredSkills", "skills"));
+        List<String> preferred = stringList(firstNonNull(parsed, "preferred_skills", "preferredSkills", "action_skills", "actionSkills"));
+        job.setTitle(title);
+        job.setTags(writeJson(required));
+        job.setRequirements(writeJson(preferred));
+        job.setJd(String.join(" ", Arrays.asList(title,
+            firstText(parsed, List.of("education", "major", "experience", "requirements", "job_description", "jd"), ""),
+            String.join(" ", required), String.join(" ", preferred))));
+        return job;
+    }
+
+    private boolean usableJob(JobPosition job) {
+        return hasText(job.getTitle());
+    }
+
+    private JobPosition bestRoleJob(String targetPositions, List<JobPosition> jobs) {
+        List<String> positions = stringList(targetPositions);
+        if (positions.isEmpty()) return null;
+        JobPosition bestJob = null;
+        int bestScore = 0;
+        for (JobPosition job : jobs) {
+            for (String position : positions) {
+                int score = positionScore(position, job.getTitle());
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestJob = job;
+                }
+            }
+        }
+        return bestScore >= 60 ? bestJob : null;
+    }
+
+    private RoleMatch matchRole(String targetPositions, String jobTitle) {
+        List<String> positions = stringList(targetPositions);
+        if (positions.isEmpty()) return new RoleMatch(0, "--", "简历未识别到求职岗位");
+        int bestScore = 0;
+        String bestPosition = positions.get(0);
+        for (String position : positions) {
+            int score = positionScore(position, jobTitle);
+            if (score > bestScore) {
+                bestScore = score;
+                bestPosition = position;
+            }
+        }
+        String reason = bestScore >= 90 ? "求职岗位与JD岗位名称高度一致"
+            : bestScore >= 75 ? "求职岗位与JD岗位属于同一岗位方向"
+            : bestScore >= 60 ? "求职岗位与JD岗位存在岗位关键词关联"
+            : "求职岗位与JD岗位方向不一致";
+        return new RoleMatch(bestScore, bestPosition, reason);
+    }
+
+    private SkillMatch matchRequiredSkills(String resumeSkills, String requiredSkills, String preferredSkills) {
+        List<String> resume = stringList(resumeSkills);
+        List<String> required = stringList(requiredSkills);
+        if (required.isEmpty()) required = stringList(preferredSkills);
+        if (required.isEmpty()) return new SkillMatch(0, 0, 0, "JD没有识别到岗位技能要求",
+            resume, required, List.of(), List.of());
+        int matched = 0;
+        Set<Integer> used = new HashSet<>();
+        List<String> matchedSkills = new ArrayList<>();
+        List<String> missingSkills = new ArrayList<>();
+        for (String requiredSkill : required) {
+            for (int index = 0; index < resume.size(); index++) {
+                if (used.contains(index)) continue;
+                if (skillNormalizer.sameSkill(requiredSkill, resume.get(index))) {
+                    matched++;
+                    used.add(index);
+                    matchedSkills.add(requiredSkill);
+                    break;
+                }
+            }
+            if (matchedSkills.stream().noneMatch(skill -> skill.equals(requiredSkill))) {
+                missingSkills.add(requiredSkill);
+            }
+        }
+        int score = (int) Math.round(matched * 100D / required.size());
+        String reason = matched == required.size()
+            ? "简历技能已覆盖JD岗位要求"
+            : "已匹配 " + matched + "/" + required.size() + " 项岗位技能";
+        return new SkillMatch(score, matched, required.size(), reason,
+            resume, required, matchedSkills, missingSkills);
+    }
+
+    private int positionScore(String targetPosition, String jobTitle) {
+        String left = normalizeRole(targetPosition);
+        String right = normalizeRole(jobTitle);
+        if (left.isEmpty() || right.isEmpty()) return 0;
+        if (left.equals(right)) return 100;
+        if (left.contains(right) || right.contains(left)) return 90;
+        String leftFamily = roleFamily(left);
+        String rightFamily = roleFamily(right);
+        if (!leftFamily.isEmpty() && leftFamily.equals(rightFamily)) return 75;
+        Set<String> sharedTokens = roleTokens(left);
+        sharedTokens.retainAll(roleTokens(right));
+        return sharedTokens.isEmpty() ? 0 : 60;
+    }
+
+    private String normalizeRole(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(Locale.ROOT)
+            .replaceAll("[\\s,，、;；|/_（）()\\[\\]【】:_：-]", "")
+            .replace("程序员", "开发")
+            .replace("研发", "开发")
+            .replace("软件工程师", "开发工程师")
+            .replace("职位", "")
+            .replace("岗位", "")
+            .replace("高级", "")
+            .replace("资深", "")
+            .replace("初级", "")
+            .replace("中级", "")
+            .replace("实习", "")
+            .replace("助理", "");
+    }
+
+    private String roleFamily(String value) {
+        if (containsAny(value, "数据工程", "数据开发", "大数据", "数仓")) return "data";
+        if (containsAny(value, "算法", "机器学习", "深度学习", "人工智能", "大模型", "多模态", "nlp", "数据科学")) return "algorithm";
+        if (containsAny(value, "机器人", "ros", "自动驾驶")) return "robotics";
+        if (containsAny(value, "全栈")) return "fullstack";
+        if (containsAny(value, "后端", "服务端", "java", "python", "golang", "c++", "开发工程师")) return "backend";
+        if (containsAny(value, "前端", "web前端", "javascript", "typescript", "vue", "react")) return "frontend";
+        if (containsAny(value, "测试", "质量保障", "qa")) return "test";
+        if (containsAny(value, "产品经理", "产品运营", "产品")) return "product";
+        if (containsAny(value, "设计", "ui", "ux")) return "design";
+        if (containsAny(value, "运维", "devops", "云计算", "网络工程")) return "operations";
+        if (containsAny(value, "销售", "商务拓展", "客户经理")) return "sales";
+        if (containsAny(value, "人力", "招聘", "hr")) return "hr";
+        if (containsAny(value, "财务", "会计", "审计")) return "finance";
+        if (containsAny(value, "市场", "营销", "品牌")) return "marketing";
+        if (containsAny(value, "安全", "网络安全", "信息安全")) return "security";
+        if (containsAny(value, "嵌入式", "单片机", "硬件")) return "embedded";
+        return "";
+    }
+
+    private Set<String> roleTokens(String value) {
+        Set<String> tokens = new HashSet<>();
+        String[] knownTokens = {"ai", "java", "python", "golang", "c++", "ros", "全栈", "大模型", "多模态",
+            "机器人", "前端", "后端", "开发", "测试", "算法", "数据", "产品", "设计", "运维", "销售",
+            "招聘", "财务", "安全", "嵌入式"};
+        for (String token : knownTokens) {
+            if (value.contains(token)) tokens.add(token);
+        }
+        return tokens;
+    }
+
+    private boolean containsAny(String value, String... candidates) {
+        for (String candidate : candidates) {
+            if (value.contains(candidate)) return true;
+        }
+        return false;
+    }
+
+    private String inferPositionFromFileName(String fileName) {
+        if (fileName == null || fileName.isBlank()) return "";
+        String baseName = fileName.replaceFirst("(?i)\\.[^.]+$", "");
+        int firstSeparator = baseName.indexOf('_');
+        int secondSeparator = firstSeparator < 0 ? -1 : baseName.indexOf('_', firstSeparator + 1);
+        if (secondSeparator >= 0 && secondSeparator + 1 < baseName.length()) {
+            return baseName.substring(secondSeparator + 1).replace('_', ' ').trim();
+        }
+        String value = baseName.toLowerCase(Locale.ROOT);
+        String[] positions = {
+            "java", "python", "golang", "c++", "前端", "后端", "全栈", "算法", "数据分析",
+            "数据工程", "大模型", "多模态", "机器人", "产品经理", "测试", "运维", "devops",
+            "网络安全", "信息安全", "嵌入式", "机械设计", "销售", "招聘", "财务", "市场"
+        };
+        for (String position : positions) {
+            if (value.contains(position)) return position;
+        }
+        return "";
+    }
+
+    private Map<String, Object> taskSummary(Map<String, Object> task) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("id", task.get("id"));
+        summary.put("taskName", task.get("taskName"));
+        summary.put("taskCode", task.get("taskCode"));
+        summary.put("completedTime", task.get("completedTime"));
+        summary.put("createTime", task.get("createTime"));
+        return summary;
+    }
+
+    private Map<String, Object> jsonMap(Object value) {
+        if (value instanceof Map<?, ?> source) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            source.forEach((key, item) -> result.put(String.valueOf(key), item));
+            return result;
+        }
+        String raw = text(value);
+        if (raw.isBlank()) return new LinkedHashMap<>();
+        try { return objectMapper.readValue(raw, new TypeReference<Map<String, Object>>() {}); }
+        catch (Exception ignored) { return new LinkedHashMap<>(); }
+    }
+
+    private Object firstNonNull(Map<String, Object> map, String... keys) {
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value != null && !text(value).isBlank()) return value;
+        }
+        return null;
+    }
+
+    private Object firstNonNull(Map<String, Object> primary, Map<String, Object> fallback, String... keys) {
+        Object value = firstNonNull(primary, keys);
+        return value == null ? firstNonNull(fallback, keys) : value;
+    }
+
+    private String firstText(Map<String, Object> map, List<String> keys, String fallback) {
+        for (String key : keys) {
+            String value = text(map.get(key)).trim();
+            if (!value.isEmpty()) return value;
+        }
+        return fallback;
+    }
+
+    private String firstText(Map<String, Object> primary, Map<String, Object> fallback,
+                             List<String> keys, String defaultValue) {
+        String value = firstText(primary, keys, "");
+        return value.isBlank() ? firstText(fallback, keys, defaultValue) : value;
+    }
+
+    private String firstText(Object value, String fallback) {
+        String raw = text(value).trim();
+        return raw.isEmpty() ? fallback : raw;
+    }
+
+    private String listText(Object value) {
+        List<String> values = stringList(value);
+        if (!values.isEmpty()) return writeJson(values);
+        return text(value);
+    }
+
+    private List<String> stringList(Object value) {
+        if (value == null) return List.of();
+        if (value instanceof Iterable<?> iterable) {
+            Set<String> result = new LinkedHashSet<>();
+            for (Object item : iterable) {
+                String raw = text(item).trim();
+                if (!raw.isEmpty()) result.add(raw);
+            }
+            return new ArrayList<>(result);
+        }
+        String raw = text(value);
+        if (raw.isBlank()) return List.of();
+        if (raw.startsWith("[")) {
+            try {
+                List<Object> parsed = objectMapper.readValue(raw, new TypeReference<List<Object>>() {});
+                return parsed.stream().map(this::text).map(String::trim).filter(item -> !item.isEmpty())
+                    .distinct().collect(Collectors.toList());
+            } catch (Exception ignored) {
+            }
+        }
+        return Arrays.stream(raw.split("[,，、;；|\\n]")).map(String::trim)
+            .filter(item -> !item.isEmpty()).distinct().collect(Collectors.toList());
+    }
+
+    private BigDecimal parseDecimal(Object value) {
+        String raw = text(value);
+        if (raw.isBlank()) return null;
+        Matcher matcher = NUMBER_PATTERN.matcher(raw);
+        if (!matcher.find()) return null;
+        try { return new BigDecimal(matcher.group()); }
+        catch (Exception ignored) { return null; }
+    }
+
+    private Long numberAsLong(Object value) {
+        if (value instanceof Number number) return number.longValue();
+        try { return Long.parseLong(text(value)); }
+        catch (Exception e) { throw new ServiceException("解析评测任务ID失败"); }
+    }
+
+    private boolean success(Object value) {
+        String status = text(value).trim();
+        return "SUCCESS".equalsIgnoreCase(status) || "COMPLETED".equalsIgnoreCase(status) || "1".equals(status)
+            || "true".equalsIgnoreCase(status);
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private String text(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    private String writeJson(Object value) {
+        try { return objectMapper.writeValueAsString(value); }
+        catch (Exception exception) { return "[]"; }
+    }
+
+    private static class RoleMatch {
+        private final int score;
+        private final String resumePosition;
+        private final String reason;
+
+        private RoleMatch(int score, String resumePosition, String reason) {
+            this.score = score;
+            this.resumePosition = resumePosition;
+            this.reason = reason;
+        }
+    }
+
+    private static class SkillMatch {
+        private final int score;
+        private final int matched;
+        private final int required;
+        private final String reason;
+        private final List<String> resumeSkills;
+        private final List<String> requiredSkills;
+        private final List<String> matchedSkills;
+        private final List<String> missingSkills;
+
+        private SkillMatch(int score, int matched, int required, String reason,
+                           List<String> resumeSkills, List<String> requiredSkills,
+                           List<String> matchedSkills, List<String> missingSkills) {
+            this.score = score;
+            this.matched = matched;
+            this.required = required;
+            this.reason = reason;
+            this.resumeSkills = resumeSkills;
+            this.requiredSkills = requiredSkills;
+            this.matchedSkills = matchedSkills;
+            this.missingSkills = missingSkills;
+        }
+
+        private static SkillMatch empty(List<String> resumeSkills, String reason) {
+            return new SkillMatch(0, 0, 0, reason, resumeSkills, List.of(), List.of(), List.of());
+        }
     }
 
     private List<String> parseSkills(String skillsStr) {

@@ -112,7 +112,11 @@ const handleCommand = async (command) => {
 
 <style scoped lang="scss">
 .ent-layout {
+  box-sizing: border-box;
   min-height: 100vh;
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
   background: #f5f7fa;
   color: #1f2d3d;
 }
@@ -219,11 +223,12 @@ const handleCommand = async (command) => {
 
 .ent-main {
   flex: 1;
+  box-sizing: border-box;
   min-width: 0;
-  padding: 20px 24px;
-  max-width: 1600px;
-  margin: 0 auto;
   width: 100%;
+  padding: 20px 24px;
+  max-width: none;
+  margin: 0 auto;
 }
 
 .ent-breadcrumb {

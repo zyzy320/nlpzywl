@@ -54,7 +54,7 @@ public class CandidateResumeAnalysisService
     private static final Pattern NAME_LABEL_PATTERN = Pattern.compile(
             "^\\s*(?:姓名|姓\\s*名)\\s*[:：]?\\s*([\\p{L}·•. ]{2,40}).*$");
     private static final Pattern JOB_LABEL_PATTERN = Pattern.compile(
-            "^\\s*(?:求职意向|目标岗位|应聘岗位|期望职位|期望岗位|求职目标)\\s*[:：]?\\s*(.{2,80})$");
+            "^\\s*(?:求职意向|目标岗位|应聘岗位|期望职位|期望岗位|求职目标)\\s*[:：]?\\s*(.*)$");
     private static final Pattern CITY_LABEL_PATTERN = Pattern.compile(
             "^\\s*(?:所在城市|现居地|居住地|当前城市|城市|地址)\\s*[:：]?\\s*(.{2,80})$");
     private static final Pattern EDUCATION_LEVEL_PATTERN = Pattern.compile(
@@ -125,6 +125,7 @@ public class CandidateResumeAnalysisService
         String work = extractSections(lines, Collections.singleton("work"));
         String project = extractSections(lines, Collections.singleton("project"));
         String skillSection = extractSections(lines, Collections.singleton("skills"));
+        String jobIntent = findJobIntent(lines);
         String educationEvidence = StringUtils.isNotEmpty(education) ? education : text;
         String workEvidence = StringUtils.isNotEmpty(work) ? work : text;
         String skillEvidence = StringUtils.isNotEmpty(skillSection) ? skillSection : text;
@@ -141,10 +142,34 @@ public class CandidateResumeAnalysisService
         if (StringUtils.isEmpty(major) && educationEvidence != text) major = findMajor(text);
         result.put("educationLevel", findFirst(educationEvidence, EDUCATION_LEVEL_PATTERN));
         result.put("major", major);
+        result.put("jobIntent", jobIntent);
         result.put("workYears", workAnalysis.workYears);
         result.put("workExperienceCount", String.valueOf(workAnalysis.jobCount));
         result.put("skills", skills);
         return result;
+    }
+
+    private String findJobIntent(List<String> lines)
+    {
+        for (int index = 0; index < lines.size(); index++)
+        {
+            String line = lines.get(index);
+            Matcher matcher = JOB_LABEL_PATTERN.matcher(line);
+            if (matcher.matches())
+            {
+                String value = matcher.group(1) == null ? "" : matcher.group(1).trim();
+                if (StringUtils.isNotEmpty(value)) return trimField(value);
+                if (index + 1 < lines.size()) return trimField(lines.get(index + 1));
+            }
+        }
+        return "";
+    }
+
+    private String trimField(String value)
+    {
+        if (value == null) return "";
+        String normalized = value.trim();
+        return normalized.length() > 120 ? normalized.substring(0, 120) : normalized;
     }
 
     private String mergeExtractedSkills(String skillSection, String evidenceText)

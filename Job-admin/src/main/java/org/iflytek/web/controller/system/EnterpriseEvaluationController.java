@@ -118,6 +118,11 @@ public class EnterpriseEvaluationController extends BaseController {
         return AjaxResult.success(jobMatchEvaluationService.autoEvaluate(threshold));
     }
 
+    @PostMapping("/job-match/latest-parsed")
+    public AjaxResult evaluateLatestParsedJobMatch(@RequestParam(value = "threshold", required = false) Integer threshold) {
+        return AjaxResult.success(jobMatchEvaluationService.evaluateLatestParsed(threshold));
+    }
+
     private String currentUser() {
         try { return getUsername(); } catch (Exception ignored) { return "enterprise"; }
     }

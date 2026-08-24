@@ -96,3 +96,12 @@ export function autoRunJobMatchEvaluation(threshold) {
     timeout: 600000
   })
 }
+
+export function runLatestParsedJobMatchEvaluation(threshold) {
+  return request({
+    url: '/enterprise/evaluation/job-match/latest-parsed',
+    method: 'post',
+    params: { threshold },
+    timeout: 600000
+  })
+}

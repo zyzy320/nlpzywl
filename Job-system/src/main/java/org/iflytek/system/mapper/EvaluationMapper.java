@@ -70,7 +70,7 @@ public interface EvaluationMapper {
             "VALUES(#{taskId},#{fileName},#{parseStatus},#{durationMs},#{realName},#{phone},#{email},#{city},#{jobIntent},#{educationLevel},#{school},#{major},#{educationExperience},#{workYears},#{workExperienceCount},#{workExperience},#{projectCount},#{projectExperience},#{stabilityScore},#{stabilityLevel},#{stabilityEvidence},#{skills},#{parsedJson},#{goldJson},#{comparisonJson},#{passed},#{fieldAccuracy},#{errorCount},#{errorMessage})")
     int insertResumeParseResult(Map<String, Object> result);
 
-    @Select("SELECT file_name fileName,parse_status parseStatus,duration_ms durationMs,parsed_json parsedJson,gold_json goldJson,comparison_json comparisonJson,passed,field_accuracy fieldAccuracy,error_field_count errorCount,error_message errorMessage FROM evaluation_resume_parse_result WHERE task_id=#{taskId} ORDER BY id")
+    @Select("SELECT file_name fileName,parse_status parseStatus,duration_ms durationMs,real_name realName,job_intent jobIntent,education_level educationLevel,school,major,education_experience educationExperience,work_years workYears,work_experience workExperience,project_experience projectExperience,skills,parsed_json parsedJson,gold_json goldJson,comparison_json comparisonJson,passed,field_accuracy fieldAccuracy,error_field_count errorCount,error_message errorMessage FROM evaluation_resume_parse_result WHERE task_id=#{taskId} ORDER BY id")
     List<Map<String, Object>> selectResumeParseResults(Long taskId);
 
     @Insert("INSERT INTO evaluation_metric(task_id,metric_scope,group_name,metric_name,metric_value,precision_value,recall_value,f1_value,correct_count,evaluated_count,tp_count,fp_count,fn_count,threshold_value,passed) " +
@@ -82,6 +82,9 @@ public interface EvaluationMapper {
 
     @Select("SELECT sample_id sampleId,dataset_split datasetSplit,job_category jobCategory,passed,error_field_count errorFieldCount,execution_status executionStatus,duration_ms durationMs,error_message errorMessage,comparison_json comparisonJson,prediction_json predictionJson FROM evaluation_result WHERE task_id=#{taskId} AND (passed=0 OR execution_status='FAILED') ORDER BY error_field_count DESC,id LIMIT 100")
     List<Map<String, Object>> selectErrorResults(Long taskId);
+
+    @Select("SELECT sample_id sampleId,dataset_split datasetSplit,job_category jobCategory,passed,error_field_count errorFieldCount,execution_status executionStatus,duration_ms durationMs,error_message errorMessage,comparison_json comparisonJson,prediction_json predictionJson FROM evaluation_result WHERE task_id=#{taskId} ORDER BY id")
+    List<Map<String, Object>> selectResults(Long taskId);
 
     @Delete("DELETE FROM evaluation_metric WHERE task_id=#{taskId}")
     int deleteMetrics(Long taskId);
