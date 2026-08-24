@@ -1258,15 +1258,16 @@ const assessmentMetrics = computed(() => {
     target: normalizeScore(d.stability?.target, 75),
     pending: !hasJobChangeCount,
   };
+  const educationDisplay = normalizeEducationDisplay(profile.education);
 
   const rows = [
     {
       label: "学历专业",
       ...education,
       jobStandard: jobStandardFor("学历专业"),
-      candidateFact: profile.education || "学历、专业信息待补充",
-      evidence: profile.education
-        ? `${profile.education}，看专业背景与岗位方向`
+      candidateFact: educationDisplay || "学历、专业信息待补充",
+      evidence: educationDisplay
+        ? `${educationDisplay}，看专业背景与岗位方向`
         : "学历、专业信息待简历补充",
     },
     {
@@ -1330,7 +1331,10 @@ const assessmentMetrics = computed(() => {
     return {
       ...row,
       jobStandard: row.jobStandard,
-      candidateFact: override.candidateFact || row.candidateFact,
+      candidateFact:
+        row.label === "学历专业"
+          ? normalizeEducationDisplay(override.candidateFact) || row.candidateFact
+          : override.candidateFact || row.candidateFact,
       score: finalScore,
       target: finalTarget,
       baseScore: finalTarget,
@@ -1372,6 +1376,15 @@ function metricFitScore(metric) {
   const target = normalizeScore(metric?.target ?? metric?.baseScore, 0);
   if (target <= 0) return score;
   return Math.min(100, Math.round((score / target) * 100));
+}
+
+function normalizeEducationDisplay(value) {
+  const text = String(value || "").trim();
+  if (!text || /待补充|待核验|未识别|未知/.test(text)) return "";
+  if (/本科及以上/.test(text)) return "本科及以上";
+  if (/博士|硕士|研究生/.test(text)) return "本科及以上";
+  if (/本科|学士/.test(text)) return "本科";
+  return text;
 }
 
 function metricStatus(score, target, pending = false) {
