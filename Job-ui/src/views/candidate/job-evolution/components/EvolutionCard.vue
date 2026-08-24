@@ -5,8 +5,8 @@
         <span class="job-icon">{{ jobMark }}</span>
         <div>
           <h2>{{ localJob.name }}能力演化 <span v-if="localJob.isDemo" class="demo-badge">演示样例</span></h2>
-          <p>{{ localJob.isDemo ? '演示样本' : '样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><span v-if="confidenceLabel" class="confidence-badge">{{ confidenceLabel }}</span><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
-          <small class="timeline-note">时间轴：2024 · 2025 · 2026；2024年前归入2024，原始数据按年度统计</small>
+          <p>{{ localJob.isDemo ? '演示样本' : '历年总样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><span v-if="confidenceLabel" class="confidence-badge">{{ confidenceLabel }}</span><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
+          <small class="timeline-note">时间轴：2024 · 2025 · 2026上半年 · 2026下半年；2024年前归入2024，2026按原始日期拆分</small>
         </div>
       </div>
       <div class="head-actions">
@@ -56,7 +56,8 @@
           </div>
         </div>
 
-        <div v-if="unavailableStageLabels.length" class="graph-data-note"><i class="fas fa-circle-info"></i> {{ unavailableStageLabels.join('、') }}暂无该岗位的招聘数据，后续阶段仅作为时间轴占位</div>
+        <div v-if="unavailableStageLabels.length" class="graph-data-note"><i class="fas fa-circle-info"></i> {{ unavailableStageLabels.join('、') }}暂无该岗位招聘数据；演变计算会跳过空时间段，连接前后实际有数据的阶段</div>
+        <div v-if="insufficientStageLabels.length" class="graph-data-note"><i class="fas fa-triangle-exclamation"></i> {{ insufficientStageLabels.join('、') }}样本少于5条，仅显示岗位数量，不单独生成该阶段技能演变结论</div>
         <SkillEvolutionGraph
           v-if="viewMode === 'skill'"
           :job-name="localJob.name"
@@ -316,7 +317,7 @@ const jobTypeFilters = [
   { key: 'future', label: '需求上升', className: 'fusion-filter' },
   { key: 'new', label: '需求下降', className: 'emerging-job' },
 ];
-const shortStages = computed(() => props.stages && props.stages.length > 0 ? props.stages : ['2024', '2025', '2026']);
+const shortStages = computed(() => props.stages && props.stages.length > 0 ? props.stages : ['2024', '2025', '2026上半年', '2026下半年']);
 const selectedRow = computed(() => selectedSkillIndex.value === null ? null : localJob.value.rows[selectedSkillIndex.value]);
 const jobMark = computed(() => {
   const name = String(localJob.value.name || '岗位').replace(/\s/g, '');
@@ -325,25 +326,39 @@ const jobMark = computed(() => {
 });
 const insightItems = computed(() => localJob.value.rows.filter((row) => row.status !== 'retained').slice(0, 4).map((row) => `${row.name}：${row.reason}`));
 const unavailableStageLabels = computed(() => (props.stages || []).filter((_stage, index) => localJob.value.stageAvailability && localJob.value.stageAvailability[index] === false));
+const insufficientStageLabels = computed(() => (localJob.value.yearOverview || [])
+  .filter((item) => Number(item.sampleCount) > 0 && Number(item.sampleCount) < 5)
+  .map((item) => `${item.year}（${item.sampleCount}条）`));
 const jobPath = computed(() => (props.stages || []).map((stage, index, stages) => {
   const overview = (localJob.value.yearOverview || []).find((item) => String(item.year) === String(stage));
-  const sampleCount = overview && overview.sampleCount != null ? overview.sampleCount : localJob.value.sampleCount;
-  const previousOverview = index > 0 ? (localJob.value.yearOverview || []).find((item) => String(item.year) === String(stages[index - 1])) : null;
-  const previousCount = previousOverview && previousOverview.sampleCount != null ? Number(previousOverview.sampleCount) : null;
+  const sampleCount = overview && overview.sampleCount != null ? Number(overview.sampleCount) : 0;
+  const previousAvailableStage = stages.slice(0, index).reverse().find((previousStage) => {
+    const item = (localJob.value.yearOverview || []).find((year) => String(year.year) === String(previousStage));
+    return item && Number(item.sampleCount) > 0;
+  });
+  const previousOverview = previousAvailableStage
+    ? (localJob.value.yearOverview || []).find((item) => String(item.year) === String(previousAvailableStage))
+    : null;
+  const previousCount = previousOverview ? Number(previousOverview.sampleCount) : null;
   const currentCount = Number(sampleCount) || 0;
   const change = previousCount == null ? null : currentCount - previousCount;
-  const changeText = change == null ? '作为基线阶段' : (change > 0 ? `较上一年度增加 ${change} 条` : (change < 0 ? `较上一年度减少 ${Math.abs(change)} 条` : '较上一年度基本稳定'));
+  const available = currentCount > 0;
+  const changeText = change == null
+    ? '作为该岗位首个有数据阶段'
+    : (change > 0 ? `较${previousAvailableStage}增加 ${change} 条` : (change < 0 ? `较${previousAvailableStage}减少 ${Math.abs(change)} 条` : `较${previousAvailableStage}基本稳定`));
   return {
     title: `${localJob.value.name}（${stage}）`,
-    description: `${stage} 年度有 ${sampleCount || '—'} 条真实招聘样本，${changeText}。`,
+    description: available ? `${stage}有 ${currentCount} 条真实招聘样本，${changeText}。` : `${stage}暂无该岗位招聘样本，不参与该阶段演变计算。`,
     badge: index === 0 ? '起始阶段' : (index === stages.length - 1 ? '最新阶段' : '演化阶段'),
-    type: index === 0 ? 'base' : (change != null && change < 0 ? 'new' : 'future'),
+    type: !available ? 'unavailable' : (previousCount == null ? 'base' : (change < 0 ? 'new' : 'future')),
+    available,
   };
 }));
 const jobTypeMeta = {
   base: { typeClass: 'job-base', typeLabel: '基线阶段', iconClass: 'fas fa-building', marker: 'job-arrow-marker' },
   future: { typeClass: 'job-future', typeLabel: '需求上升', iconClass: 'fas fa-arrow-trend-up', marker: 'job-arrow-marker-future' },
   new: { typeClass: 'job-new', typeLabel: '需求下降', iconClass: 'fas fa-arrow-trend-down', marker: 'job-arrow-marker-new' },
+  unavailable: { typeClass: 'job-unavailable', typeLabel: '无招聘数据', iconClass: 'fas fa-circle-minus', marker: 'job-arrow-marker' },
 };
 const jobPathNodes = computed(() => jobPath.value.map((item, index) => {
   const stageCount = jobPath.value.length;
@@ -358,26 +373,30 @@ const jobPathNodes = computed(() => jobPath.value.map((item, index) => {
     ...meta,
     x: xs[index],
     y: ys[index],
+    stageIndex: index,
     muted,
   };
 }));
-const jobEdges = computed(() => jobPathNodes.value.slice(0, -1).map((from, index) => {
-  const to = jobPathNodes.value[index + 1];
-  const x1 = from.x + 110 + 8;
-  const y1 = from.y;
-  const x2 = to.x - 110 - 8;
-  const y2 = to.y;
-  const bend = Math.max(60, (x2 - x1) * 0.42);
-  const nextMeta = jobTypeMeta[to.type] || jobTypeMeta.future;
-  return {
-    fromStage: index,
-    toStage: index + 1,
-    typeClass: nextMeta.typeClass,
-    marker: nextMeta.marker,
-    path: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
-    muted: from.muted || to.muted,
-  };
-}));
+const jobEdges = computed(() => {
+  const availableNodes = jobPathNodes.value.filter((item) => item.available);
+  return availableNodes.slice(0, -1).map((from, index) => {
+    const to = availableNodes[index + 1];
+    const x1 = from.x + 110 + 8;
+    const y1 = from.y;
+    const x2 = to.x - 110 - 8;
+    const y2 = to.y;
+    const bend = Math.max(60, (x2 - x1) * 0.42);
+    const nextMeta = jobTypeMeta[to.type] || jobTypeMeta.future;
+    return {
+      fromStage: from.stageIndex,
+      toStage: to.stageIndex,
+      typeClass: nextMeta.typeClass,
+      marker: nextMeta.marker,
+      path: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
+      muted: from.muted || to.muted,
+    };
+  });
+});
 
 function judgement(row) {
   if (row.status === 'added' && row.levels.at(-1) === 'core') return '新增/强化';
@@ -517,6 +536,9 @@ onBeforeUnmount(() => { stopPlay(); document.removeEventListener('fullscreenchan
 .job-node.job-new .job-graph-title { color: #a63434; }
 .job-node.job-new .job-graph-footer i { color: #ef6a6a; }
 .job-node.job-new .job-graph-footer span { color: #c74949; }
+.job-node.job-unavailable .job-graph-card { border-style: dashed; border-color: #cfd8e2; background: #f7f9fb; box-shadow: none; }
+.job-node.job-unavailable .job-graph-badge { color: #7f8d9b; background: #e9edf2; }
+.job-node.job-unavailable .job-graph-title, .job-node.job-unavailable .job-graph-desc, .job-node.job-unavailable .job-graph-footer span { color: #8794a1; }
 .job-node.stage-future { opacity: .2; filter: grayscale(.4); }
 .job-node.stage-past { opacity: .78; }
 .job-node.stage-current { opacity: 1; filter: none; }

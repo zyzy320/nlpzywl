@@ -53,6 +53,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		order by id desc
 	</select>
 
+	<select id="selectPublishedEntJobList" resultMap="EntJobResult">
+		<include refid="selectEntJobVo"/>
+		where status = '0'
+		  and publish_status = 'published'
+		order by coalesce(update_time, create_time) desc, id desc
+	</select>
+
 	<select id="selectEntJobById" parameterType="Long" resultMap="EntJobResult">
 		<include refid="selectEntJobVo"/>
 		where id = #{id}

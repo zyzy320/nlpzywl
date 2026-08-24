@@ -17,6 +17,11 @@ public interface EntJobMapper
     public List<EntJob> selectEntJobList(EntJob entJob);
 
     /**
+     * 查询已经发布、可在求职者端投递的企业岗位。
+     */
+    public List<EntJob> selectPublishedEntJobList();
+
+    /**
      * 根据ID查询岗位
      */
     public EntJob selectEntJobById(Long id);

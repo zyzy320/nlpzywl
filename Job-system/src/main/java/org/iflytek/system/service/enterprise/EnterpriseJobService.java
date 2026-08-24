@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.iflytek.common.utils.SecurityUtils;
 import org.iflytek.system.domain.EntJob;
+import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.mapper.EntJobMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,9 @@ import java.util.stream.Collectors;
 @Service
 public class EnterpriseJobService
 {
+    /** 与前端约定：企业岗位使用独立 ID 段，避免和新兴岗位聚类 ID 冲突。 */
+    public static final long CANDIDATE_JOB_ID_OFFSET = 1_000_000_000L;
+
     @Autowired
     private EntJobMapper entJobMapper;
 
@@ -34,6 +38,17 @@ public class EnterpriseJobService
     {
         return entJobMapper.selectEntJobList(new EntJob()).stream()
                 .map(this::toJobCard)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 求职者端岗位列表使用的企业岗位视图。
+     * 只返回已发布岗位，并把企业岗位 ID 映射到独立段；投递时服务端会还原为 ent_job.id。
+     */
+    public List<JobPosition> listPublishedCandidateJobs()
+    {
+        return entJobMapper.selectPublishedEntJobList().stream()
+                .map(this::toCandidateJob)
                 .collect(Collectors.toList());
     }
 
@@ -172,6 +187,7 @@ public class EnterpriseJobService
         copyMetadata(payload, metadata, "education", "本科");
         copyMetadata(payload, metadata, "experience", "不限");
         copyMetadata(payload, metadata, "sourceId", "");
+        copyMetadata(payload, metadata, "company", "职引未来科技有限公司");
         String sourceType = value(payload.get("sourceType"), value(payload.get("source"), "manual"));
         if ("scratch".equals(sourceType)) sourceType = "manual";
         metadata.put("sourceType", sourceType);
@@ -213,6 +229,28 @@ public class EnterpriseJobService
         card.put("updatedAt", updated != null ? new SimpleDateFormat("yyyy-MM-dd").format(updated) : "");
         card.put("isDraft", "draft".equals(status));
         return card;
+    }
+
+    private JobPosition toCandidateJob(EntJob job)
+    {
+        Map<String, Object> metadata = readMetadata(job.getRemark());
+        JobPosition candidateJob = new JobPosition();
+        candidateJob.setId(job.getId() + CANDIDATE_JOB_ID_OFFSET);
+        candidateJob.setTitle(value(job.getName(), "未命名岗位"));
+        candidateJob.setCompany(value(metadata.get("company"), "职引未来科技有限公司"));
+        candidateJob.setLocation(value(job.getCity(), String.valueOf(metadata.getOrDefault("city", "地点面议"))));
+        candidateJob.setSalary(String.valueOf(metadata.getOrDefault("salary", "薪资面议")));
+        candidateJob.setStatus("published");
+        candidateJob.setPublishDate(job.getUpdateTime() != null ? job.getUpdateTime() : job.getCreateTime());
+        candidateJob.setSource("企业端发布");
+        candidateJob.setSourceType("enterprise_published");
+        candidateJob.setSourceId(job.getId());
+        candidateJob.setIntroduction(value(job.getIntro(), ""));
+        candidateJob.setJd(value(job.getResponsibilities(), ""));
+        candidateJob.setRequirements(value(job.getRequirements(), ""));
+        candidateJob.setTags(value(job.getRequiredSkills(), ""));
+        candidateJob.setIndustry(value(metadata.get("industry"), "企业招聘"));
+        return candidateJob;
     }
 
     private List<String> splitDescription(String description)

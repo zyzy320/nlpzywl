@@ -314,6 +314,7 @@ class TalentServiceTest
     {
         private EntJob job;
         public List<EntJob> selectEntJobList(EntJob query) { return job == null ? List.of() : List.of(job); }
+        public List<EntJob> selectPublishedEntJobList() { return job == null ? List.of() : List.of(job); }
         public EntJob selectEntJobById(Long id) { return job; }
         public int insertEntJob(EntJob job) { this.job = job; return 1; }
         public int updateEntJob(EntJob job) { this.job = job; return 1; }

@@ -74,7 +74,7 @@ function detailKey(item) {
 }
 
 function inferStages(startYear, endYear) {
-  // 统一使用产品年度时间轴。原始数据没有半年度粒度，不能人为拆分 2026。
+  // 2026 年按原始 create_at 日期拆分上下半年，不能把两个时间段合并。
   return evolutionStages;
 }
 
@@ -82,13 +82,16 @@ function stageIndexForYear(year, isEnd = false) {
   const value = Number(year);
   if (!Number.isFinite(value) || value <= 2024) return 0;
   if (value === 2025) return 1;
-  return 2;
+  if (value === 20261 || value === 2026) return 2;
+  return 3;
 }
 
-function visibleStageIndexes(status, startStage, endStage) {
-  if (status === 'added') return [endStage];
-  if (status === 'removed') return startStage === endStage ? [startStage] : [startStage, endStage];
-  return Array.from({ length: endStage - startStage + 1 }, (_item, index) => startStage + index);
+function visibleStageIndexes(status, startStage, endStage, stageAvailability = []) {
+  let indexes;
+  if (status === 'added') indexes = [endStage];
+  else if (status === 'removed') indexes = startStage === endStage ? [startStage] : [startStage, endStage];
+  else indexes = startStage === endStage ? [startStage] : [startStage, endStage];
+  return indexes.filter((index) => stageAvailability[index] !== false);
 }
 
 function numericValue(value) {
@@ -109,12 +112,17 @@ function normalizeSkillDetails(details) {
     if (!skill || !String(skill.skillName || '').trim() || !hasSkillEvidence(skill)) return;
     const name = String(skill.skillName).trim().replace(/\s+/g, ' ');
     const key = name.toLocaleLowerCase();
-    const current = merged.get(key);
-    if (!current || numericValue(skill.graphImportance) > numericValue(current.graphImportance)) {
-      merged.set(key, { ...skill, skillName: name });
-    }
+    if (!merged.has(key)) merged.set(key, { skillName: name, transitions: [] });
+    merged.get(key).transitions.push({ ...skill, skillName: name });
   });
-  return Array.from(merged.values());
+  return Array.from(merged.values()).map((group) => {
+    const transitions = group.transitions.sort((a, b) => (
+      numericValue(a.endYear) - numericValue(b.endYear)
+      || numericValue(a.startYear) - numericValue(b.startYear)
+    ));
+    const latest = transitions[transitions.length - 1];
+    return { ...latest, skillName: group.skillName, transitions };
+  });
 }
 
 function normalizeYearOverview(items) {
@@ -128,16 +136,19 @@ function normalizeYearOverview(items) {
   return [
     { year: '2024', sampleCount: before2024 },
     { year: '2025', sampleCount: byYear(2025) },
-    { year: '2026', sampleCount: byYear(2026) },
+    { year: '2026上半年', sampleCount: byYear(20261) },
+    { year: '2026下半年', sampleCount: byYear(20262) + byYear(2026) },
   ];
 }
 
-function inferLevelsFromDetail(detail, stageCount) {
+function inferLevelsFromDetail(detail, stageCount, stageAvailability) {
   const levels = new Array(stageCount).fill('none');
+  const knownStages = new Array(stageCount).fill(false);
+  const stageStatuses = new Array(stageCount).fill('retained');
   const status = visualGroupToStatus(detail.visualGroup);
   const rawStartStage = Math.min(stageCount - 1, stageIndexForYear(detail.startYear));
   const rawEndStage = Math.max(rawStartStage, Math.min(stageCount - 1, stageIndexForYear(detail.endYear, true)));
-  const visibleStages = visibleStageIndexes(status, rawStartStage, rawEndStage);
+  const visibleStages = visibleStageIndexes(status, rawStartStage, rawEndStage, stageAvailability);
   // 招聘数据经常只有需求率、没有显式能力等级；有需求率时不能显示成“无”。
   const startVal = detail.startLevel == null
     ? (numericValue(detail.startDemandRate) > 0 ? 1 : 0)
@@ -151,8 +162,29 @@ function inferLevelsFromDetail(detail, stageCount) {
       ? endVal
       : (status === 'removed' ? (i === rawStartStage ? startVal : 0) : startVal + (endVal - startVal) * ratio);
     levels[i] = VALUE_TO_LEVEL[Math.min(2, Math.round(mix / 2))] || 'general';
+    knownStages[i] = true;
+    stageStatuses[i] = i === rawEndStage ? status : 'retained';
   });
-  return levels;
+  return { levels, knownStages, stageStatuses };
+}
+
+function buildSkillTimeline(skill, stageCount, stageAvailability) {
+  const levels = new Array(stageCount).fill('none');
+  const knownStages = new Array(stageCount).fill(false);
+  const stageStatuses = new Array(stageCount).fill('retained');
+  const transitions = Array.isArray(skill.transitions) && skill.transitions.length
+    ? skill.transitions
+    : [skill];
+  transitions.forEach((detail) => {
+    const timeline = inferLevelsFromDetail(detail, stageCount, stageAvailability);
+    timeline.knownStages.forEach((known, index) => {
+      if (!known) return;
+      levels[index] = timeline.levels[index];
+      knownStages[index] = true;
+      stageStatuses[index] = timeline.stageStatuses[index];
+    });
+  });
+  return { levels, knownStages, stageStatuses };
 }
 
 export function buildJobsFromBackend(jobOptions, detailMap) {
@@ -176,6 +208,8 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
     const skills = normalizeSkillDetails(detail.skillDetails);
     const stages = inferStages(job.startYear, job.endYear);
     const stageCount = stages.length;
+    const yearOverview = normalizeYearOverview(detail.yearOverview);
+    const stageAvailability = yearOverview.map((item) => numericValue(item.sampleCount) > 0);
     const displaySummary = job.summary ? {
       ...job.summary,
       totalSkillCount: skills.length,
@@ -185,11 +219,11 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
     } : job.summary;
 
     const rows = skills.map((s, idx) => {
-      const levels = inferLevelsFromDetail(s, stageCount);
+      const timeline = buildSkillTimeline(s, stageCount, stageAvailability);
+      const levels = timeline.levels;
       const status = visualGroupToStatus(s.visualGroup);
       const rawStartStage = Math.min(stageCount - 1, stageIndexForYear(s.startYear || job.startYear));
       const rawEndStage = Math.max(rawStartStage, Math.min(stageCount - 1, stageIndexForYear(s.endYear || job.endYear, true)));
-      const visibleStages = visibleStageIndexes(status, rawStartStage, rawEndStage);
       const firstSeenStage = status === 'added' ? rawEndStage : rawStartStage;
       const reason = evolutionTypeToReason(s.skillName, s.evolutionType, s.demandChangeDisplay);
       return {
@@ -198,7 +232,8 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
         name: s.skillName,
         category: s.skillCategory,
         levels,
-        knownStages: stages.map((_stage, stageIndex) => visibleStages.includes(stageIndex)),
+        knownStages: timeline.knownStages,
+        stageStatuses: timeline.stageStatuses,
         levelLabels: levels.map((lv) => ({ none: '无', general: '一般', core: '核心' }[lv])),
         status,
         firstSeen: stages[firstSeenStage] || stages[0],
@@ -224,19 +259,19 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
 
     graphSkills.forEach((s, sIdx) => {
       const skillRowIndex = rows.findIndex((r) => r.name === s.skillName);
+      const row = rows[skillRowIndex];
+      if (!row) return;
       const y = 92 + sIdx * rowGap;
-      const status = visualGroupToStatus(s.visualGroup);
       const rawStartStage = Math.min(stageCount - 1, stageIndexForYear(s.startYear || job.startYear));
       const rawEndStage = Math.max(rawStartStage, Math.min(stageCount - 1, stageIndexForYear(s.endYear || job.endYear, true)));
-      const visibleStages = visibleStageIndexes(status, rawStartStage, rawEndStage);
+      const visibleStages = row.knownStages
+        .map((known, stageIndex) => (known ? stageIndex : -1))
+        .filter((stageIndex) => stageIndex >= 0);
       let prevNodeId = null;
       visibleStages.forEach((stage) => {
         let label = s.skillName;
-        let nodeStatus = 'retained';
-        if (status === 'added') nodeStatus = 'added';
-        if (status === 'upgraded' && stage === rawEndStage) nodeStatus = 'upgraded';
-        if (status === 'removed' && stage === rawEndStage) nodeStatus = 'removed';
-        if (status === 'removed' && stage === rawEndStage) {
+        const nodeStatus = row.stageStatuses[stage] || 'retained';
+        if (nodeStatus === 'removed' && stage === rawEndStage) {
           label = `${s.skillName}（淘汰）`;
         } else if (stage === rawEndStage) {
           if (s.endLevelName && s.startLevelName !== s.endLevelName) {
@@ -250,7 +285,6 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
       });
     });
 
-    const yearOverview = normalizeYearOverview(detail.yearOverview);
     const calculatedTrend = summaryTrend(job.summary);
     return {
       id: job.id,
@@ -274,7 +308,8 @@ export function buildJobsFromBackend(jobOptions, detailMap) {
       summary: displaySummary,
       categoryEvolution: detail.categoryEvolution || [],
       yearOverview,
-      stageAvailability: yearOverview.map((item) => numericValue(item.sampleCount) > 0),
+      stageAvailability,
+      stageEvolutionAvailability: yearOverview.map((item) => numericValue(item.sampleCount) >= 5),
     };
   });
 }

@@ -12,6 +12,7 @@ import org.iflytek.common.core.domain.R;
 import org.iflytek.common.core.page.TableDataInfo;
 import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.domain.EmergingJobEvidence;
+import org.iflytek.system.service.enterprise.EnterpriseJobService;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.mapper.EmergingJobEvidenceMapper;
 
@@ -31,11 +32,16 @@ public class CandidateJobPositionController extends BaseController
     @Autowired
     private EmergingJobEvidenceMapper evidenceMapper;
 
+    @Autowired
+    private EnterpriseJobService enterpriseJobService;
+
     @GetMapping("/list")
     @Anonymous
     public TableDataInfo list()
     {
-        return getDataTable(clusterMapper.selectCurrentClusterList());
+        List<JobPosition> jobs = new java.util.ArrayList<>(enterpriseJobService.listPublishedCandidateJobs());
+        jobs.addAll(clusterMapper.selectCurrentClusterList());
+        return getDataTable(jobs);
     }
 
     /** 返回当前聚类合并的原始岗位，供求职者查看来源而不重复铺满列表。 */

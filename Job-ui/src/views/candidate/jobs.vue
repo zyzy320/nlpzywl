@@ -70,6 +70,9 @@
             <div class="job-title">
               <h2>
                 {{ job.title }}
+                <span v-if="job.isEnterprisePublished" class="enterprise-job-badge">
+                  企业端发布
+                </span>
                 <span v-if="job.hot" class="hot-job-mark" title="高新兴度岗位">
                   <i class="fas fa-fire"></i>
                 </span>
@@ -101,6 +104,9 @@
           <div>
             <h1>
               {{ detailDisplay.title }}
+              <span v-if="current.isEnterprisePublished" class="enterprise-job-badge enterprise-job-badge--detail">
+                企业端发布 · 可投递
+              </span>
               <span v-if="current.hot" class="hot-job-mark detail-hot" title="高新兴度岗位">
                 <i class="fas fa-fire"></i>
               </span>
@@ -126,7 +132,7 @@
           <span>{{ (detailDisplay.company || '岗')[0] }}</span>
           <div>
             <b>{{ detailDisplay.company || '来源未注明' }}</b>
-            <p>{{ [detailDisplay.location, detailDisplay.source].filter(Boolean).join(' · ') || '岗位聚类来源' }}</p>
+            <p>{{ [current.isEnterprisePublished ? '企业端发布' : '', detailDisplay.location, detailDisplay.source].filter(Boolean).join(' · ') || '岗位聚类来源' }}</p>
           </div>
         </div>
 
@@ -727,7 +733,10 @@ function normalizeJob(job) {
   const city = cityCandidates[0] || '';
   const district = '';
   const publishDate = job.publishDate || job.createTime || '';
-  const isEnterprisePublished = !job.sourceId && job.sourceId !== 0;
+  // 只有后端明确标记的 ent_job 岗位允许投递，不能再用 sourceId 是否为空推断。
+  const isEnterprisePublished = job.sourceType === 'enterprise_published'
+    || job.enterprisePublished === true
+    || job.publishStatus === 'published';
   const skills = resolveJobSkills(job);
   const industry = resolveIndustry(job, skills);
   return {
@@ -757,6 +766,7 @@ function normalizeJob(job) {
     source: job.source || '',
     sourceId: job.sourceId,
     sourceType: job.sourceType || '',
+    enterprisePublished: isEnterprisePublished,
     isEnterprisePublished,
   };
 }
@@ -1390,6 +1400,26 @@ async function copyJobDetail() {
   font-size: 17px;
   margin: 0;
   font-weight: 700;
+}
+
+.enterprise-job-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid #b7e4d5;
+  border-radius: 5px;
+  background: #effbf6;
+  color: #168568;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.enterprise-job-badge--detail {
+  padding: 4px 8px;
+  font-size: 11px;
 }
 
 .job-list .company > span {

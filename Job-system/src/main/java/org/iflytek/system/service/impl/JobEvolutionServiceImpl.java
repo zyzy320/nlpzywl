@@ -75,8 +75,9 @@ public class JobEvolutionServiceImpl implements IJobEvolutionService {
         JobEvolutionDataVO target = summary == null ? null : toJobOption(summary, years);
         if (target == null) return null;
         String position = summary.getStandardPositionName();
-        target.setSkillDetails(listSkillEvolutionDetails(position, summary.getStartYear(), summary.getEndYear()));
-        target.setCategoryEvolution(listCategoryEvolution(position, summary.getStartYear(), summary.getEndYear()));
+        // 页面展示完整时间轴，不能只返回岗位最新一段演变，否则更早年份会在技能图谱中消失。
+        target.setSkillDetails(listSkillEvolutionDetails(position, null, null));
+        target.setCategoryEvolution(listCategoryEvolution(position, null, null));
         target.setYearOverview(years);
         return target;
     }
@@ -115,18 +116,12 @@ public class JobEvolutionServiceImpl implements IJobEvolutionService {
         opt.setEvolutionConfidence(summary.getEvolutionConfidence());
         opt.setEvolutionScope(summary.getEvolutionScope());
         if (years != null && !years.isEmpty()) {
-            PositionYearOverviewVO sampleYear = null;
+            int totalSampleCount = 0;
             for (PositionYearOverviewVO year : years) {
-                if (summary.getEndYear() != null && summary.getEndYear().equals(year.getYear())) {
-                    sampleYear = year;
-                    break;
-                }
+                totalSampleCount += year.getSampleCount() == null ? 0 : year.getSampleCount();
             }
-            if (sampleYear == null) sampleYear = years.get(years.size() - 1);
-            int sampleCount = summary.getEndJobPostingCount() == null
-                    ? (sampleYear.getSampleCount() == null ? 0 : sampleYear.getSampleCount())
-                    : summary.getEndJobPostingCount();
-            opt.setSampleCount(String.format("%,d", sampleCount));
+            // 页面展示岗位的历年总招聘样本量；结束年份样本量单独通过 endJobPostingCount 返回。
+            opt.setSampleCount(String.format("%,d", totalSampleCount));
         } else if (summary.getEndJobPostingCount() != null) {
             opt.setSampleCount(String.format("%,d", summary.getEndJobPostingCount()));
         }
