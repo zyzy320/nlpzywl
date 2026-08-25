@@ -47,14 +47,14 @@
       <div class="report-drawer">
         <span class="report-period">2024 — 2026</span>
         <h2>{{ reportTitle }}</h2>
-        <p>系统结合 {{ activeJob.sampleCount }} 条{{ activeJob.isDemo ? '演示' : '招聘' }}样本、技能共现关系与时间序列变化，形成以下岗位演化判断。</p>
+        <p>基于 {{ activeJob.sampleCount }} 条{{ activeJob.isDemo ? '演示' : '招聘' }}样本，融合技能共现与时间序列信号，识别岗位能力的真实变化。</p>
         <div class="report-summary">
           <article><small>需求趋势</small><strong>{{ activeJob.trend }}</strong></article>
           <article><small>新兴技能</small><strong>{{ addedCount }} 项</strong></article>
           <article><small>升级技能</small><strong>{{ upgradedCount }} 项</strong></article>
         </div>
         <section><h3><i class="fas fa-wand-magic-sparkles"></i> 核心判断</h3><ul><li v-for="item in reportInsights" :key="item">{{ item }}</li></ul></section>
-        <section><h3><i class="fas fa-route"></i> 求职准备建议</h3><p>优先补齐新增且已成为核心要求的技能，并通过可验证的项目经历体现技能之间的组合应用能力。</p></section>
+        <section><h3><i class="fas fa-route"></i> 求职准备建议</h3><p>先补齐“新增 + 核心”能力，再用项目成果证明组合应用，让能力变化转化为可投递优势。</p></section>
         <button type="button" @click="downloadReport"><i class="fas fa-download"></i> 导出演化报告</button>
       </div>
     </el-drawer>

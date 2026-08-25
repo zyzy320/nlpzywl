@@ -6,7 +6,7 @@
         <div class="admin-card-body">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-gray-500 text-sm">待审核</p>
+              <p class="text-gray-500 text-sm">待验证岗位</p>
               <p class="text-3xl font-bold text-orange-500 mt-2">{{ pendingJobs }}</p>
             </div>
             <div class="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center">
@@ -22,7 +22,7 @@
         <div class="admin-card-body">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-gray-500 text-sm">已发布</p>
+              <p class="text-gray-500 text-sm">已发布图谱</p>
               <p class="text-3xl font-bold text-green-500 mt-2">{{ publishedJobs }}</p>
             </div>
             <div class="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
@@ -38,7 +38,7 @@
         <div class="admin-card-body">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-gray-500 text-sm">已驳回</p>
+              <p class="text-gray-500 text-sm">待修正证据</p>
               <p class="text-3xl font-bold text-red-500 mt-2">{{ rejectedJobs }}</p>
             </div>
             <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
@@ -54,7 +54,7 @@
         <div class="admin-card-body">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-gray-500 text-sm">已下架</p>
+              <p class="text-gray-500 text-sm">已归档岗位</p>
               <p class="text-3xl font-bold text-gray-500 mt-2">{{ offlineJobs }}</p>
             </div>
             <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center">
@@ -69,13 +69,13 @@
 
     <div class="admin-card">
       <div class="admin-card-header flex items-center justify-between flex-wrap gap-4">
-        <h3 class="text-lg font-bold text-gray-800">岗位列表</h3>
+        <h3 class="text-lg font-bold text-gray-800">岗位发现与证据列表</h3>
         <div class="flex items-center gap-3 flex-wrap">
           <div class="relative">
             <input
               v-model="searchKeyword"
               type="text"
-              placeholder="搜索岗位名称或公司..."
+              placeholder="搜索岗位、能力或公司..."
               class="admin-input pl-10 w-64"
               style="padding-left: 40px;"
             >
@@ -490,7 +490,7 @@
             <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.43 4.398a1 1 0 00.95.69h4.624c.969 0 1.371 1.24.588 1.81l-3.741 2.718a1 1 0 00-.364 1.118l1.43 4.398c.3.921-.755 1.688-1.539 1.118l-3.741-2.718a1 1 0 00-1.176 0l-3.741 2.718c-.784.57-1.838-.197-1.539-1.118l1.43-4.398a1 1 0 00-.364-1.118L3.457 9.825c-.783-.57-.38-1.81.588-1.81H8.67a1 1 0 00.95-.69l1.43-4.398z"></path>
             </svg>
-            新兴度
+            岗位潜力
           </h4>
           <p class="emerging-score">{{ formatEmergingScore(selectedJob.emergingScore) }}</p>
         </div>

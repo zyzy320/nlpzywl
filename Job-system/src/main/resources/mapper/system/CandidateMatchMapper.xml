@@ -39,13 +39,14 @@
     <select id="selectLatest" resultMap="MatchResult">
         select <include refid="columns"/> from candidate_job_match
         where resume_id = #{resumeId} and job_id = #{jobId} and user_id = #{userId}
-          and algorithm_version = 'cluster-v1'
+          and algorithm_version in ('unified-match-v1-v2', 'cluster-v1')
         order by matched_at desc, id desc limit 1
     </select>
 
     <select id="selectLatestByUserId" resultMap="MatchResult">
         select <include refid="columns"/> from candidate_job_match
-        where user_id = #{userId} and algorithm_version = 'cluster-v1'
+        where user_id = #{userId}
+          and algorithm_version in ('unified-match-v1-v2', 'cluster-v1')
         order by matched_at desc, id desc limit 1
     </select>
 
@@ -56,7 +57,7 @@
             select job_id, max(id) id
             from candidate_job_match
             where resume_id = #{resumeId} and user_id = #{userId}
-              and algorithm_version = 'cluster-v1'
+              and algorithm_version in ('unified-match-v1-v2', 'cluster-v1')
             group by job_id
         ) latest on latest.id = m.id
         order by m.composite_score desc, m.id desc

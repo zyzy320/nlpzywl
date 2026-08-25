@@ -8,7 +8,7 @@
           <p class="eyebrow">求职者端</p>
           <h1>岗位准备指南</h1>
           <p class="hero-copy">
-            围绕简历、岗位意向、能力画像和学习计划，把求职准备拆成可执行的步骤。
+            围绕岗位趋势、能力画像与学习计划，把求职准备拆成可验证的行动。
           </p>
         </div>
         <button class="primary-action" @click="$router.push('/jobs')">
@@ -71,22 +71,22 @@ import CandidateNavbar from "@/components/CandidateNavbar.vue";
 const guideCards = [
   {
     title: "上传简历与岗位意向",
-    desc: "完善基础信息、项目经历、技能标签和期望岗位，让系统形成初始求职画像。",
+    desc: "沉淀项目经历、技能标签与岗位意向，形成可持续更新的求职画像。",
     icon: "fa fa-file-alt",
   },
   {
     title: "人岗匹配画像",
-    desc: "结合岗位要求和个人能力标签，输出匹配度、短板项和优先投递建议。",
+    desc: "对照岗位要求与能力证据，输出匹配度、关键短板和投递建议。",
     icon: "fa fa-user-check",
   },
   {
     title: "学习计划与知识图谱",
-    desc: "根据目标岗位生成学习路线，把缺口技能拆成课程、题目和练习任务。",
+    desc: "根据目标岗位生成学习路线，把能力缺口拆成阶段任务与实践成果。",
     icon: "fa fa-project-diagram",
   },
   {
     title: "模拟面试与笔试训练",
-    desc: "通过结构化面试和岗位题库测评，提前发现表达、基础知识和解题短板。",
+    desc: "用结构化面试与岗位题库检验能力，提前发现表达与实战短板。",
     icon: "fa fa-comments",
   },
 ];

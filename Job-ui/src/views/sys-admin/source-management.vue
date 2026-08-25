@@ -6,7 +6,7 @@
           <i class="fa fa-database"></i>
         </div>
         <div>
-          <p class="stat-card__label">总接入数据源</p>
+          <p class="stat-card__label">总接入信源</p>
           <strong class="stat-card__value">{{ totalSources }}</strong>
         </div>
       </article>
@@ -69,7 +69,7 @@
       <div class="panel-card">
         <div class="panel-card__header">
           <div>
-            <h3>数据源分布占比</h3>
+            <h3>多源信源分布</h3>
           </div>
         </div>
         <div class="panel-card__body panel-card__body--chart">
@@ -81,7 +81,7 @@
     <section class="panel-card">
       <div class="panel-card__header">
         <div>
-          <h3>数据接入动态</h3>
+            <h3>多源数据接入动态</h3>
         </div>
         <span class="live-badge">
           <span class="live-badge__dot"></span>
@@ -163,7 +163,7 @@
     <section id="source-status" ref="sourceStatusSectionRef" class="panel-card panel-card--source-list">
       <div class="panel-card__header panel-card__header--source">
         <div>
-          <h3>信源状态列表</h3>
+          <h3>信源健康状态与采集任务</h3>
         </div>
         <div class="source-actions">
           <span class="source-actions__count"

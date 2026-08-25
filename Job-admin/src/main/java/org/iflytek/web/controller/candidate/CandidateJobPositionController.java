@@ -40,7 +40,8 @@ public class CandidateJobPositionController extends BaseController
     public TableDataInfo list()
     {
         List<JobPosition> jobs = new java.util.ArrayList<>(enterpriseJobService.listPublishedCandidateJobs());
-        jobs.addAll(clusterMapper.selectCurrentClusterList());
+        // 求职者端只需岗位选择与匹配所需字段，限制聚类岗位数量，避免全量关联证据查询拖慢匹配页。
+        jobs.addAll(clusterMapper.selectCurrentClusterSummaryList());
         return getDataTable(jobs);
     }
 

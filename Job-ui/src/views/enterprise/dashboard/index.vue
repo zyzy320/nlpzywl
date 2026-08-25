@@ -10,16 +10,16 @@
           <span class="hero__glow hero__glow--b"></span>
         </div>
         <div class="hero__inner">
-          <span class="hero__eyebrow"><el-icon><Cpu /></el-icon> AI 驱动的企业岗位与人才平台</span>
+          <span class="hero__eyebrow"><el-icon><Cpu /></el-icon> 多源数据驱动 · 岗位能力决策平台</span>
           <h1 class="hero__title">{{ data.hero.title }}</h1>
           <p class="hero__summary">{{ data.hero.summary }}</p>
 
           <div class="hero__actions">
             <el-button type="primary" size="large" @click="go('/enterprise/insights?tab=trends')">
-              查看岗位洞察
+              查看岗位能力洞察
             </el-button>
             <el-button size="large" class="hero__ghost" @click="go('/enterprise/insights?tab=emerging')">
-              查看新兴岗位
+              进入岗位图谱
             </el-button>
           </div>
 
@@ -46,8 +46,8 @@
       <!-- ===== 2. 核心能力 ===== -->
       <section class="home-section reveal">
         <header class="section__head section__head--center">
-          <h2 class="section__title">平台核心能力</h2>
-          <p class="section__sub">围绕岗位趋势、能力标准与人才匹配的一体化企业服务</p>
+          <h2 class="section__title">岗位—能力决策中枢</h2>
+          <p class="section__sub">把市场信号、企业岗位标准与人才匹配连接成一条可解释链路</p>
         </header>
 
         <div class="cap-grid">
@@ -72,8 +72,8 @@
       <section class="home-section reveal">
         <header class="section__head">
           <div>
-            <h2 class="section__title">行业趋势洞察</h2>
-            <p class="section__sub">近期岗位需求指数与热门技能动态</p>
+            <h2 class="section__title">行业趋势与能力信号</h2>
+            <p class="section__sub">观察需求变化，定位正在上升的能力组合</p>
           </div>
           <el-radio-group v-model="trendRange" size="default" @change="renderMarketChart">
             <el-radio-button label="7">近 7 天</el-radio-button>
@@ -110,8 +110,8 @@
       <section class="home-section reveal">
         <header class="section__head">
           <div>
-            <h2 class="section__title">新兴岗位</h2>
-            <p class="section__sub">技术变化催生的高增长岗位，抢先布局能力标准</p>
+            <h2 class="section__title">新兴岗位与能力机会</h2>
+            <p class="section__sub">从多源证据中发现新岗位，提前定义企业能力标准</p>
           </div>
           <el-button link type="primary" @click="go('/enterprise/insights?tab=emerging')">
             查看更多 <el-icon><ArrowRight /></el-icon>
@@ -143,8 +143,8 @@
       <section class="home-data reveal">
         <div class="data__bg" aria-hidden="true"></div>
         <header class="section__head section__head--center data__head">
-          <h2 class="section__title">招聘生态数据</h2>
-          <p class="section__sub">实时掌握企业招聘进度与人岗匹配质量</p>
+          <h2 class="section__title">招聘闭环数据</h2>
+          <p class="section__sub">从岗位标准到人岗匹配，持续验证招聘决策质量</p>
         </header>
         <div class="data__grid">
           <div class="data-cell data-cell--click" @click="go('/enterprise/jobs?status=recruiting')">
@@ -173,8 +173,8 @@
       <!-- ===== 6. 三步快速接入 ===== -->
       <section class="home-section reveal">
         <header class="section__head section__head--center">
-          <h2 class="section__title">三步开启智能招聘</h2>
-          <p class="section__sub">从趋势洞察到岗位发布，快速完成企业招聘闭环</p>
+          <h2 class="section__title">三步形成岗位能力闭环</h2>
+          <p class="section__sub">趋势发现 → 标准定义 → 匹配验证，让岗位能力持续演化</p>
         </header>
 
         <div class="steps">
@@ -195,8 +195,8 @@
         <div class="ent-card setup__card">
           <div class="setup__head">
             <div>
-              <h2 class="section__title">企业设置完善度</h2>
-              <p class="section__sub">完善企业信息可获得更精准的趋势与人才推荐（非必填）</p>
+              <h2 class="section__title">企业岗位画像完善度</h2>
+              <p class="section__sub">补齐企业行业、组织与岗位体系，输出更贴近实际的能力标准</p>
             </div>
             <div class="setup__ring">
               <el-progress type="circle" :percentage="data.setup.overall" :width="80" color="#13c2c2" />
@@ -270,19 +270,19 @@ const counter = reactive({
 
 // 核心能力卡片
 const capabilities = [
-  { title: "岗位趋势洞察", desc: "追踪行业与技术趋势，解读岗位能力变化方向", icon: TrendCharts, tone: "a", path: "/enterprise/insights?tab=trends" },
-  { title: "新兴岗位识别", desc: "发现技术变化催生的高增长岗位与能力标准", icon: DataAnalysis, tone: "b", path: "/enterprise/insights?tab=emerging" },
-  { title: "岗位管理", desc: "统一管理草稿与在招岗位，随时发布与调整", icon: Briefcase, tone: "d", path: "/enterprise/jobs" },
-  { title: "岗位AI优化", desc: "AI一键优化岗位描述，增强吸引力与匹配精准度", icon: MagicStick, tone: "c", path: "/enterprise/jobs?workbench=optimization" },
-  { title: "人才匹配诊断", desc: "候选人能力雷达与人岗匹配可视化诊断", icon: UserFilled, tone: "e", path: "/enterprise/talent" },
-  { title: "企业管理设置", desc: "配置企业画像、发现偏好与组织职级", icon: OfficeBuilding, tone: "f", path: "/enterprise/settings/profile" },
+  { title: "趋势与能力洞察", desc: "融合多源信号，解释岗位需求与能力迁移", icon: TrendCharts, tone: "a", path: "/enterprise/insights?tab=trends" },
+  { title: "新兴岗位发现", desc: "从岗位聚类与证据链中识别高潜岗位", icon: DataAnalysis, tone: "b", path: "/enterprise/insights?tab=emerging" },
+  { title: "岗位标准管理", desc: "沉淀岗位职责、必备能力与应用场景", icon: Briefcase, tone: "d", path: "/enterprise/jobs" },
+  { title: "岗位智能优化", desc: "AI 生成优化建议，人工确认后形成可追溯版本", icon: MagicStick, tone: "c", path: "/enterprise/jobs?workbench=optimization" },
+  { title: "人岗匹配诊断", desc: "以岗位—能力图谱解释候选人优势与缺口", icon: UserFilled, tone: "e", path: "/enterprise/talent" },
+  { title: "企业能力配置", desc: "用企业业务场景约束岗位能力标准", icon: OfficeBuilding, tone: "f", path: "/enterprise/settings/profile" },
 ];
 
 // 三步接入
 const steps = [
-  { title: "洞察趋势与新兴岗位", desc: "了解行业需求变化，锁定值得布局的岗位方向", icon: Search, path: "/enterprise/insights?tab=trends" },
-  { title: "智能优化能力标准", desc: "AI 生成岗位职责与能力标准，人工编辑确认", icon: MagicStick, path: "/enterprise/jobs?workbench=optimization" },
-  { title: "发布岗位匹配人才", desc: "一键发布岗位，查看候选人匹配诊断", icon: Promotion, path: "/enterprise/jobs" },
+  { title: "发现趋势与岗位信号", desc: "汇聚多源数据，定位值得布局的岗位方向", icon: Search, path: "/enterprise/insights?tab=trends" },
+  { title: "定义与更新能力标准", desc: "对比历史版本，标注新增、删除、修改并人工确认", icon: MagicStick, path: "/enterprise/jobs?workbench=optimization" },
+  { title: "发布并验证匹配效果", desc: "把岗位标准用于招聘，回收结果持续迭代", icon: Promotion, path: "/enterprise/jobs" },
 ];
 
 const go = (path) => router.push(path);
@@ -441,7 +441,7 @@ onBeforeUnmount(() => {
 .ent-home {
   display: flex;
   flex-direction: column;
-  gap: 72px;
+  gap: 48px;
 }
 
 /* 滚动淡入上浮 */
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 28px;
+  margin-bottom: 20px;
 }
 .section__head--center {
   flex-direction: column;
@@ -474,15 +474,15 @@ onBeforeUnmount(() => {
   text-align: center;
   gap: 10px;
 }
-.section__title { margin: 0; font-size: 28px; font-weight: 800; color: #1f2d3d; }
-.section__sub { margin: 0; font-size: 15px; color: #64748b; }
+.section__title { margin: 0; font-size: 24px; font-weight: 800; color: #1f2d3d; }
+.section__sub { margin: 0; font-size: 14px; color: #64748b; }
 
 /* ===== 1. Hero ===== */
 .home-hero {
   position: relative;
   overflow: hidden;
   border-radius: 18px;
-  min-height: 460px;
+  min-height: 360px;
   display: flex;
   align-items: center;
   color: #fff;
@@ -499,7 +499,7 @@ onBeforeUnmount(() => {
 
 .hero__inner {
   position: relative;
-  padding: 72px 56px;
+  padding: 52px 48px;
   max-width: 720px;
 }
 .hero__eyebrow {
@@ -508,14 +508,14 @@ onBeforeUnmount(() => {
   padding: 5px 14px; border-radius: 999px;
   color: #a5f3fc; background: rgba(19, 194, 194, 0.12);
   border: 1px solid rgba(94, 234, 212, 0.35);
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
-.hero__title { margin: 0; font-size: 46px; line-height: 1.22; font-weight: 800; }
+.hero__title { margin: 0; font-size: 38px; line-height: 1.2; font-weight: 800; }
 .hero__summary {
-  margin: 20px 0 0; font-size: 17px; line-height: 1.75;
+  margin: 16px 0 0; font-size: 15px; line-height: 1.65;
   color: rgba(255, 255, 255, 0.78); max-width: 720px;
 }
-.hero__actions { display: flex; gap: 14px; flex-wrap: wrap; margin: 30px 0 42px; }
+.hero__actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0 32px; }
 .hero__ghost {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.4);
@@ -523,25 +523,25 @@ onBeforeUnmount(() => {
 }
 .hero__ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: #fff; color: #fff; }
 
-.hero__stats { display: flex; align-items: center; gap: 40px; flex-wrap: wrap; }
+.hero__stats { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; }
 .hero-stat__num {
-  font-size: 40px; font-weight: 800; color: #fff; line-height: 1;
+  font-size: 34px; font-weight: 800; color: #fff; line-height: 1;
   em { font-style: normal; font-size: 16px; font-weight: 600; color: #5eead4; margin-left: 4px; }
 }
-.hero-stat__label { margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.66); }
-.hero-stat__divider { width: 1px; height: 44px; background: rgba(255, 255, 255, 0.16); }
+.hero-stat__label { margin-top: 6px; font-size: 13px; color: rgba(255, 255, 255, 0.66); }
+.hero-stat__divider { width: 1px; height: 38px; background: rgba(255, 255, 255, 0.16); }
 
 /* ===== 2. 核心能力 ===== */
 .cap-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  gap: 18px;
 }
 .cap-card {
   background: #fff;
   border: 1px solid #e6ebf2;
   border-radius: 12px;
-  padding: 28px 26px;
+  padding: 22px 22px;
   cursor: pointer;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
   transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
@@ -554,8 +554,8 @@ onBeforeUnmount(() => {
 .cap-card:hover .cap-card__link { color: #409eff; gap: 8px; }
 .cap-card__icon {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 54px; height: 54px; border-radius: 14px;
-  font-size: 26px; color: #fff; margin-bottom: 18px;
+  width: 48px; height: 48px; border-radius: 12px;
+  font-size: 23px; color: #fff; margin-bottom: 14px;
 }
 .cap-card__icon--a { background: linear-gradient(135deg, #409eff, #13c2c2); }
 .cap-card__icon--b { background: linear-gradient(135deg, #13c2c2, #67c23a); }
@@ -563,8 +563,8 @@ onBeforeUnmount(() => {
 .cap-card__icon--d { background: linear-gradient(135deg, #409eff, #6366f1); }
 .cap-card__icon--e { background: linear-gradient(135deg, #13c2c2, #409eff); }
 .cap-card__icon--f { background: linear-gradient(135deg, #22b8cf, #13c2c2); }
-.cap-card__title { margin: 0 0 8px; font-size: 19px; font-weight: 700; color: #1f2d3d; }
-.cap-card__desc { margin: 0 0 16px; font-size: 14px; line-height: 1.7; color: #64748b; }
+.cap-card__title { margin: 0 0 6px; font-size: 18px; font-weight: 700; color: #1f2d3d; }
+.cap-card__desc { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: #64748b; }
 .cap-card__link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 14px; font-weight: 600; color: #94a3b8;
@@ -588,8 +588,8 @@ onBeforeUnmount(() => {
   align-items: stretch;
 }
 .trends__chart-card { display: flex; }
-.trends__chart { width: 100%; height: 340px; }
-.trends__side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 16px; }
+.trends__chart { width: 100%; height: 280px; }
+.trends__side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 12px; }
 
 /* ===== 4. 新兴岗位 ===== */
 .emerging__grid {
@@ -598,6 +598,7 @@ onBeforeUnmount(() => {
   gap: 24px;
 }
 .emerging-card {
+  padding: 20px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -606,7 +607,7 @@ onBeforeUnmount(() => {
 }
 .emerging-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(31, 45, 61, 0.12); }
 .emerging-card__head { display: flex; align-items: center; justify-content: space-between; }
-.emerging-card__name { margin: 0; font-size: 19px; font-weight: 700; color: #1f2d3d; }
+.emerging-card__name { margin: 0; font-size: 18px; font-weight: 700; color: #1f2d3d; }
 .emerging-card__heat { display: inline-flex; align-items: center; gap: 4px; color: #f56c6c; font-weight: 600; font-size: 14px; }
 .emerging-card__desc { margin: 0; font-size: 14px; line-height: 1.7; color: #64748b; }
 .emerging-card__skills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
@@ -616,7 +617,7 @@ onBeforeUnmount(() => {
   position: relative;
   overflow: hidden;
   border-radius: 18px;
-  padding: 52px 40px 40px;
+  padding: 40px 32px 32px;
   background: linear-gradient(135deg, #0f2f3a 0%, #17223f 60%, #10162e 100%);
   color: #fff;
 }
@@ -628,19 +629,19 @@ onBeforeUnmount(() => {
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at 70% 30%, #000 10%, transparent 72%);
 }
-.data__head { position: relative; margin-bottom: 36px; }
+.data__head { position: relative; margin-bottom: 28px; }
 .data__head .section__title { color: #fff; }
 .data__head .section__sub { color: rgba(255, 255, 255, 0.7); }
 .data__grid {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
-  margin-bottom: 28px;
+  gap: 16px;
+  margin-bottom: 22px;
 }
 .data-cell {
   text-align: center;
-  padding: 24px 12px;
+  padding: 18px 10px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -649,13 +650,13 @@ onBeforeUnmount(() => {
 .data-cell--click { cursor: pointer; }
 .data-cell--click:hover { transform: translateY(-4px); background: rgba(255, 255, 255, 0.1); }
 .data-cell__num {
-  font-size: 46px; font-weight: 800; line-height: 1; color: #fff;
+  font-size: 38px; font-weight: 800; line-height: 1; color: #fff;
   em { font-style: normal; font-size: 20px; color: #5eead4; margin-left: 2px; }
 }
 .data-cell__num.urgent { color: #ffb4b4; }
-.data-cell__label { margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
+.data-cell__label { margin-top: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.7); }
 .data__funnel-card { position: relative; }
-.data__funnel { height: 310px; }
+.data__funnel { height: 260px; }
 
 /* ===== 6. 三步接入 ===== */
 .steps {
@@ -666,7 +667,7 @@ onBeforeUnmount(() => {
 .step-card {
   flex: 1;
   text-align: center;
-  padding: 30px 22px;
+  padding: 24px 18px;
   background: #fff;
   border: 1px solid #e6ebf2;
   border-radius: 12px;
@@ -682,16 +683,16 @@ onBeforeUnmount(() => {
 }
 .step-card__icon {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 56px; height: 56px; border-radius: 16px;
-  font-size: 26px; color: #fff; margin-bottom: 16px;
+  width: 50px; height: 50px; border-radius: 14px;
+  font-size: 23px; color: #fff; margin-bottom: 12px;
   background: linear-gradient(135deg, #409eff, #13c2c2);
 }
-.step-card__title { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: #1f2d3d; }
-.step-card__desc { margin: 0; font-size: 14px; line-height: 1.7; color: #64748b; }
+.step-card__title { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: #1f2d3d; }
+.step-card__desc { margin: 0; font-size: 13px; line-height: 1.6; color: #64748b; }
 .step-arrow { font-size: 22px; color: #c0c4cc; align-self: center; flex-shrink: 0; }
 
 /* ===== 7. 企业设置完善度 ===== */
-.setup__card { padding: 28px; }
+.setup__card { padding: 22px; }
 .setup__head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
 .setup__items { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .setup__item {
@@ -708,7 +709,7 @@ onBeforeUnmount(() => {
 
 /* ===== 响应式 ===== */
 @media (max-width: 1024px) {
-  .ent-home { gap: 56px; }
+  .ent-home { gap: 40px; }
   .cap-grid { grid-template-columns: repeat(2, 1fr); }
   .trends__body { grid-template-columns: 1fr; }
   .trends__side { grid-template-rows: none; grid-template-columns: repeat(3, 1fr); }
@@ -719,7 +720,7 @@ onBeforeUnmount(() => {
   .step-arrow { transform: rotate(90deg); }
 }
 @media (max-width: 640px) {
-  .ent-home { gap: 44px; }
+  .ent-home { gap: 32px; }
   .hero__inner { padding: 48px 24px 40px; }
   .hero__title { font-size: 28px; }
   .hero__summary { font-size: 15px; }

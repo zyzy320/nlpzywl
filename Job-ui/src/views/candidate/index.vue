@@ -7,7 +7,7 @@
         <p class="hero__eyebrow">AI 求职成长平台 · 新职业发现中心</p>
         <h1>发现新兴岗位，找到更适合你的职业方向</h1>
         <p class="hero__text">
-          从简历解析、技能画像到人岗匹配和学习路线，让每一次投递都有清晰依据。
+          从岗位趋势到能力画像，再到匹配与学习，让每一次投递都有数据依据。
         </p>
         <div class="hero__actions">
           <router-link to="/candidate/resume-intent" class="primary-action">生成简历</router-link>
@@ -21,7 +21,7 @@
         <div>
           <span>CORE FEATURES</span>
           <h2>开始你的智能求职旅程</h2>
-          <p>按照求职流程逐步完善数据，<br>系统会持续提升岗位推荐准确度</p>
+          <p>补齐关键数据，<br>系统持续校准你的岗位方向与能力路径</p>
         </div>
       </section>
       <section class="quick-grid">
@@ -69,7 +69,7 @@
           <template v-else>
             <div v-if="trendsError" class="trend-error-banner">
               <i class="fas fa-info-circle"></i>
-              <span>暂未连接到最新数据，展示参考排行</span>
+              <span>最新数据同步中，当前展示参考排行</span>
             </div>
             <div class="trend-list">
               <div v-for="(trend,index) in trends" :key="trend.name" class="trend-row">
@@ -91,7 +91,7 @@
           <div class="panel__head">
             <div>
               <h2>推荐岗位</h2>
-              <p>根据当前画像和意向岗位生成的高匹配机会</p>
+              <p>基于能力画像与求职意向筛选高匹配机会</p>
             </div>
             <router-link to="/jobs">全部岗位</router-link>
           </div>
@@ -115,7 +115,7 @@
           <div class="panel__head">
             <div>
               <h2>学习计划</h2>
-              <p>围绕目标岗位自动拆解能力短板</p>
+              <p>围绕目标岗位拆解短板，生成可执行任务</p>
             </div>
             <router-link :to="{ path: '/candidate/jobParse', query: { resumeId: activeResumeId }, hash: '#learning-plan' }">查看计划</router-link>
           </div>
@@ -210,37 +210,37 @@ onBeforeUnmount(() => {
 const featureCards = [
   {
     title: '生成简历',
-    desc: '上传素材，快速形成可投递的简历初稿。',
+    desc: '提取经历与能力证据，生成可投递的简历初稿。',
     icon: 'fa fa-upload',
     path: '/candidate/resume-intent',
   },
   {
     title: '个人技能画像',
-    desc: '查看技能结构、熟练度、成长趋势和能力证据。',
+    desc: '看清技能结构、熟练度变化与可验证能力证据。',
     icon: 'fa fa-chart-pie',
     path: '/candidate/skillProfile',
   },
   {
     title: '人岗匹配',
-    desc: '结合当前画像，计算与目标岗位的契合度。',
+    desc: '用岗位要求对照能力证据，解释匹配结果。',
     icon: 'fa fa-compass',
     path: '/candidate/skillProfile#profile-match',
   },
   {
     title: '目标岗位推荐',
-    desc: '基于画像筛选更适合你的岗位方向。',
+    desc: '结合画像与市场信号，筛选更适合的岗位方向。',
     icon: 'fa fa-project-diagram',
     path: '/candidate/skillProfile#emerging-jobs',
   },
   {
     title: '新兴岗位快讯',
-    desc: '查看趋势更强的新兴岗位和行业变化。',
+    desc: '捕捉岗位增量与能力升级，提前布局新机会。',
     icon: 'fa fa-fire',
     path: '/candidate/skillProfile#emerging-jobs',
   },
   {
     title: '学习计划',
-    desc: '围绕目标岗位，补齐能力差距与短板。',
+    desc: '围绕关键差距安排学习任务，沉淀项目成果。',
     icon: 'fa fa-book-open',
     path: '/candidate/jobParse#learning-plan',
   },

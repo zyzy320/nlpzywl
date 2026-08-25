@@ -52,6 +52,22 @@ public class EnterpriseJobService
                 .collect(Collectors.toList());
     }
 
+    /** 根据求职者端映射后的岗位 ID 还原企业发布岗位。 */
+    public JobPosition getPublishedCandidateJob(Long candidateJobId)
+    {
+        if (candidateJobId == null || candidateJobId < CANDIDATE_JOB_ID_OFFSET)
+        {
+            return null;
+        }
+        Long sourceId = candidateJobId - CANDIDATE_JOB_ID_OFFSET;
+        EntJob job = entJobMapper.selectEntJobById(sourceId);
+        if (job == null || "1".equals(job.getStatus()) || !"published".equals(job.getPublishStatus()))
+        {
+            return null;
+        }
+        return toCandidateJob(job);
+    }
+
     public Map<String, Object> getJobDetail(Long id)
     {
         EntJob job = entJobMapper.selectEntJobById(id);

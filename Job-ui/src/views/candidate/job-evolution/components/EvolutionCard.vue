@@ -6,7 +6,7 @@
         <div>
           <h2>{{ localJob.name }}能力演化 <span v-if="localJob.isDemo" class="demo-badge">演示样例</span></h2>
           <p>{{ localJob.isDemo ? '演示样本' : '历年总样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><span v-if="confidenceLabel" class="confidence-badge">{{ confidenceLabel }}</span><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
-          <small class="timeline-note">时间轴：2024 · 2025 · 2026上半年 · 2026下半年；2024年前归入2024，2026按原始日期拆分</small>
+          <small class="timeline-note">时间轴：2024 → 2025 → 2026上半年 → 2026下半年；按招聘样本时间聚合</small>
         </div>
       </div>
       <div class="head-actions">
@@ -56,8 +56,8 @@
           </div>
         </div>
 
-        <div v-if="unavailableStageLabels.length" class="graph-data-note"><i class="fas fa-circle-info"></i> {{ unavailableStageLabels.join('、') }}暂无该岗位招聘数据；演变计算会跳过空时间段，连接前后实际有数据的阶段</div>
-        <div v-if="insufficientStageLabels.length" class="graph-data-note"><i class="fas fa-triangle-exclamation"></i> {{ insufficientStageLabels.join('、') }}样本少于5条，仅显示岗位数量，不单独生成该阶段技能演变结论</div>
+        <div v-if="unavailableStageLabels.length" class="graph-data-note"><i class="fas fa-circle-info"></i> {{ unavailableStageLabels.join('、') }}暂无招聘样本，系统跳过空档并连接前后有效阶段</div>
+        <div v-if="insufficientStageLabels.length" class="graph-data-note"><i class="fas fa-triangle-exclamation"></i> {{ insufficientStageLabels.join('、') }}样本不足5条，仅展示数量，不生成单独的技能演化结论</div>
         <SkillEvolutionGraph
           v-if="viewMode === 'skill'"
           :job-name="localJob.name"
@@ -159,7 +159,7 @@
             </g>
           </svg>
 
-          <div class="job-note"><i class="fas fa-circle-info"></i><p><strong>如何理解两种视图？</strong><span>岗位演变展示该岗位年度招聘需求量的真实变化；技能演变展示岗位对具体能力的要求如何升级。当前数据没有岗位名称迁移记录，因此不会虚构岗位名称的新增、消失或合并。</span></p></div>
+          <div class="job-note"><i class="fas fa-circle-info"></i><p><strong>两种视图分别看什么？</strong><span>岗位演变看需求量变化，技能演变看能力要求升级。当前暂无岗位名称迁移证据，因此不虚构岗位的新增、消失或合并。</span></p></div>
         </div>
 
         <footer class="graph-footer">

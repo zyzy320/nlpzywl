@@ -1195,7 +1195,12 @@ async function updateResumeMatch(forceRecompute = false) {
     }));
     await showStageJobRecommendations();
   } catch (error) {
-    if (sequence === matchRequestSequence) ElMessage.error('后端匹配计算失败，请稍后重试');
+    if (sequence === matchRequestSequence) {
+      const detail = error?.message && !/timeout|Network Error|Request failed/i.test(error.message)
+        ? `：${error.message}`
+        : '';
+      ElMessage.error(`后端匹配计算失败${detail}，请稍后重试`);
+    }
   }
 }
 

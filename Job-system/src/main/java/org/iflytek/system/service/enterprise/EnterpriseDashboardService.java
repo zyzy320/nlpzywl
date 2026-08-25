@@ -68,8 +68,8 @@ public class EnterpriseDashboardService
     private Map<String, Object> hero()
     {
         Map<String, Object> hero = new LinkedHashMap<>();
-        hero.put("title", "技术变化，正在重新定义岗位能力");
-        hero.put("summary", "洞察行业趋势与新兴岗位，让每一次招聘都对准未来真正需要的能力。");
+        hero.put("title", "让岗位能力标准跟上技术变化");
+        hero.put("summary", "融合多源招聘信号与岗位—能力图谱，发现变化、定义标准、验证匹配。");
         return hero;
     }
 

@@ -6,7 +6,7 @@
       <section class="page-head">
         <p>人岗匹配画像</p>
         <h1>岗位适配度与学习计划</h1>
-        <span>根据简历、岗位意向和测评结果，拆解岗位要求、能力差距和下一步学习任务。</span>
+        <span>融合简历证据、岗位要求与测评结果，输出可解释的匹配结论和下一步行动。</span>
       </section>
 
       <section class="summary-grid">
@@ -21,7 +21,7 @@
           <div class="panel-head">
             <div>
               <h2>匹配岗位</h2>
-              <p>优先展示当前画像下最值得投递的岗位</p>
+              <p>按能力覆盖度与岗位趋势，筛选当前最值得投递的机会</p>
             </div>
             <router-link to="/candidate/resume-intent">更新意向</router-link>
           </div>
@@ -55,7 +55,7 @@
         <div class="panel-head">
           <div>
             <h2>学习计划</h2>
-            <p>围绕岗位差距生成阶段任务，后续可接入真实学习资源库。</p>
+            <p>围绕关键差距生成阶段任务，把能力短板转化为可执行的成长路径。</p>
           </div>
           <router-link to="/ai-assistant/mock-defense">开始模拟面试</router-link>
         </div>

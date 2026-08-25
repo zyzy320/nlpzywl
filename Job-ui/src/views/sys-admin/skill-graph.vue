@@ -49,7 +49,7 @@
 
     <div class="admin-card">
       <div class="admin-card-header">
-        <h3 class="text-lg font-bold text-gray-800">技能关系图谱</h3>
+        <h3 class="text-lg font-bold text-gray-800">岗位—能力关系图谱</h3>
         <div class="flex items-center gap-4 flex-wrap">
           <!-- 搜索区 -->
           <div class="flex items-center gap-2 search-group">
@@ -59,7 +59,7 @@
               filterable
               remote
               reserve-keyword
-              placeholder="搜索技能"
+              placeholder="搜索能力节点"
               :remote-method="searchSkillOptions"
               :loading="skillSearchLoading"
               clearable
@@ -76,7 +76,7 @@
             <el-autocomplete
               v-model="jobSearchKeyword"
               :fetch-suggestions="searchJobOptions"
-              placeholder="搜索岗位"
+              placeholder="搜索岗位节点"
               :debounce-method="300"
               clearable
               class="job-search"
@@ -112,7 +112,7 @@
         </div>
         <div v-show="!loading && (!graphData || !graphData.nodes || graphData.nodes.length === 0)" class="flex flex-col items-center justify-center graph-container text-gray-400">
           <p class="text-lg mb-2">暂无图谱数据</p>
-          <p class="text-sm mb-4">请先同步MySQL数据到Neo4j知识图谱</p>
+          <p class="text-sm mb-4">请先同步岗位与能力数据到 Neo4j 图谱</p>
           <button class="btn-admin-outline" @click="handleSync" :disabled="syncing">立即同步</button>
         </div>
         <div ref="chartRef" class="graph-container" v-show="!loading && graphData && graphData.nodes && graphData.nodes.length > 0"></div>

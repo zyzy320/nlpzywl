@@ -2,9 +2,9 @@
   <div v-loading="loading" class="governance-page">
     <section class="governance-hero">
       <div>
-        <span class="hero-kicker">NEW ROLE INTELLIGENCE</span>
-        <h1>新兴岗位数据引擎</h1>
-        <p>从趋势发现到岗位入库，构建面向新兴岗位的标准化治理工作台。</p>
+        <span class="hero-kicker">MULTI-SOURCE JOB INTELLIGENCE</span>
+        <h1>多源岗位数据治理引擎</h1>
+        <p>汇聚招聘 JD、企业官网与行业趋势，完成清洗、交叉验证、岗位标准化与证据留痕。</p>
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button type="button" class="narrator-quick-btn" @click="openNarrator">
@@ -34,7 +34,7 @@
     <section class="panel pipeline-panel">
       <div class="panel-head">
         <div>
-          <h2>从原始数据到可用数据</h2>
+            <h2>多源异构数据 → 可用岗位知识</h2>
           <!-- <p>每一步都保留来源追溯，便于检查原始页面、清洗结果和评分依据。</p> -->
         </div>
         <span class="time-badge"
@@ -57,7 +57,7 @@
       <figure class="governance-loop">
         <div class="governance-loop__head">
           <div>
-            <h3>数据治理全流程流转</h3>
+            <h3>岗位数据治理闭环 · 采集—清洗—验证—入库—发布</h3>
           </div>
         </div>
         <img
@@ -107,7 +107,7 @@
             </div>
             <div class="compare-side compare-side--clean">
               <div class="compare-side__head">
-                <span>标准化岗位数据</span>
+                <span>标准化岗位—能力要素</span>
                 <small
                   >新兴度 {{ item.emergingScore || 0 }} / 质量
                   {{ item.qualityScore || 0 }}</small
@@ -154,8 +154,8 @@
       <div class="panel">
         <div class="panel-head">
           <div>
-            <h2>多源数据接入</h2>
-            <p>新闻来源负责趋势关键词，招聘网站和企业官网负责岗位供给。</p>
+            <h2>多源异构数据接入</h2>
+            <p>招聘平台提供真实需求，企业官网提供一手岗位，新闻与政策提供趋势信号；多源交叉验证，降低单一来源偏差。</p>
           </div>
         </div>
         <div class="source-table">
@@ -186,9 +186,9 @@
       <div class="panel">
         <div class="panel-head">
           <div>
-            <h2>岗位评分逻辑</h2>
+            <h2>岗位与能力评分逻辑</h2>
             <p>
-              新兴度不是人工随便写的，而是由关键词命中和岗位质量等因素共同判断。
+              趋势命中、字段质量、多源一致性与标准化结果共同形成可解释评分，不把黑盒结论直接交给管理员。
             </p>
           </div>
         </div>
@@ -208,9 +208,9 @@
       <div class="panel">
         <div class="panel-head">
           <div>
-            <h2>原始数据状态</h2>
+            <h2>原始数据质量状态</h2>
             <p>
-              原始表保留未清洗文本、链接和处理状态，失败数据不会直接进入可用岗位。
+              保留原文、链接与处理状态，让每条岗位结论可回溯，失败数据不会直接进入可用岗位。
             </p>
           </div>
         </div>
@@ -234,8 +234,8 @@
       <div class="panel">
         <div class="panel-head">
           <div>
-            <h2>新兴度分布</h2>
-            <p>用于查看岗位库中高潜岗位、中等岗位和低分岗位的占比。</p>
+            <h2>岗位潜力分布</h2>
+            <p>识别高潜岗位与能力信号，为后续图谱构建和标准更新提供优先级。</p>
           </div>
         </div>
         <div class="score-bars">
@@ -261,8 +261,8 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <h2>关键词与最近原始数据</h2>
-          <p>关键词来自新闻趋势和岗位标签；原始数据可点击跳转到采集来源。</p>
+          <h2>趋势信号与原始证据</h2>
+          <p>从新闻趋势、岗位标签与来源页面提取信号，支持回看、核验与人工修正。</p>
         </div>
       </div>
       <div class="detail-grid">

@@ -28,6 +28,7 @@ import org.iflytek.system.service.matching.JobSkillResolver;
 import org.iflytek.system.service.matching.MatchInput;
 import org.iflytek.system.service.matching.MatchResult;
 import org.iflytek.system.service.matching.UnifiedMatchEngine;
+import org.iflytek.system.service.enterprise.EnterpriseJobService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,7 @@ public class CandidateMatchService
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UnifiedMatchEngine unifiedMatchEngine;
     @Autowired private JobSkillResolver jobSkillResolver;
+    @Autowired private EnterpriseJobService enterpriseJobService;
 
     @Transactional(transactionManager = "jdbcTransactionManager")
     public Map<String, Object> compute(Long userId, Long resumeId, Long jobId, boolean regeneratePlan)
@@ -55,7 +57,7 @@ public class CandidateMatchService
         {
             throw new IllegalArgumentException("简历不存在或无权访问");
         }
-        JobPosition job = jobMapper.selectCurrentClusterById(jobId);
+        JobPosition job = resolveJob(jobId);
         if (job == null)
         {
             throw new IllegalArgumentException("岗位不存在");
@@ -274,6 +276,15 @@ public class CandidateMatchService
         return ALGORITHM_VERSION.equals(version) || LEGACY_ALGORITHM_VERSION.equals(version);
     }
 
+    private JobPosition resolveJob(Long jobId)
+    {
+        if (jobId != null && jobId >= EnterpriseJobService.CANDIDATE_JOB_ID_OFFSET)
+        {
+            return enterpriseJobService.getPublishedCandidateJob(jobId);
+        }
+        return jobMapper.selectCurrentClusterById(jobId);
+    }
+
     private String safe(String value)
     {
         return value == null ? "" : value;
@@ -412,7 +423,7 @@ public class CandidateMatchService
 
     private Map<String, Object> enrichStoredMatch(CandidateJobMatch match, Long userId)
     {
-        JobPosition job = jobMapper.selectCurrentClusterById(match.getJobId());
+        JobPosition job = resolveJob(match.getJobId());
         CandidateResume resume = resumeMapper.selectByIdAndUserId(match.getResumeId(), userId);
         CandidateLearningPlan plan = planMapper.selectByMatchIdAndUserId(match.getId(), userId);
         List<Map<String, Object>> dimensions = readDimensions(match.getDimensionScores());

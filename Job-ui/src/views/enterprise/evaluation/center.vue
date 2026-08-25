@@ -10,8 +10,8 @@
 
     <main>
       <header class="hero">
-        <div><span>ACCURACY EVALUATION CENTER</span><h1>评测与验收中心</h1><p>以真实数据集批量验证JD解析、简历解析与人岗匹配，保留指标和错误证据。</p></div>
-        <div class="hero-status"><i></i><span>真实后端评测</span></div>
+        <div><span>VERIFIABLE JOB INTELLIGENCE</span><h1>岗位智能可验证中心</h1><p>用真实数据集验证 JD 解析、能力抽取与人岗匹配，让岗位—能力图谱可测、可解释、可迭代。</p></div>
+        <div class="hero-status"><i></i><span>真实数据集评测</span></div>
       </header>
 
       <EvaluationOverviewSection />
@@ -27,7 +27,7 @@
       </section>
 
       <section id="jd-evaluation" class="page-section jd-section">
-        <div class="section-title"><span>02</span><div><small>JD PARSING EVALUATION</small><h2>JD解析</h2><p>上传算法抽取结果 Excel 与人工标注 JSON，按 sample_id 对齐并计算字段准确率和技能 F1。</p></div></div>
+        <div class="section-title"><span>02</span><div><small>JD PARSING EVALUATION</small><h2>JD 解析与能力抽取</h2><p>对齐算法结果与人工标注，验证岗位字段、能力实体与技能 F1，保留可回看的错误证据。</p></div></div>
         <JdServerEvaluator />
       </section>
 
@@ -37,7 +37,7 @@
       </section>
 
       <section id="job-match-evaluation" class="page-section match-section">
-        <div class="section-title"><span>04</span><div><small>JOB MATCH EVALUATION</small><h2>人岗匹配</h2><p>用人工标注的简历—岗位样本验证正式匹配算法，输出准确率、P/R/F1及混淆矩阵。</p></div></div>
+        <div class="section-title"><span>04</span><div><small>JOB MATCH EVALUATION</small><h2>岗位—能力匹配验证</h2><p>用人工标注的简历—岗位样本验证匹配算法，输出准确率、P/R/F1及混淆矩阵。</p></div></div>
         <JobMatchEvaluator />
       </section>
     </main>

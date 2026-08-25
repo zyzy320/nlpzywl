@@ -1,8 +1,8 @@
 <template>
   <div class="jobs-topbar" style="margin:32px 0 16px">
     <div class="jobs-topbar__info">
-      <h1>AI岗位优化</h1>
-      <span class="jobs-topbar__count">选择左侧岗位，AI 自动优化岗位描述与技能</span>
+      <h1>岗位能力标准工作台</h1>
+      <span class="jobs-topbar__count">对比历史版本，AI 提议变化，人工确认后发布</span>
     </div>
   </div>
   <div class="opt-layout" style="margin-top:0">
@@ -10,7 +10,7 @@
       <div class="opt-panel opt-panel--input">
         <div class="opt-panel__bar opt-panel__bar--input">
           <span class="opt-panel__bar-title"><el-icon><EditPen /></el-icon> 岗位信息输入</span>
-          <span class="opt-panel__bar-tip">选择或新建，AI 为你生成能力标准</span>
+          <span class="opt-panel__bar-tip">选择或新建岗位，生成可追溯的能力标准版本</span>
         </div>
 
         <div class="opt-panel__body" :class="{ 'opt-panel__body--flex': inputMode === 'existing' }">
@@ -26,7 +26,7 @@
           <!-- 已有岗位：竖排岗位卡片 + 可滚动 -->
           <template v-if="inputMode === 'existing'">
             <label class="opt-field__label opt-field__label--list">
-              <el-icon class="c-blue"><Briefcase /></el-icon> 选择要优化的岗位
+              <el-icon class="c-blue"><Briefcase /></el-icon> 选择要更新的岗位标准
               <span class="opt-list-count">{{ filteredJobs.length }} / {{ jobOptions.length }} 个</span>
             </label>
 
@@ -75,7 +75,7 @@
                 v-model="newRequirement"
                 type="textarea"
                 :autosize="{ minRows: 4, maxRows: 8 }"
-                placeholder="例如：希望岗位覆盖知识库与智能体开发能力。"
+                placeholder="例如：希望岗位新增知识库、智能体开发与效果评测能力。"
               />
             </div>
           </template>
@@ -85,7 +85,7 @@
           <span class="opt-hint"><el-icon><InfoFilled /></el-icon> AI 结果仅供参考，请编辑后使用</span>
           <el-button type="primary" size="large" round :loading="generating" @click="generate">
             <el-icon v-if="!generating"><MagicStick /></el-icon>
-            {{ generating ? "AI 分析中..." : "生成优化方案" }}
+            {{ generating ? "正在分析能力变化..." : "生成能力更新方案" }}
           </el-button>
         </div>
       </div>
@@ -118,9 +118,9 @@
         </div>
 
         <div class="opt-panel__body">
-          <!-- 业务变化 / 优化需求（已有岗位模式）：置于结果之上 -->
+          <!-- 能力变化 / 更新需求（已有岗位模式）：置于结果之上 -->
           <div v-if="inputMode === 'existing'" class="opt-reqbox">
-            <label class="opt-field__label"><el-icon class="c-teal"><MagicStick /></el-icon> 业务变化 / 优化需求</label>
+            <label class="opt-field__label"><el-icon class="c-teal"><MagicStick /></el-icon> 能力变化 / 更新需求</label>
             <el-input
               v-model="requirement"
               type="textarea"
@@ -132,7 +132,7 @@
 
           <el-skeleton v-if="generating" :rows="10" animated />
 
-          <!-- ==== 已有岗位：优化前 / 优化后 对比 ==== -->
+          <!-- ==== 已有岗位：基线版本 / 更新版本对比 ==== -->
           <div v-else-if="result && compareMode" class="opt-result">
             <div class="opt-result__meta">
               <ConfidenceTag :value="result.confidence" />
@@ -141,9 +141,9 @@
 
             <div class="opt-cmp">
               <div class="opt-cmp__head">
-                <div class="opt-cmp__head-cell opt-cmp__head-cell--before">优化前</div>
+                <div class="opt-cmp__head-cell opt-cmp__head-cell--before">基线版本</div>
                 <div class="opt-cmp__head-cell opt-cmp__head-cell--after">
-                  优化后 <span class="opt-cmp__legend"><i></i>为新增/优化内容</span>
+                  更新后 <span class="opt-cmp__legend"><i></i>高亮新增/修改内容</span>
                 </div>
               </div>
 
@@ -413,20 +413,20 @@
           <el-button round @click="generate"><el-icon><Refresh /></el-icon> 重新生成</el-button>
           <el-button round @click="saveDraft"><el-icon><Document /></el-icon> 保存草稿</el-button>
           <el-button type="primary" round @click="saveAndPublish">
-            <el-icon><Promotion /></el-icon> 保存并去发布
+            <el-icon><Promotion /></el-icon> 保存标准并发布
           </el-button>
         </div>
       </div>
     </div>
 
   <!-- 字段优化弹窗 -->
-  <el-dialog v-model="fieldDialog.visible" :title="'自动优化 — ' + fieldDialog.label" width="600px" align-center destroy-on-close>
+  <el-dialog v-model="fieldDialog.visible" :title="'能力更新 — ' + fieldDialog.label" width="600px" align-center destroy-on-close>
     <div v-if="fieldDialog.result" class="field-dialog__section">
-      <span class="field-dialog__label">AI 优化结果</span>
+      <span class="field-dialog__label">AI 能力更新建议</span>
       <div class="field-dialog__content field-dialog__content--new">{{ fieldDialog.result }}</div>
     </div>
     <div v-if="!fieldDialog.result" class="field-dialog__section">
-      <span class="field-dialog__label">描述你要怎么优化「{{ fieldDialog.label }}」</span>
+      <span class="field-dialog__label">描述你要如何更新「{{ fieldDialog.label }}」</span>
       <el-input v-model="fieldDialog.requirement" type="textarea" :rows="4" placeholder="直接输入要增加的内容，如：Python / 熟练掌握K8s与Docker。多条可用换行或分号分隔" />
     </div>
     <template #footer>

@@ -6,7 +6,7 @@
         <div>
           <span>PERSON-JOB FIT</span>
           <h1>人岗匹配与成长计划</h1>
-          <p>一次完成岗位匹配分析、新兴岗位推荐和个性化学习规划。</p>
+          <p>用能力证据连接岗位要求、趋势机会与学习行动，形成个人求职闭环。</p>
         </div>
         <div class="target-job">
           <small>当前目标岗位</small>
@@ -23,14 +23,14 @@
 
       <section id="match-result" class="content-section">
         <div class="section-title">
-          <div><span>01</span><div><h2>人岗匹配</h2><p>结合已完成的学习任务，重新评估个人能力与岗位要求</p></div></div>
+          <div><span>01</span><div><h2>人岗匹配</h2><p>结合最新学习证据，动态评估个人能力与岗位要求的契合度</p></div></div>
           <button type="button" @click="refreshMatch">根据学习进度重新匹配</button>
         </div>
         <div class="match-overview">
           <article class="score-card">
             <div class="score-ring"><strong>{{ matchScore }}</strong><small>综合匹配度</small></div>
             <h3>匹配良好，建议投递</h3>
-            <p>核心技术栈基本满足岗位要求，补齐云原生实践后竞争力会明显提升。</p>
+            <p>核心技术栈已形成基础优势；补齐云原生实践，可进一步提升岗位竞争力。</p>
           </article>
           <article class="dimension-card">
             <div v-for="item in dimensions" :key="item.name" class="dimension-row">
@@ -42,13 +42,13 @@
             <h3>能力差距摘要</h3>
             <div class="gap-group"><b>已满足技能</b><span v-for="skill in matchedSkills" :key="skill" class="met">{{ skill }}</span></div>
             <div class="gap-group"><b>需要补齐</b><span v-for="skill in missingSkills" :key="skill" class="missing">{{ skill }}</span></div>
-            <p><i class="fas fa-lightbulb"></i> 优先学习 Kubernetes 和系统设计，预计可提升 8% 匹配度。</p>
+            <p><i class="fas fa-lightbulb"></i> 优先补强 Kubernetes 与系统设计，预计匹配度可提升 8%。</p>
           </article>
         </div>
       </section>
 
       <section id="emerging-jobs" class="content-section">
-        <div class="section-title"><div><span>02</span><div><h2>推荐新兴岗位</h2><p>结合技能可迁移性和市场趋势推荐的新机会</p></div></div></div>
+        <div class="section-title"><div><span>02</span><div><h2>推荐新兴岗位</h2><p>结合技能可迁移性与市场增量，发现更适合你的新机会</p></div></div></div>
         <div class="job-grid">
           <article v-for="job in emergingJobs" :key="job.id">
             <header><span>{{ job.tag }}</span><em :class="job.trend > 0 ? 'rise' : 'fall'">{{ job.trend > 0 ? '↑' : '↓' }} {{ Math.abs(job.trend) }}%</em></header>
@@ -62,7 +62,7 @@
       </section>
 
       <section id="learning-plan" class="content-section">
-        <div class="section-title"><div><span>03</span><div><h2>个性化学习计划</h2><p>围绕能力差距安排阶段目标和实践任务</p></div></div><strong>预计周期：8 周</strong></div>
+        <div class="section-title"><div><span>03</span><div><h2>个性化学习计划</h2><p>围绕关键差距安排阶段目标，用实践成果完成能力升级</p></div></div><strong>预计周期：8 周</strong></div>
         <div class="plan-layout">
           <div class="timeline">
             <article v-for="(stage, index) in learningPlan" :key="stage.title" :class="{ expanded: expandedStage === index }">
@@ -95,7 +95,7 @@
               <span><i class="done"></i>已完成 ({{ completedTaskTotal }})</span>
               <span><i class="todo"></i>未开始 ({{ remainingTaskTotal }})</span>
             </div>
-            <p>完成计划后预计匹配度可提升至 92%。</p>
+            <p>完成关键任务后，预计匹配度可提升至 92%。</p>
             <button type="button" @click="startLearning">
               {{ planProgress ? '继续学习' : '开始学习计划' }}
             </button>

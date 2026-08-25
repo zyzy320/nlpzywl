@@ -16,10 +16,10 @@
               <div class="opportunity-strip__intro">
                 <span class="opportunity-strip__eyebrow">
                   <i></i>
-                  EMERGING JOB SIGNAL
+                  MULTI-SOURCE JOB SIGNAL
                 </span>
-                <h1>新兴岗位机会概览</h1>
-                <p>聚合市场监测与平台收录的新兴岗位，快速发现正在形成的人才需求方向</p>
+                <h1>趋势与岗位能力机会</h1>
+                <p>从多源招聘信号中发现岗位变化，追踪能力增长、岗位热度与企业布局价值</p>
               </div>
               <div class="opportunity-strip__stats">
                 <div class="opportunity-stat opportunity-stat--blue">
@@ -58,10 +58,10 @@
                   <div>
                     <h2 class="section__title section__title--sm">
                       <el-icon color="#0e8297"><TrendCharts /></el-icon>
-                      新兴岗位招聘机会地图
+                      岗位能力机会雷达
                     </h2>
                     <p class="section__sub section__sub--sm">
-                      综合岗位增长、技能门槛与招聘竞争，识别值得优先布局的新兴岗位
+                      综合增长、技能门槛、供给稀缺与证据可信度，识别值得优先定义标准的岗位
                     </p>
                   </div>
                   <div class="opportunity-radar__tools">
@@ -79,7 +79,7 @@
                         :value="industry"
                       />
                     </el-select>
-                    <span class="opportunity-radar__estimate">动态估算 · 仅供招聘决策参考</span>
+                    <span class="opportunity-radar__estimate">动态估算 · 辅助岗位决策</span>
                   </div>
                 </header>
                 <div v-if="opportunityRadarJobs.length" class="opportunity-radar">
@@ -146,10 +146,10 @@
                 <div>
                   <h2 class="section__title section__title--sm">
                     <el-icon color="#13c2c2"><Promotion /></el-icon>
-                    新兴岗位
+                    岗位—能力图谱库
                   </h2>
                   <p class="section__sub section__sub--sm">
-                    展示市面上已出现并持续增长的新岗位，管理端发布岗位同步收录
+                    把市场收录与管理端发布的岗位沉淀为可追踪的岗位画像
                   </p>
                 </div>
                 <button
@@ -230,10 +230,10 @@
                       <span
                         class="ins-flow__title-dot ins-flow__title-dot--left"
                       ></span>
-                      趋势资讯与业务洞察
+                      趋势资讯与能力洞察
                     </h3>
                     <p class="ins-flow__sub">
-                      行业变化背后的机遇与能力升级提示
+                      行业变化背后的岗位迁移与能力升级提示
                     </p>
                   </div>
                   <div class="ins-filter">
@@ -411,11 +411,11 @@
             </div>
             <div class="emerging-hero__inner">
               <span class="emerging-hero__eyebrow">
-                <el-icon><TrendCharts /></el-icon> AI 识别 · 高增长岗位
+                <el-icon><TrendCharts /></el-icon> AI 识别 · 岗位能力机会
               </span>
-              <h1 class="emerging-hero__title">新兴岗位图谱</h1>
+              <h1 class="emerging-hero__title">岗位—能力图谱</h1>
               <p class="emerging-hero__sub">
-                抢先布局技术变革催生的新岗位，定义企业能力标准
+                从岗位证据到能力节点，持续追踪技术变革下的岗位演化
               </p>
 
               <!-- 顶部：搜索 + 行业筛选 + 结果数量 -->
@@ -477,7 +477,7 @@
               </div>
               <div class="emerging-hero__stat">
                 为企业发现
-                <em>{{ filteredEmerging.length }}</em> 个值得关注的新兴岗位
+                <em>{{ filteredEmerging.length }}</em> 个值得关注的岗位能力机会
               </div>
             </div>
           </section>
@@ -488,7 +488,7 @@
               <header class="emerging-list__head">
                 <h3 class="emerging-list__title">
                   <span class="emerging-list__title-dot"></span>
-                  新兴岗位列表
+                  岗位能力机会列表
                 </h3>
                 <p class="emerging-list__count">
                   共 {{ filteredEmerging.length }} 个岗位 · 点击查看详情
@@ -525,7 +525,7 @@
                   </div>
                   <el-empty
                     v-if="!filteredEmerging.length"
-                    description="未找到匹配的新兴岗位"
+                    description="未找到匹配的岗位能力机会"
                   >
                     <el-button type="primary" plain @click="resetEmergingFilters">
                       清除筛选
@@ -539,7 +539,7 @@
             <section v-if="!isMobile" class="ent-card emerging-detail">
               <el-empty
                 v-if="!currentJob"
-                description="请选择左侧新兴岗位查看详情"
+                description="请选择左侧岗位查看图谱与证据"
               />
               <div v-else v-loading="detailLoading" class="emerging-detail__body">
                 <EmergingDetail

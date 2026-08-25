@@ -9,7 +9,7 @@
         <div class="page-header">
           <div class="header-decoration"></div>
           <h1 class="page-title">求职者能力画像</h1>
-          <p class="page-subtitle">基于岗位表现的综合能力评估与分析</p>
+          <p class="page-subtitle">融合岗位要求与个人证据的能力结构评估</p>
           <div class="header-stats">
             <div class="stat-item">
               <span class="stat-value">{{ studentInfo.competitionCount }}</span>
@@ -81,7 +81,7 @@
               <div class="chart-wrapper">
                 <canvas ref="radarChartRef"></canvas>
               </div>
-              <p class="chart-desc">该雷达图展示了您在五个关键维度的能力评估情况，基于您参与的{{ studentInfo.competitionCount }}场岗位数据分析得出。</p>
+              <p class="chart-desc">雷达图呈现五个关键维度的能力状态，基于{{ studentInfo.competitionCount }}类岗位数据与个人表现综合分析。</p>
             </div>
           </section>
 
@@ -231,8 +231,8 @@
                   <i class="fa fa-lightbulb-o"></i>
                 </div>
                 <div class="tip-content">
-                  <p>您的<strong>创新思维能力</strong>和<strong>候选人群协作能力</strong>在过去一年中提升显著。</p>
-                  <p class="tip-suggestion">建议继续保持创新思维训练，可尝试参与更多跨学科岗位。</p>
+                  <p>您的<strong>创新思维</strong>与<strong>团队协作</strong>能力在过去一年提升显著。</p>
+                  <p class="tip-suggestion">建议持续沉淀跨领域项目证据，拓展新兴岗位选择面。</p>
                 </div>
               </div>
             </div>
@@ -255,7 +255,7 @@
                 </div>
                 <div class="insight-info">
                   <h4>优势能力</h4>
-                  <p>创新思维能力突出，建议重点培养，可参与创新性岗位项目</p>
+                  <p>创新思维能力突出，可优先参与技术创新与新兴岗位项目。</p>
                 </div>
               </div>
               <div class="insight-item">
@@ -264,7 +264,7 @@
                 </div>
                 <div class="insight-info">
                   <h4>待提升能力</h4>
-                  <p>实践操作能力有提升空间，建议多参与实践类项目和实验课程</p>
+                  <p>实践操作仍有提升空间，建议用真实项目补齐可验证成果。</p>
                 </div>
               </div>
               <div class="insight-item">
@@ -273,7 +273,7 @@
                 </div>
                 <div class="insight-info">
                   <h4>综合评价</h4>
-                  <p>各维度发展均衡，候选人群协作能力优秀，适合担任候选人群负责人</p>
+                  <p>各维度发展均衡，团队协作表现突出，具备承担复杂任务的基础。</p>
                 </div>
               </div>
             </div>

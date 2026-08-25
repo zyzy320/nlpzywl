@@ -116,7 +116,8 @@ const handleCommand = async (command) => {
   min-height: 100vh;
   width: 100%;
   min-width: 0;
-  overflow-x: hidden;
+  // 使用 clip 保持横向裁切，但不创建新的滚动容器，避免 sticky 顶栏随页面滚动消失。
+  overflow-x: clip;
   background: #f5f7fa;
   color: #1f2d3d;
 }

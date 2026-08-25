@@ -164,14 +164,28 @@ public class TalentService
     {
         Long userId = SecurityUtils.getUserId();
         CandidateResume resume = resolveResumeForDelivery(userId, resumeId);
-        JobPosition clusterJob = rawJobId == null ? null
-                : emergingJobClusterMapper.selectCurrentClusterById(rawJobId);
-        if (clusterJob == null)
+        EntJob job;
+        Long jobId;
+        if (rawJobId != null && rawJobId >= ENTERPRISE_JOB_SYNTHETIC_OFFSET)
         {
-            throw new ServiceException("岗位不存在或尚未通过审核，暂不能生成人才诊断");
+            jobId = resolveEnterpriseJobId(rawJobId);
+            job = entJobMapper.selectEntJobById(jobId);
+            if (job == null || !"published".equalsIgnoreCase(job.getPublishStatus()))
+            {
+                throw new ServiceException("岗位不存在或尚未通过审核，暂不能生成人才诊断");
+            }
         }
-        Long jobId = clusterJob.getId();
-        EntJob job = adaptClusterJob(clusterJob);
+        else
+        {
+            JobPosition clusterJob = rawJobId == null ? null
+                    : emergingJobClusterMapper.selectCurrentClusterById(rawJobId);
+            if (clusterJob == null)
+            {
+                throw new ServiceException("岗位不存在或尚未通过审核，暂不能生成人才诊断");
+            }
+            jobId = clusterJob.getId();
+            job = adaptClusterJob(clusterJob);
+        }
 
         Map<String, Object> match = evaluateMatch(job, resume);
         Map<String, Object> diagnosis = buildDiagnosisFromResumeAndJob(
