@@ -2,7 +2,7 @@
   <section id="beta-emerging-jobs" class="recommendations">
     <div class="section-head">
       <div>
-        <span>EMERGING JOBS</span>
+      <span>新兴岗位推荐</span>
         <h2>岗位推荐</h2>
         <p>岗位来自岗位库，匹配度按当前结构化简历技能与岗位技能标签计算。</p>
       </div>

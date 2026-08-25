@@ -6,7 +6,7 @@
         <div class="user">
             <span class="avatar">{{ (currentResume?.realName || '求')[0] }}</span>
             <div>
-              <small>PERSONAL SKILL PORTRAIT</small>
+          <small>个人能力画像</small>
               <h1>{{ currentResume?.realName || '求职者' }} · 个人技能画像</h1>
               <p>求职方向：{{ resumeTargetText }}</p>
           </div>
@@ -49,7 +49,7 @@
         <div class="section-head">
           <div class="section-title-with-index">
             <div>
-              <span>EMERGING JOBS</span>
+            <span>新兴岗位推荐</span>
               <h2>岗位推荐</h2>
               <p>岗位来自岗位库，匹配度按当前结构化简历技能与岗位技能标签计算。</p>
             </div>
@@ -134,7 +134,7 @@
         <article>
           <header>
             <h2>高匹配岗位</h2>
-            <span>当前简历技能匹配 TOP 6</span>
+              <span>当前简历技能匹配前 6 项</span>
           </header>
           <div ref="trendChart" class="chart"></div>
         </article>
@@ -150,7 +150,7 @@
       <!-- <section class="ability-gap-section">
         <div class="section-head">
           <div>
-            <span>ABILITY GAP</span>
+              <span>能力差距</span>
             <h2>能力差距</h2>
             <p>根据目标岗位要求识别当前能力短板，明确下一步提升方向。</p>
           </div>
@@ -176,7 +176,7 @@
       <section class="skill-section">
         <div class="section-head">
           <div>
-            <span>SKILL LIBRARY</span>
+            <span>技能库</span>
             <h2>技能列表</h2>
             <p>共 {{ resumeSkills.length }} 项技能，全部来自当前结构化简历。</p>
           </div>

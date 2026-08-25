@@ -94,7 +94,7 @@
         <article class="panel comparison-panel job-requirement-panel">
           <div class="panel-head">
             <div>
-              <small>JOB REQUIREMENTS</small>
+              <small>岗位能力标准</small>
               <h2>岗位要求</h2>
             </div>
             <span class="comparison-badge job-badge">岗位标准</span>
@@ -140,7 +140,7 @@
 
         <article class="panel comparison-panel resume-content-panel">
           <div class="panel-head">
-            <div><small>RESUME EVIDENCE</small><h2>简历内容</h2></div>
+            <div><small>简历能力证据</small><h2>简历内容</h2></div>
             <span class="comparison-badge resume-badge">{{ currentResumeType || '个人材料' }}</span>
           </div>
 
@@ -189,7 +189,7 @@
         <div class="overall-score">
           <div class="assessment-overview-card score-module-card">
             <div class="evaluation-card-head">
-              <div><small>FIT OVERVIEW</small><h3>匹配维度总览</h3></div>
+              <div><small>综合匹配概览</small><h3>匹配维度总览</h3></div>
               <span>综合得分 <b>{{ profileMatch }}</b></span>
             </div>
             <div class="assessment-dimensions">
@@ -217,7 +217,7 @@
 
           <div class="assessment-detail-card score-module-card">
             <div class="evaluation-card-head">
-              <div><small>DETAILS</small><h3>指标明细</h3></div>
+              <div><small>评估详情</small><h3>指标明细</h3></div>
               <span>{{ assessmentMetrics.length }} 项联动</span>
             </div>
             <div class="assessment-detail-table">
@@ -238,7 +238,7 @@
 
           <div class="skill-funnel-card">
             <div class="funnel-heading">
-              <div><small>SKILL GAP FUNNEL</small><h3>技能缺口漏斗</h3></div>
+              <div><small>技能差距分析</small><h3>技能缺口漏斗</h3></div>
               <span>综合匹配度 <b>{{ profileMatch }}%</b></span>
             </div>
             <div v-if="skillFunnelStages.length" class="skill-funnel" aria-label="技能缺口漏斗图">
@@ -275,7 +275,7 @@
           </div>
           <div class="skill-matrix-card score-module-card">
             <div class="evaluation-card-head">
-              <div><small>SKILL MATRIX</small><h3>技能匹配矩阵</h3></div>
+              <div><small>技能逐项对照</small><h3>技能匹配矩阵</h3></div>
               <span>{{ coveredSkillCount }}/{{ skillMatrixRows.length }} 项覆盖</span>
             </div>
             <div class="skill-matrix-table">

@@ -16,7 +16,7 @@
             <span>01</span>
             <div>
               <h2>设置规划目标</h2>
-              <p>Agent 将据此限定分析范围</p>
+                <p>智能体将据此限定分析范围</p>
             </div>
           </div>
           <el-form label-position="top" class="task-form">
@@ -130,7 +130,7 @@
           <template v-if="result">
             <div class="result-panel__top">
               <div>
-                <span class="section-kicker">CAREER REPORT</span>
+          <span class="section-kicker">职业规划报告</span>
                 <h2>你的职业成长方案</h2>
                 <p>
                   生成于 {{ run.generatedAt }} ·

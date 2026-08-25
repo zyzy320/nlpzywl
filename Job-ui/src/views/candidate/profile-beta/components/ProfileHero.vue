@@ -3,7 +3,7 @@
     <div class="user">
       <span class="avatar">{{ displayName[0] }}</span>
       <div class="user-copy">
-        <small>PERSONAL PROFILE</small>
+    <small>个人画像</small>
         <div class="title-line">
           <h1>{{ displayName }} · 个人画像</h1>
         </div>

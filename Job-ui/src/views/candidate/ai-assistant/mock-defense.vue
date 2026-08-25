@@ -4,7 +4,7 @@
 
     <div class="content-box">
       <div class="defense-container">
-        <h2 class="page-title">🎯 AI模拟面试</h2>
+        <h2 class="page-title">🎯 智能模拟面试</h2>
         <p class="page-desc">
           通过摄像头和麦克风实时录制面试过程，AI将为您提供专业的多维度评估
         </p>
@@ -160,7 +160,7 @@
 
                 <!-- 项目文档上传（可选） -->
                 <div class="document-upload">
-                  <label>项目文档URL（可选）</label>
+            <label>项目文档链接（可选）</label>
                   <el-input
                     v-model="projectDocumentUrl"
                     placeholder="输入PDF/DOC文档公网URL"

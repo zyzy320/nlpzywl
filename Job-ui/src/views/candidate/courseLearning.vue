@@ -14,7 +14,7 @@
           <h1>{{ courseTitle }}</h1>
           <p>{{ courseDescription }}</p>
           <div class="course-tags">
-            <b><i class="fab fa-bilibili"></i> B站精选课程</b>
+        <b><i class="fab fa-bilibili"></i> 哔哩哔哩精选课程</b>
             <b><i class="fas fa-layer-group"></i> {{ lessons.length }} 个章节</b>
             <b><i class="fas fa-award"></i> {{ passScore }} 分达标</b>
           </div>
@@ -31,7 +31,7 @@
         <div class="main-column">
           <article class="video-card">
             <div class="video-section-head">
-              <div><span>LEARNING RESOURCES</span><h2>推荐学习资源</h2><p>视频仅供参考，也可以通过文档、实践或已有经验完成学习</p></div>
+        <div><span>学习资源</span><h2>推荐学习资源</h2><p>视频仅供参考，也可以通过文档、实践或已有经验完成学习</p></div>
               <b>{{ completedLessons }}/{{ lessons.length }} 已学完</b>
             </div>
             <div class="learning-hint">

@@ -4,7 +4,7 @@
     <main>
       <header class="page-hero">
         <div>
-          <span>PERSON-JOB FIT</span>
+          <span>人岗匹配</span>
           <h1>人岗匹配与成长计划</h1>
           <p>用能力证据连接岗位要求、趋势机会与学习行动，形成个人求职闭环。</p>
         </div>

@@ -107,7 +107,7 @@
 
           <div class="jd-input">
             <div class="jd-input__header">
-              <h3>JD文本粘贴</h3>
+          <h3>岗位说明文本粘贴</h3>
               <p>直接粘贴岗位描述文本，系统将自动解析关键信息</p>
             </div>
 

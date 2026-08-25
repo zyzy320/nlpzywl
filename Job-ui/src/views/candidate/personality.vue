@@ -4,8 +4,8 @@
     <main class="personality-shell">
       <section class="page-head">
         <div>
-          <p>PERSONALITY PROFILE</p>
-          <h1>MBTI 性格测评</h1>
+        <p>性格画像</p>
+        <h1>性格类型测评</h1>
           <span>根据日常偏好完成快速测评，了解你的信息获取、决策和行动方式。</span>
         </div>
         <div class="test-progress"><strong>{{ answeredCount }}/{{ questions.length }}</strong><span>已完成题目</span></div>
@@ -20,7 +20,7 @@
 
       <section class="content-grid">
         <div class="panel question-panel">
-          <div class="panel-title"><div><small>QUICK TEST</small><h2>选择更符合你的描述</h2></div><span>没有标准答案，请按第一反应选择</span></div>
+        <div class="panel-title"><div><small>快速测评</small><h2>选择更符合你的描述</h2></div><span>没有标准答案，请按第一反应选择</span></div>
           <div class="question-list">
             <article v-for="(question, index) in questions" :key="question.key" class="question-item">
               <header><span>{{ String(index + 1).padStart(2, '0') }}</span><h3>{{ question.title }}</h3></header>
@@ -29,13 +29,13 @@
               </el-radio-group>
             </article>
           </div>
-          <el-button type="primary" class="submit-btn" @click="finishTest"><i class="fas fa-wand-magic-sparkles"></i> 查看我的 MBTI</el-button>
+        <el-button type="primary" class="submit-btn" @click="finishTest"><i class="fas fa-wand-magic-sparkles"></i> 查看我的性格画像</el-button>
         </div>
 
         <aside class="panel result-card">
-          <div class="result-head"><div><small>MY PERSONALITY</small><h2>我的人格画像</h2></div><span :class="{ completed: resultType }">{{ resultType ? '已生成' : '待测评' }}</span></div>
+          <div class="result-head"><div><small>我的性格画像</small><h2>我的人格画像</h2></div><span :class="{ completed: resultType }">{{ resultType ? '已生成' : '待测评' }}</span></div>
           <div class="import-card">
-            <div><i class="fas fa-id-card"></i><span><b>已有 MBTI 结果？</b><small>可直接录入已有测试结果，无需重复答题</small></span></div>
+        <div><i class="fas fa-id-card"></i><span><b>已有性格测评结果？</b><small>可直接录入已有测试结果，无需重复答题</small></span></div>
             <div class="import-actions">
               <el-select v-model="importedType" placeholder="选择人格类型" filterable>
                 <el-option v-for="type in mbtiTypes" :key="type" :label="`${type} · ${typeNames[type]}`" :value="type" />
@@ -70,7 +70,7 @@
 
       <section v-if="resultType" class="job-recommend-section">
         <header>
-          <div><small>WORK STYLE RECOMMENDATION</small><h2>适合你的岗位环境</h2><p>根据 {{ resultType }} 的工作偏好，从现有岗位职责与任职要求中提取环境线索，仅作为求职探索参考。</p></div>
+        <div><small>职场风格建议</small><h2>适合你的岗位环境</h2><p>根据 {{ resultType }} 的工作偏好，从现有岗位职责与任职要求中提取环境线索，仅作为求职探索参考。</p></div>
           <span>来自岗位数据库 · 共 {{ personalityRecommendations.length }} 条</span>
         </header>
         <div v-if="jobsLoading" class="job-loading"><i class="fas fa-spinner fa-spin"></i> 正在分析岗位工作环境…</div>

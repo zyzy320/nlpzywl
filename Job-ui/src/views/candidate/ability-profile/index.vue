@@ -74,7 +74,7 @@
               </div>
               <h2 class="section-title">综合能力评估</h2>
               <div class="section-badge">
-                <span class="badge-text">AI智能分析</span>
+                  <span class="badge-text">人工智能分析</span>
               </div>
             </div>
             <div class="radar-container">
@@ -199,7 +199,7 @@
                     </div>
                     <div class="comparison-markers">
                       <span class="marker average-marker" :style="{ left: currentDimension.average + '%' }">平均</span>
-                      <span class="marker top-marker" :style="{ left: currentDimension.top10 + '%' }">Top10%</span>
+              <span class="marker top-marker" :style="{ left: currentDimension.top10 + '%' }">前10%</span>
                     </div>
                   </div>
                   <div class="comparison-info">

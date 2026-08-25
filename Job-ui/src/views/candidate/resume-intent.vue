@@ -4,9 +4,9 @@
     <main class="tool-shell">
       <section class="resume-studio-hero">
         <div class="studio-copy">
-          <div class="studio-eyebrow"><span>RESUME STUDIO</span><b>简历中心</b></div>
-          <h1>让每一份简历，<br><em>更接近理想工作。</em></h1>
-          <p>管理简历版本、求职方向与技能关键词，为不同岗位准备更合适的表达。</p>
+          <div class="studio-eyebrow"><span>智能简历工作台</span><b>简历中心</b></div>
+          <h1>让能力被看见，<br><em>让机会精准抵达。</em></h1>
+          <p>从简历智能解析到能力要素结构化，再与动态岗位图谱实时联动，让每一段经历都成为可验证、可匹配、可成长的职业证据。</p>
           <div class="studio-actions">
             <button class="studio-button primary" type="button" @click="scrollToResumeForm"><i class="fas fa-plus"></i> 生成简历</button>
             <button class="studio-button secondary" type="button" @click="scrollToResumeHistory"><i class="fas fa-folder-open"></i> 我的简历</button>
@@ -27,7 +27,7 @@
             <button class="studio-arrow next" type="button" aria-label="下一份简历" @click="switchHeroResume(1)"><i class="fas fa-arrow-right"></i></button>
             <div class="studio-dots"><button v-for="(_, index) in heroResumes" :key="index" type="button" :class="{ active: index === heroResumeIndex }" @click="heroResumeIndex = index"></button></div>
           </template>
-          <small class="studio-count">{{ String(heroResumeIndex + 1).padStart(2, '0') }} / {{ String(heroResumes.length).padStart(2, '0') }} CAREER FILE</small>
+          <small class="studio-count">{{ String(heroResumeIndex + 1).padStart(2, '0') }} / {{ String(heroResumes.length).padStart(2, '0') }} 份职业档案</small>
         </div>
       </section>
 
@@ -185,9 +185,9 @@
           <div class="panel-title preview-title">
             <div>
               <i class="fas fa-file-word"></i>
-              <h2>Word 简历预览</h2>
+              <h2>可编辑简历预览</h2>
             </div>
-            <span class="word-preview-badge"><i class="fas fa-file-word"></i> DOCX</span>
+            <span class="word-preview-badge"><i class="fas fa-file-word"></i> Word 文档</span>
           </div>
 
           <div class="word-preview-workspace">
@@ -232,9 +232,9 @@
       <section ref="historySectionRef" class="history-section">
         <div class="history-head">
           <div>
-            <span>MY RESUMES</span>
-            <h2>我的简历</h2>
-            <p>统一管理简历版本，并选择任意简历进行人岗匹配。</p>
+            <span>简历资产库</span>
+            <h2>我的职业档案</h2>
+            <p>沉淀不同求职方向的简历版本，一键联动岗位能力图谱与人岗匹配。</p>
           </div>
           <div class="history-head-actions">
             <em>共 {{ resumeHistory.length }} 份</em>

@@ -2,7 +2,7 @@
   <div class="student-page">
     <CandidateNavbar />
     <div class="content-box">
-      <h2>AI助手</h2>
+      <h2>人工智能助手</h2>
     </div>
   </div>
 </template>

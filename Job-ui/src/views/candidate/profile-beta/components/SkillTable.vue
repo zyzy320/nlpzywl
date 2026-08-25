@@ -2,7 +2,7 @@
   <section class="skill-section">
     <div class="section-head">
       <div>
-        <span>SKILL LIBRARY</span>
+      <span>技能库</span>
         <h2>技能列表</h2>
         <p>{{ summaryText }}</p>
       </div>

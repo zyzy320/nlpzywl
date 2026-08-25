@@ -198,7 +198,7 @@
             </table>
             </div>
             <section class="ai-insight">
-            <h4><i class="fas fa-wand-magic-sparkles"></i> AI 演化洞察</h4>
+          <h4><i class="fas fa-wand-magic-sparkles"></i> 智能演化洞察</h4>
             <ul><li v-for="item in insightItems" :key="item">{{ item }}</li></ul>
             </section>
           </div>
@@ -215,9 +215,9 @@
         <section class="detail-summary"><div><small>技能等级</small><strong>{{ abilityLabel(selectedRow, selectedNode?.stage ?? 2) }}</strong></div><div><small>首次出现</small><strong>{{ selectedRow.firstSeen }}</strong></div><div><small>变化类型</small><strong :class="`judge-${selectedRow.status}`">{{ judgement(selectedRow) }}</strong></div></section>
         <section class="detail-section"><h3><i class="fas fa-code-branch"></i> 技能继承关系</h3><div class="relation-flow"><span>{{ selectedRow.previous }}</span><i class="fas fa-arrow-right"></i><strong>{{ selectedNode?.label || selectedRow.name }}</strong><i class="fas fa-arrow-right"></i><span>{{ selectedRow.next }}</span></div></section>
         <section class="detail-section"><h3><i class="fas fa-lightbulb"></i> 变化原因</h3><p>{{ selectedRow.reason }}</p></section>
-        <section class="detail-section"><h3><i class="fas fa-file-lines"></i> 典型招聘 JD</h3><blockquote>{{ selectedRow.jd }}</blockquote></section>
+        <section class="detail-section"><h3><i class="fas fa-file-lines"></i> 典型岗位说明</h3><blockquote>{{ selectedRow.jd }}</blockquote></section>
         <section class="detail-section"><h3><i class="fas fa-arrow-trend-up"></i> 市场需求趋势</h3><div class="mini-trend"><i v-for="height in [24,31,29,40,48,54,67,78]" :key="height" :style="{ height: `${height}%` }"></i></div><strong class="trend-value">{{ selectedRow.trend }}</strong></section>
-        <section class="detail-section"><h3><i class="fas fa-brain"></i> AI 判断依据</h3><p>{{ selectedRow.evidence }}</p></section>
+        <section class="detail-section"><h3><i class="fas fa-brain"></i> 智能判断依据</h3><p>{{ selectedRow.evidence }}</p></section>
       </div>
     </el-drawer>
 
