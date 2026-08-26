@@ -2,6 +2,10 @@ package org.iflytek.system.service.enterprise;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -17,6 +21,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.EvaluationTask;
 import org.iflytek.system.mapper.EvaluationMapper;
@@ -31,6 +38,10 @@ import org.springframework.web.multipart.MultipartFile;
 public class ResumeParseEvaluationService {
     private static final double THRESHOLD = 0.90D;
     private static final long MAX_GOLD_SIZE = 10L * 1024 * 1024;
+    private static final long MAX_RESUME_SIZE = 20L * 1024 * 1024;
+    private static final long MAX_UNCOMPRESSED_RESUMES_SIZE = 200L * 1024 * 1024;
+    private static final int MAX_RESUMES = 200;
+    private static final Set<String> SUPPORTED_RESUME_EXTENSIONS = Set.of("pdf", "doc", "docx");
     private static final List<FieldDefinition> FIELDS = List.of(
             field("educationLevel", "学历", "education_level", "educationLevel", "education", "学历"),
             field("major", "专业", "major", "specialty", "专业"),
@@ -226,6 +237,17 @@ public class ResumeParseEvaluationService {
     public Map<String, Object> latestEvaluation() {
         Map<String, Object> task = mapper.selectLatestCompletedTaskByType("RESUME_PARSE");
         if (task == null) return null;
+        return storedEvaluation(task);
+    }
+
+    public Map<String, Object> evaluationByTaskId(Long taskId) {
+        if (taskId == null) throw new ServiceException("缺少简历解析评测任务ID");
+        Map<String, Object> task = mapper.selectCompletedResumeParseTask(taskId);
+        if (task == null) throw new ServiceException("未找到已完成的简历解析评测任务：" + taskId);
+        return storedEvaluation(task);
+    }
+
+    private Map<String, Object> storedEvaluation(Map<String, Object> task) {
         Long taskId = ((Number) task.get("id")).longValue();
         List<Map<String, Object>> storedMetrics = mapper.selectMetrics(taskId);
         List<Map<String, Object>> fieldMetrics = new ArrayList<>();
@@ -322,6 +344,168 @@ public class ResumeParseEvaluationService {
         response.put("createTime", task.get("createTime"));
         return response;
     }
+
+    public byte[] buildAcceptancePackage(MultipartFile rawFile, MultipartFile goldFile, Long taskId) {
+        validateRawZip(rawFile);
+        validateGoldFile(goldFile);
+        Map<String, Object> evaluation = evaluationByTaskId(taskId);
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream();
+                ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
+            Set<String> written = new HashSet<>();
+            copyOriginalResumes(rawFile, zip, written);
+            writeJson(zip, written, "annotation/gold.json", objectMapper.readTree(goldFile.getInputStream()));
+            writeJson(zip, written, "parsed/resume_parse_evaluation.json", evaluation);
+            writeJson(zip, written, "manifest.json", manifest(rawFile, goldFile, evaluation));
+            writePerResumeJson(zip, written, evaluation);
+            zip.finish();
+            return output.toByteArray();
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("生成简历解析验收包失败：" + shortMessage(e));
+        }
+    }
+
+    private Map<String, Object> manifest(MultipartFile rawFile, MultipartFile goldFile, Map<String, Object> evaluation) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("packageName", "简历解析验收包");
+        value.put("generatedAt", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
+        value.put("rawResumeZip", rawFile.getOriginalFilename());
+        value.put("goldFile", goldFile.getOriginalFilename());
+        value.put("taskId", evaluation.get("taskId"));
+        value.put("algorithmVersion", evaluation.get("algorithmVersion"));
+        value.put("total", evaluation.get("total"));
+        value.put("evaluated", evaluation.get("evaluated"));
+        value.put("success", evaluation.get("success"));
+        value.put("failed", evaluation.get("failed"));
+        value.put("overall", evaluation.get("overall"));
+        value.put("contents", List.of(
+                "original/ 原始简历文件",
+                "parsed/resume_parse_evaluation.json 解析评测完整结果",
+                "parsed/by_file/ 单份简历解析结果",
+                "annotation/gold.json 人工标注原始JSON",
+                "annotation/by_file/ 单份简历人工标注"));
+        return value;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void writePerResumeJson(ZipOutputStream zip, Set<String> written, Map<String, Object> evaluation) throws Exception {
+        Object rows = evaluation.get("results");
+        if (!(rows instanceof List<?>)) return;
+        for (Object item : (List<?>) rows) {
+            if (!(item instanceof Map<?, ?>)) continue;
+            Map<String, Object> row = (Map<String, Object>) item;
+            String baseName = stripExtension(safeFileName(text(row.get("fileName"))));
+            writeJson(zip, written, "parsed/by_file/" + baseName + ".parsed.json", row.get("fields"));
+            writeJson(zip, written, "annotation/by_file/" + baseName + ".gold.json", row.get("gold"));
+        }
+    }
+
+    private void copyOriginalResumes(MultipartFile rawFile, ZipOutputStream output, Set<String> written) {
+        List<OriginalResume> resumes;
+        try {
+            resumes = readOriginalResumes(rawFile, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            if (!isMalformedZipName(e)) throw e;
+            resumes = readOriginalResumes(rawFile, Charset.forName("GB18030"));
+        }
+        if (resumes.isEmpty()) throw new ServiceException("原始简历ZIP内没有PDF、DOC或DOCX简历");
+        try {
+            for (OriginalResume resume : resumes) {
+                writeEntry(output, written, "original/" + resume.fileName(), resume.content());
+            }
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("写入原始简历失败：" + shortMessage(e));
+        }
+    }
+
+    private List<OriginalResume> readOriginalResumes(MultipartFile rawFile, Charset charset) {
+        List<OriginalResume> resumes = new ArrayList<>();
+        long totalBytes = 0;
+        try (ZipInputStream input = new ZipInputStream(rawFile.getInputStream(), charset)) {
+            ZipEntry entry;
+            while ((entry = input.getNextEntry()) != null) {
+                if (entry.isDirectory()) continue;
+                String safeName = safeFileName(entry.getName());
+                String extension = extension(safeName);
+                if (!SUPPORTED_RESUME_EXTENSIONS.contains(extension)) continue;
+                if (resumes.size() >= MAX_RESUMES) throw new ServiceException("ZIP内简历不能超过" + MAX_RESUMES + "份");
+                byte[] content = readEntry(input, MAX_RESUME_SIZE);
+                totalBytes += content.length;
+                if (totalBytes > MAX_UNCOMPRESSED_RESUMES_SIZE) {
+                    throw new ServiceException("ZIP解压后的简历总大小不能超过200MB");
+                }
+                resumes.add(new OriginalResume(safeName, content));
+            }
+            return resumes;
+        } catch (ServiceException e) {
+            throw e;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("读取原始简历ZIP失败：" + shortMessage(e));
+        }
+    }
+
+    private boolean isMalformedZipName(IllegalArgumentException e) {
+        String message = e.getMessage();
+        return message != null && message.toLowerCase(Locale.ROOT).contains("malformed input");
+    }
+
+    private void writeJson(ZipOutputStream zip, Set<String> written, String name, Object value) throws Exception {
+        writeEntry(zip, written, name, objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(value == null ? Map.of() : value));
+    }
+
+    private void writeEntry(ZipOutputStream zip, Set<String> written, String name, byte[] bytes) throws Exception {
+        zip.putNextEntry(new ZipEntry(uniqueEntryName(written, name)));
+        zip.write(bytes);
+        zip.closeEntry();
+    }
+
+    private String uniqueEntryName(Set<String> written, String name) {
+        if (written.add(name)) return name;
+        int dot = name.lastIndexOf('.');
+        String prefix = dot > 0 ? name.substring(0, dot) : name;
+        String suffix = dot > 0 ? name.substring(dot) : "";
+        int index = 2;
+        String candidate;
+        do {
+            candidate = prefix + "-" + index + suffix;
+            index++;
+        } while (!written.add(candidate));
+        return candidate;
+    }
+
+    private byte[] readEntry(InputStream input, long limit) throws Exception {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192]; int read; long total = 0;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > limit) throw new ServiceException("单份简历解压后不能超过20MB");
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private String safeFileName(String name) {
+        String normalized = name == null ? "" : name.replace('\\', '/');
+        if (normalized.isBlank() || normalized.startsWith("/") || normalized.contains("../") || normalized.contains(":/")) {
+            throw new ServiceException("ZIP包含不安全路径");
+        }
+        String fileName = normalized.substring(normalized.lastIndexOf('/') + 1).trim();
+        if (fileName.isBlank()) throw new ServiceException("ZIP包含无效文件名");
+        return fileName;
+    }
+
+    private String extension(String name) {
+        int index = name.lastIndexOf('.');
+        return index < 0 ? "" : name.substring(index + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private record OriginalResume(String fileName, byte[] content) {}
 
     private Long saveEvaluationTask(Map<String, Object> parsed, Map<String, Object> overall,
             List<Map<String, Object>> fieldMetrics, List<Map<String, Object>> results, int evaluatedSamples) {
@@ -611,6 +795,13 @@ public class ResumeParseEvaluationService {
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
         if (!name.endsWith(".json")) throw new ServiceException("人工金标准必须是.json文件");
         if (file.getSize() > MAX_GOLD_SIZE) throw new ServiceException("金标准JSON不能超过10MB");
+    }
+
+    private void validateRawZip(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new ServiceException("请选择简历ZIP压缩包");
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        if (!name.endsWith(".zip")) throw new ServiceException("原始简历必须是ZIP文件");
+        if (file.getSize() > 100L * 1024 * 1024) throw new ServiceException("ZIP文件不能超过100MB");
     }
 
     @SuppressWarnings("unchecked")

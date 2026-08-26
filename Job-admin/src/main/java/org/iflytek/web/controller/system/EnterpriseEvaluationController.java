@@ -8,6 +8,7 @@ import org.iflytek.system.service.enterprise.EvaluationTaskService;
 import org.iflytek.system.service.enterprise.JobMatchEvaluationService;
 import org.iflytek.system.service.enterprise.ResumeBatchParseService;
 import org.iflytek.system.service.enterprise.ResumeParseEvaluationService;
+import org.iflytek.common.utils.file.FileUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -96,6 +97,19 @@ public class EnterpriseEvaluationController extends BaseController {
     @GetMapping("/resumes/latest-evaluation")
     public AjaxResult latestResumeEvaluation() {
         return AjaxResult.success(resumeParseEvaluationService.latestEvaluation());
+    }
+
+    @PostMapping("/resumes/acceptance-package")
+    public void exportResumeAcceptancePackage(@RequestParam("rawFile") MultipartFile rawFile,
+            @RequestParam("goldFile") MultipartFile goldFile,
+            @RequestParam("taskId") Long taskId,
+            HttpServletResponse response) throws Exception {
+        byte[] content = resumeParseEvaluationService.buildAcceptancePackage(rawFile, goldFile, taskId);
+        String fileName = "resume_parse_acceptance_package.zip";
+        response.setContentType("application/zip");
+        FileUtils.setAttachmentResponseHeader(response, fileName);
+        response.setContentLength(content.length);
+        response.getOutputStream().write(content);
     }
 
     @PostMapping("/job-match/run")

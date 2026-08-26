@@ -29,6 +29,9 @@ public class RuleBasedJdParserService implements JdParserService {
     private static final Pattern EXPERIENCE_MIN = Pattern.compile("(?:至少|不低于|具有|具备|拥有)?\\s*([零一二三四五六七八九十两\\d]{1,3})\\s*年(?:及以上|以上|或以上|工作经验|相关经验|开发经验|经验)");
     private static final Pattern EXPERIENCE_MAX = Pattern.compile("([零一二三四五六七八九十两\\d]{1,3})\\s*年(?:以内|以下|不超过)");
     private static final Pattern SALARY_RANGE = Pattern.compile("(?i)(\\d+(?:\\.\\d+)?)\\s*(k|千|w|万|元)?\\s*(?:-|~|—|–|至|到)\\s*(\\d+(?:\\.\\d+)?)\\s*(k|千|w|万|元)?\\s*(?:/|每)?\\s*(月|年|天|日)?");
+    private static final String MAJOR_TERM = "计算机科学与技术|计算机科学|计算机|软件工程|软件|电子信息工程|电子信息|电子工程|通信工程|通信|自动化|人工智能|数据科学与大数据技术|数据科学|数学|统计学|统计|信息安全|网络工程|物联网工程|机械工程|电气工程|控制科学与工程|控制工程|工商管理|市场营销|人力资源管理|财务管理|会计学|金融学|经济学|法学|英语";
+    private static final Pattern MAJOR_PATTERN = Pattern.compile("(" + MAJOR_TERM + ")(\\s*(?:[、,，/]|以及|及|和|与|或)\\s*(" + MAJOR_TERM + "))*\\s*(?:等|及相关|相关)?专业");
+    private static final Pattern ACTION_VERB = Pattern.compile("熟练掌握|熟练使用|熟练运用|精通|熟悉|掌握|了解|能够使用|能使用|会使用|使用|具备");
     private static final List<String> RESPONSIBILITY_HEADINGS = List.of("岗位职责", "工作职责", "职位职责", "核心职责", "工作内容", "职位描述", "岗位描述", "职位信息", "工作描述");
     private static final List<String> REQUIREMENT_HEADINGS = List.of("任职资格", "任职要求", "岗位要求", "职位要求", "招聘要求", "工作要求", "能力要求", "专业要求");
     private static final List<String> PREFERRED_HEADINGS = List.of("加分项", "加分技能", "优先条件", "优先考虑", "具备以下经验者优先", "以下条件优先");
@@ -47,6 +50,7 @@ public class RuleBasedJdParserService implements JdParserService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("job_name", extractTitle(text, evidence));
         result.put("education", extractEducation(sections.requirementsOrAll(), evidence));
+        result.put("major", extractMajor(sections.requirementsOrAll(), evidence));
         result.put("experience", extractExperience(sections.requirementsOrAll(), evidence));
         result.put("location", extractLocation(text, evidence));
         result.put("salary", extractSalary(text, evidence));
@@ -54,6 +58,7 @@ public class RuleBasedJdParserService implements JdParserService {
         SkillResult skills = extractSkills(text, sections);
         result.put("required_skills", skills.required);
         result.put("preferred_skills", skills.preferred);
+        result.put("action_skills", skills.actionSkills);
         result.put("_evidence", evidence.values);
         result.put("_parser_version", version());
         return result;
@@ -121,6 +126,19 @@ public class RuleBasedJdParserService implements JdParserService {
             if (matcher.find()) return evidence.record("education", rule.getKey(), matcher.start(), matcher.end(), "EDUCATION_LEVEL");
         }
         return null;
+    }
+
+    private List<String> extractMajor(String text, Evidence evidence) {
+        Matcher matcher = MAJOR_PATTERN.matcher(text);
+        if (!matcher.find()) return List.of();
+        String matched = matcher.group();
+        String majors = matched.replaceFirst("\\s*(?:等|及相关|相关)?专业$", "");
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        for (String item : majors.split("\\s*(?:[、,，/]|以及|及|和|与|或)\\s*")) {
+            if (!item.isBlank()) result.add(item.trim());
+        }
+        evidence.recordObject("major", matched, matcher.start(), matcher.end(), "MAJOR_RELATED");
+        return new ArrayList<>(result);
     }
 
     private Map<String, Object> extractExperience(String text, Evidence evidence) {
@@ -218,6 +236,7 @@ public class RuleBasedJdParserService implements JdParserService {
     private SkillResult extractSkills(String text, Sections sections) {
         LinkedHashSet<String> required = new LinkedHashSet<>();
         LinkedHashSet<String> preferred = new LinkedHashSet<>();
+        LinkedHashSet<String> actionSkills = new LinkedHashSet<>();
         String requiredText = sections.requirements.isBlank() ? text : sections.requirements;
         String preferredText = sections.preferred;
         for (Map.Entry<String, List<String>> entry : SKILL_ALIASES.entrySet()) {
@@ -226,17 +245,47 @@ public class RuleBasedJdParserService implements JdParserService {
             boolean anywhere = containsAlias(text, entry.getValue());
             if (inPreferred) preferred.add(entry.getKey());
             else if (inRequired || anywhere) required.add(entry.getKey());
+            String action = actionSkill(text, entry.getKey(), entry.getValue());
+            if (inPreferred || inRequired || anywhere) {
+                actionSkills.add(action == null ? "了解" + entry.getKey() : action);
+            }
         }
-        return new SkillResult(new ArrayList<>(required), new ArrayList<>(preferred));
+        return new SkillResult(new ArrayList<>(required), new ArrayList<>(preferred), new ArrayList<>(actionSkills));
+    }
+
+    private String actionSkill(String text, String standard, List<String> aliases) {
+        for (String alias : aliases) {
+            Matcher skillMatcher = aliasPattern(alias).matcher(text);
+            while (skillMatcher.find()) {
+                int clauseStart = skillMatcher.start();
+                while (clauseStart > 0 && "，,。；;：:\n\r".indexOf(text.charAt(clauseStart - 1)) < 0) clauseStart--;
+                String prefix = text.substring(clauseStart, skillMatcher.start());
+                Matcher verbMatcher = ACTION_VERB.matcher(prefix);
+                String verb = null;
+                int verbEnd = -1;
+                while (verbMatcher.find()) {
+                    verb = verbMatcher.group();
+                    verbEnd = verbMatcher.end();
+                }
+                if (verb != null && prefix.length() - verbEnd <= 30) return verb + standard;
+            }
+        }
+        return null;
     }
 
     private boolean containsAlias(String text, List<String> aliases) {
         if (text == null || text.isBlank()) return false;
         for (String alias : aliases) {
-            String boundary = alias.matches("[A-Za-z0-9+#.\\-]+") ? "(?i)(?<![A-Za-z0-9])" + Pattern.quote(alias) + "(?![A-Za-z0-9])" : Pattern.quote(alias);
-            if (Pattern.compile(boundary).matcher(text).find()) return true;
+            if (aliasPattern(alias).matcher(text).find()) return true;
         }
         return false;
+    }
+
+    private Pattern aliasPattern(String alias) {
+        String boundary = alias.matches("[A-Za-z0-9+#.\\-]+")
+                ? "(?i)(?<![A-Za-z0-9])" + Pattern.quote(alias) + "(?![A-Za-z0-9])"
+                : Pattern.quote(alias);
+        return Pattern.compile(boundary);
     }
 
     private String cleanScalar(String value) {
@@ -286,7 +335,7 @@ public class RuleBasedJdParserService implements JdParserService {
     private static void add(Map<String, List<String>> map, String standard, String... aliases) { map.put(standard, Arrays.asList(aliases)); }
 
     private record HeadingHit(String type, int start, int end) { }
-    private record SkillResult(List<String> required, List<String> preferred) { }
+    private record SkillResult(List<String> required, List<String> preferred, List<String> actionSkills) { }
     private record Sections(String all, String responsibilities, String requirements, String preferred) {
         String requirementsOrAll() { return requirements.isBlank() ? all : requirements; }
     }

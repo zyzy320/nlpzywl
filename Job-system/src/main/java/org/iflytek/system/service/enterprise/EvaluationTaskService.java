@@ -21,16 +21,16 @@ public class EvaluationTaskService {
     private final EvaluationDatasetService datasetService;
     private final EvaluationTaskRunner runner;
     private final ThreadPoolTaskExecutor executor;
-    private final JdParserService parser;
+    private final JdBatchParserService batchParser;
 
     public EvaluationTaskService(EvaluationMapper mapper, EvaluationDatasetService datasetService,
             EvaluationTaskRunner runner, @Qualifier("threadPoolTaskExecutor") ThreadPoolTaskExecutor executor,
-            JdParserService parser) {
+            JdBatchParserService batchParser) {
         this.mapper = mapper;
         this.datasetService = datasetService;
         this.runner = runner;
         this.executor = executor;
-        this.parser = parser;
+        this.batchParser = batchParser;
     }
 
     public EvaluationTask createAndRun(RunEvaluationRequest request, String username) {
@@ -57,7 +57,8 @@ public class EvaluationTaskService {
 
     public Map<String, Object> evaluateInMemory(MultipartFile rawFile, MultipartFile goldFile,
             String datasetName, String version, String datasetSplit, String username) {
-        EvaluationDatasetService.DatasetContent content = datasetService.readAndValidate(rawFile, goldFile);
+        JdBatchParserService.ParseResult parsed = batchParser.parse(rawFile);
+        EvaluationDatasetService.DatasetContent content = datasetService.readParsedAndValidate(parsed.excelBytes(), goldFile);
         String split = blank(datasetSplit) ? "all" : datasetSplit;
         if (!List.of("all", "dev", "regression", "blind_test").contains(split)) {
             throw new ServiceException("不支持的数据集分组");
@@ -73,7 +74,7 @@ public class EvaluationTaskService {
         task.setDatasetId(null);
         task.setDatasetSplit(split);
         task.setTaskType("JD_PARSE");
-        task.setAlgorithmVersion("jd-excel-json-matcher-v1.0");
+        task.setAlgorithmVersion(parsed.version());
         task.setStatus("PENDING");
         task.setTotalCount(selectedCount);
         task.setCompletedCount(0);
@@ -90,10 +91,12 @@ public class EvaluationTaskService {
         validation.put("sampleCount", content.samples.size());
         validation.put("rawAndGoldMatched", true);
         validation.put("splitCounts", content.splitCounts);
-        validation.put("checks", List.of("文件格式正确", "必需列完整", "sample_id唯一且完全对应", "金标准结构完整", "样本数不少于100"));
+        validation.put("checks", List.of("原始岗位Excel格式正确", "Java五维解析成功", "sample_id唯一且完全对应", "金标准结构完整", "样本数不少于100"));
         result.put("validation", validation);
         result.put("datasetName", blank(datasetName) ? "岗位JD金标准数据集" : datasetName.trim());
         result.put("version", blank(version) ? "v1.0" : version.trim());
+        result.put("parsedFileName", "JD_extracted_岗位名称学历专业工作年限技能.xlsx");
+        result.put("parserVersion", parsed.version());
         return result;
     }
 
@@ -106,6 +109,7 @@ public class EvaluationTaskService {
         result.put("task", task);
         result.put("metrics", mapper.selectMetrics(id));
         result.put("errors", mapper.selectErrorResults(id));
+        result.put("results", mapper.selectResults(id));
         return result;
     }
 

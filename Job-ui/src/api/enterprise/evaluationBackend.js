@@ -70,6 +70,17 @@ export function getLatestResumeParseEvaluation() {
   return request({ url: '/enterprise/evaluation/resumes/latest-evaluation', method: 'get' })
 }
 
+export function exportResumeAcceptancePackage(data) {
+  return request({
+    url: '/enterprise/evaluation/resumes/acceptance-package',
+    method: 'post',
+    data,
+    headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false },
+    responseType: 'blob',
+    timeout: 600000
+  })
+}
+
 export function runJobMatchEvaluation(data) {
   return request({
     url: '/enterprise/evaluation/job-match/run',

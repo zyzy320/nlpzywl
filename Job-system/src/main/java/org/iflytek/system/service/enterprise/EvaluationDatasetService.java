@@ -3,6 +3,7 @@ package org.iflytek.system.service.enterprise;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -34,7 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class EvaluationDatasetService {
-    private static final Set<String> REQUIRED_HEADERS = Set.of("sample_id", "岗位名称", "学历", "专业", "工作年限", "技能", "动词+技能");
+    private static final Set<String> REQUIRED_HEADERS = Set.of("sample_id", "岗位名称", "学历", "专业", "工作年限", "动词+技能");
     private static final long MAX_SIZE = 20L * 1024 * 1024;
 
     private final EvaluationMapper mapper;
@@ -134,6 +135,19 @@ public class EvaluationDatasetService {
         }
     }
 
+    public DatasetContent readParsedAndValidate(byte[] parsedExcel, MultipartFile goldFile) {
+        if (parsedExcel == null || parsedExcel.length == 0) throw new ServiceException("JD解析结果为空");
+        validateFile(goldFile, ".json", "金标准");
+        try (InputStream rawInput = new ByteArrayInputStream(parsedExcel);
+                InputStream goldInput = goldFile.getInputStream()) {
+            return readAndValidate(rawInput, goldInput);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("读取JD解析结果失败：" + e.getMessage());
+        }
+    }
+
     private DatasetContent readAndValidate(Path rawPath, Path goldPath) {
         try (InputStream rawInput = Files.newInputStream(rawPath);
                 InputStream goldInput = Files.newInputStream(goldPath)) {
@@ -209,7 +223,7 @@ public class EvaluationDatasetService {
                 sample.education = cell(row, columns.get("学历"), formatter).trim();
                 sample.major = cell(row, columns.get("专业"), formatter).trim();
                 sample.experience = cell(row, columns.get("工作年限"), formatter).trim();
-                sample.skills = cell(row, columns.get("技能"), formatter).trim();
+                sample.skills = "";
                 sample.actionSkills = cell(row, columns.get("动词+技能"), formatter).trim();
                 sample.jobLocation = ""; sample.rawJd = ""; sample.requirements = "";
                 if (result.put(id, sample) != null) throw new ServiceException("Excel sample_id重复：" + id);

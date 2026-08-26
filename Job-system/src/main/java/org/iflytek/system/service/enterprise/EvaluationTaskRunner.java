@@ -22,12 +22,11 @@ public class EvaluationTaskRunner {
     private static final List<String> SCALAR_FIELDS = List.of("job_name", "education", "major", "experience");
     private final EvaluationMapper mapper;
     private final EvaluationDatasetService datasetService;
-    private final JdParserService parser;
     private final ObjectMapper objectMapper;
 
     public EvaluationTaskRunner(EvaluationMapper mapper, EvaluationDatasetService datasetService,
-            JdParserService parser, ObjectMapper objectMapper) {
-        this.mapper = mapper; this.datasetService = datasetService; this.parser = parser; this.objectMapper = objectMapper;
+            ObjectMapper objectMapper) {
+        this.mapper = mapper; this.datasetService = datasetService; this.objectMapper = objectMapper;
     }
 
     public void run(Long taskId) {
@@ -214,7 +213,7 @@ public class EvaluationTaskRunner {
     private List<String> splitList(String value) {
         List<String> result = new ArrayList<>();
         if (value == null) return result;
-        for (String item : value.split("[;；、,，\\n]")) if (!item.trim().isEmpty()) result.add(normalizeSkill(item));
+        for (String item : value.split("[;；、,，\\n]")) if (!item.trim().isEmpty()) result.add(item.trim());
         return result;
     }
 
