@@ -16,6 +16,7 @@ const candidatePrefixes = [
   '/team-matching', '/ability-profile', '/ai-assistant', '/candidate-center'
 ]
 const showCandidateAssistant = computed(() =>
+  !route.path.startsWith('/candidate/agents/career-planner') &&
   candidatePrefixes.some((prefix) => route.path === prefix || route.path.startsWith(`${prefix}/`))
 )
 

@@ -607,7 +607,7 @@ public class ResumeParseEvaluationService {
     }
 
     private void validateGoldFile(MultipartFile file) {
-        if (file == null || file.isEmpty()) throw new ServiceException("请选择人工标注金标准JSON");
+            if (file == null || file.isEmpty()) throw new ServiceException("请选择人工标注金标准JSON");
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
         if (!name.endsWith(".json")) throw new ServiceException("人工金标准必须是.json文件");
         if (file.getSize() > MAX_GOLD_SIZE) throw new ServiceException("金标准JSON不能超过10MB");

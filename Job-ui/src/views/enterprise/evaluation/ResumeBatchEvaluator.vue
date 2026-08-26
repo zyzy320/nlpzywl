@@ -10,9 +10,9 @@
         <small>最多200份，ZIP最大100MB，单份不超过20MB</small>
       </article>
       <article :class="{ ready: goldFile }">
-        <header><b>② 人工标注金标准</b><el-tag v-if="goldFile" type="success" size="small">已选择</el-tag></header>
+        <header><b>② 人工标注数据</b><el-tag v-if="goldFile" type="success" size="small">已选择</el-tag></header>
         <p>JSON 的 <code>file_name</code> 必须与 ZIP 内简历文件名完全对应。</p>
-        <div class="gold-actions"><el-upload :auto-upload="false" :show-file-list="false" accept=".json" :limit="1" @change="selectGold"><el-button><el-icon><Files /></el-icon>{{ goldFile?.name || '选择金标准 JSON' }}</el-button></el-upload><el-button link type="primary" @click="downloadTemplate">下载标注模板</el-button></div>
+        <div class="gold-actions"><el-upload :auto-upload="false" :show-file-list="false" accept=".json" :limit="1" @change="selectGold"><el-button><el-icon><Files /></el-icon>{{ goldFile?.name || '选择人工标注数据 JSON' }}</el-button></el-upload><el-button link type="primary" @click="downloadTemplate">下载标注模板</el-button></div>
         <small>只评测人工答案非空字段；正式验收建议60～100份</small>
       </article>
     </div>

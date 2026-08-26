@@ -312,8 +312,29 @@
         </section>
       </div>
 
+    </main>
+
+    <button
+      v-if="result"
+      type="button"
+      class="agent-fab"
+      title="继续和 Agent 讨论"
+      @click="chatVisible = true"
+    >
+      <i class="fas fa-comments"></i>Agent小助手
+    </button>
+    <el-dialog
+      v-model="chatVisible"
+      width="760px"
+      align-center
+      class="agent-assistant-dialog"
+    >
+      <template #header>
+        <span class="agent-assistant-dialog__title"
+          ><i class="fas fa-robot"></i>Agent小助手</span
+        >
+      </template>
       <AgentChat
-        v-if="result"
         agent-type="career-planner"
         :context="result"
         :suggestions="[
@@ -323,7 +344,7 @@
         ]"
         placeholder="例如：如果我每天只能学习两小时，怎么调整计划？"
       />
-    </main>
+    </el-dialog>
   </div>
 </template>
 
@@ -343,6 +364,7 @@ const jobs = ref([]);
 const generating = ref(false);
 const result = ref(null);
 const run = ref({});
+const chatVisible = ref(false);
 const form = reactive({
   resumeId: null,
   targetJobId: null,
@@ -436,3 +458,55 @@ onMounted(loadOptions);
 </script>
 
 <style scoped src="../../../assets/styles/agent-workbench.css"></style>
+
+<style scoped>
+.agent-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(145deg, #16869b, #42b7bd);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgba(22, 134, 155, 0.3);
+}
+
+.agent-fab:hover {
+  filter: brightness(0.96);
+}
+
+.agent-assistant-dialog :deep(.el-dialog__header) {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.agent-assistant-dialog :deep(.el-dialog__body) {
+  padding-top: 16px;
+}
+
+.agent-assistant-dialog__title {
+  color: #213c4b;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.agent-assistant-dialog__title i {
+  margin-right: 7px;
+  color: #16869b;
+}
+
+@media (max-width: 600px) {
+  .agent-fab {
+    right: 14px;
+    bottom: 14px;
+  }
+}
+</style>

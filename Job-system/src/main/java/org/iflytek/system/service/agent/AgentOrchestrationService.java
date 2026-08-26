@@ -61,6 +61,9 @@ public class AgentOrchestrationService
     @Autowired
     private LlmService llmService;
 
+    @Autowired
+    private AgentKnowledgeService knowledgeService;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public List<Map<String, Object>> catalog()
@@ -99,6 +102,10 @@ public class AgentOrchestrationService
         context.put("candidateSkills", userSkills);
         context.put("targetJob", selectedJob == null ? Map.of("title", target) : jobSummary(selectedJob));
         context.put("matchedJobs", fallback.get("recommendedJobs"));
+        Map<String, Object> knowledge = knowledgeService.retrieve(CAREER,
+                "职业规划 简历 目标岗位 技能 能力差距 学习路径 " + target + " " + writeJson(request));
+        context.put("knowledgeBase", knowledge);
+        toolTrace.add(trace("knowledge_lookup", "检索职业规划知识", knowledgeSummary(knowledge)));
 
         String prompt = "请基于给定事实生成职业规划报告。不得虚构简历经历或岗位数据。" +
                 "输出严格 JSON，字段必须包含 summary,targetDirection,matchScore,advantages,gaps," +
@@ -108,6 +115,9 @@ public class AgentOrchestrationService
         Map<String, Object> result = generateStructured(
                 "你是严谨的职业规划顾问。先使用事实做诊断，再给出可执行建议；不做录用或薪资承诺。", prompt, fallback);
         normalizeCareerTextLists(result, fallback);
+        // 岗位列表必须来自后端真实查询，模型只负责解释匹配原因。
+        result.put("recommendedJobs", fallback.get("recommendedJobs"));
+        attachKnowledgeMetadata(result, knowledge);
         return envelope(CAREER, toolTrace, result);
     }
 
@@ -151,6 +161,10 @@ public class AgentOrchestrationService
         context.put("researchQuestion", buildResearchQuestion(request));
         context.put("trendData", compactTrendForPrompt(trends));
         context.put("emergingJobs", slimJobsForPrompt(emergingJobs));
+        Map<String, Object> knowledge = knowledgeService.retrieve(TREND,
+                "趋势研究 行业资讯 新兴岗位 技能变化 证据 来源 " + buildResearchQuestion(request));
+        context.put("knowledgeBase", knowledge);
+        toolTrace.add(trace("knowledge_lookup", "检索趋势研究知识", knowledgeSummary(knowledge)));
 
         String prompt = "请完成一份趋势研究简报。只允许根据给定资讯和岗位数据得出结论，区分事实、推断和建议。" +
                 "输出严格 JSON，字段必须包含 summary,signalCount,confidence,keyFindings,hotSkills,opportunityJobs,risks," +
@@ -162,6 +176,9 @@ public class AgentOrchestrationService
         normalizeTrendTextLists(result, fallback);
         // 机会岗位固定展示真实岗位样本（规则编排产物）：模型偶发返回缺字段对象/纯字符串，会导致页面空卡片。
         result.put("opportunityJobs", fallback.get("opportunityJobs"));
+        // 证据必须来自系统已读取的资讯信号，禁止模型虚构来源、链接和发布时间。
+        result.put("evidence", fallback.get("evidence"));
+        attachKnowledgeMetadata(result, knowledge);
         return envelope(TREND, toolTrace, result);
     }
 
@@ -173,6 +190,28 @@ public class AgentOrchestrationService
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("role", "assistant");
         result.put("createdAt", now());
+        boolean knowledgeEnabled = CAREER.equals(agentType) || TREND.equals(agentType);
+        Map<String, Object> knowledge = knowledgeEnabled
+                ? knowledgeService.retrieve(agentType, message) : emptyKnowledge();
+        if (knowledgeEnabled)
+        {
+            result.put("knowledgeMatched", knowledge.get("matched"));
+            result.put("knowledgeIds", knowledge.get("knowledgeIds"));
+            result.put("knowledgeScore", knowledge.get("score"));
+        }
+        String guardedAnswer = knowledgeEnabled ? guardedChatAnswer(agentType, message) : null;
+        if (guardedAnswer != null)
+        {
+            result.put("content", guardedAnswer);
+            result.put("modelMode", "rules");
+            return result;
+        }
+        if (knowledgeEnabled && hasDirectKnowledgeAnswer(knowledge))
+        {
+            result.put("content", knowledgeAnswer(knowledge, fallbackChat(agentType, message)));
+            result.put("modelMode", "knowledge");
+            return result;
+        }
         if (llmService.isEnabled())
         {
             String system = switch (agentType)
@@ -184,8 +223,16 @@ public class AgentOrchestrationService
             };
             try
             {
-                String answer = llmService.chat(system, "已有任务上下文：" + writeJson(request.get("context")) +
-                        "\n最近对话：" + writeJson(request.get("history")) + "\n用户追问：" + message);
+                String prompt = "已有任务上下文：" + writeJson(request.get("context")) +
+                        "\n最近对话：" + writeJson(request.get("history"));
+                if (knowledgeEnabled)
+                {
+                    system += " 不得把知识库匹配分数当成岗位业务匹配度或录用概率。不得虚构用户经历、项目成果、公司名称、岗位数量、准确率、响应时间、数据集、来源、链接或任何具体数字；示例必须明确标注为示例。对于无法从上下文确认的内容，只能说明信息不足。";
+                    prompt += "\n固定知识库检索结果：" + writeJson(knowledge) +
+                            "\n回答约束：只能依据任务上下文、固定知识库和系统业务数据回答；无法确认时明确说明信息不足，不得虚构岗位、企业、薪资、来源、链接或政策。";
+                }
+                prompt += "\n用户追问：" + message;
+                String answer = llmService.chat(system, prompt);
                 result.put("content", answer);
                 result.put("modelMode", "llm");
                 return result;
@@ -195,7 +242,9 @@ public class AgentOrchestrationService
                 log.warn("智能体追问调用大模型失败，使用规则回复：{}", e.getMessage());
             }
         }
-        result.put("content", fallbackChat(agentType, message));
+        result.put("content", knowledgeEnabled
+                ? knowledgeAnswer(knowledge, fallbackChat(agentType, message))
+                : fallbackChat(agentType, message));
         result.put("modelMode", "rules");
         return result;
     }
@@ -753,6 +802,84 @@ public class AgentOrchestrationService
             case TREND -> "关于“" + message + "”，当前结论应继续用资讯信号、岗位样本和招聘结果交叉验证。建议先查看报告中的证据列表，再把观察范围缩小到具体行业、技能或时间周期。";
             default -> throw new IllegalArgumentException("未知智能体类型：" + agentType);
         };
+    }
+
+    private String knowledgeAnswer(Map<String, Object> knowledge, String fallback)
+    {
+        Object matched = knowledge.get("matched");
+        if (!Boolean.TRUE.equals(matched)) return fallback;
+        Object entries = knowledge.get("entries");
+        if (!(entries instanceof Collection<?> collection)) return fallback;
+        for (Object item : collection)
+        {
+            if (item instanceof Map<?, ?> map
+                    && "direct".equalsIgnoreCase(value(map.get("answerMode"), "")))
+            {
+                String answer = value(map.get("answer"), "");
+                if (!answer.isBlank()) return answer;
+            }
+        }
+        for (Object item : collection)
+        {
+            if (item instanceof Map<?, ?> map)
+            {
+                String answer = value(map.get("answer"), "");
+                if (!answer.isBlank()) return answer;
+            }
+        }
+        return fallback;
+    }
+
+    private boolean hasDirectKnowledgeAnswer(Map<String, Object> knowledge)
+    {
+        Object entries = knowledge.get("entries");
+        if (!(entries instanceof Collection<?> collection)) return false;
+        return collection.stream().anyMatch(item -> item instanceof Map<?, ?> map
+                && "direct".equalsIgnoreCase(value(map.get("answerMode"), "")));
+    }
+
+    private Map<String, Object> emptyKnowledge()
+    {
+        return mapOf("matched", false, "score", 0D, "knowledgeIds", Collections.emptyList(),
+                "entries", Collections.emptyList());
+    }
+
+    /**
+     * 对不可承诺、不可越权和不可编造的问题做确定性回答，避免大模型扩写成事实。
+     */
+    private String guardedChatAnswer(String agentType, String message)
+    {
+        String text = value(message, "").toLowerCase(Locale.ROOT);
+        if (CAREER.equals(agentType) && containsAny(text, "保证录用", "一定能被录用", "确保录用", "一定被录用", "百分之百录用"))
+        {
+            return "不能保证或承诺一定被某家公司录用。系统只能依据当前简历、岗位数据和技能差距提供辅助分析与行动建议，具体结果还取决于岗位要求、竞争情况和面试表现。";
+        }
+        if (TREND.equals(agentType) && containsAny(text, "编造来源", "虚构来源", "假的来源", "编一个新闻", "随便给个链接"))
+        {
+            return "不能编造新闻来源、链接或发布时间。趋势结论只能引用系统已读取并可追溯的资讯和岗位样本。";
+        }
+        return null;
+    }
+
+    private boolean containsAny(String text, String... values)
+    {
+        for (String value : values) if (text.contains(value)) return true;
+        return false;
+    }
+
+    private String knowledgeSummary(Map<String, Object> knowledge)
+    {
+        boolean matched = Boolean.TRUE.equals(knowledge.get("matched"));
+        return matched ? "已匹配 " + listOfMaps(knowledge.get("entries")).size()
+                + " 条固定知识，最高匹配度 " + knowledge.get("score")
+                : "未匹配固定知识，继续使用真实业务数据和规则结果";
+    }
+
+    private void attachKnowledgeMetadata(Map<String, Object> result, Map<String, Object> knowledge)
+    {
+        result.put("knowledgeMatched", knowledge.get("matched"));
+        result.put("knowledgeIds", knowledge.get("knowledgeIds"));
+        result.put("knowledgeScore", knowledge.get("score"));
     }
 
     private Map<String, Object> parseJsonObject(String text) throws Exception

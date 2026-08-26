@@ -20,28 +20,28 @@
           <div class="split-layout">
             <!-- 左侧插图/描述 -->
             <div class="left-panel">
-              <h1 class="main-title">加入职引未来</h1>
-              <p class="subtitle">AI 驱动的新兴岗位智能发现引擎，基于知识图谱与多源数据融合，让岗位能力演化看得见、人岗匹配更精准。</p>
+              <h1 class="main-title">岗位与能力，持续进化</h1>
+              <p class="subtitle">多源数据驱动岗位演化、能力图谱与人岗匹配。</p>
               <div class="features">
                 <div class="feature-item">
                   <i class="fas fa-check-circle feature-icon"></i>
-                  <span class="feature-text">新兴岗位智能发现</span>
+                  <span class="feature-text">新兴岗位发现</span>
                 </div>
                 <div class="feature-item">
                   <i class="fas fa-check-circle feature-icon"></i>
-                  <span class="feature-text"> 能力演化动态追踪</span>
+                  <span class="feature-text">能力图谱演化</span>
                 </div>
                 <div class="feature-item">
                   <i class="fas fa-check-circle feature-icon"></i>
-                  <span class="feature-text">全景图谱精准匹配</span>
+                  <span class="feature-text">人岗匹配决策</span>
                 </div>
               </div>
 
-              <section class="hero-core-showcase" aria-label="职引未来AI职业引擎">
+              <section class="hero-core-showcase" aria-label="职引未来岗位能力智能引擎">
                 <div class="hero-core-copy">
-                  <span>CAREER INTELLIGENCE</span>
-                  <strong>AI 驱动职业成长</strong>
-                  <small>从认识自己，到抵达理想</small>
+                  <span>JOB &amp; SKILL INTELLIGENCE</span>
+                  <strong>岗位能力智能平台</strong>
+                  <small>企业 · 人才 · 管理协同</small>
                 </div>
                 <div class="hero-core-orbit" aria-hidden="true">
                   <i class="hero-core-glow"></i>
@@ -50,21 +50,21 @@
                   <i class="hero-core-ring core-ring-c"></i>
                   <div class="hero-core-center">
                     <span><i class="fas fa-wand-magic-sparkles"></i></span>
-                    <b>AI 职业引擎</b>
-                    <small>SMART CAREER OS</small>
+                    <b>岗位能力图谱</b>
+                    <small>JOB–SKILL GRAPH</small>
                   </div>
                 </div>
                 <div class="hero-core-card core-card-insight">
                   <span><i class="fas fa-chart-pie"></i></span>
-                  <div><b>岗位洞察</b><small>识别职业方向</small></div>
+                  <div><b>新兴岗位</b><small>看需求变化</small></div>
                 </div>
                 <div class="hero-core-card core-card-match">
                   <span><i class="fas fa-bullseye"></i></span>
-                  <div><b>智能匹配</b><small>发现理想机会</small></div>
+                  <div><b>人岗匹配</b><small>看契合依据</small></div>
                 </div>
                 <div class="hero-core-card core-card-growth">
                   <span><i class="fas fa-seedling"></i></span>
-                  <div><b>成长陪练</b><small>持续提升能力</small></div>
+                  <div><b>能力图谱</b><small>看能力变化</small></div>
                 </div>
                 <div class="hero-core-status"><i></i> ENGINE ONLINE</div>
               </section>
