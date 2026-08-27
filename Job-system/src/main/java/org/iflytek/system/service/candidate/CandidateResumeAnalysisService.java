@@ -52,9 +52,15 @@ public class CandidateResumeAnalysisService
     private static final Pattern PHONE_LABEL_PATTERN = Pattern.compile(
             "(?i)^\\s*(?:联系电话|联系方式|手机号码|手机|电话|TEL|MOBILE)\\s*[:：]?\\s*([+()\\d\\s-]{7,24}).*$");
     private static final Pattern NAME_LABEL_PATTERN = Pattern.compile(
-            "^\\s*(?:姓名|姓\\s*名)\\s*[:：]?\\s*([\\p{L}·•. ]{2,40}).*$");
+            "(?i)(?:^|[\\s|｜;；,，])(?:姓名|姓\\s*名|中文名|真实姓名|name)\\s*[:：]?\\s*([\\p{IsHan}·•*＊. ]{2,40}?)(?=\\s*(?:[|｜,，;；]|性\\s*别\\s*[:：]?|年\\s*龄\\s*[:：]?|出生|电话|手机|联系方式|邮箱|电子邮箱|微信|$))");
     private static final Pattern JOB_LABEL_PATTERN = Pattern.compile(
-            "^\\s*(?:求职意向|目标岗位|应聘岗位|期望职位|期望岗位|求职目标)\\s*[:：]?\\s*(.*)$");
+            "(?i)(?:^|[\\s|｜;；,，])(?:求职\\s*意向|求职方向|求职岗位|目标岗位|应聘岗位|应聘职位|应聘方向|意向职位|意向岗位|职位意向|岗位意向|期望职位|期望岗位|求职目标|职业目标|target\\s*(?:job|position)|desired\\s*(?:job|position))\\s*[:：]?\\s*(.*)$");
+    private static final Pattern JOB_SUFFIX_PATTERN = Pattern.compile(
+            "(?:工程师|架构师|开发|经理|专员|分析师|设计师|产品|运营|教师|顾问|测试|运维|销售|算法师|研究员|编辑|策划|助理)(?:工程师|经理|专员)?$");
+    private static final Set<String> NAME_STOP_WORDS = Set.of(
+            "了解", "熟悉", "掌握", "精通", "具备", "使用", "个人", "我的", "简历", "基本信息", "个人信息",
+            "联系方式", "求职意向", "求职方向", "求职岗位", "教育背景", "教育经历", "专业技能", "工作经历", "项目经历",
+            "主修专业", "专业", "学历", "本科", "硕士", "博士", "应届生", "共青团员");
     private static final Pattern CITY_LABEL_PATTERN = Pattern.compile(
             "^\\s*(?:所在城市|现居地|居住地|当前城市|城市|地址)\\s*[:：]?\\s*(.{2,80})$");
     private static final Pattern EDUCATION_LEVEL_PATTERN = Pattern.compile(
@@ -121,6 +127,10 @@ public class CandidateResumeAnalysisService
                 .collect(Collectors.toList());
 
         Map<String, String> result = new LinkedHashMap<>();
+        result.put("name", findName(lines, file.getOriginalFilename()));
+        result.put("email", findFirst(text, EMAIL_PATTERN));
+        result.put("phone", findPhone(lines, text));
+        result.put("city", cleanLabeledValue(findLabeledValue(lines, CITY_LABEL_PATTERN)));
         String education = extractSections(lines, Collections.singleton("education"));
         String work = extractSections(lines, Collections.singleton("work"));
         String project = extractSections(lines, Collections.singleton("project"));
@@ -129,8 +139,10 @@ public class CandidateResumeAnalysisService
         String educationEvidence = StringUtils.isNotEmpty(education) ? education : text;
         String workEvidence = StringUtils.isNotEmpty(work) ? work : text;
         String skillEvidence = StringUtils.isNotEmpty(skillSection) ? skillSection : text;
-        String skills = mergeExtractedSkills(skillSection, StringUtils.isNotEmpty(skillSection) ? "" : skillEvidence);
-        String dictionarySkills = inferSkills(skillEvidence);
+        String workProjectEvidence = StringUtils.isNotEmpty(work) || StringUtils.isNotEmpty(project)
+                ? work + "\n" + project : text;
+        String skills = mergeExtractedSkills(skillSection, workProjectEvidence);
+        String dictionarySkills = inferSkills(skillEvidence + "\n" + workProjectEvidence);
         if (StringUtils.isNotEmpty(dictionarySkills)) {
             List<String> mergedSkills = new ArrayList<>();
             if (StringUtils.isNotEmpty(skills)) mergedSkills.addAll(Arrays.asList(skills.split("\\n")));
@@ -140,12 +152,23 @@ public class CandidateResumeAnalysisService
         WorkAnalysis workAnalysis = analyzeWork(workEvidence);
         String major = findMajor(educationEvidence);
         if (StringUtils.isEmpty(major) && educationEvidence != text) major = findMajor(text);
+        result.put("education", education);
         result.put("educationLevel", findFirst(educationEvidence, EDUCATION_LEVEL_PATTERN));
+        result.put("school", findFirst(educationEvidence, SCHOOL_PATTERN));
         result.put("major", major);
         result.put("jobIntent", jobIntent);
+        result.put("work", work);
+        result.put("project", project);
+        result.put("projectCount", String.valueOf(countEntries(project)));
         result.put("workYears", workAnalysis.workYears);
         result.put("workExperienceCount", String.valueOf(workAnalysis.jobCount));
+        result.put("jobChangeCount", String.valueOf(workAnalysis.jobChangeCount));
+        result.put("stabilityScore", String.valueOf(workAnalysis.stabilityScore));
+        result.put("stabilityLevel", workAnalysis.stabilityLevel);
+        result.put("stabilityEvidence", workAnalysis.evidence);
         result.put("skills", skills);
+        result.put("skillCount", String.valueOf(countSkills(skills)));
+        result.put("rawText", limit(text, MAX_PREVIEW_LENGTH));
         return result;
     }
 
@@ -155,14 +178,62 @@ public class CandidateResumeAnalysisService
         {
             String line = lines.get(index);
             Matcher matcher = JOB_LABEL_PATTERN.matcher(line);
-            if (matcher.matches())
+            if (matcher.find())
             {
-                String value = matcher.group(1) == null ? "" : matcher.group(1).trim();
-                if (StringUtils.isNotEmpty(value)) return trimField(value);
-                if (index + 1 < lines.size()) return trimField(lines.get(index + 1));
+                String value = cleanJobIntent(matcher.group(1));
+                if (StringUtils.isNotEmpty(value)) return value;
+                if (index + 1 < lines.size())
+                {
+                    value = cleanJobIntent(lines.get(index + 1));
+                    if (StringUtils.isNotEmpty(value)) return value;
+                }
             }
         }
+        int headerLimit = Math.min(lines.size(), 15);
+        for (int index = 0; index < headerLimit; index++)
+        {
+            if (matchSection(lines.get(index)) != null) break;
+            String candidate = findHeaderJobCandidate(lines.get(index));
+            if (StringUtils.isNotEmpty(candidate)) return candidate;
+        }
         return "";
+    }
+
+    private String findHeaderJobCandidate(String line)
+    {
+        if (StringUtils.isEmpty(line)) return "";
+        String normalized = line.replaceAll("[|｜,，;；·•]+", " ").trim();
+        String[] tokens = normalized.split("\\s+");
+        String best = "";
+        for (int start = 0; start < tokens.length; start++)
+        {
+            for (int length = 1; length <= 4 && start + length <= tokens.length; length++)
+            {
+                String candidate = String.join(" ", Arrays.copyOfRange(tokens, start, start + length));
+                candidate = cleanJobIntent(candidate);
+                if (isHeaderJobCandidate(candidate) && candidate.length() > best.length()) best = candidate;
+            }
+        }
+        return best;
+    }
+
+    private boolean isHeaderJobCandidate(String value)
+    {
+        if (StringUtils.isEmpty(value) || value.length() > 40) return false;
+        if (value.matches(".*(?:岁|男|女|应届生|共青团员|党员|电话|手机|邮箱|电子邮箱|城市|薪资).*")) return false;
+        return JOB_SUFFIX_PATTERN.matcher(value.replaceAll("\\s+", "")).find();
+    }
+
+    private String cleanJobIntent(String value)
+    {
+        if (StringUtils.isEmpty(value)) return "";
+        String normalized = value.trim()
+                .replaceFirst("^[：:|｜\\-—–]+\\s*", "")
+                .replaceFirst("\\s+(?:(?:期望|工作|意向)?(?:城市|地点)|薪资|待遇|到岗时间|入职时间)\\s*[:：].*$", "")
+                .split("[|｜,，;；]", 2)[0]
+                .trim();
+        if (normalized.matches("(?i)(?:城市|地点|薪资|待遇|到岗时间|入职时间|个人信息|基本信息|联系方式|教育背景|教育经历|工作经历|项目经历|专业技能)\\s*[:：]?.*")) return "";
+        return trimField(normalized);
     }
 
     private String trimField(String value)
@@ -199,6 +270,7 @@ public class CandidateResumeAnalysisService
         Map<String, String> result = new LinkedHashMap<>();
         result.put("workYears", analysis.workYears);
         result.put("workExperienceCount", String.valueOf(analysis.jobCount));
+        result.put("jobChangeCount", String.valueOf(analysis.jobChangeCount));
         result.put("stabilityScore", String.valueOf(analysis.stabilityScore));
         result.put("stabilityLevel", analysis.stabilityLevel);
         result.put("stabilityEvidence", analysis.evidence);
@@ -238,9 +310,10 @@ public class CandidateResumeAnalysisService
         }
         if (periods.isEmpty())
         {
-            return new WorkAnalysis("0", timeline.size(), 0, "待核验", "未识别到完整任职起止日期，暂不生成稳定性结论");
+            return new WorkAnalysis("0", timeline.size(), -1, 0, "待核验", "未识别到完整任职起止日期，暂不生成稳定性结论");
         }
         periods.sort((left, right) -> left.start.compareTo(right.start));
+        int jobChangeCount = calculateJobChanges(periods);
         long totalMonths = 0;
         int longGaps = 0;
         YearMonth mergedStart = periods.get(0).start;
@@ -279,7 +352,30 @@ public class CandidateResumeAnalysisService
                 + shortJobs + "段，超过6个月空档" + longGaps + "处";
         long companyCount = periods.stream().map(period -> period.company)
                 .filter(StringUtils::isNotEmpty).distinct().count();
-        return new WorkAnalysis(formatYears(years), (int) Math.max(companyCount, periods.size()), score, level, evidence);
+        return new WorkAnalysis(formatYears(years), (int) Math.max(companyCount, periods.size()), jobChangeCount, score, level, evidence);
+    }
+
+    private int calculateJobChanges(List<WorkPeriod> periods)
+    {
+        int changes = 0;
+        String previousCompany = "";
+        for (WorkPeriod period : periods)
+        {
+            String company = normalizeCompany(period.company);
+            if (StringUtils.isEmpty(company)) continue;
+            if (StringUtils.isNotEmpty(previousCompany) && !previousCompany.equals(company)) changes++;
+            previousCompany = company;
+        }
+        return StringUtils.isEmpty(previousCompany) ? -1 : changes;
+    }
+
+    private String normalizeCompany(String value)
+    {
+        if (StringUtils.isEmpty(value)) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("[（(][^）)]*[）)]", "")
+                .replaceAll("股份有限公司|有限责任公司|有限公司|集团|公司", "")
+                .replaceAll("[^\\p{IsHan}a-z0-9]", "");
     }
 
     private boolean isEducationTimeline(TimelineItem item)
@@ -426,22 +522,56 @@ public class CandidateResumeAnalysisService
         text.append(value.trim());
     }
 
-    private String findName(List<String> lines)
+    private String findName(List<String> lines, String originalFilename)
     {
-        String labeled = cleanName(findLabeledValue(lines, NAME_LABEL_PATTERN));
-        if (StringUtils.isNotEmpty(labeled)) return labeled;
+        for (int index = 0; index < lines.size(); index++)
+        {
+            String line = lines.get(index);
+            Matcher matcher = NAME_LABEL_PATTERN.matcher(line);
+            if (matcher.find())
+            {
+                String labeled = cleanName(matcher.group(1));
+                if (StringUtils.isNotEmpty(labeled)) return labeled;
+            }
+            if (line.matches("(?i).*?(?:姓名|姓\\s*名|中文名|真实姓名|name)\\s*[:：]?\\s*$")
+                    && index + 1 < lines.size())
+            {
+                String next = lines.get(index + 1).replaceAll("\\s+", "").trim();
+                if (isNameCandidate(next)) return next;
+            }
+        }
 
         int limit = Math.min(lines.size(), 15);
         for (int i = 0; i < limit; i++)
         {
-            String line = lines.get(i).replaceAll("\\s+", "").trim();
-            if (line.matches("[\\p{IsHan}·]{2,6}")
-                    && !line.matches(".*(?:个人简历|求职简历|简历|个人信息|基本信息|联系方式|求职意向|教育背景|工作经历|专业技能).*$"))
+            String line = lines.get(i).trim();
+            if (i > 0 && matchSection(line) != null) break;
+            for (String candidate : line.split("[|｜,，;；\\t]+"))
             {
-                return line;
+                String normalized = candidate.replaceAll("\\s+", "").trim();
+                if (isNameCandidate(normalized)) return normalized;
             }
         }
-        return "";
+        String filenameName = extractNameFromFilename(originalFilename);
+        return filenameName;
+    }
+
+    private boolean isNameCandidate(String value)
+    {
+        String normalized = value == null ? "" : value.replaceAll("\\s+", "").trim();
+        return normalized.matches("(?=.*[\\p{IsHan}])[\\p{IsHan}·•*＊]{2,8}")
+                && !NAME_STOP_WORDS.contains(normalized)
+                && !normalized.matches(".*(?:个人简历|求职简历|简历|个人信息|基本信息|联系方式|求职意向|求职方向|求职岗位|目标岗位|应聘岗位|教育背景|工作经历|专业技能|男|女).*$");
+    }
+
+    private String extractNameFromFilename(String originalFilename)
+    {
+        if (StringUtils.isEmpty(originalFilename)) return "";
+        String baseName = FilenameUtils.getBaseName(originalFilename)
+                .replaceFirst("(?i)(?:[-_ ]?(?:个人)?简历|[-_ ]?resume|[-_ ]?cv).*$", "")
+                .replaceAll("[0-9年月日_、. -]+$", "")
+                .trim();
+        return isNameCandidate(baseName) ? baseName : "";
     }
 
     private String findPhone(List<String> lines, String text)
@@ -527,7 +657,10 @@ public class CandidateResumeAnalysisService
     private String cleanName(String value)
     {
         if (StringUtils.isEmpty(value)) return "";
-        return value.split("(?:\\s{2,}|[|｜]|性别|年龄|出生)", 2)[0].trim();
+        String normalized = value.trim()
+                .split("(?:\\s{2,}|[|｜,，;；]|性\\s*别|年\\s*龄|出生|男|女|电话|手机|邮箱|电子邮箱)", 2)[0]
+                .trim();
+        return isNameCandidate(normalized) ? normalized : "";
     }
 
     private String cleanLabeledValue(String value)
@@ -580,14 +713,16 @@ public class CandidateResumeAnalysisService
     {
         private final String workYears;
         private final int jobCount;
+        private final int jobChangeCount;
         private final int stabilityScore;
         private final String stabilityLevel;
         private final String evidence;
-        private WorkAnalysis(String workYears, int jobCount, int stabilityScore,
+        private WorkAnalysis(String workYears, int jobCount, int jobChangeCount, int stabilityScore,
                              String stabilityLevel, String evidence)
         {
             this.workYears = workYears;
             this.jobCount = jobCount;
+            this.jobChangeCount = jobChangeCount;
             this.stabilityScore = stabilityScore;
             this.stabilityLevel = stabilityLevel;
             this.evidence = evidence;
