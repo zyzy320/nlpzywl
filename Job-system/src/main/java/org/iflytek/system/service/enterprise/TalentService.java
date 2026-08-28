@@ -1277,8 +1277,23 @@ public class TalentService
         {
             return buildJobStandards(null);
         }
-        return buildJobStandards(resolveCandidateJob(
-                candidate.getApplyJobId(), candidate.getApplyJob(), candidate.getCreateBy()));
+        EntJob job = resolveCandidateJob(
+                candidate.getApplyJobId(), candidate.getApplyJob(), candidate.getCreateBy());
+        Map<String, String> standards = buildJobStandards(job);
+        if (job != null)
+        {
+            // 岗位发布页的学历要求保存在 remark 元数据中，优先与岗位信息弹窗保持一致。
+            Map<String, Object> metadata = parseObject(job.getRemark());
+            String education = firstNonEmpty(
+                    stringValue(metadata.get("education")),
+                    stringValue(metadata.get("学历")),
+                    stringValue(metadata.get("educationLevel")));
+            if (StringUtils.isNotEmpty(education))
+            {
+                standards.put("学历专业", education);
+            }
+        }
+        return standards;
     }
 
     /**

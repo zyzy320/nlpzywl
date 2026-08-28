@@ -163,8 +163,8 @@ class TalentServiceTest
         job.setId(20L);
         job.setName("Android研发工程师");
         job.setCreateBy("seed");
+        job.setRemark("{\"education\":\"本科\"}");
         job.setRequirements("["
-                + "\"大学本科及以上学历，计算机以及相关专业\","
                 + "\"8年以上工作经验，6年以上Android研发经验\","
                 + "\"有大型客户端项目交付经验\","
                 + "\"扎实的Java基础，熟悉Android SDK\","
@@ -175,13 +175,13 @@ class TalentServiceTest
         Map<?, ?> standards = (Map<?, ?>) diagnosis.get("jobStandards");
         List<?> metrics = (List<?>) diagnosis.get("assessmentMetrics");
 
-        assertEquals("大学本科及以上学历，计算机以及相关专业", standards.get("学历专业"));
+        assertEquals("本科", standards.get("学历专业"));
         assertEquals("8年以上工作经验，6年以上Android研发经验", standards.get("工作年限"));
         assertEquals("有大型客户端项目交付经验", standards.get("项目经历"));
         assertEquals("扎实的Java基础，熟悉Android SDK；熟练掌握Java/Kotlin编程语言",
                 standards.get("专业技能"));
         assertEquals("\\", standards.get("稳定性"));
-        assertEquals("大学本科及以上学历，计算机以及相关专业",
+        assertEquals("本科",
                 ((Map<?, ?>) metrics.get(0)).get("jobStandard"));
         assertEquals("\\", ((Map<?, ?>) metrics.get(1)).get("jobStandard"));
     }
