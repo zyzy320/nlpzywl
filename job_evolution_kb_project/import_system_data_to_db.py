@@ -84,6 +84,10 @@ TABLE_SPECS = [
             "stable_skills_top": "稳定核心Top",
             "weakened_skills_top": "弱化技能Top",
             "to_enhance_skills_top": "要求强度提升Top",
+            "start_raw_position_name": "起始代表原始岗位名称",
+            "end_raw_position_name": "结束代表原始岗位名称",
+            "raw_position_name_similarity": "岗位名称相似度",
+            "position_name_evolution": "岗位名称演变",
         },
     ),
     (
@@ -93,6 +97,14 @@ TABLE_SPECS = [
             "position_name": "岗位",
             "year_value": "年份",
             "job_posting_count": "招聘样本量",
+            "representative_raw_position_name": "代表原始岗位名称",
+            "raw_position_name_count": "原始岗位名称数",
+            "capability_score": "岗位能力要求强度",
+            "capability_level": "岗位能力等级",
+            "skill_intensity": "技能要求强度",
+            "advanced_skill_ratio": "高级技能占比(%)",
+            "effective_skill_count": "有效技能数",
+            "skill_category_count": "技能类别数",
         },
     ),
     (
@@ -209,11 +221,31 @@ def run_mysql(args: argparse.Namespace, sql: str) -> str:
 
 def ensure_confidence_columns(args: argparse.Namespace) -> None:
     required = {
-        "job_evolution_skill_detail": ("evolution_confidence", "evolution_scope"),
-        "job_evolution_summary": ("evolution_confidence", "evolution_scope"),
+        "job_evolution_skill_detail": {
+            "evolution_confidence": "varchar(16)",
+            "evolution_scope": "varchar(16)",
+        },
+        "job_evolution_summary": {
+            "evolution_confidence": "varchar(16)",
+            "evolution_scope": "varchar(16)",
+            "start_raw_position_name": "varchar(255)",
+            "end_raw_position_name": "varchar(255)",
+            "raw_position_name_similarity": "decimal(8,4)",
+            "position_name_evolution": "varchar(32)",
+        },
+        "job_evolution_year_overview": {
+            "representative_raw_position_name": "varchar(255)",
+            "raw_position_name_count": "int",
+            "capability_score": "decimal(8,2)",
+            "capability_level": "varchar(32)",
+            "skill_intensity": "decimal(8,4)",
+            "advanced_skill_ratio": "decimal(8,2)",
+            "effective_skill_count": "int",
+            "skill_category_count": "int",
+        },
     }
     for table_name, columns in required.items():
-        for column_name in columns:
+        for column_name, sql_type in columns.items():
             exists_sql = (
                 "SELECT COUNT(*) FROM information_schema.COLUMNS "
                 f"WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{table_name}' "
@@ -224,7 +256,7 @@ def ensure_confidence_columns(args: argparse.Namespace) -> None:
                 run_mysql(
                     args,
                     f"ALTER TABLE {table_name} "
-                    f"ADD COLUMN {column_name} varchar(16) NULL;",
+                    f"ADD COLUMN {column_name} {sql_type} NULL;",
                 )
 
 

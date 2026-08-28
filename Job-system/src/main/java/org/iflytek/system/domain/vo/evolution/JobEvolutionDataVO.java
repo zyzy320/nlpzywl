@@ -26,6 +26,10 @@ public class JobEvolutionDataVO {
     private List<SkillEvolutionDetailVO> skillDetails;
     private List<PositionCategoryEvolutionVO> categoryEvolution;
     private List<PositionYearOverviewVO> yearOverview;
+    private List<JobEvolutionStageVO> jobStageStats;
+    private List<JobEvolutionTransitionVO> jobTransitions;
+    private String jobEvolutionType;
+    private String jobEvolutionConclusion;
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
@@ -59,4 +63,12 @@ public class JobEvolutionDataVO {
     public void setCategoryEvolution(List<PositionCategoryEvolutionVO> categoryEvolution) { this.categoryEvolution = categoryEvolution; }
     public List<PositionYearOverviewVO> getYearOverview() { return yearOverview; }
     public void setYearOverview(List<PositionYearOverviewVO> yearOverview) { this.yearOverview = yearOverview; }
+    public List<JobEvolutionStageVO> getJobStageStats() { return jobStageStats; }
+    public void setJobStageStats(List<JobEvolutionStageVO> jobStageStats) { this.jobStageStats = jobStageStats; }
+    public List<JobEvolutionTransitionVO> getJobTransitions() { return jobTransitions; }
+    public void setJobTransitions(List<JobEvolutionTransitionVO> jobTransitions) { this.jobTransitions = jobTransitions; }
+    public String getJobEvolutionType() { return jobEvolutionType; }
+    public void setJobEvolutionType(String jobEvolutionType) { this.jobEvolutionType = jobEvolutionType; }
+    public String getJobEvolutionConclusion() { return jobEvolutionConclusion; }
+    public void setJobEvolutionConclusion(String jobEvolutionConclusion) { this.jobEvolutionConclusion = jobEvolutionConclusion; }
 }

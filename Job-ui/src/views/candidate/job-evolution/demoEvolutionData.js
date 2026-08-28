@@ -77,6 +77,9 @@ function makeDemoJob(config) {
   const nodes = [];
   const edges = [];
   const nodeId = (skillIndex, stageIndex) => `${config.id}-node-${skillIndex}-${stageIndex}`;
+  // 演示数据与数据库数据使用同一套紧凑布局，避免演示岗位仍然保留旧的大行距。
+  const nodeRowGap = 50;
+  const nodeStartY = 32;
   config.skills.forEach((skill, skillIndex) => {
     const rawStartStage = normalizeStageIndex(skill.startStage ?? 0);
     const rawEndStage = normalizeStageIndex(skill.endStage ?? evolutionStages.length - 1);
@@ -98,7 +101,7 @@ function makeDemoJob(config) {
         label,
         status: nodeStatus,
         x: 125 + stage * 250,
-        y: 92 + skillIndex * 88,
+        y: nodeStartY + skillIndex * nodeRowGap,
       });
       if (previousNode) edges.push({ id: `${previousNode}-${id}`, from: previousNode, to: id, status: nodeStatus });
       previousNode = id;

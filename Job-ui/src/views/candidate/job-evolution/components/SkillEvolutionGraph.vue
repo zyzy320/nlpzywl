@@ -185,7 +185,8 @@ function nodeRenderX(item) {
 const renderedNodes = computed(() => localNodes.value.map((item) => ({ ...item, x: nodeRenderX(item) })));
 const graphHeight = computed(() => {
   const maxY = renderedNodes.value.reduce((max, item) => Math.max(max, Number(item.y) || 0), 0);
-  return Math.max(520, maxY + 70);
+  // 给节点保留较小的上下边距，避免少量技能时图谱底部和首行之间留白过大。
+  return Math.max(210, maxY + 24);
 });
 
 watch(() => props.nodes, (value) => {
@@ -250,7 +251,7 @@ function handlePointerMove(event) {
   const target = localNodes.value.find((item) => item.id === dragging.value.id);
   if (!target) return;
   const nextX = Math.min(920, Math.max(80, point.x - dragging.value.dx));
-  const nextY = Math.min(Math.max(70, graphHeight.value - 30), Math.max(70, point.y - dragging.value.dy));
+  const nextY = Math.min(Math.max(30, graphHeight.value - 25), Math.max(30, point.y - dragging.value.dy));
   if (Math.abs(nextX - target.x) > 1 || Math.abs(nextY - target.y) > 1) moved.value = true;
   target.x = nextX;
   target.y = nextY;
@@ -317,7 +318,7 @@ function stageStats(stageIndex) {
 .graph-scroll::-webkit-scrollbar-track { background: #f1f4f8; border-radius: 3px; }
 .graph-scroll::-webkit-scrollbar-thumb { background: #c5d0dc; border-radius: 3px; }
 .graph-scroll::-webkit-scrollbar-thumb:hover { background: #a0b0c0; }
-.evolution-svg { display: block; width: 100%; min-height: 450px; user-select: none; touch-action: none; }
+.evolution-svg { display: block; width: 100%; min-height: 420px; user-select: none; touch-action: none; }
 .stage-layer line { stroke: #e5ebf3; stroke-width: 1; stroke-dasharray: 5 6; }
 .stage-title { cursor: pointer; }
 .stage-title rect { fill: #f1f6fc; transition: fill .22s, transform .22s; transform-box: fill-box; transform-origin: center; }

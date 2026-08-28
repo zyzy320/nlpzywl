@@ -25,6 +25,10 @@ public class PositionEvolutionSummaryVO {
     private BigDecimal avgDemandChange;
     private BigDecimal avgLevelChange;
     private String overallTrend;
+    private String startRawPositionName;
+    private String endRawPositionName;
+    private BigDecimal rawPositionNameSimilarity;
+    private String positionNameEvolution;
 
     public String getPositionName() { return positionName; }
     public void setPositionName(String positionName) { this.positionName = positionName; }
@@ -60,4 +64,12 @@ public class PositionEvolutionSummaryVO {
     public void setAvgLevelChange(BigDecimal avgLevelChange) { this.avgLevelChange = avgLevelChange; }
     public String getOverallTrend() { return overallTrend; }
     public void setOverallTrend(String overallTrend) { this.overallTrend = overallTrend; }
+    public String getStartRawPositionName() { return startRawPositionName; }
+    public void setStartRawPositionName(String startRawPositionName) { this.startRawPositionName = startRawPositionName; }
+    public String getEndRawPositionName() { return endRawPositionName; }
+    public void setEndRawPositionName(String endRawPositionName) { this.endRawPositionName = endRawPositionName; }
+    public BigDecimal getRawPositionNameSimilarity() { return rawPositionNameSimilarity; }
+    public void setRawPositionNameSimilarity(BigDecimal rawPositionNameSimilarity) { this.rawPositionNameSimilarity = rawPositionNameSimilarity; }
+    public String getPositionNameEvolution() { return positionNameEvolution; }
+    public void setPositionNameEvolution(String positionNameEvolution) { this.positionNameEvolution = positionNameEvolution; }
 }

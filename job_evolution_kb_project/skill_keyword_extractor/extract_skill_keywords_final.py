@@ -5,9 +5,8 @@
 
 输出：
 1. 岗位结果：
-   保持原始岗位一行不拆分，新增两列：
+   保持原始岗位一行不拆分，新增一列：
    - 动词+技能：精通Java；熟悉Spring Boot；掌握MySQL
-   - 技能：Git；Docker；Maven
 
 2. 技能明细：
    一条技能一行，便于后续做技能演化分析。
@@ -20,7 +19,8 @@
 - 多线程 / 高并发 分开
 - 避免动词跨“负责、参与、部署、安装、配置”等语义继承
 - 同一岗位同一技能默认只保留最高程度
-- 已有动词的技能，不再重复进入“技能”列
+- 没有明确动词的技能默认补充动词“了解”
+- 岗位结果不再单独输出“技能”列；技能明细仍保留 skill 字段
 """
 
 import re
@@ -71,6 +71,9 @@ TEXT_FIELD = "positionDetail"
 # False：同一个岗位同一技能只保留最高程度
 # True：保留多个程度
 KEEP_MULTIPLE_LEVELS = False
+
+# 技能未匹配到明确程度动词时，使用统一默认动词。
+DEFAULT_SKILL_VERB = "了解"
 
 
 # ============================================================
@@ -891,7 +894,6 @@ def extract_from_text(text):
     verbs = find_all_verbs(text)
 
     skill_with_verbs = defaultdict(list)
-    ordinary_skills = []
 
     for skill_item in skills:
 
@@ -917,8 +919,11 @@ def extract_from_text(text):
             })
 
         else:
-            ordinary_skills.append({
-                "skill": skill,
+            # 没有动词的技能也进入“动词+技能”，避免最终结果出现
+            # 只有技能、没有统一展示格式的记录。
+            skill_with_verbs[skill].append({
+                "verb": DEFAULT_SKILL_VERB,
+                "score": 0,
                 "source_sentence": source_sentence,
                 "raw_skill": skill_item["raw"],
             })
@@ -994,39 +999,11 @@ def extract_from_text(text):
                 "source_sentence": best["source_sentence"],
             })
 
-    # --------------------------------------------------------
-    # 无动词技能
-    # --------------------------------------------------------
-
-    seen_normal = set()
-
-    for item in ordinary_skills:
-
-        skill = item["skill"]
-
-        # 已经有“动词+技能”就不重复进第二列
-        if skill in final_skill_has_verb:
-            continue
-
-        if skill in seen_normal:
-            continue
-
-        seen_normal.add(skill)
-
-        normal_skill_results.append(skill)
-
-        detail_rows.append({
-            "verb": "",
-            "skill": skill,
-            "keyword": skill,
-            "level_score": 0,
-            "raw_skill": item["raw_skill"],
-            "source_sentence": item["source_sentence"],
-        })
-
     return {
         "verb_skills": verb_skill_results,
-        "normal_skills": normal_skill_results,
+        # 保留键名，兼容可能直接调用 extract_from_text 的旧代码；
+        # 岗位结果不再把它写入单独的“技能”列。
+        "normal_skills": [],
         "details": detail_rows,
     }
 
@@ -1092,7 +1069,6 @@ def main():
         )
 
     result_verb_skill = []
-    result_normal_skill = []
     all_detail_rows = []
 
     total = len(df)
@@ -1114,12 +1090,6 @@ def main():
         result_verb_skill.append(
             "；".join(
                 result["verb_skills"]
-            )
-        )
-
-        result_normal_skill.append(
-            "；".join(
-                result["normal_skills"]
             )
         )
 
@@ -1173,8 +1143,12 @@ def main():
     # 14. 写回岗位结果
     # ========================================================
 
+    # 兼容旧结果文件：如果输入中已经存在旧的“技能”列，先移除，
+    # 保证岗位结果最终只有统一格式的“动词+技能”字段。
+    if "技能" in df.columns:
+        df = df.drop(columns=["技能"])
+
     df["动词+技能"] = result_verb_skill
-    df["技能"] = result_normal_skill
 
     detail_df = pd.DataFrame(
         all_detail_rows
@@ -1216,27 +1190,26 @@ def main():
         .sum()
     )
 
-    has_normal = (
-        df["技能"]
-        .fillna("")
-        .str.strip()
-        .ne("")
-        .sum()
-    )
+    # “普通技能”已统一补为默认动词“了解”，保留该指标仅为兼容旧统计结构。
+    has_normal = 0
 
     any_mask = (
         df["动词+技能"]
         .fillna("")
         .str.strip()
         .ne("")
-        |
-        df["技能"]
-        .fillna("")
-        .str.strip()
-        .ne("")
     )
 
     has_any = any_mask.sum()
+
+    has_default_verb = 0
+    if len(detail_df) > 0 and "verb" in detail_df.columns:
+        has_default_verb = (
+            detail_df["verb"]
+            .fillna("")
+            .eq(DEFAULT_SKILL_VERB)
+            .sum()
+        )
 
     coverage = (
         has_any
@@ -1300,6 +1273,10 @@ def main():
         {
             "指标": "包含普通技能的岗位数",
             "数值": has_normal
+        },
+        {
+            "指标": "默认动词为了解的技能明细数",
+            "数值": has_default_verb
         },
         {
             "指标": "至少提取到一个技能的岗位数",
@@ -1426,11 +1403,6 @@ def main():
         print(
             "动词+技能：",
             df.iloc[i]["动词+技能"]
-        )
-
-        print(
-            "技能：",
-            df.iloc[i]["技能"]
         )
 
 

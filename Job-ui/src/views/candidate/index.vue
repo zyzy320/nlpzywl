@@ -19,7 +19,6 @@
     <main class="workspace">
       <section class="section-heading section-heading--center">
         <div>
-          <span>CORE FEATURES</span>
           <h2>开始你的智能求职旅程</h2>
           <p>补齐关键数据，<br>系统持续校准你的岗位方向与能力路径</p>
         </div>

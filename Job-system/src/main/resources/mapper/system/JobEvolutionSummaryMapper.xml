@@ -22,6 +22,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="avgDemandChange"       column="avg_demand_change" />
         <result property="avgLevelChange"        column="avg_level_change" />
         <result property="overallTrend"          column="overall_trend" />
+        <result property="startRawPositionName"  column="start_raw_position_name" />
+        <result property="endRawPositionName"    column="end_raw_position_name" />
+        <result property="rawPositionNameSimilarity" column="raw_position_name_similarity" />
+        <result property="positionNameEvolution" column="position_name_evolution" />
     </resultMap>
 
     <select id="selectList" resultMap="PositionEvolutionSummaryResult">
@@ -33,6 +37,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                s.enhanced_skill_count,
                s.stable_skill_count,
                s.weakened_or_eliminated_skill_count AS weakened_skill_count,
+               s.start_raw_position_name, s.end_raw_position_name,
+               s.raw_position_name_similarity, s.position_name_evolution,
                s.avg_demand_change_pp AS avg_demand_change,
                (SELECT AVG(d.level_change)
                   FROM job_evolution_skill_detail d

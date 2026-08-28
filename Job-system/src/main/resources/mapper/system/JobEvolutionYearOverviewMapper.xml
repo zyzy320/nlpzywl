@@ -9,10 +9,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="standardPositionName" column="position_name" />
         <result property="year"                 column="year_value" />
         <result property="sampleCount"          column="job_posting_count" />
+        <result property="representativeRawPositionName" column="representative_raw_position_name" />
+        <result property="rawPositionNameCount" column="raw_position_name_count" />
+        <result property="capabilityScore"      column="capability_score" />
+        <result property="capabilityLevel"      column="capability_level" />
+        <result property="skillIntensity"       column="skill_intensity" />
+        <result property="advancedSkillRatio"   column="advanced_skill_ratio" />
+        <result property="effectiveSkillCount"  column="effective_skill_count" />
+        <result property="skillCategoryCount"   column="skill_category_count" />
     </resultMap>
 
     <select id="selectList" resultMap="PositionYearOverviewResult">
-        SELECT position_name, year_value, job_posting_count
+        SELECT position_name, year_value, job_posting_count,
+               representative_raw_position_name, raw_position_name_count,
+               capability_score, capability_level, skill_intensity,
+               advanced_skill_ratio, effective_skill_count, skill_category_count
         FROM job_evolution_year_overview
         <where>
             <if test="standardPositionName != null and standardPositionName != ''">

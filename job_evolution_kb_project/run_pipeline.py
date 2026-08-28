@@ -4,7 +4,7 @@
 一键运行全链路数据处理流水线
 ========================
 
-按顺序执行 8 个步骤：
+按顺序执行 9 个步骤：
 
   Step 1  技能提取
   Step 2  岗位归一化
@@ -12,8 +12,9 @@
   Step 4  技能聚类
   Step 5  技能分类校正
   Step 6  构建年度统计
-  Step 7  技能演变分析
-  Step 8  生成系统数据（9张表）
+  Step 7  岗位演变分析
+  Step 8  技能演变分析
+  Step 9  生成系统数据（9张表）
 
 运行：
     python run_pipeline.py
@@ -73,12 +74,18 @@ STEPS = [
     },
     {
         "id": 7,
+        "name": "岗位演变分析",
+        "desc": "根据岗位招聘规模和技能结构，计算岗位阶段、需求趋势和结构变化",
+        "script": PROJECT_ROOT / "job_skill_yearly" / "analyze_job_evolution.py",
+    },
+    {
+        "id": 8,
         "name": "技能演变分析",
         "desc": "分析技能需求率和要求强度的年度变化",
         "script": PROJECT_ROOT / "job_skill_yearly" / "analyze_skill_evolution.py",
     },
     {
-        "id": 8,
+        "id": 9,
         "name": "生成系统数据（9张表）",
         "desc": "将年度统计和演变结果整理为数据库导入用的系统数据文件",
         "script": PROJECT_ROOT / "data" / "processed" / "build_system_data.py",

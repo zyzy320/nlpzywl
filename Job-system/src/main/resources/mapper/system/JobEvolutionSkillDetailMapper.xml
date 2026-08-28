@@ -28,6 +28,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="evolutionScope"        column="evolution_scope" />
         <result property="startJobPostingCount"  column="start_job_posting_count" />
         <result property="endJobPostingCount"    column="end_job_posting_count" />
+        <result property="skillOccurrenceCount"  column="skill_occurrence_count" />
         <result property="visualGroup"           column="visual_group" />
         <result property="colorKey"              column="color_key" />
         <result property="graphImportance"       column="graph_importance" />
@@ -36,26 +37,35 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <select id="selectList" resultMap="SkillEvolutionDetailResult">
-        SELECT position_name, start_year, end_year, evolution_range,
-               skill_name, skill_category, start_demand_rate, end_demand_rate, demand_change_pp,
+        SELECT d.position_name, d.start_year, d.end_year, d.evolution_range,
+               d.skill_name, d.skill_category, d.start_demand_rate, d.end_demand_rate, d.demand_change_pp,
                demand_change_display, start_level, end_level, level_change,
                start_level_name, end_level_name, evolution_type, demand_evolution,
                level_evolution, evolution_confidence, evolution_scope,
                start_job_posting_count, end_job_posting_count, visual_group, color_key,
-               graph_importance, graph_rank, default_graph_show
-        FROM job_evolution_skill_detail
+               graph_importance, graph_rank, default_graph_show,
+               COALESCE(freq.skill_occurrence_count, 0) AS skill_occurrence_count
+        FROM job_evolution_skill_detail d
+        LEFT JOIN (
+            SELECT normalized_position_name, skill_name,
+                   SUM(skill_posting_count) AS skill_occurrence_count
+            FROM job_skill_yearly_detail
+            GROUP BY normalized_position_name, skill_name
+        ) freq
+          ON freq.normalized_position_name = d.position_name
+         AND freq.skill_name = d.skill_name
         <where>
             <if test="standardPositionName != null and standardPositionName != ''">
-                AND position_name = #{standardPositionName}
+                AND d.position_name = #{standardPositionName}
             </if>
             <if test="startYear != null">
-                AND start_year = #{startYear}
+                AND d.start_year = #{startYear}
             </if>
             <if test="endYear != null">
-                AND end_year = #{endYear}
+                AND d.end_year = #{endYear}
             </if>
         </where>
-        ORDER BY graph_rank ASC, graph_importance DESC
+        ORDER BY d.graph_rank ASC, d.graph_importance DESC
     </select>
 
 </mapper>

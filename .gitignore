@@ -42,6 +42,21 @@ nbdist/
 *.xml.versionsBackup
 *.swp
 
+# Local temporary artifacts and Python caches
+tmp/
+TEP*
+TEMP*
+__pycache__/
+*.pyc
+
+# Job evolution local data and generated tables
+/job_evolution_kb_project/data/raw/*
+/job_evolution_kb_project/data/processed/*.xlsx
+/job_evolution_kb_project/data/processed/*.xls
+/job_evolution_kb_project/data/processed/*.csv
+/job_evolution_kb_project/skill_clustering/output/*
+/job_evolution_kb_project/skill_vectorization/output/*
+
 !*/build/*.java
 !*/build/*.html
 !*/build/*.xml

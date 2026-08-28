@@ -50,6 +50,12 @@ public class SkillEvolutionDetailVO {
 
     private Integer endJobPostingCount;
 
+    /**
+     * 技能在该岗位全部年份招聘样本中的累计出现次数。
+     * 用于求职者端技能演变默认展示排序。
+     */
+    private Integer skillOccurrenceCount;
+
     private String visualGroup;
 
     private String colorKey;
@@ -106,6 +112,8 @@ public class SkillEvolutionDetailVO {
     public void setStartJobPostingCount(Integer startJobPostingCount) { this.startJobPostingCount = startJobPostingCount; }
     public Integer getEndJobPostingCount() { return endJobPostingCount; }
     public void setEndJobPostingCount(Integer endJobPostingCount) { this.endJobPostingCount = endJobPostingCount; }
+    public Integer getSkillOccurrenceCount() { return skillOccurrenceCount; }
+    public void setSkillOccurrenceCount(Integer skillOccurrenceCount) { this.skillOccurrenceCount = skillOccurrenceCount; }
     public String getVisualGroup() { return visualGroup; }
     public void setVisualGroup(String visualGroup) { this.visualGroup = visualGroup; }
     public String getColorKey() { return colorKey; }
