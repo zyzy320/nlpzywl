@@ -5,6 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -41,6 +46,42 @@ class JdBatchParserServiceTest {
             assertTrue(result.getCell(5).getStringCellValue().contains("熟悉Spring Boot"));
             assertTrue(result.getCell(5).getStringCellValue().contains("了解Git"));
         }
+    }
+
+    @Test
+    void buildsReadableAcceptanceZipWithExactlyThreeFiles() throws Exception {
+        JdBatchParserService service = new JdBatchParserService(new RuleBasedJdParserService());
+        MockMultipartFile raw = new MockMultipartFile("rawFile", "原始岗位.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", sourceWorkbook());
+        MockMultipartFile gold = new MockMultipartFile("goldFile", "人工标注.json",
+                "application/json", "{\"samples\":[]}".getBytes(StandardCharsets.UTF_8));
+
+        byte[] content = service.buildAcceptancePackage(raw, gold);
+
+        assertEquals('P', content[0]);
+        assertEquals('K', content[1]);
+        Map<String, byte[]> entries = unzip(content);
+        assertEquals(3, entries.size());
+        assertTrue(entries.containsKey("original/原始岗位.xlsx"));
+        assertTrue(entries.containsKey("parsed/JD_extracted_岗位名称学历专业工作年限动词技能.xlsx"));
+        assertTrue(entries.containsKey("annotation/人工标注.json"));
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(
+                entries.get("parsed/JD_extracted_岗位名称学历专业工作年限动词技能.xlsx")))) {
+            assertEquals("动词+技能", workbook.getSheet("JD_extracted").getRow(0).getCell(5).getStringCellValue());
+        }
+    }
+
+    private Map<String, byte[]> unzip(byte[] content) throws Exception {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(content), StandardCharsets.UTF_8)) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                zip.transferTo(output);
+                entries.put(entry.getName(), output.toByteArray());
+            }
+        }
+        return entries;
     }
 
     private byte[] sourceWorkbook() throws Exception {

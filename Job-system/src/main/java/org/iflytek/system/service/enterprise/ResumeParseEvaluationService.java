@@ -134,8 +134,11 @@ public class ResumeParseEvaluationService {
                 Map<String, Object> skillError = new LinkedHashMap<>();
                 skillError.put("field", "skills");
                 skillError.put("label", "专业技能");
-                skillError.put("expected", expectedSkills);
-                skillError.put("actual", actualSkills);
+                // Keep the original values for UI/audit display; normalized sets are only for scoring.
+                skillError.put("expected", jsonValue(goldValue(gold, List.of(
+                        "skills", "skill", "professional_skills", "professionalSkills",
+                        "professional_skill", "professionalSkill", "技能", "专业技能"))));
+                skillError.put("actual", prediction.get("skills"));
                 skillError.put("missing", missingSkills);
                 skillError.put("extra", extraSkills);
                 errors.add(skillError);
@@ -768,7 +771,7 @@ public class ResumeParseEvaluationService {
 
     private void addSkills(Set<String> target, String value) {
         for (String part : value.split("[,，、;；|/\\n]+")) {
-            String skill = part.replaceFirst("^(?:精通|熟练掌握|熟悉|掌握|了解|技能)\\s*[:：]?\\s*", "").trim();
+            String skill = part.replaceFirst("^(?:精通|熟练掌握|熟练使用|熟练运用|熟练操作|深入理解|熟悉|掌握|了解|具备|使用|负责|参与|技能)\\s*[:：]?\\s*", "").trim();
             String normalized = normalize(skill);
             if (!normalized.isBlank()) target.add(normalized);
         }

@@ -29,9 +29,22 @@ class UnifiedMatchEngineTest
         MatchResult result = engine.match(input);
 
         assertEquals(List.of("Spring Boot"), result.getMatchedSkills());
-        assertTrue(result.getMissingSkills().contains("Java"));
         assertTrue(result.getMissingSkills().contains("Redis"));
         assertFalse(result.getMatchedSkills().contains("Java"));
+        assertTrue(result.getPartialMatchedSkills().contains("Java"));
+    }
+
+    @Test
+    void matchesActionPrefixedResumeSkillsWithBareJobSkills()
+    {
+        MatchInput input = baseInput();
+        input.setRequiredSkills(List.of("Java", "Redis", "Docker"));
+        input.setDeclaredSkills(List.of("熟练掌握Java", "使用Redis", "了解Docker"));
+
+        MatchResult result = engine.match(input);
+
+        assertEquals(List.of("Java", "Redis", "Docker"), result.getMatchedSkills());
+        assertTrue(result.getMissingSkills().isEmpty());
     }
 
     @Test

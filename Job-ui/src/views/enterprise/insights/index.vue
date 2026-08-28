@@ -899,6 +899,14 @@ const opportunityRadarJobs = computed(() => {
     .slice(0, 20);
   const growthThreshold = medianValue(sample.map((job) => job._growthIndex));
   const scarcityThreshold = medianValue(sample.map((job) => job._scarcity));
+  const growthValues = sample.map((job) => job._growthIndex);
+  const scarcityValues = sample.map((job) => job._scarcity);
+  const normalizePosition = (value, values) => {
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min === max) return 50;
+    return Math.round(((value - min) / (max - min)) * 100);
+  };
 
   return sample.map((job) => {
     const highGrowth = job._growthIndex >= growthThreshold;
@@ -907,7 +915,13 @@ const opportunityRadarJobs = computed(() => {
       ? (highScarcity ? "reserve" : "priority")
       : (highScarcity ? "cautious" : "observe");
     const quadrantLabel = opportunityQuadrantMeta.find((item) => item.key === quadrant)?.title || "按需关注";
-    return { ...job, _quadrant: quadrant, _quadrantLabel: quadrantLabel };
+    return {
+      ...job,
+      _growthPosition: normalizePosition(job._growthIndex, growthValues),
+      _scarcityPosition: normalizePosition(job._scarcity, scarcityValues),
+      _quadrant: quadrant,
+      _quadrantLabel: quadrantLabel,
+    };
   });
 });
 
@@ -1125,8 +1139,8 @@ const renderOpportunityMap = () => {
   if (container.clientWidth < 20 || container.clientHeight < 20) return;
   if (opportunityMapChart) opportunityMapChart.dispose();
   opportunityMapChart = echarts.init(container);
-  const growthThreshold = medianValue(jobs.map((job) => job._growthIndex));
-  const scarcityThreshold = medianValue(jobs.map((job) => job._scarcity));
+  const growthThreshold = medianValue(jobs.map((job) => job._growthPosition));
+  const scarcityThreshold = medianValue(jobs.map((job) => job._scarcityPosition));
   const axisStyle = { color: "#718991", fontSize: 10 };
   const splitLine = { lineStyle: { color: "#e4edef", type: "dashed" } };
   const areas = [
@@ -1191,7 +1205,7 @@ const renderOpportunityMap = () => {
         data: jobs.map((job, index) => ({
           name: job.name,
           jobId: String(job.id),
-          value: [job._growthIndex, job._scarcity, job._competition],
+          value: [job._growthPosition, job._scarcityPosition, job._competition],
           growth: job._growth,
           scarcity: job._scarcity,
           competition: job._competition,
@@ -1206,7 +1220,7 @@ const renderOpportunityMap = () => {
             shadowColor: echarts.color.modifyAlpha(opportunityColorMap[job._quadrant], 0.33),
           },
           label: {
-            show: index < 8 || selectedOpportunity.value?.id === job.id,
+            show: selectedOpportunity.value?.id === job.id,
             formatter: job.name.length > 11 ? `${job.name.slice(0, 11)}…` : job.name,
           },
         })),
@@ -1222,6 +1236,7 @@ const renderOpportunityMap = () => {
           scale: 1.15,
           label: { show: true },
         },
+        labelLayout: { hideOverlap: true },
         markArea: {
           silent: true,
           label: {
@@ -1950,7 +1965,7 @@ onBeforeUnmount(() => {
 
 /* 图表卡 */
 .trend-chart-wrap {
-  order: 2;
+  order: 3;
 }
 .trend-chart-card {
   padding: 28px;
@@ -2451,7 +2466,7 @@ onBeforeUnmount(() => {
 
 /* ===== 2. 信息流 + 技能侧栏 ===== */
 .ins-grid {
-  order: 3;
+  order: 2;
   display: grid;
   grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
   gap: 20px;

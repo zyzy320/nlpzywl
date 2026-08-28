@@ -10,13 +10,13 @@
 
     <main>
       <header class="hero">
-        <div><span>VERIFIABLE JOB INTELLIGENCE</span><h1>岗位智能可验证中心</h1><p>用真实数据集验证 JD 解析、能力抽取与人岗匹配，让岗位—能力图谱可测、可解释、可迭代。</p></div>
+        <div><h1>岗位智能可验证中心</h1><p>用真实数据集验证 JD 解析、能力抽取与人岗匹配，让岗位—能力图谱可测、可解释、可迭代。</p></div>
         <div class="hero-status"><i></i><span>真实数据集评测</span></div>
       </header>
 
       <EvaluationOverviewSection />
       <section v-if="false" id="evaluation-overview" class="page-section overview-section">
-        <div class="section-title"><span>01</span><div><small>EVALUATION OVERVIEW</small><h2>评测总览</h2><p>汇总最近一次真实JD评测结果与简历批量解析能力状态。</p></div><el-button :loading="loading" @click="loadOverview"><el-icon><Refresh /></el-icon>刷新数据</el-button></div>
+        <div class="section-title"><span>01</span><div><h2>评测总览</h2><p>汇总最近一次真实JD评测结果与简历批量解析能力状态。</p></div><el-button :loading="loading" @click="loadOverview"><el-icon><Refresh /></el-icon>刷新数据</el-button></div>
         <div class="overview-cards">
           <article :class="scoreTone(jdOverall?.metricValue)"><header><span>JD综合得分</span><el-tag :type="passType(jdOverall?.metricValue)">{{ passText(jdOverall?.metricValue) }}</el-tag></header><strong>{{ percent(jdOverall?.metricValue) }}</strong><p>岗位名称、地点、学历、经验与技能综合评分</p><footer>{{ latestTask?.taskCode || '暂无真实任务' }}</footer></article>
           <article><header><span>技能 Precision</span><el-tag type="info">JD解析</el-tag></header><strong>{{ percent(jdOverall?.precisionValue) }}</strong><p>系统识别的技能中，人工金标准确认正确的比例</p><footer>验收阈值 ≥90%</footer></article>
@@ -27,17 +27,17 @@
       </section>
 
       <section id="jd-evaluation" class="page-section jd-section">
-        <div class="section-title"><span>02</span><div><small>JD PARSING EVALUATION</small><h2>JD 解析与能力抽取</h2><p>对齐算法结果与人工标注，验证岗位字段、能力实体与技能 F1，保留可回看的错误证据。</p></div></div>
+        <div class="section-title"><span>02</span><div><h2>JD 解析与能力抽取</h2><p>对齐算法结果与人工标注，验证岗位字段、能力实体与技能 F1，保留可回看的错误证据。</p></div></div>
         <JdServerEvaluator />
       </section>
 
       <section id="resume-evaluation" class="page-section resume-section">
-        <div class="section-title"><span>03</span><div><small>RESUME PARSING</small><h2>简历解析</h2><p>上传原始简历ZIP与人工标注JSON，运行正式解析算法并逐字段计算准确率。</p></div></div>
+        <div class="section-title"><span>03</span><div><h2>简历解析</h2><p>上传原始简历ZIP与人工标注JSON，运行正式解析算法并逐字段计算准确率。</p></div></div>
         <ResumeBatchEvaluator />
       </section>
 
       <section id="job-match-evaluation" class="page-section match-section">
-        <div class="section-title"><span>04</span><div><small>JOB MATCH EVALUATION</small><h2>岗位—能力匹配验证</h2><p>用人工标注的简历—岗位样本验证匹配算法，输出准确率、P/R/F1及混淆矩阵。</p></div></div>
+        <div class="section-title"><span>04</span><div><h2>岗位—能力匹配验证</h2><p>用人工标注的简历—岗位样本验证匹配算法，输出准确率、P/R/F1及混淆矩阵。</p></div></div>
         <JobMatchEvaluator />
       </section>
     </main>

@@ -246,7 +246,7 @@ public class SkillNormalizer
     private String cleanSkillLabel(String value)
     {
         return value == null ? "" : value.trim()
-            .replaceFirst("^(?:精通|熟练掌握|熟练使用|熟悉|掌握|了解|具备|使用)\\s*", "")
+            .replaceFirst("^(?:熟练掌握|熟练使用|熟练运用|熟练操作|深入理解|能够独立|能熟练|能使用|精通|熟悉|掌握|了解|具备|使用|负责|参与)\\s*", "")
             .trim();
     }
 

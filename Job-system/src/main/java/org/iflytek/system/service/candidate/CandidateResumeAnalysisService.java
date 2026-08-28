@@ -73,6 +73,8 @@ public class CandidateResumeAnalysisService
             "(?:大学|学院|学校|研究院|研究所)[\\s·|｜]+([\\p{IsHan}A-Za-z0-9+#.\\-]{2,35})(?=[\\s·|｜]+(?:博士|硕士|研究生|本科|学士|大专|专科))");
     private static final Pattern SCHOOL_MAJOR_PATTERN = Pattern.compile(
             "(?:大学|学院|学校|研究院|研究所)[\\s·|｜,，:：-]*([\\p{IsHan}A-Za-z0-9+#.\\-]{2,40}?)(?=[\\s·|｜,，:：-]*(?:博士研究生|博士|硕士研究生|硕士|研究生|本科|学士|大专|专科))");
+    private static final Pattern SKILL_ACTION_PATTERN = Pattern.compile(
+            "熟练掌握|熟练使用|熟练运用|熟练操作|深入理解|能够独立|能熟练|能使用|精通|熟悉|掌握|了解|具备|使用|负责|参与");
 
     private static final List<SectionRule> SECTION_RULES = Arrays.asList(
             new SectionRule("education", Pattern.compile("^(?:教育背景|教育经历|学历信息|学习经历)(?:\\s+(?:EDUCATION(?:\\s+BACKGROUND)?|ACADEMIC\\s+BACKGROUND))?\\s*[:：|｜-]?\\s*(.*)$", Pattern.CASE_INSENSITIVE)),
@@ -149,6 +151,7 @@ public class CandidateResumeAnalysisService
             mergedSkills.addAll(Arrays.asList(dictionarySkills.split("、")));
             skills = String.join("\n", skillNormalizer.normalizeDistinct(mergedSkills));
         }
+        skills = decorateSkills(skills, skillEvidence + "\n" + workProjectEvidence);
         WorkAnalysis workAnalysis = analyzeWork(workEvidence);
         String major = findMajor(educationEvidence);
         if (StringUtils.isEmpty(major) && educationEvidence != text) major = findMajor(text);
@@ -262,6 +265,41 @@ public class CandidateResumeAnalysisService
                 .map(item -> item.replaceFirst("^(?:精通|熟练掌握|熟练使用|熟悉|掌握|了解|具备|使用)\\s*", "").trim())
                 .filter(StringUtils::isNotEmpty)
                 .collect(Collectors.toList());
+    }
+
+    /** Ensures every emitted skill uses the nearby action verb, or a neutral fallback. */
+    private String decorateSkills(String value, String evidence)
+    {
+        if (StringUtils.isEmpty(value)) return "";
+        LinkedHashSet<String> decorated = new LinkedHashSet<>();
+        for (String skill : value.split("\\n"))
+        {
+            String normalized = skill == null ? "" : skill.trim();
+            if (normalized.isEmpty()) continue;
+            String verb = findSkillVerb(evidence, normalized);
+            decorated.add((verb == null ? "了解" : verb) + normalized);
+        }
+        return String.join("\n", decorated);
+    }
+
+    private String findSkillVerb(String evidence, String skill)
+    {
+        if (StringUtils.isEmpty(evidence) || StringUtils.isEmpty(skill)) return null;
+        String compactSkill = skill.replaceAll("[\\s._-]+", "");
+        String compactEvidence = evidence.replaceAll("[\\s._-]+", "");
+        Matcher skillMatcher = Pattern.compile("(?i)" + Pattern.quote(compactSkill)).matcher(compactEvidence);
+        while (skillMatcher.find())
+        {
+            int clauseStart = skillMatcher.start();
+            while (clauseStart > 0 && "，,。；;：:\n\r、|｜/".indexOf(compactEvidence.charAt(clauseStart - 1)) < 0) clauseStart--;
+            String prefix = compactEvidence.substring(clauseStart, skillMatcher.start());
+            Matcher verbMatcher = SKILL_ACTION_PATTERN.matcher(prefix);
+            String verb = null;
+            int verbEnd = -1;
+            while (verbMatcher.find()) { verb = verbMatcher.group(); verbEnd = verbMatcher.end(); }
+            if (verb != null && prefix.length() - verbEnd <= 30) return verb;
+        }
+        return null;
     }
 
     public Map<String, String> analyzeWorkFacts(String work)

@@ -1,6 +1,7 @@
 package org.iflytek.system.service.enterprise;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -8,6 +9,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -93,6 +96,41 @@ public class JdBatchParserService {
             String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             throw new ServiceException("Java批量解析原始岗位Excel失败：" + message);
         }
+    }
+
+    public byte[] buildAcceptancePackage(MultipartFile rawFile, MultipartFile goldFile) {
+        ParseResult parsed = parse(rawFile);
+        validateGold(goldFile);
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream();
+                ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
+            writeZipEntry(zip, "original/" + safeFileName(rawFile.getOriginalFilename(), "jd_original.xlsx"),
+                    rawFile.getBytes());
+            writeZipEntry(zip, "parsed/JD_extracted_岗位名称学历专业工作年限动词技能.xlsx",
+                    parsed.excelBytes());
+            writeZipEntry(zip, "annotation/" + safeFileName(goldFile.getOriginalFilename(), "jd_gold.json"),
+                    goldFile.getBytes());
+            zip.finish();
+            return output.toByteArray();
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            throw new ServiceException("生成JD解析验收包失败：" + message);
+        }
+    }
+
+    private void writeZipEntry(ZipOutputStream zip, String name, byte[] content) throws Exception {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(content);
+        zip.closeEntry();
+    }
+
+    private String safeFileName(String name, String fallback) {
+        if (name == null || name.isBlank()) return fallback;
+        String normalized = name.replace('\\', '/');
+        String fileName = normalized.substring(normalized.lastIndexOf('/') + 1)
+                .replaceAll("[\\x00-\\x1f:*?\"<>|]", "_").trim();
+        return fileName.isBlank() ? fallback : fileName;
     }
 
     private Map<String, Integer> columns(Row header, DataFormatter formatter) {
@@ -185,6 +223,13 @@ public class JdBatchParserService {
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
         if (!name.endsWith(".xlsx")) throw new ServiceException("原始岗位数据必须是.xlsx文件");
         if (file.getSize() > MAX_INPUT_SIZE) throw new ServiceException("原始岗位Excel不能超过20MB");
+    }
+
+    private void validateGold(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new ServiceException("请选择人工标注JSON文件");
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        if (!name.endsWith(".json")) throw new ServiceException("人工标注数据必须是.json文件");
+        if (file.getSize() > MAX_INPUT_SIZE) throw new ServiceException("人工标注JSON不能超过20MB");
     }
 
     public record ParseResult(byte[] excelBytes, int count, String version) { }

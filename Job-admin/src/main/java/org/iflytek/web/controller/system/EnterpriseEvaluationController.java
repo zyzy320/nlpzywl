@@ -69,6 +69,18 @@ public class EnterpriseEvaluationController extends BaseController {
                 datasetSplit, currentUser()));
     }
 
+    @PostMapping("/jd/acceptance-package")
+    public void exportJdAcceptancePackage(@RequestParam("rawFile") MultipartFile rawFile,
+            @RequestParam("goldFile") MultipartFile goldFile,
+            @RequestParam("taskId") Long taskId,
+            HttpServletResponse response) throws Exception {
+        byte[] content = taskService.buildJdAcceptancePackage(rawFile, goldFile, taskId);
+        response.setContentType("application/zip");
+        FileUtils.setAttachmentResponseHeader(response, "jd_parse_acceptance_package.zip");
+        response.setContentLength(content.length);
+        response.getOutputStream().write(content);
+    }
+
     @GetMapping("/tasks")
     public AjaxResult listTasks() { return AjaxResult.success(taskService.listTasks()); }
 

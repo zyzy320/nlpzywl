@@ -32,6 +32,17 @@ export function runJdEvaluationInMemory(data) {
   })
 }
 
+export function exportJdAcceptancePackage(data) {
+  return request({
+    url: '/enterprise/evaluation/jd/acceptance-package',
+    method: 'post',
+    data,
+    headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false },
+    responseType: 'blob',
+    timeout: 600000
+  })
+}
+
 export function getEvaluationTask(id) {
   return request({ url: `/enterprise/evaluation/tasks/${id}`, method: 'get' })
 }

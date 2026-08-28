@@ -28,9 +28,9 @@
     <el-progress v-if="task && running" :percentage="progress" />
     <template v-if="task">
       <div class="cards"><article :class="tone(overall?.metricValue)"><span>JD综合得分</span><strong>{{ percent(overall?.metricValue) }}</strong><small>验收阈值90%</small></article><article><span>技能Precision</span><strong>{{ percent(overall?.precisionValue) }}</strong><small>TP/(TP+FP)</small></article><article><span>技能Recall / F1</span><strong>{{ percent(overall?.recallValue) }} / {{ percent(overall?.f1Value) }}</strong><small>集合匹配</small></article><article><span>执行进度</span><strong>{{ task.completedCount || 0 }}/{{ task.totalCount || 0 }}</strong><small>异常 {{ task.failedCount || 0 }}</small></article></div>
-      <div class="detail-toggle parsed-toggle"><div><b>Java 五维解析结果</b><span>{{ parsedRows.length }} 条 · {{ task.algorithmVersion || '--' }}</span></div><div class="parsed-actions"><el-button :disabled="!parsedRows.length" @click="downloadParsedExcel"><el-icon><Download /></el-icon>下载解析结果</el-button><el-button type="primary" plain :disabled="!parsedRows.length" @click="parsedExpanded = !parsedExpanded">{{ parsedExpanded ? '收起解析结果' : '查看解析结果' }}</el-button></div></div>
+      <div class="detail-toggle parsed-toggle"><div><b>Java 五维解析结果</b><span>{{ parsedRows.length }} 条 · {{ task.algorithmVersion || '--' }}</span></div><div class="parsed-actions"><el-button :disabled="!canExportPackage" :loading="exporting" @click="exportAcceptancePackage"><el-icon><Download /></el-icon>导出验收包 ZIP</el-button><el-button type="primary" plain :disabled="!parsedRows.length" @click="parsedExpanded = !parsedExpanded">{{ parsedExpanded ? '收起解析结果' : '查看解析结果' }}</el-button></div></div>
       <div v-show="parsedExpanded" class="panel parsed-panel">
-        <div class="panel-head"><h3>岗位五维解析表</h3><span>岗位名称、学历、专业、工作年限、技能</span></div>
+        <div class="panel-head"><h3>岗位五维解析表</h3><span>岗位名称、学历、专业、工作年限、动词+技能</span></div>
         <el-table :data="parsedRows" size="small" stripe max-height="520">
           <el-table-column prop="sample_id" label="样本ID" width="110" fixed />
           <el-table-column prop="岗位名称" label="岗位名称" min-width="190" show-overflow-tooltip />
@@ -68,16 +68,18 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Download, Upload, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import * as XLSX from 'xlsx'
-import { deleteEvaluationTask, getEvaluationTask, listEvaluationTasks, runJdEvaluationInMemory } from '@/api/enterprise/evaluationBackend'
+import { saveAs } from 'file-saver'
+import { blobValidate } from '@/utils/ruoyi'
+import { deleteEvaluationTask, exportJdAcceptancePackage, getEvaluationTask, listEvaluationTasks, runJdEvaluationInMemory } from '@/api/enterprise/evaluationBackend'
 
-const rawFile = ref(null), goldFile = ref(null), uploading = ref(false), running = ref(false), dataset = ref(null), task = ref(null), metrics = ref([]), errors = ref([]), results = ref([]), timer = ref(null), history = ref([]), historyLoading = ref(false), completionNoticeTaskId = ref(null), detailsExpanded = ref(false), parsedExpanded = ref(false), historyExpanded = ref(false)
+const rawFile = ref(null), goldFile = ref(null), uploading = ref(false), running = ref(false), exporting = ref(false), dataset = ref(null), task = ref(null), metrics = ref([]), errors = ref([]), results = ref([]), timer = ref(null), history = ref([]), historyLoading = ref(false), completionNoticeTaskId = ref(null), detailsExpanded = ref(false), parsedExpanded = ref(false), historyExpanded = ref(false)
 const datasetName = ref('岗位JD金标准数据集'), version = ref('v1.0')
 const notice = reactive({ type: 'info', message: '', details: [] })
 const progress = computed(() => !task.value?.totalCount ? 0 : Math.round(task.value.completedCount / task.value.totalCount * 100))
 const overall = computed(() => metrics.value.find(item => item.metricScope === 'OVERALL'))
 const fieldMetrics = computed(() => metrics.value.filter(item => item.metricScope === 'FIELD'))
 const parsedRows = computed(() => results.value.map(resultRow).filter(Boolean))
+const canExportPackage = computed(() => task.value?.status === 'COMPLETED' && parsedRows.value.length && rawFile.value && goldFile.value)
 const statusText = computed(() => ({ PENDING: '等待执行', RUNNING: '执行中', COMPLETED: '已完成', FAILED: '执行失败' }[task.value?.status] || ''))
 
 function selectFile(file, type) { type === 'raw' ? rawFile.value = file.raw : goldFile.value = file.raw; dataset.value = null; task.value = null; results.value = []; detailsExpanded.value = false; parsedExpanded.value = false; notice.message = '' }
@@ -183,13 +185,36 @@ function resultRow(row) {
   } catch { return null }
 }
 function joinValues(value) { return Array.isArray(value) ? value.join('；') : (value || '') }
-function downloadParsedExcel() {
-  if (!parsedRows.value.length) return
-  const sheet = XLSX.utils.json_to_sheet(parsedRows.value, { header: ['sample_id', '岗位名称', '学历', '专业', '工作年限', '动词+技能'] })
-  sheet['!cols'] = [{ wch: 14 }, { wch: 28 }, { wch: 10 }, { wch: 28 }, { wch: 14 }, { wch: 55 }]
-  const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, sheet, 'JD_extracted')
-  XLSX.writeFile(workbook, `JD_extracted_${task.value?.id || Date.now()}.xlsx`)
+async function exportAcceptancePackage() {
+  if (!canExportPackage.value) return
+  exporting.value = true
+  try {
+    const form = new FormData()
+    form.append('rawFile', rawFile.value)
+    form.append('goldFile', goldFile.value)
+    form.append('taskId', task.value.id)
+    const blob = await exportJdAcceptancePackage(form)
+    if (!await isZipBlob(blob)) throw new Error(await readBlobError(blob))
+    saveAs(new Blob([blob], { type: 'application/zip' }), `jd-parse-acceptance-${task.value.id}.zip`)
+    ElMessage.success('JD解析验收包 ZIP 已导出')
+  } catch (error) {
+    ElMessage.error(error.message || '导出JD解析验收包失败')
+  } finally {
+    exporting.value = false
+  }
+}
+async function isZipBlob(blob) {
+  if (!blobValidate(blob) || blob.size < 4) return false
+  const bytes = new Uint8Array(await blob.slice(0, 4).arrayBuffer())
+  return bytes[0] === 0x50 && bytes[1] === 0x4b
+}
+async function readBlobError(blob) {
+  try {
+    const value = JSON.parse(await blob.text())
+    return value.msg || value.message || '导出JD解析验收包失败'
+  } catch {
+    return '服务端没有返回有效ZIP文件，请稍后重试'
+  }
 }
 function taskStatus(status) { return ({ PENDING: '等待执行', RUNNING: '执行中', COMPLETED: '已完成', FAILED: '执行失败' }[status] || status || '--') }
 function statusType(status) { return ({ PENDING: 'info', RUNNING: 'warning', COMPLETED: 'success', FAILED: 'danger' }[status] || 'info') }
