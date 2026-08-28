@@ -126,6 +126,25 @@
       </div>
       </div>
     </template>
+    <div class="detail-toggle history-toggle">
+      <div><b>历史评测记录</b><span>页面刷新后自动恢复最近一次已完成评测，最多展示100次</span></div>
+      <el-button type="primary" plain @click="historyExpanded = !historyExpanded">{{ historyExpanded ? '收起评测记录' : '展开评测记录' }}</el-button>
+    </div>
+    <div v-show="historyExpanded" class="history-panel">
+      <div class="history-head"><h3>任务列表</h3><el-button :loading="historyLoading" @click="loadHistory(false)">刷新记录</el-button></div>
+      <el-table v-loading="historyLoading" :data="history" size="small" stripe max-height="320" highlight-current-row @row-click="selectHistoryTask">
+        <el-table-column prop="taskCode" label="任务编号" min-width="185" />
+        <el-table-column prop="datasetName" label="数据集" min-width="190" show-overflow-tooltip />
+        <el-table-column prop="datasetSplit" label="分组" width="90" />
+        <el-table-column prop="algorithmVersion" label="算法版本" min-width="190" show-overflow-tooltip />
+        <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ taskStatus(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column label="进度" width="105"><template #default="{ row }">{{ row.completedCount || 0 }}/{{ row.totalCount || 0 }}</template></el-table-column>
+        <el-table-column prop="createTime" label="创建时间" width="170" />
+        <el-table-column label="操作" width="145"><template #default="{ row }"><el-button link type="primary" @click.stop="selectHistoryTask(row)">查看</el-button><el-button link type="danger" :disabled="[&quot;PENDING&quot;, &quot;RUNNING&quot;].includes(row.status)" @click.stop="removeHistoryTask(row)">删除</el-button></template></el-table-column>
+      </el-table>
+      <el-empty v-if="!historyLoading && !history.length" description="暂无简历解析评测记录，请上传文件并开始评测" :image-size="70" />
+    </div>
+
     <el-dialog v-model="dimensionDialogVisible" :title="dimensionDetail.title" width="min(720px, 92vw)" class="dimension-dialog" destroy-on-close>
       <div class="dialog-summary" :class="dimensionDetail.type">
         <small>{{ dimensionDetail.index }} / RESUME DIMENSION</small>
@@ -149,13 +168,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Download, Files, Search, UploadFilled } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveAs } from 'file-saver'
 import { blobValidate } from '@/utils/ruoyi'
-import { exportResumeAcceptancePackage, getLatestResumeParseEvaluation, runResumeParseEvaluation } from '@/api/enterprise/evaluationBackend'
+import { deleteEvaluationTask, exportResumeAcceptancePackage, getResumeParseEvaluation, listEvaluationTasks, runResumeParseEvaluation } from '@/api/enterprise/evaluationBackend'
 
 const zipFile = ref(null), goldFile = ref(null), parsing = ref(false), exporting = ref(false), summary = ref(null), errorMessage = ref('')
-const keyword = ref(''), statusFilter = ref('ALL'), activeItems = ref([]), detailsExpanded = ref(false)
+const keyword = ref(''), statusFilter = ref('ALL'), activeItems = ref([]), detailsExpanded = ref(false), historyExpanded = ref(false), historyLoading = ref(false), history = ref([])
 const dimensionDialogVisible = ref(false), dimensionDetail = ref({ title: '', index: '', type: '', headline: '', description: '', metrics: [], sections: [] })
 const filteredResults = computed(() => {
   const word = keyword.value.trim().toLowerCase()
@@ -181,23 +200,59 @@ async function startParse() {
     const firstDifference = summary.value.results?.find(row => !row.passed)
     const first = firstDifference || summary.value.results?.[0]
     activeItems.value = first ? [first.fileName + summary.value.results.indexOf(first)] : []
+    await loadHistory()
     ElMessage.success('评测完成：' + summary.value.evaluated + '份简历已与人工金标准对比')
   } catch (error) { errorMessage.value = error.message || '简历解析准确率评测失败' }
   finally { parsing.value = false }
 }
-async function restoreLatestResult() {
+async function loadHistory(restoreLatest = false) {
+  historyLoading.value = true
   try {
-    const response = await getLatestResumeParseEvaluation()
-    if (!response.data) return
-    summary.value = response.data
-    const firstDifference = summary.value.results?.find(row => !row.passed)
-    const first = firstDifference || summary.value.results?.[0]
-    activeItems.value = first ? [first.fileName + summary.value.results.indexOf(first)] : []
+    const response = await listEvaluationTasks()
+    history.value = (response.data || []).filter(item => item.taskType === 'RESUME_PARSE')
+    if (restoreLatest && !summary.value && history.value.length) {
+      const latestCompleted = history.value.find(item => item.status === 'COMPLETED')
+      if (latestCompleted) await selectHistoryTask(latestCompleted, false)
+    }
   } catch (error) {
-    errorMessage.value = error.message || '读取历史简历评测结果失败'
+    errorMessage.value = error.message || '读取历史评测记录失败'
+  } finally {
+    historyLoading.value = false
   }
 }
-onMounted(restoreLatestResult)
+async function selectHistoryTask(row, notify = true) {
+  if (!row?.id) return
+  if (row.status !== 'COMPLETED') {
+    ElMessage.warning('该评测任务尚未完成，暂无可查看结果')
+    return
+  }
+  try {
+    const response = await getResumeParseEvaluation(row.id)
+    summary.value = response.data
+    detailsExpanded.value = false
+    keyword.value = ''
+    statusFilter.value = 'ALL'
+    const firstDifference = summary.value.results?.find(item => !item.passed)
+    const first = firstDifference || summary.value.results?.[0]
+    activeItems.value = first ? [first.fileName + summary.value.results.indexOf(first)] : []
+    if (notify) ElMessage.success('已加载 ' + row.taskCode + ' 的简历评测结果')
+  } catch (error) {
+    errorMessage.value = error.message || '读取简历评测结果失败'
+  }
+}
+async function removeHistoryTask(row) {
+  if (['PENDING', 'RUNNING'].includes(row.status)) return ElMessage.warning('任务正在执行，不能删除')
+  try {
+    await ElMessageBox.confirm('删除评测任务 ' + row.taskCode + '？指标和逐份简历结果也会一起删除。', '删除确认', { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' })
+    await deleteEvaluationTask(row.id)
+    if (summary.value?.taskId === row.id) summary.value = null
+    await loadHistory(true)
+    ElMessage.success('评测记录已删除')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') errorMessage.value = error.message || '删除评测记录失败'
+  }
+}
+onMounted(() => loadHistory(true))
 async function exportAcceptancePackage() {
   if (!summary.value || !zipFile.value || !goldFile.value) return
   exporting.value = true
@@ -252,6 +307,8 @@ function stringify(value) { if (value == null || value === '') return '--'; retu
 function displayExpected(error) { return stringify(error.expected) }
 function displayActual(error) { return stringify(error.actual) }
 function goldValue(gold, ...keys) { for (const key of keys) if (gold?.[key] !== undefined && gold?.[key] !== '') return gold[key]; return '--' }
+function taskStatus(status) { return ({ PENDING: '等待执行', RUNNING: '执行中', COMPLETED: '已完成', FAILED: '执行失败' }[status] || status || '--') }
+function statusType(status) { return ({ PENDING: 'info', RUNNING: 'warning', COMPLETED: 'success', FAILED: 'danger' }[status] || 'info') }
 function openDimension(type, row) {
   const fields = row.fields || {}, gold = row.gold || {}
   const detail = { type, title: '', index: '', headline: '', description: '同时展示算法解析内容与人工标注，便于人工复核。', metrics: [], sections: [] }
@@ -269,6 +326,7 @@ function openDimension(type, row) {
 .resume-evaluator{padding:22px;border:1px solid #dce7ec;border-radius:16px;background:#fff}.block-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}.block-head small{color:#6c5ce7;font-weight:800;letter-spacing:.09em}.block-head h2{margin:5px 0;font-size:24px}.block-head p{margin:0;color:#7d8b9c}.rules{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.rules span{display:flex;align-items:center;gap:8px;padding:12px;border-radius:9px;color:#546779;background:#f5f7ff}.rules .el-icon{color:#6c5ce7}.actions{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:16px 0}.actions>div:not(.action-buttons){display:flex;flex-direction:column}.action-buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.actions span{color:#8a97a6;font-size:12px}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.summary article{padding:15px;border-left:4px solid #497db5;border-radius:9px;background:#f7fafc}.summary article.success{border-color:#25a477}.summary article.failed{border-color:#df5962}.summary span{display:block;color:#7b8898;font-size:12px}.summary strong{font-size:26px}.result-panel{padding:18px;border:1px solid #e3e9f0;border-radius:14px;background:#f8fafc}.result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:14px}.result-toolbar h3{margin:0 0 3px}.result-toolbar p{margin:0;color:#81909d;font-size:12px}.filters{display:flex;gap:10px}.filters .el-input{width:240px}.resume-list{border-top:0}.resume-list :deep(.el-collapse-item){margin-bottom:9px;overflow:hidden;border:1px solid #e1e8ee;border-radius:11px;background:#fff}.resume-list :deep(.el-collapse-item__header){height:auto;min-height:65px;padding:10px 16px;border:0}.resume-list :deep(.el-collapse-item__wrap){border:0}.resume-list :deep(.el-collapse-item__content){padding:0}.resume-row{display:grid;width:100%;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:12px;padding-right:12px}.status-dot{width:9px;height:9px;border-radius:50%;background:#e05660}.status-dot.success{background:#21a677}.resume-file{display:flex;min-width:0;flex-direction:column}.resume-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.resume-file small{overflow:hidden;color:#84919e;text-overflow:ellipsis;white-space:nowrap}.row-meta{display:flex;align-items:center;gap:12px;color:#778695;font-size:12px}.resume-detail{padding:4px 17px 17px}.failure-detail{margin:0 17px 17px;padding:15px;border-radius:9px;color:#b53b45;background:#fff1f2}.failure-detail p{margin:5px 0 0}.identity-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;padding:13px;border-radius:10px;background:#eef3f7}.identity-strip span{display:flex;min-width:0;flex-direction:column}.identity-strip small{color:#81909c}.identity-strip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.dimension-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.dimension-card{min-width:0;padding:14px;border-top:3px solid #6c5ce7;border-radius:10px;background:#fafbff;cursor:pointer;transition:transform .18s,box-shadow .18s}.dimension-card:hover,.dimension-card:focus{outline:none;transform:translateY(-3px);box-shadow:0 10px 24px rgba(48,65,92,.13)}.dimension-card.education{border-color:#409eff}.dimension-card.project{border-color:#20a66a}.dimension-card.experience{border-color:#dc9d32}.dimension-card.stability{border-color:#e0646b}.dimension-card.skills{border-color:#765ddd}.dimension-card header{display:flex;align-items:center;gap:6px;color:#607284}.dimension-card header span{font-size:10px;font-weight:900}.dimension-card header b{font-size:12px}.dimension-card header .el-tag{margin-left:auto}.dimension-card>strong{display:block;margin:12px 0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}.dimension-card p{height:38px;margin:0;overflow:hidden;color:#7a8896;font-size:11px;line-height:19px}.evidence-list{margin-top:11px}.evidence-list :deep(.el-collapse-item__header){min-height:40px;padding:0 12px;border-radius:8px;background:#f5f7fa;font-size:12px}.evidence-list dl{display:grid;grid-template-columns:90px 1fr;gap:8px 12px;padding:13px;margin:0}.evidence-list dt{font-weight:700}.evidence-list dd{margin:0;white-space:pre-wrap;color:#536576}@media(max-width:1250px){.dimension-grid{grid-template-columns:repeat(2,1fr)}.dimension-card:last-child{grid-column:1/-1}}@media(max-width:900px){.rules,.summary,.identity-strip,.dimension-grid{grid-template-columns:1fr 1fr}.block-head,.actions,.result-toolbar{align-items:flex-start;flex-direction:column}.action-buttons{width:100%;justify-content:flex-start}.filters{width:100%}.filters .el-input{width:100%}.resume-row{grid-template-columns:12px minmax(0,1fr)}.row-meta{grid-column:2;flex-wrap:wrap}.dimension-card:last-child{grid-column:auto}}@media(max-width:600px){.rules,.summary,.identity-strip,.dimension-grid{grid-template-columns:1fr}.action-buttons,.action-buttons .el-button{width:100%}.action-buttons .el-button+.el-button{margin-left:0}.filters{flex-direction:column}.filters .el-select{width:100%!important}.dimension-card:last-child{grid-column:auto}}
 .dialog-summary{padding:18px;border-left:4px solid #6c5ce7;border-radius:10px;background:#f6f5ff}.dialog-summary.education{border-color:#409eff;background:#f2f8ff}.dialog-summary.project{border-color:#20a66a;background:#f1fbf6}.dialog-summary.experience{border-color:#dc9d32;background:#fff8eb}.dialog-summary.stability{border-color:#e0646b;background:#fff4f5}.dialog-summary.skills{border-color:#765ddd}.dialog-summary small{display:block;color:#7f8c99;font-weight:800;letter-spacing:.08em}.dialog-summary strong{display:block;margin:7px 0;font-size:23px}.dialog-summary p{margin:0;color:#6d7c8a}.dialog-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.dialog-metrics span{display:flex;min-width:0;flex-direction:column;padding:12px;border-radius:8px;background:#f3f6f8}.dialog-metrics small{color:#84919e}.dialog-metrics b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dialog-sections section{margin-top:13px}.dialog-sections h4{margin:0 0 7px;color:#33485b}.dialog-sections section>div{max-height:260px;padding:14px;overflow:auto;border:1px solid #e3e9ee;border-radius:9px;color:#526476;background:#fbfcfd;line-height:1.75;white-space:pre-wrap;word-break:break-word}@media(max-width:600px){.dialog-metrics{grid-template-columns:1fr}}.evaluation-uploads{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}.evaluation-uploads article{padding:17px;border:1px dashed #bdcbd5;border-radius:12px;background:#fbfcfd}.evaluation-uploads article.ready{border-color:#54af8c;background:#f3fcf8}.evaluation-uploads header{display:flex;align-items:center;justify-content:space-between}.evaluation-uploads p{margin:8px 0;color:#66788a}.evaluation-uploads small{display:block;margin-top:10px;color:#8996a3}.evaluation-uploads code{color:#5f4ed0}.gold-actions{display:flex;align-items:center;gap:12px}.validation-alert{margin:14px 0}.accuracy-summary{grid-template-columns:repeat(5,1fr)}.accuracy-summary article.warning{border-color:#e6a23c}.accuracy-summary .double{font-size:18px}.accuracy-summary small{display:block;color:#84919e;font-size:11px}.metrics-panel{margin:18px 0;padding:16px;border:1px solid #e3e9f0;border-radius:14px;background:#fff}.metrics-panel .result-toolbar{margin-bottom:12px}.field-key{display:block;color:#8c99a5;font-size:10px;font-weight:400}.good{color:#15966f}.bad{color:#d84f5a}.comparison-box{margin-top:14px;padding:13px;border-radius:9px;background:#f6f8fa}.comparison-box h4{margin:0 0 9px}.wrap-value{white-space:pre-wrap;word-break:break-word}@media(max-width:1250px){.accuracy-summary{grid-template-columns:repeat(3,1fr)}}@media(max-width:900px){.evaluation-uploads,.accuracy-summary{grid-template-columns:1fr 1fr}}@media(max-width:600px){.evaluation-uploads,.accuracy-summary{grid-template-columns:1fr}.gold-actions{align-items:flex-start;flex-direction:column}}
 .detail-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0;padding:14px 16px;border:1px solid #e1e8ee;border-radius:11px;background:#f8fafc}.detail-toggle>div{display:flex;flex-direction:column}.detail-toggle b{color:#33485b;font-size:14px}.detail-toggle span{margin-top:3px;color:#84919e;font-size:11px}.detail-results{animation:detail-in .18s ease}@keyframes detail-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media(max-width:600px){.detail-toggle{align-items:flex-start;flex-direction:column}.detail-toggle .el-button{width:100%}}
+.history-panel{margin-top:12px;padding:16px;border:1px solid #e0e9ee;border-radius:12px;background:#fff}.history-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}.history-head h3{margin:0;color:#33485b;font-size:16px}
 </style>
 
 

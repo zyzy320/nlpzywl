@@ -59,7 +59,7 @@ public class ResumeParseEvaluationService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> evaluate(MultipartFile zipFile, MultipartFile goldFile) {
+    public Map<String, Object> evaluate(MultipartFile zipFile, MultipartFile goldFile, String username) {
         validateGoldFile(goldFile);
         GoldDataset goldDataset = readGold(goldFile);
         Map<String, Object> parsed = batchParseService.parse(zipFile);
@@ -231,10 +231,14 @@ public class ResumeParseEvaluationService {
         response.put("fieldMetrics", fieldMetrics);
         response.put("results", results);
 
-        Long taskId = saveEvaluationTask(parsed, overall, fieldMetrics, results, evaluatedSamples);
+        Long taskId = saveEvaluationTask(parsed, overall, fieldMetrics, results, evaluatedSamples, username);
         response.put("taskId", taskId);
 
         return response;
+    }
+
+    public Map<String, Object> evaluate(MultipartFile zipFile, MultipartFile goldFile) {
+        return evaluate(zipFile, goldFile, "enterprise");
     }
 
     public Map<String, Object> latestEvaluation() {
@@ -357,7 +361,6 @@ public class ResumeParseEvaluationService {
             Set<String> written = new HashSet<>();
             copyOriginalResumes(rawFile, zip, written);
             writeJson(zip, written, "annotation/gold.json", objectMapper.readTree(goldFile.getInputStream()));
-            writeJson(zip, written, "parsed/resume_parse_evaluation.json", evaluation);
             writeJson(zip, written, "manifest.json", manifest(rawFile, goldFile, evaluation));
             writePerResumeJson(zip, written, evaluation);
             zip.finish();
@@ -384,8 +387,7 @@ public class ResumeParseEvaluationService {
         value.put("overall", evaluation.get("overall"));
         value.put("contents", List.of(
                 "original/ 原始简历文件",
-                "parsed/resume_parse_evaluation.json 解析评测完整结果",
-                "parsed/by_file/ 单份简历解析结果",
+                "parsed/parsed.json 逐份简历解析汇总文件",
                 "annotation/gold.json 人工标注原始JSON",
                 "annotation/by_file/ 单份简历人工标注"));
         return value;
@@ -395,13 +397,36 @@ public class ResumeParseEvaluationService {
     private void writePerResumeJson(ZipOutputStream zip, Set<String> written, Map<String, Object> evaluation) throws Exception {
         Object rows = evaluation.get("results");
         if (!(rows instanceof List<?>)) return;
+        List<Map<String, Object>> summary = new ArrayList<>();
         for (Object item : (List<?>) rows) {
             if (!(item instanceof Map<?, ?>)) continue;
             Map<String, Object> row = (Map<String, Object>) item;
-            String baseName = stripExtension(safeFileName(text(row.get("fileName"))));
-            writeJson(zip, written, "parsed/by_file/" + baseName + ".parsed.json", row.get("fields"));
-            writeJson(zip, written, "annotation/by_file/" + baseName + ".gold.json", row.get("gold"));
+            Map<String, Object> parsed = row.get("fields") instanceof Map<?, ?>
+                    ? new LinkedHashMap<>((Map<String, Object>) row.get("fields")) : new LinkedHashMap<>();
+            Map<String, Object> value = new LinkedHashMap<>();
+            String fileName = text(row.get("fileName"));
+            value.put("简历名称", fileName);
+            value.put("学历", parsed.get("educationLevel"));
+            value.put("专业", parsed.get("major"));
+            value.put("工作年限", formatWorkYears(parsed.get("workYears")));
+            value.put("几家公司", formatCompanyCount(parsed.get("workExperienceCount")));
+            value.put("技能", parsed.get("skills"));
+            value.put("file_name", fileName);
+            summary.add(value);
         }
+        writeJson(zip, written, "parsed/parsed.json", summary);
+    }
+
+    private String formatWorkYears(Object value) {
+        String text = text(value);
+        if (text.isBlank()) return "";
+        return text.endsWith("年") || text.endsWith("个月") ? text : text + "年";
+    }
+
+    private String formatCompanyCount(Object value) {
+        String text = text(value);
+        if (text.isBlank()) return "";
+        return text.endsWith("家") ? text : text + "家";
     }
 
     private void copyOriginalResumes(MultipartFile rawFile, ZipOutputStream output, Set<String> written) {
@@ -511,7 +536,8 @@ public class ResumeParseEvaluationService {
     private record OriginalResume(String fileName, byte[] content) {}
 
     private Long saveEvaluationTask(Map<String, Object> parsed, Map<String, Object> overall,
-            List<Map<String, Object>> fieldMetrics, List<Map<String, Object>> results, int evaluatedSamples) {
+            List<Map<String, Object>> fieldMetrics, List<Map<String, Object>> results, int evaluatedSamples,
+            String username) {
         EvaluationTask task = new EvaluationTask();
             task.setTaskCode("RESUME-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
             task.setTaskName("简历解析评测 - " + new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
@@ -526,6 +552,7 @@ public class ResumeParseEvaluationService {
             task.setCompletedCount(total);
             task.setSuccessCount(success);
             task.setFailedCount(failed);
+            task.setCreateBy(username == null ? "" : username);
             mapper.insertTaskWithoutDataset(task);
 
             for (Map<String, Object> row : results) {

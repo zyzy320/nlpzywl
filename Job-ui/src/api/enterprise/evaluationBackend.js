@@ -81,6 +81,10 @@ export function getLatestResumeParseEvaluation() {
   return request({ url: '/enterprise/evaluation/resumes/latest-evaluation', method: 'get' })
 }
 
+export function getResumeParseEvaluation(taskId) {
+  return request({ url: `/enterprise/evaluation/resumes/evaluations/${taskId}`, method: 'get' })
+}
+
 export function exportResumeAcceptancePackage(data) {
   return request({
     url: '/enterprise/evaluation/resumes/acceptance-package',

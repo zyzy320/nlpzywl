@@ -103,12 +103,17 @@ public class EnterpriseEvaluationController extends BaseController {
     @PostMapping("/resumes/evaluate")
     public AjaxResult evaluateResumes(@RequestParam("rawFile") MultipartFile rawFile,
             @RequestParam("goldFile") MultipartFile goldFile) {
-        return AjaxResult.success(resumeParseEvaluationService.evaluate(rawFile, goldFile));
+        return AjaxResult.success(resumeParseEvaluationService.evaluate(rawFile, goldFile, currentUser()));
     }
 
     @GetMapping("/resumes/latest-evaluation")
     public AjaxResult latestResumeEvaluation() {
         return AjaxResult.success(resumeParseEvaluationService.latestEvaluation());
+    }
+
+    @GetMapping("/resumes/evaluations/{taskId}")
+    public AjaxResult resumeEvaluation(@PathVariable Long taskId) {
+        return AjaxResult.success(resumeParseEvaluationService.evaluationByTaskId(taskId));
     }
 
     @PostMapping("/resumes/acceptance-package")

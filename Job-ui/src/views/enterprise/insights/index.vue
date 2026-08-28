@@ -16,7 +16,6 @@
               <div class="opportunity-strip__intro">
                 <span class="opportunity-strip__eyebrow">
                   <i></i>
-                  MULTI-SOURCE JOB SIGNAL
                 </span>
                 <h1>趋势与岗位能力机会</h1>
                 <p>从多源招聘信号中发现岗位变化，追踪能力增长、岗位热度与企业布局价值</p>

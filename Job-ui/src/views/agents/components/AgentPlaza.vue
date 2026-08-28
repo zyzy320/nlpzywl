@@ -2,7 +2,7 @@
   <div class="agent-plaza" :class="{ 'agent-plaza--candidate': isCandidate }">
     <section class="agent-plaza__hero">
       <div>
-        <span class="agent-plaza__eyebrow"><i class="fas fa-sparkles"></i> AI AGENT WORKSPACE</span>
+        <span class="agent-plaza__eyebrow"><i class="fas fa-sparkles"></i></span>
         <h1>{{ isCandidate ? "你的 AI 求职协作团队" : "你的智能招聘研究团队" }}</h1>
         <p>{{ isCandidate ? "从简历和目标岗位出发，把模糊的职业想法变成可执行的成长计划。" : "让专业智能体连接岗位、行业资讯和技能数据，协助你完成招聘决策。" }}</p>
       </div>

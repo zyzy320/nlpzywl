@@ -30,7 +30,8 @@ class ResumeParseEvaluationServiceTest {
             public Map<String, Object> evaluationByTaskId(Long taskId) {
                 Map<String, Object> evaluation = new LinkedHashMap<>();
                 evaluation.put("taskId", taskId);
-                evaluation.put("results", List.of());
+                evaluation.put("algorithmVersion", "test");
+                evaluation.put("results", List.of(sampleRow("张三简历.pdf")));
                 return evaluation;
             }
         };
@@ -38,6 +39,7 @@ class ResumeParseEvaluationServiceTest {
         byte[] acceptancePackage = service.buildAcceptancePackage(rawFile, goldFile, 7L);
 
         boolean originalFound = false;
+        boolean parsedSummaryFound = false;
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(acceptancePackage), StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
@@ -45,9 +47,21 @@ class ResumeParseEvaluationServiceTest {
                     originalFound = true;
                     assertArrayEquals(RESUME_CONTENT, zip.readAllBytes());
                 }
+                if ("parsed/parsed.json".equals(entry.getName())) {
+                    parsedSummaryFound = true;
+                    String json = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+                    assertTrue(json.contains("张三简历.pdf"));
+                    assertTrue(json.contains("\"简历名称\""));
+                    assertTrue(json.contains("\"学历\""));
+                    assertTrue(json.contains("\"工作年限\""));
+                    assertTrue(json.contains("\"几家公司\""));
+                    assertTrue(json.contains("\"技能\""));
+                    assertTrue(json.contains("\"file_name\""));
+                }
             }
         }
         assertTrue(originalFound, "验收包应包含中文文件名的原始简历");
+        assertTrue(parsedSummaryFound, "验收包应包含 parsed/parsed.json 汇总文件");
     }
 
     private byte[] zipWithEntry(String name, byte[] content, Charset charset) throws Exception {
@@ -59,5 +73,24 @@ class ResumeParseEvaluationServiceTest {
             zip.finish();
             return output.toByteArray();
         }
+    }
+
+    private Map<String, Object> sampleRow(String fileName) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("name", "张三");
+        fields.put("educationLevel", "本科");
+        fields.put("major", "计算机");
+        fields.put("workYears", 3);
+        fields.put("workExperienceCount", 2);
+        fields.put("skills", List.of("Java", "Spring Boot"));
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("fileName", fileName);
+        row.put("status", "SUCCESS");
+        row.put("fields", fields);
+        row.put("passed", true);
+        row.put("fieldAccuracy", 1.0D);
+        row.put("errorCount", 0);
+        row.put("errors", List.of());
+        return row;
     }
 }
