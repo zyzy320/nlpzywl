@@ -204,35 +204,30 @@ public class KnowledgeGraphSyncService {
     }
 
     /**
-     * 从岗位的 tags 字段中提取技能列表
-     * tags 格式: ["Java","Spring"] 或 "Java,Spring"
+     * 从岗位的 required_skills 和 preferred_skills 中提取技能列表。
+     * Mapper 将两列分别映射为 tags、requirements，图谱当前统一使用 REQUIRES 关系，
+     * 因此这里需要合并两列，避免 preferred_skills 被遗漏。
      */
     private Set<SkillNode> extractSkills(JobPosition pos) {
         Set<SkillNode> skills = new HashSet<>();
-        String tags = pos.getTags();
-        if (tags == null || tags.isBlank() || "[]".equals(tags.trim())) {
-            return skills;
-        }
+        collectSkills(pos.getTags(), skills);
+        collectSkills(pos.getRequirements(), skills);
+        return skills;
+    }
 
-        String[] items;
-        // JSON 数组格式: ["Java","Spring"]
-        if (tags.startsWith("[")) {
-            items = tags.replaceAll("[\\[\\]\"]", "").split(",");
-        } else {
-            // 逗号分隔
-            items = tags.split("[,，;；、\\s]+");
-        }
+    private void collectSkills(String raw, Set<SkillNode> skills) {
+        if (raw == null || raw.isBlank() || "[]".equals(raw.trim())) return;
+
+        String[] items = raw.trim().startsWith("[")
+                ? raw.replaceAll("[\\[\\]\"]", "").split(",")
+                : raw.split("[,，;；、\\s]+");
         for (String item : items) {
             String name = item.trim();
-            if (name.isEmpty() || name.length() > 100) continue;
-            // emerging_job_cluster.required_skills 可能混入"任职要求长文本"，过滤掉非技能标签
-            if (!isRealSkillTag(name)) continue;
-
+            if (name.isEmpty() || name.length() > 100 || !isRealSkillTag(name)) continue;
             SkillNode skill = new SkillNode(name);
             skill.setCategory(categorizeSkill(name));
             skills.add(skill);
         }
-        return skills;
     }
 
     /**

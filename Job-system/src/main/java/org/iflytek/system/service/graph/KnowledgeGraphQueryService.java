@@ -1,6 +1,10 @@
 package org.iflytek.system.service.graph;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.iflytek.system.repository.*;
+import org.iflytek.system.mapper.EmergingJobClusterMapper;
+import org.iflytek.system.domain.JobPosition;
 import org.neo4j.driver.Driver;
 import org.neo4j.driver.Record;
 import org.neo4j.driver.Value;
@@ -32,6 +36,12 @@ public class KnowledgeGraphQueryService {
 
     @Autowired
     private SkillNodeRepository skillNodeRepository;
+
+    @Autowired
+    private EmergingJobClusterMapper emergingJobClusterMapper;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     // ==================== 求职者端 ====================
 
@@ -190,33 +200,31 @@ public class KnowledgeGraphQueryService {
                 ? new HashSet<>(categories) : Set.of("position", "skill", "company");
 
         Map<String, Object> result = new LinkedHashMap<>();
-        Set<String> seenNames = new HashSet<>();
         List<Map<String, Object>> nodes = new ArrayList<>();
 
         if (catSet.contains("position")) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (j:Job)-[:REQUIRES]->(:Skill) RETURN DISTINCT j.title AS name, 'position' AS category, coalesce(j.salary, '') AS description, 40 AS symbolSize").list()) {
-                    String name = r.get("name").asString();
-                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
+                        "MATCH (j:Job)-[:REQUIRES]->(:Skill) WITH DISTINCT j "
+                                + "RETURN toString(j.id) AS key, j.title AS name, 'position' AS category, "
+                                + "coalesce(j.salary, '') AS description, 40 AS symbolSize").list()) {
+                    nodes.add(nodeMap(r, "job:" + r.get("key").asString()));
                 }
             }
         }
         if (catSet.contains("skill")) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (s:Skill) RETURN s.name AS name, 'skill' AS category, coalesce(s.category, '') AS description, 25 AS symbolSize").list()) {
-                    String name = r.get("name").asString();
-                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
+                        "MATCH (s:Skill) RETURN s.name AS key, s.name AS name, 'skill' AS category, coalesce(s.category, '') AS description, 25 AS symbolSize").list()) {
+                    nodes.add(nodeMap(r, "skill:" + r.get("key").asString()));
                 }
             }
         }
         if (catSet.contains("company")) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (c:Company) RETURN c.name AS name, 'company' AS category, '' AS description, 35 AS symbolSize").list()) {
-                    String name = r.get("name").asString();
-                    if (seenNames.add(name)) { nodes.add(nodeMap(r)); }
+                        "MATCH (c:Company) RETURN c.name AS key, c.name AS name, 'company' AS category, '' AS description, 35 AS symbolSize").list()) {
+                    nodes.add(nodeMap(r, "company:" + r.get("key").asString()));
                 }
             }
         }
@@ -224,10 +232,10 @@ public class KnowledgeGraphQueryService {
         List<Map<String, Object>> links = new ArrayList<>();
         try (var session = neo4jDriver.session()) {
             for (var r : session.run(
-                    "MATCH (j:Job)-[r]->(t) WHERE t:Skill OR t:Company RETURN j.title AS source, t.name AS target, type(r) AS label LIMIT 2000").list()) {
+                    "MATCH (j:Job)-[r]->(t) WHERE t:Skill OR t:Company RETURN toString(j.id) AS source, t.name AS target, type(r) AS label").list()) {
                 Map<String, Object> l = new LinkedHashMap<>();
-                l.put("source", r.get("source").asString());
-                l.put("target", r.get("target").asString());
+                l.put("source", "job:" + r.get("source").asString());
+                l.put("target", ("BELONGS_TO".equals(r.get("label").asString()) ? "company:" : "skill:") + r.get("target").asString());
                 l.put("label", r.get("label").asString());
                 links.add(l);
             }
@@ -258,7 +266,7 @@ public class KnowledgeGraphQueryService {
                 MATCH (j:Job)-[:REQUIRES]->(s:Skill)
                 WHERE toLower(j.title) CONTAINS toLower($keyword)
                 WITH j, COLLECT(s.name) AS skills
-                RETURN j.title AS name, j.salary AS salary, skills
+                RETURN toString(j.id) AS id, j.title AS name, j.salary AS salary, skills
                 ORDER BY j.title
                 LIMIT $limit
                 """,
@@ -266,6 +274,7 @@ public class KnowledgeGraphQueryService {
             ).list();
             for (var r : records) {
                 Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", r.get("id").asString());
                 m.put("name", r.get("name").asString());
                 m.put("salary", r.get("salary").asString(""));
                 m.put("skills", r.get("skills").asList(Value::asString));
@@ -304,6 +313,70 @@ public class KnowledgeGraphQueryService {
     }
 
     /**
+     * 查询管理员图谱节点详情。
+     * 岗位的结构化字段来自 MySQL，技能与公司的关联统计来自 Neo4j。
+     */
+    public Map<String, Object> nodeDetail(String category, String key) {
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("category", category);
+        detail.put("name", key);
+
+        if ("position".equals(category)) {
+            JobPosition position;
+            try {
+                position = emergingJobClusterMapper.selectCurrentClusterById(Long.valueOf(key));
+            } catch (NumberFormatException exception) {
+                position = null;
+            }
+            if (position != null) {
+                detail.put("name", position.getTitle());
+                detail.put("salary", valueOrEmpty(position.getSalary()));
+                detail.put("company", valueOrEmpty(position.getCompany()));
+                detail.put("city", valueOrEmpty(position.getLocation()));
+                detail.put("summary", firstNonEmpty(position.getJd(), position.getIntroduction()));
+                detail.put("requiredSkills", parseStringList(position.getTags()));
+                detail.put("preferredSkills", parseStringList(position.getRequirements()));
+            }
+            return detail;
+        }
+
+        try (var session = neo4jDriver.session()) {
+            if ("skill".equals(category)) {
+                var records = session.run(
+                        "MATCH (s:Skill {name:$key}) OPTIONAL MATCH (j:Job)-[:REQUIRES]->(s) "
+                                + "WITH s, count(DISTINCT j) AS jobCount "
+                                + "OPTIONAL MATCH (s)<-[:REQUIRES]-(popular:Job) "
+                                + "RETURN s.name AS name, coalesce(s.category,'其他') AS skillCategory, jobCount, "
+                                + "collect(DISTINCT popular.title)[0..12] AS jobs",
+                        Map.of("key", key)).list();
+                if (!records.isEmpty()) {
+                    var record = records.get(0);
+                    detail.put("name", record.get("name").asString());
+                    detail.put("skillCategory", record.get("skillCategory").asString());
+                    detail.put("jobCount", record.get("jobCount").asLong());
+                    detail.put("jobs", record.get("jobs").asList(Value::asString));
+                }
+            } else if ("company".equals(category)) {
+                var records = session.run(
+                        "MATCH (c:Company {name:$key}) OPTIONAL MATCH (c)<-[:BELONGS_TO]-(j:Job) "
+                                + "WITH c, count(DISTINCT j) AS jobCount "
+                                + "OPTIONAL MATCH (c)<-[:BELONGS_TO]-(:Job)-[:REQUIRES]->(s:Skill) "
+                                + "RETURN c.name AS name, jobCount, collect(DISTINCT s.name)[0..30] AS skills",
+                        Map.of("key", key)).list();
+                if (!records.isEmpty()) {
+                    var record = records.get(0);
+                    detail.put("name", record.get("name").asString());
+                    detail.put("jobCount", record.get("jobCount").asLong());
+                    detail.put("skills", record.get("skills").asList(Value::asString));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("查询图谱节点详情失败 category={}, key={}: {}", category, key, e.getMessage());
+        }
+        return detail;
+    }
+
+    /**
      * 图谱全局统计
      */
     public Map<String, Object> graphStats() {
@@ -338,6 +411,35 @@ public class KnowledgeGraphQueryService {
         m.put("description", r.containsKey("description") ? r.get("description").asString() : "");
         m.put("symbolSize", r.get("symbolSize").asInt());
         return m;
+    }
+
+    private Map<String, Object> nodeMap(Record r, String id) {
+        Map<String, Object> node = nodeMap(r);
+        node.put("id", id);
+        node.put("key", r.containsKey("key") ? r.get("key").asObject() : id);
+        return node;
+    }
+
+    private List<String> parseStringList(String raw) {
+        if (raw == null || raw.isBlank() || "[]".equals(raw.trim())) return new ArrayList<>();
+        try {
+            if (raw.trim().startsWith("[")) {
+                return objectMapper.readValue(raw, new TypeReference<List<String>>() {}).stream()
+                        .filter(Objects::nonNull).map(String::trim).filter(s -> !s.isEmpty()).toList();
+            }
+        } catch (Exception ignored) {
+            // 非标准 JSON 时按常见分隔符兼容旧数据。
+        }
+        return Arrays.stream(raw.replace("[", "").replace("]", "").split("[,，;；、\\s]+"))
+                .map(String::trim).filter(s -> !s.isEmpty()).toList();
+    }
+
+    private String firstNonEmpty(String first, String fallback) {
+        return first != null && !first.isBlank() ? first : valueOrEmpty(fallback);
+    }
+
+    private String valueOrEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private Map<String, Object> catMap(String name, String color) {

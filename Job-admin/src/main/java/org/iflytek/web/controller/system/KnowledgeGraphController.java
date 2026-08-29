@@ -184,4 +184,13 @@ public class KnowledgeGraphController {
                                    @RequestParam(defaultValue = "20") int limit) {
         return AjaxResult.success(queryService.searchSkills(keyword, limit));
     }
+
+    /**
+     * 查询图谱节点详情
+     */
+    @GetMapping("/admin/node-detail")
+    public AjaxResult nodeDetail(@RequestParam String category,
+                                 @RequestParam String key) {
+        return AjaxResult.success(queryService.nodeDetail(category, key));
+    }
 }
