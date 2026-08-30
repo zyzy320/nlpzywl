@@ -159,7 +159,6 @@ def make_frame(frame_index):
     draw = ImageDraw.Draw(image)
 
     rounded(draw, (24, 22, 1656, 750), 18, "#f8fbfe", "#d7edf2")
-    text(draw, (58, 52), "DATA LINEAGE · LIVE FLOW", "#0e7490", FONT_LABEL)
     text(draw, (1620, 52), "趋势信号 + 岗位供给 → 治理入库 → 审核发布", "#0f766e", FONT_LABEL, "ra")
 
     source_color = "#acdce4"

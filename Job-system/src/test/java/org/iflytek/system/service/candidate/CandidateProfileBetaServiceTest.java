@@ -41,7 +41,7 @@ class CandidateProfileBetaServiceTest
         SkillPage page = service.skills(9L, ProfileScope.ALL, null, "全部", 1, 5);
 
         assertEquals(2, overview.getResumeCount());
-        assertEquals(new BigDecimal("8.0"), overview.getMetrics().getWorkYears());
+        assertEquals(0, new BigDecimal("8.0").compareTo(overview.getMetrics().getWorkYears()));
         assertEquals(5, overview.getGraphSkills().size());
         assertEquals(5, page.getTotal());
         assertEquals(2, page.getRows().get(0).getResumeCount());
@@ -53,6 +53,14 @@ class CandidateProfileBetaServiceTest
     {
         assertThrows(IllegalArgumentException.class,
             () -> service.overview(9L, ProfileScope.SINGLE, 99L));
+    }
+
+    @Test
+    void removesDescriptiveSkillSuffix()
+    {
+        assertEquals("Flask", CandidateProfileBetaService.cleanSkillName("Flask等相关的技能"));
+        assertEquals("", CandidateProfileBetaService.cleanSkillName("等相关的技能"));
+        assertEquals("Linux", CandidateProfileBetaService.cleanSkillName("的Linux网络与性能排查指令"));
     }
 
     private CandidateResume resume(Long id, String name, boolean defaultResume, String skills, BigDecimal years)

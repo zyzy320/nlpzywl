@@ -6,7 +6,7 @@
     </div>
     <div class="page-header__content">
       <div class="page-header__left">
-        <div class="page-header__eyebrow">
+        <div v-if="showEyebrow" class="page-header__eyebrow">
           <span class="page-header__dot"></span>
           <span>企业管理控制台</span>
         </div>
@@ -82,6 +82,7 @@ const HALF_RING_LENGTH = 235.62;
 const props = defineProps({
   title: { type: String, default: "" },
   subtitle: { type: String, default: "" },
+  showEyebrow: { type: Boolean, default: true },
   showRefresh: { type: Boolean, default: true },
   showBack: { type: Boolean, default: false },
   progress: { type: Number, default: -1 },

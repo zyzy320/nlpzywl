@@ -182,10 +182,12 @@ public class CandidateProfileBetaService
             Set<String> seenInResume = new LinkedHashSet<>();
             for (String rawSkill : parseArray(resume.getSkills()))
             {
-                String key = normalizeSkill(rawSkill);
+                String cleanedName = cleanSkillName(rawSkill);
+                if (cleanedName.isEmpty()) continue;
+                String key = normalizeSkill(cleanedName);
                 if (key.isEmpty() || !seenInResume.add(key)) continue;
                 AggregatedSkill skill = values.computeIfAbsent(key,
-                    ignored -> new AggregatedSkill(key, rawSkill.trim(), classifySkill(rawSkill)));
+                    ignored -> new AggregatedSkill(key, cleanedName, classifySkill(cleanedName)));
                 skill.sources.put(resume.getId(), resume);
             }
         }
@@ -504,6 +506,87 @@ public class CandidateProfileBetaService
         return String.join("\n\n", values.values());
     }
 
+    private static final Set<String> SKILL_QUALITY_REJECT_WORDS = Set.of(
+        "优秀", "良好", "出色", "较强", "熟练", "精通", "擅长",
+        "进行", "实现", "完成", "负责", "参与", "主导",
+        "能力", "水平", "素养",
+        "数据清洗", "数据建模", "数据分析",
+        "等大数据", "等技术", "等框架", "等相关", "相关技能", "相关的技能"
+    );
+
+    private static final int SKILL_MAX_LENGTH = 20;
+    private static final List<String> KNOWN_SKILL_PREFIXES = List.of(
+        "Spring Security", "Spring Cloud", "Spring Boot", "SpringBoot",
+        "JavaScript", "TypeScript", "Kubernetes", "Illustrator", "Photoshop",
+        "PostgreSQL", "ElasticSearch", "MongoDB", "HTML5", "CSS3",
+        "Python", "Linux", "Windows", "Docker", "Figma", "Sketch", "Vite",
+        "Redis", "Flask", "Dify", "Agent", "React", "Vue", "Angular",
+        "Java", "Golang", "C++", "MySQL", "Git"
+    );
+
+    static String cleanSkillName(String value)
+    {
+        if (value == null) return "";
+        String cleaned = value.trim()
+            .replaceFirst("^(?:精通|熟练掌握|熟练使用|熟练|熟悉|掌握|了解|具备|使用|常用|良好的|优秀的)\\s*", "")
+            .trim();
+        cleaned = cleaned.replaceAll("^[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+", "")
+            .replaceAll("[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+$", "")
+            .replaceFirst("^[的之与和及]+", "")
+            .replaceFirst("(?:等)?相关的?技能$", "")
+            .replaceAll("\\s+", " ")
+            .trim();
+        String knownSkill = extractKnownSkillPrefix(cleaned);
+        if (!knownSkill.isEmpty()) cleaned = knownSkill;
+        cleaned = fixUnmatchedBrackets(cleaned);
+        if (!isValidSkillName(cleaned)) return "";
+        return cleaned;
+    }
+
+    private static String extractKnownSkillPrefix(String value)
+    {
+        if (value == null || value.isBlank()) return "";
+        for (String skill : KNOWN_SKILL_PREFIXES)
+        {
+            if (value.equalsIgnoreCase(skill)) return value;
+            if (value.length() <= skill.length() || !value.regionMatches(true, 0, skill, 0, skill.length())) continue;
+            char next = value.charAt(skill.length());
+            if (Character.isWhitespace(next) || (next >= '\u4e00' && next <= '\u9fff')) return skill;
+        }
+        return "";
+    }
+
+    private static boolean isValidSkillName(String value)
+    {
+        if (value == null || value.isBlank()) return false;
+        if (value.length() > SKILL_MAX_LENGTH) return false;
+        for (String reject : SKILL_QUALITY_REJECT_WORDS)
+        {
+            if (value.contains(reject)) return false;
+        }
+        if (value.matches(".*[，,。.!！?？;；:：].*")) return false;
+        return true;
+    }
+
+    private static String fixUnmatchedBrackets(String value)
+    {
+        if (value == null || value.isBlank()) return value;
+        int openCN = 0, closeCN = 0, openEN = 0, closeEN = 0;
+        for (int i = 0; i < value.length(); i++)
+        {
+            char c = value.charAt(i);
+            if (c == '（') openCN++;
+            else if (c == '）') closeCN++;
+            else if (c == '(') openEN++;
+            else if (c == ')') closeEN++;
+        }
+        if (openCN > closeCN) value = value + "）".repeat(openCN - closeCN);
+        else if (closeCN > openCN) value = "（".repeat(closeCN - openCN) + value;
+        if (openEN > closeEN) value = value + ")".repeat(openEN - closeEN);
+        else if (closeEN > openEN) value = "(".repeat(closeEN - openEN) + value;
+        return value;
+    }
+
     private List<String> parseArray(String value)
     {
         if (value == null || value.isBlank()) return new ArrayList<>();
@@ -511,12 +594,14 @@ public class CandidateProfileBetaService
         {
             List<Object> parsed = objectMapper.readValue(value, new TypeReference<List<Object>>() {});
             return parsed.stream().map(item -> item instanceof Map<?, ?> map ? safe(map.get("name")) : safe(item))
-                .map(String::trim).filter(item -> !item.isEmpty()).distinct().collect(Collectors.toList());
+                .map(String::trim).map(CandidateProfileBetaService::cleanSkillName)
+                .filter(item -> !item.isEmpty()).distinct().collect(Collectors.toList());
         }
         catch (Exception ignored)
         {
             return Arrays.stream(value.split("[,，、|;；\\n]")).map(String::trim)
                 .map(item -> item.replaceAll("^[\\s\\\"'\\[]+|[\\s\\\"'\\]]+$", ""))
+                .map(CandidateProfileBetaService::cleanSkillName)
                 .filter(item -> !item.isEmpty()).distinct().collect(Collectors.toList());
         }
     }

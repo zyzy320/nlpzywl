@@ -1545,8 +1545,8 @@ async function copyJobDetail() {
   margin: 0 0 8px;
   max-width: 100%;
   overflow: hidden;
-  font-size: clamp(22px, 2.2vw, 32px);
-  line-height: 1.25;
+  font-size: clamp(20px, 1.8vw, 27px);
+  line-height: 1.2;
   word-break: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;

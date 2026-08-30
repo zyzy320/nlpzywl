@@ -84,10 +84,72 @@ public class JobSkillResolver
             String trimmed = part.trim();
             if (!trimmed.isEmpty())
             {
-                skills.add(trimmed);
+                trimmed = cleanedSkillLabel(trimmed);
+                if (!trimmed.isEmpty()) skills.add(trimmed);
             }
         }
         return skills;
+    }
+
+    private static final Set<String> SKILL_TRUNCATE_WORDS = Set.of(
+        "优秀", "良好", "出色", "较强",
+        "进行", "实现", "完成", "负责", "参与", "主导",
+        "能力", "水平", "素养",
+        "数据清洗", "数据建模", "数据分析",
+        "等大数据", "等技术", "等框架"
+    );
+
+    private String cleanedSkillLabel(String value)
+    {
+        if (value == null) return "";
+        String cleaned = value.trim()
+            .replaceFirst("^(?:精通|熟练掌握|熟练使用|熟悉|掌握|了解|具备|使用)\\s*", "")
+            .trim();
+        cleaned = cleaned
+            .replaceAll("^[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+", "")
+            .replaceAll("[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+$", "")
+            .replaceAll("\\s+", " ")
+            .trim();
+        cleaned = fixUnmatchedBrackets(cleaned);
+        cleaned = truncateSkillSuffix(cleaned);
+        return cleaned;
+    }
+
+    private String truncateSkillSuffix(String value)
+    {
+        if (value == null || value.isBlank()) return value;
+        for (String word : SKILL_TRUNCATE_WORDS)
+        {
+            int idx = value.indexOf(word);
+            if (idx > 0 && idx <= 15)
+            {
+                String truncated = value.substring(0, idx).trim();
+                if (truncated.length() >= 2 && truncated.length() <= 20)
+                {
+                    return truncated;
+                }
+            }
+        }
+        return value;
+    }
+
+    private String fixUnmatchedBrackets(String value)
+    {
+        if (value == null || value.isBlank()) return value;
+        int openCN = 0, closeCN = 0, openEN = 0, closeEN = 0;
+        for (int i = 0; i < value.length(); i++)
+        {
+            char c = value.charAt(i);
+            if (c == '（') openCN++;
+            else if (c == '）') closeCN++;
+            else if (c == '(') openEN++;
+            else if (c == ')') closeEN++;
+        }
+        if (openCN > closeCN) value = value + "）".repeat(openCN - closeCN);
+        else if (closeCN > openCN) value = "（".repeat(closeCN - openCN) + value;
+        if (openEN > closeEN) value = value + ")".repeat(openEN - closeEN);
+        else if (closeEN > openEN) value = "(".repeat(closeEN - openEN) + value;
+        return value;
     }
 
     public static class ResolvedSkills

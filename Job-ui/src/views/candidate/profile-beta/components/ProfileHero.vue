@@ -1,12 +1,9 @@
 <template>
   <header class="profile-hero">
     <div class="user">
-      <span class="avatar">{{ displayName[0] }}</span>
       <div class="user-copy">
-    <small>个人画像</small>
-        <div class="title-line">
-          <h1>{{ displayName }} · 个人画像</h1>
-        </div>
+        <h1 class="hero-calligraphy">经历有迹，能力有据</h1>
+        <p>从当前简历提炼经历、教育与岗位方向</p>
       </div>
     </div>
 
@@ -47,7 +44,6 @@ const props = defineProps({
 
 defineEmits(['update:modelValue']);
 
-const displayName = computed(() => props.overview.basicInfo?.realName || '求职者');
 const metrics = computed(() => props.overview.metrics || {});
 const yearsText = computed(() => `${Number(metrics.value.workYears || 0).toString()}年`);
 const scopeText = computed(() => props.modelValue === 'ALL' ? '全部简历技能汇总' : '当前简历画像');
@@ -65,15 +61,23 @@ const scopeText = computed(() => props.modelValue === 'ALL' ? '全部简历技�
   border: 1px solid #cee7ea;
   border-radius: 17px;
 }
-.user { display: flex; align-items: center; gap: 18px; min-width: 0; }
-.avatar {
-  display: grid; place-items: center; width: 72px; height: 72px; flex: 0 0 auto;
-  color: #fff; background: #0e8297; border-radius: 20px; font-size: 29px; font-weight: 800;
-}
+.user { display: flex; align-items: center; min-width: 0; }
 .user-copy { min-width: 0; }
-.user small { color: #0e8297; font-size: 12px; font-weight: 700; }
-.title-line { display: flex; align-items: center; gap: 10px; margin-top: 7px; }
-.title-line h1 { margin: 0; font-size: 31px; letter-spacing: 0; }
+.hero-calligraphy {
+  margin: 0;
+  color: #1a2a33;
+  font-family: 'Ma Shan Zheng', 'STKaiti', 'KaiTi', '楷体', serif;
+  font-size: clamp(34px, 4vw, 52px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #1a2a33 0%, #2a5a6a 60%, #0e8297 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.user-copy p { margin: 13px 0 0; color: #607982; font-size: 13px; line-height: 1.6; }
 .beta-badge { padding: 4px 7px; color: #8a5b00; background: #fff2cc; border-radius: 5px; font-size: 11px; white-space: nowrap; }
 .hero-right { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; min-width: 490px; }
 .hero-stats {
@@ -98,9 +102,7 @@ const scopeText = computed(() => props.modelValue === 'ALL' ? '全部简历技�
 }
 @media (max-width: 760px) {
   .profile-hero { min-height: 0; padding: 20px; gap: 22px; }
-  .avatar { width: 60px; height: 60px; border-radius: 17px; font-size: 24px; }
-  .title-line { align-items: flex-start; flex-direction: column; gap: 6px; }
-  .title-line h1 { font-size: 24px; }
+  .hero-calligraphy { font-size: 32px; letter-spacing: 1px; white-space: normal; }
   .hero-stats > div { padding: 11px 6px; }
   .hero-stats b { font-size: 19px; }
   .resume-switch { align-items: stretch; flex-direction: column; }

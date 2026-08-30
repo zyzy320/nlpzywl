@@ -20,7 +20,11 @@
         <h2><i class="fas fa-graduation-cap"></i>教育认证</h2>
         <span>学历与专业资质</span>
       </header>
-      <div v-if="education.length || certifications.length" class="education-list">
+      <div
+        v-if="education.length || certifications.length"
+        class="education-list"
+        :class="{ 'education-list--single': education.length + certifications.length === 1 }"
+      >
         <div v-for="item in education.slice(0, 2)" :key="`edu-${item.title}`" class="education-item">
           <i class="edu-mark">学历</i>
           <div><h3>{{ item.title }}</h3><p>{{ item.detail || '教育经历' }}</p></div>
@@ -62,6 +66,7 @@ header > span { color: #82959d; font-size: 12px; white-space: nowrap; }
 .basic-info span { display: block; margin-bottom: 6px; color: #8499a1; font-size: 12px; }
 .basic-info b { display: block; overflow-wrap: anywhere; color: #234655; font-size: 14px; }
 .education-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.education-list--single { grid-template-columns: 1fr; }
 .education-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 11px; align-items: center; min-height: 76px; padding: 12px; background: #f5fafb; border: 1px solid #e4eff1; border-radius: 10px; }
 .edu-mark { display: grid; place-items: center; width: 40px; height: 40px; color: #fff; background: #0e8297; border-radius: 10px; font-size: 12px; font-style: normal; font-weight: 800; }
 .certification .edu-mark { background: #695bd7; }

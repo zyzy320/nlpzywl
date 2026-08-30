@@ -210,7 +210,7 @@
               </div>
             </div>
             <div class="assessment-legend">
-              <span><i class="candidate"></i>求职者得分</span>
+              <span><i class="candidate"></i>候选人得分</span>
               <span><i class="target"></i>岗位基准</span>
             </div>
           </div>
@@ -218,10 +218,10 @@
           <div class="assessment-detail-card score-module-card">
             <div class="evaluation-card-head">
               <div><small>评估详情</small><h3>指标明细</h3></div>
-              <span>{{ assessmentMetrics.length }} 项联动</span>
+              <span>{{ assessmentMetrics.length }}项</span>
             </div>
             <div class="assessment-detail-table">
-              <header><span>评估项</span><span>岗位达标基准</span><span>求职者情况</span><span>基准分</span><span>求职者得分</span><span>判断</span></header>
+              <header><span>评估项</span><span>岗位达标基准</span><span>候选人情况</span><span>基础分</span><span>候选人分</span><span>判断</span></header>
               <div v-for="item in assessmentMetrics" :key="`detail-${item.name}`" class="assessment-detail-row">
                 <strong>{{ item.name }}</strong>
                 <span :title="item.jobStandard">{{ item.jobStandard }}</span>
@@ -231,7 +231,7 @@
                 <em :class="item.statusClass">{{ item.status }}</em>
               </div>
               <div v-if="!assessmentMetrics.length" class="assessment-empty assessment-empty--table">
-                <span>正在同步企业端评判标准与求职者得分</span>
+                <span>正在同步岗位评判标准与候选人得分</span>
               </div>
             </div>
           </div>
@@ -279,7 +279,7 @@
               <span>{{ coveredSkillCount }}/{{ skillMatrixRows.length }} 项覆盖</span>
             </div>
             <div class="skill-matrix-table">
-              <header><span>技能</span><span>岗位要求</span><span>求职者掌握</span><span>差距</span><span>匹配状态</span></header>
+              <header><span>技能</span><span>岗位要求</span><span>候选人掌握</span><span>差距</span><span>匹配状态</span></header>
               <div v-for="item in skillMatrixRows" :key="item.skill" class="skill-matrix-row">
                 <strong>{{ item.skill }}</strong>
                 <span>{{ item.requiredLevel }}</span>
@@ -832,6 +832,15 @@ function assessmentMatchColor(score) {
   return '#f56c6c';
 }
 
+function normalizeEducationDisplay(value) {
+  const text = String(value || '').trim();
+  if (!text || /待补充|待核验|未识别|未知/.test(text)) return '';
+  if (/本科及以上/.test(text)) return '本科及以上';
+  if (/博士|硕士|研究生/.test(text)) return '本科及以上';
+  if (/本科|学士/.test(text)) return '本科';
+  return text;
+}
+
 const assessmentMetrics = computed(() => {
   const diagnosis = talentDiagnosis.value;
   if (!diagnosis) return [];
@@ -840,6 +849,9 @@ const assessmentMetrics = computed(() => {
   const indicators = radar.indicators || [];
   const candidateValues = radar.candidate || [];
   const requirementValues = radar.requirement || [];
+  const skillCoverage = talentSkillCoverage.value ?? profileMatch.value;
+  const jobStandards = diagnosis.jobStandards || {};
+  const jobStandardFor = (label) => String(jobStandards[label] || '\\');
   const savedMetrics = Array.isArray(diagnosis.assessmentMetrics) ? diagnosis.assessmentMetrics : [];
   const savedMetricMap = savedMetrics.reduce((map, item) => {
     if (item?.label) map[item.label] = item;
@@ -856,26 +868,27 @@ const assessmentMetrics = computed(() => {
   const education = pickRadarMetric(['学历', '专业'], Math.min(90, baseScore + 2), 80);
   const project = pickRadarMetric(['项目'], Math.max(68, baseScore - 2), 80);
   const experience = pickRadarMetric(['工作经验', '工作年限'], Math.max(65, baseScore - 6), 75);
-  const coreSkill = pickRadarMetric(['核心技能'], talentSkillCoverage.value, 88);
-  const extraSkill = pickRadarMetric(['扩展技能'], talentSkillCoverage.value, 75);
+  const coreSkill = pickRadarMetric(['核心技能'], skillCoverage, 88);
+  const extraSkill = pickRadarMetric(['扩展技能'], skillCoverage, 75);
   const skill = {
-    score: normalizeAssessmentScore(Math.round((coreSkill.score + extraSkill.score) / 2), talentSkillCoverage.value),
+    score: normalizeAssessmentScore(Math.round((coreSkill.score + extraSkill.score) / 2), skillCoverage),
     target: normalizeAssessmentScore(Math.round((coreSkill.target + extraSkill.target) / 2), 82),
   };
-  const recentCompanyCount = profile.recentCompanyCount ?? profile.companyCount3Years ?? diagnosis.stability?.companyCount3Years;
-  const age = profile.age ?? diagnosis.stability?.age;
-  const hasStabilityFacts = recentCompanyCount !== undefined || age !== undefined;
+  const rawJobChangeCount = Number(diagnosis.stability?.jobChangeCount);
+  const hasJobChangeCount = Number.isFinite(rawJobChangeCount) && rawJobChangeCount >= 0;
+  const jobChangeCount = hasJobChangeCount ? Math.round(rawJobChangeCount) : null;
   const stability = {
     score: normalizeAssessmentScore(diagnosis.stability?.score ?? diagnosis.stabilityScore, Math.max(60, Math.min(82, baseScore - 8))),
     target: normalizeAssessmentScore(diagnosis.stability?.target, 75),
-    pending: !hasStabilityFacts && !diagnosis.stability?.evidence,
+    pending: !hasJobChangeCount,
   };
+  const educationDisplay = normalizeEducationDisplay(profile.education);
   const rows = [
-    { name: '学历专业', ...education, jobStandard: '学历层次、专业方向与岗位要求匹配，能支撑岗位基础知识', candidateFact: profile.education || '学历、专业信息待补充' },
-    { name: '项目经历', ...project, jobStandard: '有与岗位方向相关的项目经历，能证明实际交付能力', candidateFact: diagnosis.projects?.length ? `${diagnosis.projects.length}段相关项目，最高匹配${Math.max(...diagnosis.projects.map((item) => Number(item.match) || 0))}%` : '项目经历待补充' },
-    { name: '工作年限', ...experience, jobStandard: '工作年限和岗位层级相符，能覆盖岗位上手成本', candidateFact: profile.experience || '工作年限待补充' },
-    { name: '稳定性', ...stability, jobStandard: '近年履历稳定，跳槽频率和年龄信息处于可接受范围', candidateFact: diagnosis.stability?.evidence || (stability.pending ? '近3年公司数、年龄信息待核验' : `近3年${recentCompanyCount ?? '未识别'}家公司，年龄${age ?? '未识别'}`) },
-    { name: '专业技能', ...skill, jobStandard: `岗位核心技能覆盖度达到${skill.target}%左右`, candidateFact: diagnosis.skillTags?.length ? `识别${diagnosis.skillTags.length}项技能，覆盖率${talentSkillCoverage.value}%` : `技能覆盖率${talentSkillCoverage.value}%` },
+    { name: '学历专业', ...education, jobStandard: jobStandardFor('学历专业'), candidateFact: educationDisplay || '学历、专业信息待补充' },
+    { name: '项目经历', ...project, jobStandard: jobStandardFor('项目经历'), candidateFact: diagnosis.projects?.length ? `${diagnosis.projects.length}段相关项目，最高匹配${Math.max(...diagnosis.projects.map((item) => Number(item.match) || 0))}%` : '项目经历待补充' },
+    { name: '工作年限', ...experience, jobStandard: jobStandardFor('工作年限'), candidateFact: profile.experience || '工作年限待补充' },
+    { name: '稳定性', ...stability, jobStandard: jobStandardFor('稳定性'), candidateFact: stability.pending ? '跳槽公司数：待核验' : `跳槽公司数：${jobChangeCount}家` },
+    { name: '专业技能', ...skill, jobStandard: jobStandardFor('专业技能'), candidateFact: diagnosis.skillTags?.length ? `识别${diagnosis.skillTags.length}项技能，覆盖率${skillCoverage}%` : `技能覆盖率${skillCoverage}%` },
   ];
   return rows.map((row) => {
     const saved = savedMetricMap[row.name] || {};

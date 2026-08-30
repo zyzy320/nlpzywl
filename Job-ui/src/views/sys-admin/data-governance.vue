@@ -2,7 +2,6 @@
   <div v-loading="loading" class="governance-page">
     <section class="governance-hero">
       <div>
-        <span class="hero-kicker">MULTI-SOURCE JOB INTELLIGENCE</span>
         <h1>多源岗位数据治理引擎</h1>
         <p>汇聚招聘 JD、企业官网与行业趋势，完成清洗、交叉验证、岗位标准化与证据留痕。</p>
       </div>

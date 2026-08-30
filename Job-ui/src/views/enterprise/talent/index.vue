@@ -1,8 +1,9 @@
 <template>
-  <div class="ent-page">
+  <div class="ent-page talent-page">
     <PageHeader
       title="人才管理"
       subtitle="简历解析与人岗匹配诊断"
+      :show-eyebrow="false"
       @refresh="loadData"
     />
 
@@ -2305,6 +2306,23 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.talent-page :deep(.page-header) {
+  width: min(100%, 1800px);
+  align-self: center;
+}
+
+.talent-page :deep(.page-header__left) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.talent-page :deep(.page-header__eyebrow),
+.talent-page :deep(.page-header__subtitle) {
+  margin: 0;
+}
+
 .talent-layout {
   display: grid;
   grid-template-columns: 380px 1fr;

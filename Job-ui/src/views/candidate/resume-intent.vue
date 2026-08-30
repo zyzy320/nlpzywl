@@ -4,8 +4,13 @@
     <main class="tool-shell">
       <section class="resume-studio-hero">
         <div class="studio-copy">
-          <div class="studio-eyebrow"><span>智能简历工作台</span><b>简历中心</b></div>
-          <h1>让能力被看见，<br><em>让机会精准抵达。</em></h1>
+          <div class="studio-copy-bg" aria-hidden="true">
+            <span v-for="index in 9" :key="index" :class="['studio-bubble', `bubble-${index}`]"></span>
+            <span class="studio-copy-glow"></span>
+          </div>
+          <h1 class="hero-calligraphy">
+            <span class="cali-main">能力可见</span><span class="cali-punct">，</span><span class="cali-alt">机会可达</span><span class="cali-punct cali-dot">。</span>
+          </h1>
           <p>从简历智能解析到能力要素结构化，再与动态岗位图谱实时联动，让每一段经历都成为可验证、可匹配、可成长的职业证据。</p>
           <div class="studio-actions">
             <button class="studio-button primary" type="button" @click="scrollToResumeForm"><i class="fas fa-plus"></i> 生成简历</button>
@@ -1016,6 +1021,8 @@ function resumeIconClass(type) {
 </script>
 
 <style scoped>
+@import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=ZCOOL+KuaiLe&display=swap');
+
 .candidate-tool-page {
   min-height: 100vh;
   background: linear-gradient(145deg, #eaf7f8 0%, #f3f8fa 48%, #e6f2f5 100%);
@@ -1041,12 +1048,120 @@ function resumeIconClass(type) {
   border-radius: 8px;
   box-shadow: 0 10px 26px rgba(45, 116, 130, .10);
 }
-.studio-copy { display: flex; justify-content: center; flex-direction: column; padding: 30px 48px; }
+.studio-copy {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 30px 48px;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(101, 199, 210, .16), transparent 31%),
+    radial-gradient(circle at 86% 84%, rgba(14, 130, 151, .08), transparent 35%),
+    linear-gradient(140deg, #ffffff 0%, #f5fcfd 100%);
+}
+.studio-copy-bg { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
+.studio-copy-bg::before {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(14, 130, 151, .16) 1px, transparent 1px);
+  background-position: 0 0;
+  background-size: 22px 22px;
+  content: '';
+  opacity: .25;
+  mask-image: linear-gradient(125deg, rgba(0, 0, 0, .85), transparent 62%);
+}
+.studio-bubble {
+  position: absolute;
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(14, 130, 151, .22);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .9) 0 9%, rgba(101, 199, 210, .2) 38%, rgba(101, 199, 210, .04) 72%);
+  box-shadow: 0 0 0 5px rgba(101, 199, 210, .035), inset 2px 2px 4px rgba(255, 255, 255, .65);
+  animation: studio-bubble-float 10s ease-in-out infinite;
+}
+.studio-bubble::after { position: absolute; top: 4px; left: 5px; width: 4px; height: 3px; border-radius: 50%; background: rgba(255, 255, 255, .8); content: ''; }
+.bubble-1 { top: 13%; left: 12%; width: 13px; height: 13px; animation-delay: -2s; }
+.bubble-2 { top: 67%; left: 17%; width: 26px; height: 26px; animation-duration: 14s; animation-delay: -7s; }
+.bubble-3 { top: 24%; left: 43%; width: 9px; height: 9px; animation-duration: 8s; animation-delay: -4s; }
+.bubble-4 { top: 79%; left: 51%; width: 16px; height: 16px; animation-duration: 12s; animation-delay: -1s; }
+.bubble-5 { top: 16%; left: 73%; width: 29px; height: 29px; animation-duration: 15s; animation-delay: -9s; }
+.bubble-6 { top: 56%; left: 83%; width: 11px; height: 11px; animation-duration: 9s; animation-delay: -5s; }
+.bubble-7 { top: 84%; left: 76%; width: 7px; height: 7px; animation-duration: 7s; animation-delay: -3s; }
+.bubble-8 { top: 43%; left: 6%; width: 7px; height: 7px; animation-duration: 11s; animation-delay: -8s; }
+.bubble-9 { top: 8%; left: 58%; width: 6px; height: 6px; animation-duration: 8s; animation-delay: -6s; }
+.studio-copy-glow { position: absolute; right: 6%; bottom: -45%; width: 300px; height: 300px; border: 1px solid rgba(14, 130, 151, .1); border-radius: 50%; box-shadow: 0 0 0 24px rgba(14, 130, 151, .025), 0 0 0 48px rgba(14, 130, 151, .018); }
+.studio-copy > :not(.studio-copy-bg) { position: relative; z-index: 1; }
+@keyframes studio-bubble-float {
+  0%, 100% { opacity: .35; transform: translate3d(0, 5px, 0) scale(.92); }
+  50% { opacity: .85; transform: translate3d(9px, -13px, 0) scale(1.08); }
+}
 .studio-eyebrow { display: flex; align-items: center; gap: 11px; margin-bottom: 15px; }
 .studio-eyebrow span { font-size: 10px; font-weight: 800; letter-spacing: 1.7px; }
 .studio-eyebrow b { padding: 5px 8px; color: #0b6878; background: #c9ebef; border-radius: 3px; font-size: 10px; }
-.studio-copy h1 { margin: 0; font-size: clamp(36px, 3.9vw, 54px); line-height: 1; letter-spacing: -2.5px; }
+.studio-copy h1 { margin: 0; font-size: clamp(32px, 3.4vw, 46px); line-height: 1.35; letter-spacing: -0.5px; }
 .studio-copy h1 em { color: #0e8297; font-style: normal; }
+.hero-calligraphy {
+  margin: 0;
+  font-family: 'Ma Shan Zheng', 'STKaiti', 'KaiTi', '楷体', serif;
+  font-size: clamp(42px, 5vw, 68px);
+  line-height: 1.15;
+  letter-spacing: 2px;
+  color: #1a2a33;
+  white-space: nowrap;
+  text-shadow:
+    1px 1px 0 rgba(14,130,151,0.15),
+    -1px 0px 0 rgba(26,42,51,0.08);
+}
+.hero-calligraphy .cali-main {
+  display: inline;
+  background: linear-gradient(180deg, #1a2a33 0%, #2a5a6a 60%, #0e8297 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  position: relative;
+}
+.hero-calligraphy .cali-main::after {
+  content: '';
+  position: absolute;
+  left: 2%;
+  right: 5%;
+  bottom: -4px;
+  height: 10px;
+  background: radial-gradient(ellipse at center, rgba(14,130,151,0.35) 0%, transparent 70%);
+  filter: blur(4px);
+  pointer-events: none;
+}
+.hero-calligraphy .cali-alt {
+  display: inline;
+  background: linear-gradient(180deg, #0e8297 0%, #65c7d2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  position: relative;
+  font-weight: 400;
+}
+.hero-calligraphy .cali-alt::after {
+  content: '';
+  position: absolute;
+  left: 1%;
+  right: 3%;
+  bottom: -3px;
+  height: 8px;
+  background: radial-gradient(ellipse at center, rgba(101,199,210,0.4) 0%, transparent 70%);
+  filter: blur(3px);
+  pointer-events: none;
+}
+.hero-calligraphy .cali-punct {
+  color: #0e8297;
+  margin: 0 3px;
+}
+.hero-calligraphy .cali-dot {
+  margin-right: 0;
+}
 .studio-copy > p { max-width: 580px; margin: 15px 0 0; color: #607982; font-size: 13px; line-height: 1.65; }
 .studio-actions { display: flex; gap: 10px; margin-top: 18px; }
 .studio-button { height: 42px; padding: 0 19px; border: 1px solid #173f50; border-radius: 4px; font-size: 13px; font-weight: 800; cursor: pointer; }
@@ -2330,7 +2445,8 @@ function resumeIconClass(type) {
 }
 
 @media (max-width: 560px) {
-  .studio-copy h1 { font-size: 38px; letter-spacing: -2px; }
+  .studio-copy h1 { font-size: 32px; letter-spacing: -0.3px; line-height: 1.3; }
+.hero-calligraphy { font-size: 38px; white-space: normal; letter-spacing: 1px; }
   .studio-actions { align-items: stretch; flex-direction: column; }
   .studio-button { width: 100%; }
   .studio-paper.paper-back { left: 20%; }
