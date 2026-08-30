@@ -21,16 +21,11 @@
     </div>
 
     <template v-if="result">
-      <div v-if="result.linkedFromLatestParse" class="metrics-row">
-        <article class="metric-card pass">
-          <div class="metric-label">平均技能匹配分</div>
-          <div class="metric-value">{{ scoreValue(result.metrics.averageScore) }}</div>
-          <div class="metric-tag"><span>每份简历只匹配一个相关JD</span></div>
-        </article>
+      <div v-if="result.linkedFromLatestParse" class="metrics-row linked-metrics">
         <article class="metric-card">
-          <div class="metric-label">技能匹配率</div>
+          <div class="metric-label">技能匹配准确率</div>
           <div class="metric-value">{{ percent(result.metrics.matchRate) }}</div>
-          <div class="metric-tag"><span>{{ result.metrics.reachedThreshold || 0 }} / {{ result.total }}</span></div>
+          <div class="metric-tag"><span>达到阈值 {{ result.metrics.reachedThreshold || 0 }} / {{ result.total }}</span></div>
         </article>
         <article class="metric-card">
           <div class="metric-label">简历来源</div>
@@ -226,6 +221,7 @@ import { ElMessage } from 'element-plus'
 import { runLatestParsedJobMatchEvaluation } from '@/api/enterprise/evaluationBackend'
 
 const threshold = ref(60)
+const emit = defineEmits(['result-updated'])
 const linkedRunning = ref(false)
 const result = ref(null)
 const errorMessage = ref('')
@@ -237,6 +233,7 @@ async function runLatestParsedEvaluation() {
   try {
     const response = await runLatestParsedJobMatchEvaluation(threshold.value)
     result.value = response.data
+    emit('result-updated', result.value)
     ElMessage.success('技能匹配完成，共' + result.value.total + '份简历，匹配率' + percent(result.value.metrics.matchRate))
   } catch (error) {
     errorMessage.value = error.message || '匹配上方解析结果失败'
@@ -267,7 +264,7 @@ function showDetail(row) { matchTable.value?.toggleRowExpansion(row) }
 .threshold-label{font-size:14px;color:#606266;font-weight:500}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:#909399}
 .empty-state p{margin-top:16px;font-size:14px;text-align:center;max-width:420px;line-height:1.6}
-.metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.linked-metrics{grid-template-columns:repeat(3,1fr)}
 .metric-card{padding:20px;border-radius:12px;background:#f8fafc;border:1px solid #eef2f6;transition:all .2s}
 .metric-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
 .metric-card.pass{border-color:#23a577;background:linear-gradient(135deg,#fff 0%,#eefaf5 100%)}

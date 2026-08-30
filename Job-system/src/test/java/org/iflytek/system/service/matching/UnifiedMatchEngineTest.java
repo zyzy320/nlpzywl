@@ -48,6 +48,19 @@ class UnifiedMatchEngineTest
     }
 
     @Test
+    void ignoresCommonSkillVersionSuffixes()
+    {
+        MatchInput input = baseInput();
+        input.setRequiredSkills(List.of("Python", "PyTorch", "C++"));
+        input.setDeclaredSkills(List.of("Python 3.10", "PyTorch v2.1", "C++17"));
+
+        MatchResult result = engine.match(input);
+
+        assertEquals(List.of("Python", "PyTorch", "C++"), result.getMatchedSkills());
+        assertTrue(result.getMissingSkills().isEmpty());
+    }
+
+    @Test
     void extractsProjectEvidenceAndSeparatesPartialAndMissingSkills()
     {
         MatchInput input = baseInput();

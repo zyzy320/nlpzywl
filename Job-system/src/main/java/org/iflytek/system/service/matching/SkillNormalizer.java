@@ -251,19 +251,26 @@ public class SkillNormalizer
         "等大数据", "等技术", "等框架"
     );
 
-    private String cleanSkillLabel(String value)
-    {
+    private String cleanSkillLabel(String value) {
         if (value == null) return "";
+
+        // 1. 基础清洗：去掉前缀描述词 + 去掉末尾版本号
         String cleaned = value.trim()
                 .replaceFirst("^(?:熟练掌握|熟练使用|熟练运用|熟练操作|深入理解|能够独立|能熟练|能使用|精通|熟悉|掌握|了解|具备|使用|负责|参与)\\s*", "")
-            .trim();
+                .replaceFirst("\\s*[vV]?\\d+(?:\\.\\d+){0,2}\\s*$", "")
+                .trim();
+
+        // 2. 移除首尾的标点、空格、引号等特殊字符
         cleaned = cleaned
-            .replaceAll("^[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+", "")
-            .replaceAll("[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+$", "")
-            .replaceAll("\\s+", " ")
-            .trim();
+                .replaceAll("^[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+", "")
+                .replaceAll("[\\s\"'「」『』、，。.!！?？;；:：\\[\\]()（）]+$", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+
+        // 3. 后续自定义逻辑（修复括号、截断后缀等）
         cleaned = fixUnmatchedBrackets(cleaned);
         cleaned = truncateSkillSuffix(cleaned);
+
         return cleaned;
     }
 

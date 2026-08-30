@@ -134,6 +134,19 @@ public class EvaluationTaskService {
                 Map<String, Object> section = new LinkedHashMap<>();
                 section.put("task", latest);
                 section.put("metrics", metrics);
+                if ("RESUME_PARSE".equals(type)) {
+                    // OVERALL is a legacy weighted score. Rebuild the field accuracy
+                    // from the persisted field counters for the overview.
+                    long correct = 0L;
+                    long evaluated = 0L;
+                    for (Map<String, Object> metric : metrics) {
+                        if (!"FIELD".equals(metric.get("metricScope"))
+                                || "skills".equals(metric.get("metricName"))) continue;
+                        correct += number(metric.get("correctCount"));
+                        evaluated += number(metric.get("evaluatedCount"));
+                    }
+                    section.put("scalarAccuracy", evaluated == 0 ? null : (double) correct / evaluated);
+                }
                 result.put(type, section);
             } else {
                 result.put(type, null);
@@ -156,4 +169,8 @@ public class EvaluationTaskService {
     }
 
     private boolean blank(String value) { return value == null || value.trim().isEmpty(); }
+
+    private long number(Object value) {
+        return value instanceof Number ? ((Number) value).longValue() : 0L;
+    }
 }

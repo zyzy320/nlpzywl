@@ -14,7 +14,7 @@
         <div class="hero-status"><i></i><span>真实数据集评测</span></div>
       </header>
 
-      <EvaluationOverviewSection />
+      <EvaluationOverviewSection :latest-match-result="latestMatchResult" />
       <section v-if="false" id="evaluation-overview" class="page-section overview-section">
         <div class="section-title"><span>01</span><div><h2>评测总览</h2><p>汇总最近一次真实JD评测结果与简历批量解析能力状态。</p></div><el-button :loading="loading" @click="loadOverview"><el-icon><Refresh /></el-icon>刷新数据</el-button></div>
         <div class="overview-cards">
@@ -38,7 +38,7 @@
 
       <section id="job-match-evaluation" class="page-section match-section">
         <div class="section-title"><span>04</span><div><h2>岗位—能力匹配验证</h2><p>用人工标注的简历—岗位样本验证匹配算法，输出准确率、P/R/F1及混淆矩阵。</p></div></div>
-        <JobMatchEvaluator />
+        <JobMatchEvaluator @result-updated="latestMatchResult = $event" />
       </section>
     </main>
   </div>
@@ -59,7 +59,7 @@ const navItems = [
   { id: 'resume-evaluation', label: '简历解析', index: '03', icon: UserFilled, tone: '#6c5ce7', soft: '#f0edff' },
   { id: 'job-match-evaluation', label: '人岗匹配', index: '04', icon: Connection, tone: '#d17818', soft: '#fff4df' }
 ]
-const activeSection = ref('evaluation-overview'), loading = ref(false), latestTask = ref(null), latestMetrics = ref([])
+const activeSection = ref('evaluation-overview'), loading = ref(false), latestTask = ref(null), latestMetrics = ref([]), latestMatchResult = ref(null)
 let sectionObserver = null
 const jdOverall = computed(() => latestMetrics.value.find(item => item.metricScope === 'OVERALL'))
 function scrollToSection(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }

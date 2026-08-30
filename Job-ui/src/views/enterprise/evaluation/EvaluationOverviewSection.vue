@@ -5,7 +5,7 @@
     <div class="modules">
       <article v-for="item in modules" :key="item.id" :style="{ '--tone': item.tone, '--soft': item.soft }">
         <header><span class="module-icon">{{ item.short }}</span><div><h3>{{ item.title }}</h3><p>{{ item.sub }}</p></div><el-tag :type="item.tag" size="small">{{ item.status }}</el-tag></header>
-        <div class="scores"><div><small>综合得分</small><strong>{{ item.score }}</strong></div><div><small>运行成功率</small><strong>{{ item.success }}</strong></div></div>
+        <div class="scores"><div><small>{{ item.scoreLabel }}</small><strong>{{ item.score }}</strong></div><div><small>{{ item.successLabel || '运行成功率' }}</small><strong>{{ item.success }}</strong></div></div>
         <div class="track"><i v-for="n in 4" :key="n" :class="{ on: n <= item.level }"></i></div>
         <div class="meta"><span>样本数 <b>{{ item.samples }}</b></span><span>最近评测 <b>{{ item.time }}</b></span></div>
         <div class="attention"><small>需关注</small><span>{{ item.issue }}</span></div>
@@ -22,17 +22,28 @@
 import { computed, onMounted, ref } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { getEvaluationOverview } from '@/api/enterprise/evaluationBackend'
+const props = defineProps({ latestMatchResult: { type: Object, default: null } })
 const loading = ref(false), overview = ref(null), updatedAt = ref('')
 
 function getTask(type) { return overview.value?.[type]?.task || null }
 function getMetrics(type) { return overview.value?.[type]?.metrics || [] }
 
 function scoreOf(type) {
+  if (type === 'RESUME_PARSE') {
+    const scalarAccuracy = overview.value?.[type]?.scalarAccuracy
+    if (scalarAccuracy != null) return Number(scalarAccuracy) * 100
+  }
+  if (type === 'JOB_MATCH' && props.latestMatchResult?.metrics?.averageScore != null) {
+    return Number(props.latestMatchResult.metrics.matchRate || 0) * 100
+  }
   const metrics = getMetrics(type)
   const overall = metrics.find(m => m.metricScope === 'OVERALL')
   return overall?.metricValue == null ? null : Number(overall.metricValue) * 100
 }
 function successOf(type) {
+  if (type === 'JOB_MATCH' && props.latestMatchResult?.metrics?.matchRate != null) {
+    return Number(props.latestMatchResult.metrics.averageScore || 0)
+  }
   const task = getTask(type)
   if (!task?.totalCount) return null
   return (task.totalCount - (task.failedCount || 0)) / task.totalCount * 100
@@ -42,6 +53,10 @@ function weakOf(type) {
   return metrics.filter(m => m.metricScope === 'FIELD' && Number(m.metricValue) < .9).sort((a, b) => a.metricValue - b.metricValue)
 }
 function issueOf(type) {
+  if (type === 'JOB_MATCH' && props.latestMatchResult?.metrics) {
+    const metrics = props.latestMatchResult.metrics
+    return `达到阈值 ${metrics.reachedThreshold || 0}/${props.latestMatchResult.total || 0} 份`
+  }
   const task = getTask(type)
   if (!task) return '尚未执行评测'
   if (task.status === 'FAILED') return task.errorMessage || '最近一次评测运行失败'
@@ -50,36 +65,40 @@ function issueOf(type) {
 }
 function statusOf(type) {
   const task = getTask(type)
-  if (!task) return '暂无数据'
+  if (!task && !(type === 'JOB_MATCH' && props.latestMatchResult)) return '暂无数据'
   const score = scoreOf(type)
   return score != null && score >= 90 ? '已达标' : '未达标'
 }
 function tagOf(type) {
   const task = getTask(type)
-  if (!task) return 'info'
+  if (!task && !(type === 'JOB_MATCH' && props.latestMatchResult)) return 'info'
   const score = scoreOf(type)
   return score != null && score >= 90 ? 'success' : 'danger'
 }
 function samplesOf(type) {
+  if (type === 'JOB_MATCH' && props.latestMatchResult?.total != null) return props.latestMatchResult.total
   const task = getTask(type)
   return task?.totalCount ?? '--'
 }
 function timeOf(type) {
+  if (type === 'JOB_MATCH' && props.latestMatchResult?.resumeTask?.createTime) {
+    return shortTime(props.latestMatchResult.resumeTask.createTime)
+  }
   const task = getTask(type)
   return shortTime(task?.createTime)
 }
 
 const modules = computed(() => [
-  { id: 'jd', target: 'jd-evaluation', short: 'JD', title: 'JD 解析', sub: '岗位描述结构化', tone: '#0e9f8e', soft: '#e8faf4',
+  { id: 'jd', scoreLabel: '综合得分', target: 'jd-evaluation', short: 'JD', title: 'JD 解析', sub: '岗位描述结构化', tone: '#0e9f8e', soft: '#e8faf4',
     score: show(scoreOf('JD_PARSE'), '分'), success: show(successOf('JD_PARSE'), '%'),
     status: statusOf('JD_PARSE'), tag: tagOf('JD_PARSE'), samples: samplesOf('JD_PARSE'),
     time: timeOf('JD_PARSE'), issue: issueOf('JD_PARSE'), level: scoreLevel(scoreOf('JD_PARSE')) },
-  { id: 'resume', target: 'resume-evaluation', short: 'CV', title: '简历解析', sub: '候选人信息提取', tone: '#7057e8', soft: '#efedff',
-    score: show(scoreOf('RESUME_PARSE'), '分'), success: show(successOf('RESUME_PARSE'), '%'),
+  { id: 'resume', scoreLabel: '基础字段准确率', target: 'resume-evaluation', short: 'CV', title: '简历解析', sub: '候选人信息提取', tone: '#7057e8', soft: '#efedff',
+    score: show(scoreOf('RESUME_PARSE'), '%'), success: show(successOf('RESUME_PARSE'), '%'),
     status: statusOf('RESUME_PARSE'), tag: tagOf('RESUME_PARSE'), samples: samplesOf('RESUME_PARSE'),
     time: timeOf('RESUME_PARSE'), issue: issueOf('RESUME_PARSE'), level: scoreLevel(scoreOf('RESUME_PARSE')) },
-  { id: 'match', target: 'job-match-evaluation', short: 'AI', title: '人岗匹配', sub: '岗位与人才适配', tone: '#dc841b', soft: '#fff3e2',
-    score: show(scoreOf('JOB_MATCH'), '分'), success: show(successOf('JOB_MATCH'), '%'),
+  { id: 'match', scoreLabel: props.latestMatchResult ? '技能匹配准确率' : '金标准准确率', successLabel: props.latestMatchResult ? '平均技能匹配分' : '运行成功率', target: 'job-match-evaluation', short: 'AI', title: '人岗匹配', sub: '岗位与人才适配', tone: '#dc841b', soft: '#fff3e2',
+    score: show(scoreOf('JOB_MATCH'), '%'), success: show(successOf('JOB_MATCH'), props.latestMatchResult ? '分' : '%'),
     status: statusOf('JOB_MATCH'), tag: tagOf('JOB_MATCH'), samples: samplesOf('JOB_MATCH'),
     time: timeOf('JOB_MATCH'), issue: issueOf('JOB_MATCH'), level: scoreLevel(scoreOf('JOB_MATCH')) }
 ])

@@ -475,7 +475,7 @@ public class JobMatchEvaluationService {
         List<Map<String, Object>> rows = new ArrayList<>();
         int sampleNo = 1;
         for (CandidateResume resume : resumes) {
-            JobPosition job = bestRoleJob(resume.getTargetPositions(), jobs);
+            JobPosition job = bestRoleJob(resume.getTargetPositions(), resume.getSkills(), jobs);
             RoleMatch roleMatch = matchRole(resume.getTargetPositions(), job == null ? "" : job.getTitle());
             SkillMatch skillMatch = job == null
                 ? SkillMatch.empty(stringList(resume.getSkills()), "没有找到与简历求职岗位对应的JD")
@@ -565,21 +565,28 @@ public class JobMatchEvaluationService {
         return hasText(job.getTitle());
     }
 
-    private JobPosition bestRoleJob(String targetPositions, List<JobPosition> jobs) {
+    /**
+     * 先按求职岗位方向筛选，再用技能覆盖率区分同方向的多个 JD。
+     * 同名岗位的技能要求可能不同，不能只取列表中最先出现的 JD。
+     */
+    private JobPosition bestRoleJob(String targetPositions, String resumeSkills, List<JobPosition> jobs) {
         List<String> positions = stringList(targetPositions);
         if (positions.isEmpty()) return null;
         JobPosition bestJob = null;
-        int bestScore = 0;
+        int bestRoleScore = 0;
+        int bestSkillScore = -1;
         for (JobPosition job : jobs) {
             for (String position : positions) {
-                int score = positionScore(position, job.getTitle());
-                if (score > bestScore) {
-                    bestScore = score;
+                int roleScore = positionScore(position, job.getTitle());
+                int skillScore = matchRequiredSkills(resumeSkills, job.getTags(), job.getRequirements()).score;
+                if (roleScore > bestRoleScore || (roleScore == bestRoleScore && skillScore > bestSkillScore)) {
+                    bestRoleScore = roleScore;
+                    bestSkillScore = skillScore;
                     bestJob = job;
                 }
             }
         }
-        return bestScore >= 60 ? bestJob : null;
+        return bestRoleScore >= 60 ? bestJob : null;
     }
 
     private RoleMatch matchRole(String targetPositions, String jobTitle) {
@@ -602,9 +609,9 @@ public class JobMatchEvaluationService {
     }
 
     private SkillMatch matchRequiredSkills(String resumeSkills, String requiredSkills, String preferredSkills) {
-        List<String> resume = stringList(resumeSkills);
-        List<String> required = stringList(requiredSkills);
-        if (required.isEmpty()) required = stringList(preferredSkills);
+        List<String> resume = skillNormalizer.normalizeDistinct(stringList(resumeSkills));
+        List<String> required = skillNormalizer.normalizeDistinct(stringList(requiredSkills));
+        if (required.isEmpty()) required = skillNormalizer.normalizeDistinct(stringList(preferredSkills));
         if (required.isEmpty()) return new SkillMatch(0, 0, 0, "JD没有识别到岗位技能要求",
             resume, required, List.of(), List.of());
         int matched = 0;
