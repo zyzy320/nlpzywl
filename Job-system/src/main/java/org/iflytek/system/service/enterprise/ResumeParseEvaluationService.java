@@ -24,6 +24,16 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.iflytek.common.exception.ServiceException;
 import org.iflytek.system.domain.EvaluationTask;
 import org.iflytek.system.mapper.EvaluationMapper;
@@ -352,24 +362,100 @@ public class ResumeParseEvaluationService {
         return response;
     }
 
-    public byte[] buildAcceptancePackage(MultipartFile rawFile, MultipartFile goldFile, Long taskId) {
-        validateRawZip(rawFile);
-        validateGoldFile(goldFile);
+    public byte[] buildResultExcel(Long taskId) {
         Map<String, Object> evaluation = evaluationByTaskId(taskId);
-        try (ByteArrayOutputStream output = new ByteArrayOutputStream();
-                ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
-            Set<String> written = new HashSet<>();
-            copyOriginalResumes(rawFile, zip, written);
-            writeJson(zip, written, "annotation/gold.json", objectMapper.readTree(goldFile.getInputStream()));
-            writeJson(zip, written, "manifest.json", manifest(rawFile, goldFile, evaluation));
-            writePerResumeJson(zip, written, evaluation);
-            zip.finish();
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("JD_extracted");
+            createResultExcelHeader(workbook, sheet);
+            writeResultExcelRows(sheet, evaluation.get("results"));
+            setResultExcelColumnWidths(sheet);
+            workbook.write(output);
             return output.toByteArray();
-        } catch (ServiceException e) {
-            throw e;
         } catch (Exception e) {
-            throw new ServiceException("生成简历解析验收包失败：" + shortMessage(e));
+            throw new ServiceException("生成简历解析测评结果失败：" + shortMessage(e));
         }
+    }
+
+    private void createResultExcelHeader(Workbook workbook, Sheet sheet) {
+        CellStyle subHeaderStyle = workbook.createCellStyle();
+        subHeaderStyle.setFillForegroundColor(IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex());
+        subHeaderStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        Font font = workbook.createFont();
+        font.setBold(true);
+        subHeaderStyle.setFont(font);
+
+        Row top = sheet.createRow(0);
+        Row sub = sheet.createRow(1);
+        top.createCell(0).setCellValue("简历名称");
+        sheet.addMergedRegion(new CellRangeAddress(0, 1, 0, 0));
+        List<String> headers = List.of("学历", "专业", "工作年限", "几家公司", "动词+技能");
+        for (int i = 0; i < headers.size(); i++) {
+            int column = 1 + i * 2;
+            top.createCell(column).setCellValue(headers.get(i));
+            sheet.addMergedRegion(new CellRangeAddress(0, 0, column, column + 1));
+            Cell parsed = sub.createCell(column);
+            parsed.setCellValue("解析后");
+            parsed.setCellStyle(subHeaderStyle);
+            Cell annotated = sub.createCell(column + 1);
+            annotated.setCellValue("人工标注");
+            annotated.setCellStyle(subHeaderStyle);
+        }
+        sheet.createFreezePane(1, 2);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void writeResultExcelRows(Sheet sheet, Object rowsValue) {
+        if (!(rowsValue instanceof List<?> rows)) return;
+        int rowIndex = 2;
+        for (Object item : rows) {
+            if (!(item instanceof Map<?, ?> rawRow)) continue;
+            Map<String, Object> row = (Map<String, Object>) rawRow;
+            Map<String, Object> fields = row.get("fields") instanceof Map<?, ?> value
+                    ? (Map<String, Object>) value : Map.of();
+            JsonNode gold = objectMapper.valueToTree(row.get("gold"));
+            Row target = sheet.createRow(rowIndex++);
+            writeExcelCell(target, 0, text(row.get("fileName")));
+            writeExcelCell(target, 1, excelValue(fields.get("educationLevel")));
+            writeExcelCell(target, 2, excelValue(jsonValue(goldValue(gold, FIELDS.get(0).aliases))));
+            writeExcelCell(target, 3, excelValue(fields.get("major")));
+            writeExcelCell(target, 4, excelValue(jsonValue(goldValue(gold, FIELDS.get(1).aliases))));
+            writeExcelCell(target, 5, formatWorkYears(fields.get("workYears")));
+            writeExcelCell(target, 6, formatWorkYears(jsonValue(goldValue(gold, FIELDS.get(2).aliases))));
+            writeExcelCell(target, 7, formatCompanyCount(fields.get("workExperienceCount")));
+            writeExcelCell(target, 8, formatCompanyCount(jsonValue(goldValue(gold, FIELDS.get(3).aliases))));
+            writeExcelCell(target, 9, excelValue(fields.get("skills")));
+            writeExcelCell(target, 10, excelValue(jsonValue(goldValue(gold, List.of(
+                    "skills", "skill", "professional_skills", "professionalSkills",
+                    "professional_skill", "professionalSkill", "技能", "专业技能")))));
+        }
+    }
+
+    private String excelValue(Object value) {
+        if (value == null) return "";
+        if (value instanceof Iterable<?> iterable) {
+            List<String> values = new ArrayList<>();
+            for (Object item : iterable) if (!text(item).isBlank()) values.add(text(item));
+            return String.join("；", values);
+        }
+        if (value instanceof JsonNode node) {
+            if (node.isMissingNode() || node.isNull()) return "";
+            if (node.isArray()) {
+                List<String> values = new ArrayList<>();
+                node.forEach(item -> { if (!item.asText("").isBlank()) values.add(item.asText()); });
+                return String.join("；", values);
+            }
+            return node.isValueNode() ? node.asText() : node.toString();
+        }
+        return text(value);
+    }
+
+    private void writeExcelCell(Row row, int column, String value) {
+        row.createCell(column).setCellValue(value == null ? "" : value);
+    }
+
+    private void setResultExcelColumnWidths(Sheet sheet) {
+        int[] widths = {7200, 4200, 4200, 7200, 7200, 4200, 4200, 4200, 4200, 15000, 15000};
+        for (int i = 0; i < widths.length; i++) sheet.setColumnWidth(i, widths[i]);
     }
 
     private Map<String, Object> manifest(MultipartFile rawFile, MultipartFile goldFile, Map<String, Object> evaluation) {

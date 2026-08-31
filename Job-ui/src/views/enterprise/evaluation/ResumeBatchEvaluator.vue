@@ -21,9 +21,7 @@
       <div v-if="zipFile || goldFile"><b>{{ zipFile?.name || '未选择ZIP' }} · {{ goldFile?.name || '未选择金标准' }}</b><span v-if="zipFile">原始包 {{ fileSize(zipFile.size) }}</span></div>
       <div class="action-buttons">
         <el-button type="primary" size="large" :disabled="!zipFile || !goldFile" :loading="parsing" @click="startParse">{{ parsing ? '正在解析并评分' : '开始准确率评测' }}</el-button>
-        <el-tooltip :disabled="Boolean(summary?.taskId && zipFile && goldFile)" content="历史结果缺少原始文件，请重新选择本次简历ZIP和人工标注JSON后导出">
-          <span><el-button size="large" :disabled="!summary?.taskId || !zipFile || !goldFile" :loading="exporting" @click="exportAcceptancePackage"><el-icon><Download /></el-icon>导出验收包 ZIP</el-button></span>
-        </el-tooltip>
+        <el-button size="large" :disabled="!summary?.taskId" :loading="exporting" @click="exportEvaluationExcel"><el-icon><Download /></el-icon>导出测评结果</el-button>
       </div>
     </div>
     <el-alert v-if="errorMessage" type="error" :title="errorMessage" :closable="false" show-icon />
@@ -170,7 +168,7 @@ import { Download, Files, Search, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveAs } from 'file-saver'
 import { blobValidate } from '@/utils/ruoyi'
-import { deleteEvaluationTask, exportResumeAcceptancePackage, getResumeParseEvaluation, listEvaluationTasks, runResumeParseEvaluation } from '@/api/enterprise/evaluationBackend'
+import { deleteEvaluationTask, exportResumeEvaluationExcel, getResumeParseEvaluation, listEvaluationTasks, runResumeParseEvaluation } from '@/api/enterprise/evaluationBackend'
 
 const zipFile = ref(null), goldFile = ref(null), parsing = ref(false), exporting = ref(false), summary = ref(null), errorMessage = ref('')
 const keyword = ref(''), statusFilter = ref('ALL'), activeItems = ref([]), detailsExpanded = ref(false), historyExpanded = ref(false), historyLoading = ref(false), history = ref([])
@@ -252,27 +250,25 @@ async function removeHistoryTask(row) {
   }
 }
 onMounted(() => loadHistory(true))
-async function exportAcceptancePackage() {
-  if (!summary.value || !zipFile.value || !goldFile.value) return
+async function exportEvaluationExcel() {
+  if (!summary.value?.taskId) return
   exporting.value = true
   try {
     const form = new FormData()
-    form.append('rawFile', zipFile.value)
-    form.append('goldFile', goldFile.value)
     form.append('taskId', summary.value.taskId)
-    const blob = await exportResumeAcceptancePackage(form)
-    if (!await isZipBlob(blob)) {
+    const blob = await exportResumeEvaluationExcel(form)
+    if (!await isXlsxBlob(blob)) {
       throw new Error(await readBlobError(blob))
     }
-    saveAs(new Blob([blob], { type: 'application/zip' }), `resume-acceptance-${summary.value.taskId || Date.now()}.zip`)
-    ElMessage.success('简历解析验收包 ZIP 已导出')
+    saveAs(new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `简历解析测评结果_${summary.value.taskId}.xlsx`)
+    ElMessage.success('简历解析测评结果 Excel 已导出')
   } catch (error) {
-    errorMessage.value = error.message || '导出简历解析验收包失败'
+    errorMessage.value = error.message || '导出简历解析测评结果失败'
   } finally {
     exporting.value = false
   }
 }
-async function isZipBlob(blob) {
+async function isXlsxBlob(blob) {
   if (!blobValidate(blob) || blob.size < 4) return false
   const bytes = new Uint8Array(await blob.slice(0, 4).arrayBuffer())
   return bytes[0] === 0x50 && bytes[1] === 0x4b
@@ -281,9 +277,9 @@ async function readBlobError(blob) {
   try {
     const text = await blob.text()
     const parsed = JSON.parse(text)
-    return parsed.msg || parsed.message || '导出简历解析验收包失败'
+    return parsed.msg || parsed.message || '导出简历解析测评结果失败'
   } catch (error) {
-    return '服务端没有返回有效ZIP文件，请稍后重试'
+    return '服务端没有返回有效Excel文件，请稍后重试'
   }
 }
 function downloadTemplate() {

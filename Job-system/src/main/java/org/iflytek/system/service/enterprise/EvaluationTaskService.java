@@ -102,12 +102,12 @@ public class EvaluationTaskService {
 
     public List<Map<String, Object>> listTasks() { return mapper.selectTasks(); }
 
-    public byte[] buildJdAcceptancePackage(MultipartFile rawFile, MultipartFile goldFile, Long taskId) {
+    public byte[] buildJdParsedExcel(MultipartFile rawFile, MultipartFile goldFile, Long taskId) {
         if (taskId == null) throw new ServiceException("缺少JD评测任务ID");
         EvaluationTask task = mapper.selectTask(taskId);
         if (task == null || !"JD_PARSE".equals(task.getTaskType())) throw new ServiceException("JD评测任务不存在");
-        if (!"COMPLETED".equals(task.getStatus())) throw new ServiceException("JD评测尚未完成，不能导出验收包");
-        return batchParser.buildAcceptancePackage(rawFile, goldFile);
+        if (!"COMPLETED".equals(task.getStatus())) throw new ServiceException("JD评测尚未完成，不能导出解析结果");
+        return batchParser.parse(rawFile, goldFile).excelBytes();
     }
 
     public Map<String, Object> getTaskDetail(Long id) {

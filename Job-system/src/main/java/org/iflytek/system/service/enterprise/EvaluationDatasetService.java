@@ -206,11 +206,17 @@ public class EvaluationDatasetService {
             if (header == null) throw new ServiceException("Excel没有表头");
             Map<String, Integer> columns = new HashMap<>();
             for (Cell cell : header) columns.put(formatter.formatCellValue(cell).trim(), cell.getColumnIndex());
+            if (!columns.containsKey("sample_id") && columns.containsKey("标号")) {
+                columns.put("sample_id", columns.get("标号"));
+            }
             if (!columns.keySet().containsAll(REQUIRED_HEADERS)) {
                 Set<String> missing = new HashSet<>(REQUIRED_HEADERS); missing.removeAll(columns.keySet());
                 throw new ServiceException("Excel缺少必需列：" + missing);
             }
-            for (int i = header.getRowNum() + 1; i <= sheet.getLastRowNum(); i++) {
+            int firstDataRow = header.getRowNum() + 1;
+            Row subHeader = sheet.getRow(firstDataRow);
+            if (subHeader != null && rowContains(subHeader, formatter, "解析后")) firstDataRow++;
+            for (int i = firstDataRow; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
                 if (row == null) continue;
                 String id = cell(row, columns.get("sample_id"), formatter).trim();
@@ -235,6 +241,13 @@ public class EvaluationDatasetService {
     private String cell(Row row, int index, DataFormatter formatter) {
         Cell value = row.getCell(index, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
         return value == null ? "" : formatter.formatCellValue(value);
+    }
+
+    private boolean rowContains(Row row, DataFormatter formatter, String expected) {
+        for (Cell cell : row) {
+            if (expected.equals(formatter.formatCellValue(cell).trim())) return true;
+        }
+        return false;
     }
 
     private void validateFile(MultipartFile file, String suffix, String label) {

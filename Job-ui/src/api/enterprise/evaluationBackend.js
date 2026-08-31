@@ -32,9 +32,9 @@ export function runJdEvaluationInMemory(data) {
   })
 }
 
-export function exportJdAcceptancePackage(data) {
+export function exportJdParsedExcel(data) {
   return request({
-    url: '/enterprise/evaluation/jd/acceptance-package',
+    url: '/enterprise/evaluation/jd/parsed-excel',
     method: 'post',
     data,
     headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false },
@@ -85,9 +85,9 @@ export function getResumeParseEvaluation(taskId) {
   return request({ url: `/enterprise/evaluation/resumes/evaluations/${taskId}`, method: 'get' })
 }
 
-export function exportResumeAcceptancePackage(data) {
+export function exportResumeEvaluationExcel(data) {
   return request({
-    url: '/enterprise/evaluation/resumes/acceptance-package',
+    url: '/enterprise/evaluation/resumes/evaluation-excel',
     method: 'post',
     data,
     headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false },

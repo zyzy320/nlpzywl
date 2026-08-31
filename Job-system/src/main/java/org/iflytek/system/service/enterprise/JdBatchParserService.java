@@ -1,7 +1,6 @@
 package org.iflytek.system.service.enterprise;
 
 import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -9,8 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -31,7 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class JdBatchParserService {
     private static final long MAX_INPUT_SIZE = 20L * 1024 * 1024;
     private static final List<String> OUTPUT_HEADERS = List.of(
-            "sample_id", "岗位名称", "学历", "专业", "工作年限", "动词+技能");
+            "岗位名称", "学历", "专业", "工作年限", "动词+技能");
     private static final List<String> ID_COLUMNS = List.of(
             "sample_id", "id", "original_id", "job_id", "position_id", "样本id", "岗位id");
     private static final List<String> TITLE_COLUMNS = List.of(
@@ -41,13 +40,19 @@ public class JdBatchParserService {
     public static final String VERSION = "jd-java-rule-parser-v1.1";
 
     private final RuleBasedJdParserService parser;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JdBatchParserService(RuleBasedJdParserService parser) {
         this.parser = parser;
     }
 
     public ParseResult parse(MultipartFile rawFile) {
+        return parse(rawFile, null);
+    }
+
+    public ParseResult parse(MultipartFile rawFile, MultipartFile goldFile) {
         validate(rawFile);
+        Map<String, JsonNode> gold = readGold(goldFile);
         try (Workbook source = WorkbookFactory.create(rawFile.getInputStream());
                 Workbook output = new XSSFWorkbook();
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
@@ -65,7 +70,7 @@ public class JdBatchParserService {
             Sheet resultSheet = output.createSheet("JD_extracted");
             createHeader(output, resultSheet);
             Set<String> ids = new LinkedHashSet<>();
-            int outputRowIndex = 1;
+            int outputRowIndex = 2;
             for (int i = header.getRowNum() + 1; i <= sourceSheet.getLastRowNum(); i++) {
                 Row sourceRow = sourceSheet.getRow(i);
                 if (sourceRow == null || rowIsBlank(sourceRow, formatter)) continue;
@@ -81,12 +86,28 @@ public class JdBatchParserService {
                 Row target = resultSheet.createRow(outputRowIndex++);
                 write(target, 0, id);
                 write(target, 1, title);
-                write(target, 2, string(parsed.get("education")));
-                write(target, 3, join(parsed.get("major")));
-                write(target, 4, experience(parsed.get("experience")));
-                write(target, 5, join(parsed.get("action_skills")));
+                write(target, 3, string(parsed.get("education")));
+                write(target, 5, join(parsed.get("major")));
+                write(target, 7, experience(parsed.get("experience")));
+                write(target, 9, join(parsed.get("action_skills")));
+                JsonNode annotation = gold.get(id);
+                if (goldFile != null && annotation == null) {
+                    throw new ServiceException("人工标注JSON缺少sample_id：" + id);
+                }
+                if (annotation != null) {
+                    write(target, 2, jsonValue(annotation, "岗位名称", "job_name", "job_title"));
+                    write(target, 4, jsonValue(annotation, "学历", "education", "education_level"));
+                    write(target, 6, jsonValue(annotation, "专业", "major", "specialty"));
+                    write(target, 8, jsonValue(annotation, "工作年限", "experience", "work_years"));
+                    write(target, 10, jsonValue(annotation, "动词+技能", "action_skills"));
+                }
             }
             if (ids.isEmpty()) throw new ServiceException("原始岗位Excel没有可解析的数据行");
+            if (!gold.isEmpty() && !ids.equals(gold.keySet())) {
+                Set<String> extra = new LinkedHashSet<>(gold.keySet());
+                extra.removeAll(ids);
+                throw new ServiceException("人工标注JSON存在Excel中没有的sample_id：" + extra);
+            }
             setColumnWidths(resultSheet);
             output.write(bytes);
             return new ParseResult(bytes.toByteArray(), ids.size(), VERSION);
@@ -98,39 +119,42 @@ public class JdBatchParserService {
         }
     }
 
-    public byte[] buildAcceptancePackage(MultipartFile rawFile, MultipartFile goldFile) {
-        ParseResult parsed = parse(rawFile);
+    private Map<String, JsonNode> readGold(MultipartFile goldFile) {
+        Map<String, JsonNode> result = new java.util.LinkedHashMap<>();
+        if (goldFile == null) return result;
         validateGold(goldFile);
-        try (ByteArrayOutputStream output = new ByteArrayOutputStream();
-                ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
-            writeZipEntry(zip, "original/" + safeFileName(rawFile.getOriginalFilename(), "jd_original.xlsx"),
-                    rawFile.getBytes());
-            writeZipEntry(zip, "parsed/JD_extracted_岗位名称学历专业工作年限动词技能.xlsx",
-                    parsed.excelBytes());
-            writeZipEntry(zip, "annotation/" + safeFileName(goldFile.getOriginalFilename(), "jd_gold.json"),
-                    goldFile.getBytes());
-            zip.finish();
-            return output.toByteArray();
+        try {
+            JsonNode root = objectMapper.readTree(goldFile.getInputStream());
+            JsonNode samples = root.isArray() ? root : root.path("samples");
+            if (!samples.isArray()) throw new ServiceException("人工标注JSON缺少samples数组");
+            for (JsonNode item : samples) {
+                String id = item.path("sample_id").asText("").trim();
+                if (id.isEmpty()) throw new ServiceException("人工标注JSON存在空sample_id");
+                JsonNode annotation = item.path("gold").isObject() ? item.path("gold") : item;
+                if (result.put(id, annotation) != null) {
+                    throw new ServiceException("人工标注JSON sample_id重复：" + id);
+                }
+            }
+            return result;
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
-            String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            throw new ServiceException("生成JD解析验收包失败：" + message);
+            throw new ServiceException("读取人工标注JSON失败：" + e.getMessage());
         }
     }
 
-    private void writeZipEntry(ZipOutputStream zip, String name, byte[] content) throws Exception {
-        zip.putNextEntry(new ZipEntry(name));
-        zip.write(content);
-        zip.closeEntry();
-    }
-
-    private String safeFileName(String name, String fallback) {
-        if (name == null || name.isBlank()) return fallback;
-        String normalized = name.replace('\\', '/');
-        String fileName = normalized.substring(normalized.lastIndexOf('/') + 1)
-                .replaceAll("[\\x00-\\x1f:*?\"<>|]", "_").trim();
-        return fileName.isBlank() ? fallback : fileName;
+    private String jsonValue(JsonNode node, String... aliases) {
+        for (String alias : aliases) {
+            JsonNode value = node.get(alias);
+            if (value == null || value.isNull() || value.isMissingNode()) continue;
+            if (value.isArray()) {
+                List<String> items = new ArrayList<>();
+                value.forEach(item -> { if (!item.asText("").isBlank()) items.add(item.asText().trim()); });
+                return String.join("；", items);
+            }
+            return value.isValueNode() ? value.asText("").trim() : value.toString();
+        }
+        return "";
     }
 
     private Map<String, Integer> columns(Row header, DataFormatter formatter) {
@@ -200,17 +224,26 @@ public class JdBatchParserService {
         Font font = workbook.createFont();
         font.setBold(true);
         style.setFont(font);
-        Row row = sheet.createRow(0);
+        Row top = sheet.createRow(0);
+        Row sub = sheet.createRow(1);
+        top.createCell(0).setCellValue("标号");
+        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 1, 0, 0));
         for (int i = 0; i < OUTPUT_HEADERS.size(); i++) {
-            Cell cell = row.createCell(i);
-            cell.setCellValue(OUTPUT_HEADERS.get(i));
-            cell.setCellStyle(style);
+            int column = 1 + i * 2;
+            top.createCell(column).setCellValue(OUTPUT_HEADERS.get(i));
+            sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, column, column + 1));
+            Cell parsed = sub.createCell(column);
+            parsed.setCellValue("解析后");
+            parsed.setCellStyle(style);
+            Cell annotated = sub.createCell(column + 1);
+            annotated.setCellValue("人工标注");
+            annotated.setCellStyle(style);
         }
-        sheet.createFreezePane(0, 1);
+        sheet.createFreezePane(1, 2);
     }
 
     private void setColumnWidths(Sheet sheet) {
-        int[] widths = {4200, 7200, 3000, 7200, 4000, 15000};
+        int[] widths = {4200, 7200, 7200, 3600, 3600, 7200, 7200, 4200, 4200, 15000, 15000};
         for (int i = 0; i < widths.length; i++) sheet.setColumnWidth(i, widths[i]);
     }
 
@@ -226,7 +259,7 @@ public class JdBatchParserService {
     }
 
     private void validateGold(MultipartFile file) {
-        if (file == null || file.isEmpty()) throw new ServiceException("请选择人工标注JSON文件");
+        if (file.isEmpty()) throw new ServiceException("请选择人工标注JSON文件");
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
         if (!name.endsWith(".json")) throw new ServiceException("人工标注数据必须是.json文件");
         if (file.getSize() > MAX_INPUT_SIZE) throw new ServiceException("人工标注JSON不能超过20MB");

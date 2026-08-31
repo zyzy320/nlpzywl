@@ -69,14 +69,14 @@ public class EnterpriseEvaluationController extends BaseController {
                 datasetSplit, currentUser()));
     }
 
-    @PostMapping("/jd/acceptance-package")
-    public void exportJdAcceptancePackage(@RequestParam("rawFile") MultipartFile rawFile,
+    @PostMapping("/jd/parsed-excel")
+    public void exportJdParsedExcel(@RequestParam("rawFile") MultipartFile rawFile,
             @RequestParam("goldFile") MultipartFile goldFile,
             @RequestParam("taskId") Long taskId,
             HttpServletResponse response) throws Exception {
-        byte[] content = taskService.buildJdAcceptancePackage(rawFile, goldFile, taskId);
-        response.setContentType("application/zip");
-        FileUtils.setAttachmentResponseHeader(response, "jd_parse_acceptance_package.zip");
+        byte[] content = taskService.buildJdParsedExcel(rawFile, goldFile, taskId);
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        FileUtils.setAttachmentResponseHeader(response, "JD_extracted_岗位名称学历专业工作年限动词技能.xlsx");
         response.setContentLength(content.length);
         response.getOutputStream().write(content);
     }
@@ -116,14 +116,12 @@ public class EnterpriseEvaluationController extends BaseController {
         return AjaxResult.success(resumeParseEvaluationService.evaluationByTaskId(taskId));
     }
 
-    @PostMapping("/resumes/acceptance-package")
-    public void exportResumeAcceptancePackage(@RequestParam("rawFile") MultipartFile rawFile,
-            @RequestParam("goldFile") MultipartFile goldFile,
-            @RequestParam("taskId") Long taskId,
+    @PostMapping("/resumes/evaluation-excel")
+    public void exportResumeEvaluationExcel(@RequestParam("taskId") Long taskId,
             HttpServletResponse response) throws Exception {
-        byte[] content = resumeParseEvaluationService.buildAcceptancePackage(rawFile, goldFile, taskId);
-        String fileName = "resume_parse_acceptance_package.zip";
-        response.setContentType("application/zip");
+        byte[] content = resumeParseEvaluationService.buildResultExcel(taskId);
+        String fileName = "简历解析测评结果.xlsx";
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         FileUtils.setAttachmentResponseHeader(response, fileName);
         response.setContentLength(content.length);
         response.getOutputStream().write(content);
