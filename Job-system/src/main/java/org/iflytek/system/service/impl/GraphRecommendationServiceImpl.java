@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 public class GraphRecommendationServiceImpl implements IGraphRecommendationService
 {
     private static final Logger log = LoggerFactory.getLogger(GraphRecommendationServiceImpl.class);
+    private static final int MAX_POSITIONS = 100;
 
     @Autowired
     private Neo4jClient neo4jClient;
@@ -27,8 +28,9 @@ public class GraphRecommendationServiceImpl implements IGraphRecommendationServi
         if (userSkills == null || userSkills.isEmpty()) return results;
 
         // 查询所有岗位及其所需技能
-        String query = "MATCH (p:Position)-[:REQUIRES]->(s:Skill) RETURN p.name as position, collect(s.name) as skills";
-        var queryResult = neo4jClient.query(query).fetch().all();
+        String query = "MATCH (p:Position)-[:REQUIRES]->(s:Skill) RETURN p.name as position, collect(s.name) as skills LIMIT $limit";
+        var queryResult = neo4jClient.query(query)
+            .bind(MAX_POSITIONS).to("limit").fetch().all();
 
         for (var record : queryResult)
         {

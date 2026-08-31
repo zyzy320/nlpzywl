@@ -96,11 +96,11 @@ spring:
   # Neo4j图数据库配置（默认关闭，开启需先部署Neo4j）
   neo4j:
     enabled: true
-    uri: bolt://localhost:7687
+    uri: bolt://47.114.93.201:7687
     database: neo4j
     authentication:
       username: neo4j
-      password: 12345678
+      password: Neo4j123456
     pool:
       max-connection-pool-size: 20
       max-connection-lifetime: 3600s

@@ -10,7 +10,7 @@
       <section class="stats-grid">
         <article :class="{ active: activeSkillFilter === 'all' }" @click="setSkillFilter('all')">
           <span class="stat-icon demand"><i class="fas fa-rectangle-list"></i></span>
-          <div><small>岗位需求量</small><strong>{{ activeJob.sampleCount }}</strong><em>条{{ activeJob.isDemo ? '演示' : '招聘' }}样本</em></div>
+          <div><small>岗位需求量</small><strong>{{ activeJob.sampleCount }}</strong><em>条{{ activeJob.isDemo ? '' : '招聘' }}样本</em></div>
         </article>
         <article :class="{ active: activeSkillFilter === 'added' }" @click="setSkillFilter('added')">
           <span class="stat-icon added"><i class="fas fa-plus"></i></span>
@@ -47,7 +47,7 @@
       <div class="report-drawer">
         <span class="report-period">2024 — 2026</span>
         <h2>{{ reportTitle }}</h2>
-        <p>基于 {{ activeJob.sampleCount }} 条{{ activeJob.isDemo ? '演示' : '招聘' }}样本，融合技能共现与时间序列信号，识别岗位能力的真实变化。</p>
+        <p>基于 {{ activeJob.sampleCount }} 条{{ activeJob.isDemo ? '' : '招聘' }}样本，融合技能共现与时间序列信号，识别岗位能力的真实变化。</p>
         <div class="report-summary">
           <article><small>需求趋势</small><strong>{{ activeJob.trend }}</strong></article>
           <article><small>新兴技能</small><strong>{{ addedCount }} 项</strong></article>

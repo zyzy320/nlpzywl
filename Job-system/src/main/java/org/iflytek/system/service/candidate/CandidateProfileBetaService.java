@@ -418,6 +418,19 @@ public class CandidateProfileBetaService
 
     private BigDecimal calculatedWorkYears(List<CandidateResume> resumes)
     {
+        // 简历解析时已经得到明确的工作年限时，以该字段为准。
+        // 否则仅按工作经历日期计算，会把 6 个月等不足一年的经历直接截断成 0 年。
+        BigDecimal declaredWorkYears = resumes.stream()
+            .map(CandidateResume::getWorkYears)
+            .filter(java.util.Objects::nonNull)
+            .filter(value -> value.compareTo(BigDecimal.ZERO) > 0)
+            .max(BigDecimal::compareTo)
+            .orElse(null);
+        if (declaredWorkYears != null)
+        {
+            return declaredWorkYears.stripTrailingZeros();
+        }
+
         List<WorkPeriod> periods = new ArrayList<>();
         for (CandidateResume resume : resumes)
         {
@@ -433,8 +446,7 @@ public class CandidateProfileBetaService
         }
         if (periods.isEmpty())
         {
-            return resumes.stream().map(CandidateResume::getWorkYears).filter(java.util.Objects::nonNull)
-                .max(BigDecimal::compareTo).orElse(BigDecimal.ZERO).setScale(0, RoundingMode.DOWN);
+            return BigDecimal.ZERO;
         }
 
         periods.sort(Comparator.comparing((WorkPeriod period) -> period.start));
@@ -456,7 +468,9 @@ public class CandidateProfileBetaService
             }
         }
         totalMonths += ChronoUnit.MONTHS.between(currentStart, currentEnd) + 1;
-        return BigDecimal.valueOf(totalMonths / 12);
+        return BigDecimal.valueOf(totalMonths)
+            .divide(BigDecimal.valueOf(12), 1, RoundingMode.HALF_UP)
+            .stripTrailingZeros();
     }
 
     private YearMonth parseYearMonth(String value)
