@@ -95,15 +95,17 @@
                     <input type="text" name="fake_login_user" style="position:fixed;bottom:-9999px;">
                     <input type="password" name="fake_login_pwd" style="position:fixed;bottom:-9999px;">
 
-                    <el-form-item prop="username">
+                    <el-form-item prop="phone">
                       <label class="input-label">账号</label>
                       <el-input
-                        v-model="loginForm.username"
+                        v-model="loginForm.phone"
                         type="text"
                         size="large"
                         autocomplete="off"
-                        name="login_user_field"
-                        placeholder="请输入您的账号"
+                        name="login_phone_field"
+                        maxlength="30"
+                        placeholder="请输入手机号，管理员请输入原账号"
+                        @update:modelValue="onLoginIdentifierInput"
                       >
                         <template #prefix><i class="fas fa-user input-icon"></i></template>
                       </el-input>
@@ -181,18 +183,18 @@
                       </div>
                     </el-form-item>
                     
-                    <el-form-item prop="username">
-                      <label class="input-label">用户名</label>
+                    <el-form-item prop="phone">
+                      <label class="input-label">手机号</label>
                       <el-input 
-                        v-model="registerForm.username" 
-                        type="text" 
+                        v-model="registerForm.phone"
+                        type="tel"
                         size="large" 
                         autocomplete="off" 
-                        name="reg_user_name_12"
+                        name="reg_phone_field"
                         inputmode="numeric"
-                        pattern="\\d*"
-                        placeholder="请输入12位数字账号"
-                        @update:modelValue="onRegisterUsernameInput"
+                        maxlength="11"
+                        placeholder="请输入11位手机号"
+                        @update:modelValue="onRegisterPhoneInput"
                       >
                         <template #prefix><i class="fas fa-user input-icon"></i></template>
                       </el-input>
@@ -303,7 +305,7 @@ const brandMark = `${import.meta.env.BASE_URL}brand-mark.svg`
 
 // 登录表单
 const loginForm = ref({
-  username: "",
+  phone: "",
   password: "",
   rememberMe: false,
   code: "",
@@ -311,14 +313,21 @@ const loginForm = ref({
 })
 
 const loginRules = {
-  username: [{ required: true, trigger: "blur", message: "请输入您的账号" }],
+  phone: [
+    { required: true, trigger: "blur", message: "请输入手机号或管理员账号" },
+    { validator: (rule, value, callback) => {
+      const v = String(value || '').trim()
+      if (v === 'admin' || /^1[3-9]\d{9}$/.test(v)) callback()
+      else callback(new Error("请输入正确的手机号，管理员请输入原账号"))
+    }, trigger: ["blur", "change"] }
+  ],
   password: [{ required: true, trigger: "blur", message: "请输入您的密码" }],
   code: [{ required: true, trigger: "change", message: "请输入验证码" }]
 }
 
 // 注册表单
 const registerForm = ref({
-  username: "",
+  phone: "",
   password: "",
   confirmPassword: "",
   code: "",
@@ -339,12 +348,11 @@ const registerRules = {
   type: [
     { required: true, message: "请选择注册类型", trigger: "change" }
   ],
-  username: [
-    { required: true, trigger: "blur", message: "请输入12位数字账号" },
-    { len: 12, message: "账号必须为12位数字", trigger: ["blur", "change"] },
+  phone: [
+    { required: true, trigger: "blur", message: "请输入手机号" },
     { validator: (rule, value, callback) => {
       const v = String(value || '').trim()
-      if (!/^\d{12}$/.test(v)) callback(new Error("账号必须为12位数字"))
+      if (!/^1[3-9]\d{9}$/.test(v)) callback(new Error("请输入正确的手机号"))
       else callback()
     }, trigger: ["blur", "change"] }
   ],
@@ -373,10 +381,14 @@ watch(route, (newRoute) => {
     redirect.value = newRoute.query && newRoute.query.redirect
 }, { immediate: true })
 
-function onRegisterUsernameInput(val) {
-  const digits = String(val ?? "").replace(/\D/g, "")
-  if (digits !== registerForm.value.username) {
-    registerForm.value.username = digits
+function onLoginIdentifierInput(val) {
+  loginForm.value.phone = String(val ?? "").trim()
+}
+
+function onRegisterPhoneInput(val) {
+  const digits = String(val ?? "").replace(/\D/g, "").slice(0, 11)
+  if (digits !== registerForm.value.phone) {
+    registerForm.value.phone = digits
   }
 }
 
@@ -436,13 +448,13 @@ function handleRegister() {
       loading.value = true;
       register(registerForm.value).then(res => {
         loading.value = false;
-        const username = registerForm.value.username;
-        ElMessageBox.alert("<font color='red'>恭喜你，您的账号 " + username + " 注册成功！</font>", "系统提示", {
+        const phone = registerForm.value.phone;
+        ElMessageBox.alert("<font color='red'>恭喜你，手机号 " + phone + " 注册成功！</font>", "系统提示", {
           dangerouslyUseHTMLString: true,
           type: "success",
         }).then(() => {
           activeTab.value = 'login'
-          loginForm.value.username = username
+          loginForm.value.phone = phone
           loginForm.value.password = registerForm.value.password
         }).catch(() => {});
       }).catch(() => {
@@ -458,7 +470,7 @@ function handleRegister() {
 function saveLoginRemember() {
   if (loginForm.value.rememberMe) {
     localStorage.setItem(rememberKey, JSON.stringify({
-      username: loginForm.value.username,
+      phone: loginForm.value.phone,
       password: loginForm.value.password,
       rememberMe: true
     }))
@@ -481,7 +493,7 @@ function loadLoginRemember() {
   try {
     const saved = JSON.parse(localStorage.getItem(rememberKey) || "{}")
     if (saved.rememberMe) {
-      loginForm.value.username = saved.username || ""
+      loginForm.value.phone = saved.phone || saved.username || ""
       loginForm.value.password = saved.password || ""
       loginForm.value.rememberMe = true
     }

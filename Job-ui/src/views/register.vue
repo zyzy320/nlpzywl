@@ -26,13 +26,16 @@
         </div>
       </el-form-item>
       
-      <el-form-item prop="username">
+      <el-form-item prop="phone">
         <el-input 
-          v-model="registerForm.username" 
-          type="text" 
+          v-model="registerForm.phone"
+          type="tel"
           size="large" 
           auto-complete="off" 
-          placeholder="账号"
+          inputmode="numeric"
+          maxlength="11"
+          placeholder="手机号"
+          @update:modelValue="onPhoneInput"
         >
           <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
         </el-input>
@@ -115,7 +118,7 @@ const router = useRouter()
 const { proxy } = getCurrentInstance()
 
 const registerForm = ref({
-  username: "",
+  phone: "",
   password: "",
   confirmPassword: "",
   code: "",
@@ -136,9 +139,9 @@ const registerRules = {
   type: [
     { required: true, message: "请选择注册类型", trigger: "change" }
   ],
-  username: [
-    { required: true, trigger: "blur", message: "请输入您的账号" },
-    { min: 2, max: 20, message: "用户账号长度必须介于 2 和 20 之间", trigger: "blur" }
+  phone: [
+    { required: true, trigger: "blur", message: "请输入手机号" },
+    { pattern: /^1[3-9]\d{9}$/, message: "请输入正确的手机号", trigger: ["blur", "change"] }
   ],
   password: [
     { required: true, trigger: "blur", message: "请输入您的密码" },
@@ -163,6 +166,10 @@ const codeUrl = ref("")
 const loading = ref(false)
 const captchaEnabled = ref(true)
 
+function onPhoneInput(val) {
+  registerForm.value.phone = String(val ?? "").replace(/\D/g, "").slice(0, 11)
+}
+
 function handleRegister() {
   if (!registerForm.value.agree) {
     ElMessage.warning("请先勾选同意服务条款和隐私政策")
@@ -174,8 +181,8 @@ function handleRegister() {
       loading.value = true
       register(registerForm.value).then(res => {
         loading.value = false
-        const username = registerForm.value.username
-        ElMessageBox.alert("<font color='red'>恭喜你，您的账号 " + username + " 注册成功！</font>", "系统提示", {
+        const phone = registerForm.value.phone
+        ElMessageBox.alert("<font color='red'>恭喜你，手机号 " + phone + " 注册成功！</font>", "系统提示", {
           dangerouslyUseHTMLString: true,
           type: "success",
         }).then(() => {

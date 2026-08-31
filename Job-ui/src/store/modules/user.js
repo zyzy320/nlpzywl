@@ -20,12 +20,12 @@ const useUserStore = defineStore(
     actions: {
       // 登录
       login(userInfo) {
-        const username = userInfo.username.trim()
+        const phone = userInfo.phone.trim()
         const password = userInfo.password
         const code = userInfo.code
         const uuid = userInfo.uuid
         return new Promise((resolve, reject) => {
-          login(username, password, code, uuid).then(res => {
+          login(phone, password, code, uuid).then(res => {
             setToken(res.token)
             this.token = res.token
             resolve()

@@ -27,6 +27,8 @@ import org.iflytek.system.service.ISysUserService;
 @Component
 public class SysRegisterService
 {
+    private static final String MOBILE_PATTERN = "^1[3-9]\\d{9}$";
+
     @Autowired
     private ISysUserService userService;
 
@@ -41,9 +43,11 @@ public class SysRegisterService
      */
     public String register(RegisterBody registerBody)
     {
-        String msg = "", username = registerBody.getUsername(), password = registerBody.getPassword();
+        String msg = "", phone = registerBody.getPhone(), password = registerBody.getPassword();
         SysUser sysUser = new SysUser();
-        sysUser.setUserName(username);
+        // 登录账号统一使用手机号，同时保留手机号字段供用户资料和业务查询使用
+        sysUser.setUserName(phone);
+        sysUser.setPhonenumber(phone);
         String defaultName = "用户" + String.format("%08d", java.util.concurrent.ThreadLocalRandom.current().nextInt(0, 100_000_000));
         sysUser.setStudentName(defaultName);
         sysUser.setRegisterType(registerBody.getType());
@@ -52,33 +56,33 @@ public class SysRegisterService
         boolean captchaEnabled = configService.selectCaptchaEnabled();
         if (captchaEnabled)
         {
-            validateCaptcha(username, registerBody.getCode(), registerBody.getUuid());
+            validateCaptcha(phone, registerBody.getCode(), registerBody.getUuid());
         }
 
-        if (StringUtils.isEmpty(username))
+        if (StringUtils.isEmpty(phone))
         {
-            msg = "用户名不能为空";
+            msg = "手机号不能为空";
         }
         else if (StringUtils.isEmpty(password))
         {
             msg = "用户密码不能为空";
         }
-        else if (!username.matches("^\\d{12}$"))
+        else if (!phone.matches(MOBILE_PATTERN))
         {
-            msg = "账号必须为12位数字";
+            msg = "手机号格式错误";
         }
         else if (password.length() < UserConstants.PASSWORD_MIN_LENGTH
                 || password.length() > UserConstants.PASSWORD_MAX_LENGTH)
         {
             msg = "密码长度必须在5到20个字符之间";
         }
-        else if (!userService.checkUserNameUnique(sysUser))
+        else if (!userService.checkPhoneUnique(sysUser) || !userService.checkUserNameUnique(sysUser))
         {
-            msg = "保存用户'" + username + "'失败，注册账号已存在";
+            msg = "保存用户'" + phone + "'失败，手机号已注册";
         }
         else
         {
-            sysUser.setNickName(username);
+            sysUser.setNickName(phone);
             sysUser.setStatus(UserConstants.NORMAL);
             sysUser.setPwdUpdateDate(DateUtils.getNowDate());
             sysUser.setPassword(SecurityUtils.encryptPassword(password));
@@ -89,7 +93,7 @@ public class SysRegisterService
             }
             else
             {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.REGISTER, MessageUtils.message("user.register.success")));
+                AsyncManager.me().execute(AsyncFactory.recordLogininfor(phone, Constants.REGISTER, MessageUtils.message("user.register.success")));
             }
         }
         return msg;
@@ -98,12 +102,12 @@ public class SysRegisterService
     /**
      * 校验验证码
      * 
-     * @param username 用户名
+     * @param phone 手机号
      * @param code 验证码
      * @param uuid 唯一标识
      * @return 结果
      */
-    public void validateCaptcha(String username, String code, String uuid)
+    public void validateCaptcha(String phone, String code, String uuid)
     {
         String verifyKey = CacheConstants.CAPTCHA_CODE_KEY + StringUtils.nvl(uuid, "");
         String captcha = redisCache.getCacheObject(verifyKey);

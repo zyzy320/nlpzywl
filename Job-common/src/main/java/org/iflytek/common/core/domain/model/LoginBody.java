@@ -8,9 +8,9 @@ package org.iflytek.common.core.domain.model;
 public class LoginBody
 {
     /**
-     * 用户名
+     * 手机号码
      */
-    private String username;
+    private String phone;
 
     /**
      * 用户密码
@@ -27,14 +27,14 @@ public class LoginBody
      */
     private String uuid;
 
-    public String getUsername()
+    public String getPhone()
     {
-        return username;
+        return phone;
     }
 
-    public void setUsername(String username)
+    public void setPhone(String phone)
     {
-        this.username = username;
+        this.phone = phone;
     }
 
     public String getPassword()
