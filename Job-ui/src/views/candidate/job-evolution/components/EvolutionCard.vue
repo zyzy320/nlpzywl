@@ -4,14 +4,14 @@
       <div class="job-title">
         <span class="job-icon">{{ jobMark }}</span>
         <div>
-          <h2>{{ localJob.name }}能力演化 <span v-if="localJob.isDemo" class="demo-badge">演示样例</span></h2>
-          <p>{{ localJob.isDemo ? '演示样本' : '历年总样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><span v-if="confidenceLabel" class="confidence-badge">{{ confidenceLabel }}</span><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
+          <h2>{{ localJob.name }}能力演化 <span v-if="localJob.isDemo" class="demo-badge">样例</span></h2>
+          <p>{{ localJob.isDemo ? '样本' : '历年总样本' }} {{ localJob.sampleCount }} 条 · 更新于 {{ localJob.updatedAt }} <strong>需求趋势 {{ localJob.trend }}</strong><span v-if="confidenceLabel" class="confidence-badge">{{ confidenceLabel }}</span><em v-if="lowSampleWarning">样本量较少，谨慎解读</em></p>
           <small class="timeline-note">时间轴：2024 → 2025 → 2026上半年 → 2026下半年；按招聘样本时间聚合</small>
         </div>
       </div>
       <div class="head-actions">
         <div class="hero-actions">
-          <label class="control"><i class="fas fa-briefcase"></i><select :value="activeJobId" @change="$emit('update:active-job-id', $event.target.value)"><option v-for="job in jobs" :key="job.id" :value="job.id">{{ job.name }}（{{ job.sampleCount || '—' }}条{{ job.isDemo ? ' · 演示' : '' }}）</option></select></label>
+          <label class="control"><i class="fas fa-briefcase"></i><select :value="activeJobId" @change="$emit('update:active-job-id', $event.target.value)"><option v-for="job in jobs" :key="job.id" :value="job.id">{{ job.name }}（{{ job.sampleCount || '—' }}条）</option></select></label>
           <button class="report-button" type="button" @click="$emit('report')"><i class="fas fa-file-waveform"></i> 生成演化报告</button>
         </div>
         <div class="mode-switch">

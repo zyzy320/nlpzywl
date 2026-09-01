@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 public class GraphServiceImpl implements IGraphService
 {
     private static final Logger log = LoggerFactory.getLogger(GraphServiceImpl.class);
+    private static final int MAX_NODES = 200;
+    private static final int MAX_LINKS = 500;
     @Autowired
     private Neo4jClient neo4jClient;
 
@@ -35,7 +37,8 @@ public class GraphServiceImpl implements IGraphService
     @Override
     public GraphDataDTO getFullGraph(List<String> categories, String industry) {
         GraphDataDTO result = new GraphDataDTO();
-        var nodeResult = neo4jClient.query("MATCH (n) RETURN n, labels(n) as labels").fetch().all();
+        var nodeResult = neo4jClient.query("MATCH (n) RETURN n, labels(n) as labels LIMIT $limit")
+            .bind(MAX_NODES).to("limit").fetch().all();
         List<GraphNodeDTO> nodes = new ArrayList<>();
         Set<String> seenNames = new HashSet<>();
         for (var record : nodeResult) {
@@ -57,7 +60,8 @@ public class GraphServiceImpl implements IGraphService
             nodes.add(node);
         }
         var relResult = neo4jClient.query(
-            "MATCH (a)-[r]->(b) RETURN a.name as source, b.name as target, type(r) as relType").fetch().all();
+            "MATCH (a)-[r]->(b) RETURN a.name as source, b.name as target, type(r) as relType LIMIT $limit")
+            .bind(MAX_LINKS).to("limit").fetch().all();
         List<GraphLinkDTO> links = new ArrayList<>();
         Set<String> seenLinks = new HashSet<>();
         for (var record : relResult) {
@@ -121,7 +125,8 @@ public class GraphServiceImpl implements IGraphService
         String label = LABEL_TO_CAT.entrySet().stream()
             .filter(e -> e.getValue().equals(category)).map(Map.Entry::getKey)
             .findFirst().orElse(category);
-        var results = neo4jClient.query("MATCH (n:" + label + ") RETURN n").fetch().all();
+        var results = neo4jClient.query("MATCH (n:" + label + ") RETURN n LIMIT $limit")
+            .bind(MAX_NODES).to("limit").fetch().all();
         List<GraphNodeDTO> nodes = new ArrayList<>();
         for (var rec : results) {
             @SuppressWarnings("unchecked")
