@@ -38,6 +38,7 @@ import org.iflytek.system.mapper.EvaluationMapper;
 import org.iflytek.system.service.candidate.CandidateMatchService;
 import org.iflytek.system.service.matching.SkillNormalizer;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -439,7 +440,8 @@ public class JobMatchEvaluationService {
         return result;
     }
 
-    public Map<String, Object> evaluateLatestParsed(Integer threshold) {
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> evaluateLatestParsed(Integer threshold, String createBy) {
         int safeThreshold = threshold == null ? 60 : Math.max(0, Math.min(100, threshold));
         Map<String, Object> resumeTask = mapper.selectLatestCompletedTaskByType("RESUME_PARSE");
         Map<String, Object> jdTask = mapper.selectLatestCompletedTaskByType("JD_PARSE");
@@ -522,7 +524,119 @@ public class JobMatchEvaluationService {
         result.put("metrics", metrics);
         result.put("resumeTask", taskSummary(resumeTask));
         result.put("jdTask", taskSummary(jdTask));
+        Long historyId = saveLinkedEvaluation(result, resumeTaskId, jdTaskId, createBy);
+        result.put("historyId", historyId);
         return result;
+    }
+
+    public List<Map<String, Object>> listLinkedEvaluationHistories(String createBy, Integer limit) {
+        int safeLimit = limit == null ? 20 : Math.max(1, Math.min(100, limit));
+        return mapper.selectJobMatchHistories(safeUser(createBy), safeLimit);
+    }
+
+    public Map<String, Object> linkedEvaluationHistory(Long historyId, String createBy) {
+        Map<String, Object> history = mapper.selectJobMatchHistory(historyId, safeUser(createBy));
+        if (history == null || history.isEmpty()) throw new ServiceException("人岗匹配历史记录不存在");
+
+        List<Map<String, Object>> storedRows = mapper.selectJobMatchDetails(historyId);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> stored : storedRows) {
+            Map<String, Object> row = new LinkedHashMap<>(stored);
+            row.put("predictedMatch", Boolean.TRUE.equals(stored.get("predictedMatch"))
+                || "1".equals(text(stored.get("predictedMatch"))));
+            row.put("resumeSkills", stringList(stored.get("resumeSkills")));
+            row.put("requiredSkills", stringList(stored.get("requiredSkills")));
+            row.put("matchedSkills", stringList(stored.get("matchedSkills")));
+            row.put("missingSkills", stringList(stored.get("missingSkills")));
+            rows.add(row);
+        }
+
+        Map<String, Object> metrics = new LinkedHashMap<>();
+        metrics.put("averageScore", history.get("averageScore"));
+        metrics.put("matchRate", history.get("matchRate"));
+        metrics.put("reachedThreshold", history.get("matchedCount"));
+        Map<String, Object> resumeTask = new LinkedHashMap<>();
+        resumeTask.put("id", history.get("resumeTaskId"));
+        resumeTask.put("taskName", history.get("resumeTaskName"));
+        Map<String, Object> jdTask = new LinkedHashMap<>();
+        jdTask.put("id", history.get("jdTaskId"));
+        jdTask.put("taskName", history.get("jdTaskName"));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("historyId", history.get("id"));
+        result.put("historyCode", history.get("historyCode"));
+        result.put("createTime", history.get("createTime"));
+        result.put("algorithmVersion", history.get("algorithmVersion"));
+        result.put("threshold", history.get("thresholdValue"));
+        result.put("total", history.get("totalCount"));
+        result.put("resumeCount", history.get("resumeCount"));
+        result.put("jobCount", history.get("jobCount"));
+        result.put("linkedFromLatestParse", true);
+        result.put("restoredFromHistory", true);
+        result.put("truncated", false);
+        result.put("metrics", metrics);
+        result.put("resumeTask", resumeTask);
+        result.put("jdTask", jdTask);
+        result.put("results", rows);
+        return result;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteLinkedEvaluationHistory(Long historyId, String createBy) {
+        if (mapper.deleteJobMatchHistory(historyId, safeUser(createBy)) == 0) {
+            throw new ServiceException("人岗匹配历史记录不存在或已删除");
+        }
+    }
+
+    private Long saveLinkedEvaluation(Map<String, Object> result, Long resumeTaskId,
+                                      Long jdTaskId, String createBy) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> metrics = (Map<String, Object>) result.get("metrics");
+        Map<String, Object> history = new LinkedHashMap<>();
+        history.put("historyCode", "LINK-MATCH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+        history.put("resumeTaskId", resumeTaskId);
+        history.put("jdTaskId", jdTaskId);
+        history.put("algorithmVersion", result.get("algorithmVersion"));
+        history.put("threshold", result.get("threshold"));
+        history.put("total", result.get("total"));
+        history.put("resumeCount", result.get("resumeCount"));
+        history.put("jobCount", result.get("jobCount"));
+        history.put("matchedCount", metrics.get("reachedThreshold"));
+        history.put("averageScore", metrics.get("averageScore"));
+        history.put("matchRate", metrics.get("matchRate"));
+        history.put("createBy", safeUser(createBy));
+        mapper.insertJobMatchHistory(history);
+        Long historyId = ((Number) history.get("id")).longValue();
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) result.getOrDefault("results", List.of());
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("historyId", historyId);
+            detail.put("sampleId", row.get("sampleId"));
+            detail.put("datasetSplit", row.get("datasetSplit"));
+            detail.put("resumeName", row.get("resumeName"));
+            detail.put("resumeTargetPosition", row.get("resumeTargetPosition"));
+            detail.put("jobTitle", row.get("jobTitle"));
+            detail.put("skillMatchScore", row.get("skillMatchScore"));
+            detail.put("roleMatchScore", row.get("roleMatchScore"));
+            detail.put("predictedMatch", row.get("predictedMatch"));
+            detail.put("matchedSkillCount", row.get("matchedSkillCount"));
+            detail.put("requiredSkillCount", row.get("requiredSkillCount"));
+            detail.put("matchReason", row.get("matchReason"));
+            detail.put("roleMatchReason", row.get("roleMatchReason"));
+            detail.put("resumeSkills", writeJson(row.get("resumeSkills")));
+            detail.put("requiredSkills", writeJson(row.get("requiredSkills")));
+            detail.put("matchedSkills", writeJson(row.get("matchedSkills")));
+            detail.put("missingSkills", writeJson(row.get("missingSkills")));
+            detail.put("jobDescription", row.get("jobDescription"));
+            mapper.insertJobMatchDetail(detail);
+        }
+        return historyId;
+    }
+
+    private String safeUser(String createBy) {
+        return createBy == null || createBy.isBlank() ? "enterprise" : createBy.trim();
     }
 
     private CandidateResume resumeFromParsed(Map<String, Object> row, int index) {

@@ -102,8 +102,9 @@
           </div>
 
           <div class="panel">
-            <h3>本次评测</h3>
+            <h3>{{ result.restoredFromHistory ? '历史评测' : '本次评测' }}</h3>
             <div class="info-list">
+              <div v-if="result.createTime" class="info-item"><span>测评时间</span><b>{{ formatTime(result.createTime) }}</b></div>
               <div class="info-item"><span>总样本数</span><b>{{ result.total }}</b></div>
               <div v-if="!result.linkedFromLatestParse" class="info-item"><span>判断正确</span><b class="good-text">{{ result.correct }}</b></div>
               <div v-if="!result.linkedFromLatestParse" class="info-item"><span>判断错误</span><b class="bad-text">{{ result.incorrect }}</b></div>
@@ -211,14 +212,45 @@
         </div>
       </div>
     </template>
+
+    <div class="detail-toggle history-toggle">
+      <div><b>历史评测记录</b><span>页面刷新后自动恢复最近一次人岗匹配评测，最多展示100次</span></div>
+      <el-button type="primary" plain @click="historyExpanded = !historyExpanded">
+        {{ historyExpanded ? '收起评测记录' : '展开评测记录' }}
+      </el-button>
+    </div>
+    <div v-show="historyExpanded" class="history-panel">
+      <div class="history-title">
+        <div><h3>任务列表</h3><p>记录每次使用简历解析与JD解析结果进行匹配的完整数据。</p></div>
+        <el-button :loading="historyLoading" @click="loadHistories(false)">刷新记录</el-button>
+      </div>
+      <el-table v-loading="historyLoading" :data="histories" size="small" max-height="320" stripe highlight-current-row>
+        <el-table-column prop="historyCode" label="任务编号" min-width="205" />
+        <el-table-column label="测评时间" width="170"><template #default="{ row }">{{ formatTime(row.createTime) }}</template></el-table-column>
+        <el-table-column prop="totalCount" label="简历数" width="80" align="center" />
+        <el-table-column prop="jobCount" label="JD数" width="72" align="center" />
+        <el-table-column label="平均匹配分" width="110" align="center"><template #default="{ row }">{{ scoreValue(row.averageScore) }}</template></el-table-column>
+        <el-table-column label="达到阈值" width="105" align="center"><template #default="{ row }">{{ row.matchedCount }}/{{ row.totalCount }}</template></el-table-column>
+        <el-table-column label="匹配率" width="90" align="center"><template #default="{ row }">{{ percent(row.matchRate) }}</template></el-table-column>
+        <el-table-column prop="thresholdValue" label="阈值" width="70" align="center" />
+        <el-table-column prop="algorithmVersion" label="算法版本" min-width="115" />
+        <el-table-column label="操作" width="145" fixed="right" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" :loading="historyLoadingId === row.id" @click="restoreHistory(row.id, true)">查看</el-button>
+            <el-button link type="danger" :loading="historyDeletingId === row.id" @click="removeHistory(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-if="!historyLoading && !histories.length" description="暂无人岗匹配评测记录，请先运行一次匹配" :image-size="70" />
+    </div>
   </section>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { DataAnalysis, View } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { runLatestParsedJobMatchEvaluation } from '@/api/enterprise/evaluationBackend'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { deleteJobMatchHistory, getJobMatchHistory, listJobMatchHistories, runLatestParsedJobMatchEvaluation } from '@/api/enterprise/evaluationBackend'
 
 const threshold = ref(60)
 const emit = defineEmits(['result-updated'])
@@ -226,6 +258,11 @@ const linkedRunning = ref(false)
 const result = ref(null)
 const errorMessage = ref('')
 const matchTable = ref(null)
+const histories = ref([])
+const historyExpanded = ref(false)
+const historyLoading = ref(false)
+const historyLoadingId = ref(null)
+const historyDeletingId = ref(null)
 
 async function runLatestParsedEvaluation() {
   linkedRunning.value = true
@@ -234,6 +271,7 @@ async function runLatestParsedEvaluation() {
     const response = await runLatestParsedJobMatchEvaluation(threshold.value)
     result.value = response.data
     emit('result-updated', result.value)
+    await loadHistories(false)
     ElMessage.success('技能匹配完成，共' + result.value.total + '份简历，匹配率' + percent(result.value.metrics.matchRate))
   } catch (error) {
     errorMessage.value = error.message || '匹配上方解析结果失败'
@@ -241,6 +279,58 @@ async function runLatestParsedEvaluation() {
     linkedRunning.value = false
   }
 
+}
+
+async function loadHistories(restoreLatest = false) {
+  historyLoading.value = true
+  try {
+    const response = await listJobMatchHistories(100)
+    histories.value = response.data || []
+    if (restoreLatest && histories.value.length && !result.value) await restoreHistory(histories.value[0].id, false)
+  } catch (error) {
+    if (restoreLatest) errorMessage.value = error.message || '读取历史匹配记录失败'
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+async function restoreHistory(historyId, notify) {
+  historyLoadingId.value = historyId
+  errorMessage.value = ''
+  try {
+    const response = await getJobMatchHistory(historyId)
+    result.value = response.data
+    threshold.value = Number(result.value.threshold ?? threshold.value)
+    emit('result-updated', result.value)
+    if (notify) {
+      ElMessage.success('已恢复该次人岗匹配结果')
+    }
+  } catch (error) {
+    errorMessage.value = error.message || '读取历史匹配结果失败'
+  } finally {
+    historyLoadingId.value = null
+  }
+}
+
+async function removeHistory(row) {
+  try {
+    await ElMessageBox.confirm(`删除人岗匹配评测 ${row.historyCode}？该批次的全部匹配明细也会一起删除。`, '删除确认', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
+    })
+    historyDeletingId.value = row.id
+    await deleteJobMatchHistory(row.id)
+    const deletingCurrent = Number(result.value?.historyId) === Number(row.id)
+    if (deletingCurrent) {
+      result.value = null
+      emit('result-updated', null)
+    }
+    await loadHistories(deletingCurrent)
+    ElMessage.success('人岗匹配评测记录已删除')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') errorMessage.value = error.message || '删除人岗匹配评测记录失败'
+  } finally {
+    historyDeletingId.value = null
+  }
 }
 
 function percent(value) { return value == null ? '--' : (Number(value) * 100).toFixed(1) + '%' }
@@ -254,6 +344,12 @@ function skillItems(value) {
 }
 function dimensions(value) { return Array.isArray(value) && value.length ? value.map(item => item.name + ' ' + item.score + '分').join('；') : '--' }
 function showDetail(row) { matchTable.value?.toggleRowExpansion(row) }
+function formatTime(value) {
+  if (!value) return '--'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('zh-CN', { hour12: false })
+}
+onMounted(() => loadHistories(true))
 </script>
 
 <style scoped>
@@ -264,6 +360,11 @@ function showDetail(row) { matchTable.value?.toggleRowExpansion(row) }
 .threshold-label{font-size:14px;color:#606266;font-weight:500}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:#909399}
 .empty-state p{margin-top:16px;font-size:14px;text-align:center;max-width:420px;line-height:1.6}
+.detail-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0 0;padding:14px 16px;border:1px solid #e1e8ee;border-radius:11px;background:#f8fafc}
+.detail-toggle>div{display:flex;flex-direction:column}.detail-toggle b{color:#33485b;font-size:14px}.detail-toggle span{margin-top:3px;color:#84919e;font-size:11px}
+.history-panel{margin-top:12px;padding:16px;border:1px solid #e5ebf0;border-radius:12px;background:#fff}
+.history-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.history-title h3{margin:0 0 4px;color:#1f2d3d;font-size:15px}.history-title p{margin:0;color:#8793a1;font-size:12px}
 .metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}.linked-metrics{grid-template-columns:repeat(3,1fr)}
 .metric-card{padding:20px;border-radius:12px;background:#f8fafc;border:1px solid #eef2f6;transition:all .2s}
 .metric-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}

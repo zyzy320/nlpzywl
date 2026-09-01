@@ -11,6 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Arrays;
 import java.util.Map;
 
 /**
@@ -162,9 +163,16 @@ public class KnowledgeGraphController {
      * 完整图谱数据（ECharts 格式：nodes + links + categories）
      */
     @GetMapping("/admin/graph")
-    public AjaxResult fullGraph(@RequestParam(defaultValue = "position,skill,company,industry") String categories) {
+    public AjaxResult fullGraph(
+            @RequestParam(defaultValue = "position,skill,company,industry") String categories,
+            @RequestParam(defaultValue = "200") int positionLimit,
+            @RequestParam(defaultValue = "false") boolean showAll,
+            @RequestParam(required = false) String focusJobId,
+            @RequestParam(required = false) String skills) {
         List<String> catList = List.of(categories.split(","));
-        return AjaxResult.success(queryService.fullGraph(catList));
+        List<String> skillList = skills == null || skills.isBlank() ? List.of()
+                : Arrays.stream(skills.split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList();
+        return AjaxResult.success(queryService.fullGraph(catList, positionLimit, showAll, focusJobId, skillList));
     }
 
     /**

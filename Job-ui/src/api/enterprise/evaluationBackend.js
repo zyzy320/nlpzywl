@@ -131,3 +131,25 @@ export function runLatestParsedJobMatchEvaluation(threshold) {
     timeout: 600000
   })
 }
+
+export function listJobMatchHistories(limit = 20) {
+  return request({
+    url: '/enterprise/evaluation/job-match/histories',
+    method: 'get',
+    params: { limit }
+  })
+}
+
+export function getJobMatchHistory(historyId) {
+  return request({
+    url: `/enterprise/evaluation/job-match/histories/${historyId}`,
+    method: 'get'
+  })
+}
+
+export function deleteJobMatchHistory(historyId) {
+  return request({
+    url: `/enterprise/evaluation/job-match/histories/${historyId}`,
+    method: 'delete'
+  })
+}

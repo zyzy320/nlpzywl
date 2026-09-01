@@ -61,9 +61,26 @@
             />
           </div>
           <div class="type-filter-group">
+            <div class="position-limit-group">
+              <span>岗位节点数</span>
+              <el-input-number
+                v-model="positionLimit"
+                :min="1"
+                :max="statsPosition || 5000"
+                :step="50"
+                :disabled="showAllPositions || loading"
+                controls-position="right"
+                size="small"
+                @keyup.enter="applyPositionLimit"
+              />
+              <el-button size="small" :disabled="showAllPositions || loading" @click="applyPositionLimit">应用</el-button>
+              <el-button size="small" type="primary" plain :loading="loading" @click="toggleAllPositions">
+                {{ showAllPositions ? '恢复默认200' : '显示全部' }}
+              </el-button>
+            </div>
             <span class="text-sm text-gray-500">显示类型：</span>
             <el-checkbox-group v-model="selectedTypes">
-              <el-checkbox label="position" border>岗位 {{ statsPosition }}</el-checkbox>
+              <el-checkbox label="position" border>岗位 {{ visiblePositionCount }}/{{ statsPosition }}</el-checkbox>
               <el-checkbox label="skill" border>技能 {{ statsSkill }}</el-checkbox>
               <el-checkbox label="company" border>公司 {{ statsCompany }}</el-checkbox>
             </el-checkbox-group>
@@ -143,7 +160,7 @@
 <script setup>
 import { ref, computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, watch } from "vue";
 import * as echarts from "echarts";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { getFullGraph, getGraphStatistics, triggerSync } from "@/api/system/graph";
 import request from "@/utils/request";
 
@@ -167,10 +184,16 @@ const syncing = ref(false);
 let chartResizeObserver = null;
 let chartResizeTimer = null;
 
+const DEFAULT_POSITION_LIMIT = 200;
+const positionLimit = ref(DEFAULT_POSITION_LIMIT);
+const appliedPositionLimit = ref(DEFAULT_POSITION_LIMIT);
+const showAllPositions = ref(false);
+
 const statsPosition = computed(() => statistics.value?.positionCount || 0);
 const statsSkill = computed(() => statistics.value?.skillCount || 0);
 const statsCompany = computed(() => statistics.value?.companyCount || 0);
 const statsRelation = computed(() => statistics.value?.relationCount || 0);
+const visiblePositionCount = computed(() => (graphData.value?.nodes || []).filter(node => node.category === "position").length);
 const syncBtnText = computed(() => syncing.value ? '同步中...' : '同步数据');
 
 const setVisibleGraph = (nodes, links) => {
@@ -231,9 +254,10 @@ const searchSkillOptions = async (query) => {
 };
 
 // 选中技能后过滤图谱：显示包含所有选中技能的所有岗位
-const onSkillFilter = () => {
+const onSkillFilter = async () => {
   if (!graphData.value) return;
   focusNodeId.value = "";
+  await loadGraphData("", selectedSkills.value);
   if (!selectedSkills.value.length) { applyTypeFilter(); return; }
   const skillSet = new Set(selectedSkills.value);
   const allLinks = graphData.value.links || [];
@@ -270,10 +294,12 @@ const searchJobOptions = async (queryString, cb) => {
 };
 
 // 选中岗位，过滤图谱只显示该岗位及技能
-const onJobSelect = (item) => {
+const onJobSelect = async (item) => {
   if (!graphData.value) return;
   if (!item.id) return;
   const jobId = `job:${item.id}`;
+  const loaded = (graphData.value.nodes || []).some(node => (node.id || node.name) === jobId);
+  if (!loaded) await loadGraphData(item.id);
   const skillSet = new Set(item.skills || []);
   const allLinks = graphData.value.links || [];
   const relatedIds = new Set([jobId]);
@@ -289,12 +315,15 @@ const onJobSelect = (item) => {
 };
 
 // 重置回到完整图谱
-const resetFilter = () => {
+const resetFilter = async () => {
   selectedTypes.value = ["position", "skill", "company"];
   selectedSkills.value = [];
   jobSearchKeyword.value = "";
   focusNodeId.value = "";
-  applyTypeFilter();
+  positionLimit.value = DEFAULT_POSITION_LIMIT;
+  appliedPositionLimit.value = DEFAULT_POSITION_LIMIT;
+  showAllPositions.value = false;
+  await loadGraphData();
   if (viewMode.value === "3d") nextTick(resetThreeCamera);
 };
 
@@ -328,11 +357,17 @@ const normalizeGraphData = (data) => {
   return { ...data, nodes, links };
 };
 
-const loadGraphData = async () => {
+const loadGraphData = async (focusJobId = "", skillNames = []) => {
   loading.value = true;
   try {
     const [graphRes, statsRes] = await Promise.all([
-      getFullGraph({ categories: selectedTypes.value.join(",") }),
+      getFullGraph({
+        categories: selectedTypes.value.join(","),
+        positionLimit: appliedPositionLimit.value,
+        showAll: showAllPositions.value,
+        focusJobId: focusJobId || undefined,
+        skills: skillNames.length ? skillNames.join(",") : undefined
+      }),
       getGraphStatistics()
     ]);
     graphData.value = normalizeGraphData(graphRes.data || graphRes);
@@ -372,6 +407,42 @@ const loadGraphData = async () => {
     console.error("Failed to load graph:", err);
     ElMessage.warning("图谱加载失败，请确认Neo4j已启用并完成同步");
   } finally { loading.value = false; }
+};
+
+const applyPositionLimit = async () => {
+  const total = statsPosition.value || positionLimit.value || DEFAULT_POSITION_LIMIT;
+  const nextLimit = Math.max(1, Math.min(Number(positionLimit.value) || DEFAULT_POSITION_LIMIT, total));
+  positionLimit.value = nextLimit;
+  appliedPositionLimit.value = nextLimit;
+  showAllPositions.value = false;
+  selectedSkills.value = [];
+  jobSearchKeyword.value = "";
+  focusNodeId.value = "";
+  await loadGraphData();
+};
+
+const toggleAllPositions = async () => {
+  if (showAllPositions.value) {
+    positionLimit.value = DEFAULT_POSITION_LIMIT;
+    appliedPositionLimit.value = DEFAULT_POSITION_LIMIT;
+    showAllPositions.value = false;
+    await loadGraphData();
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将加载全部 ${statsPosition.value || ''} 个岗位及其关联关系，节点较多时可能出现卡顿，是否继续？`,
+      "显示全部岗位",
+      { type: "warning", confirmButtonText: "继续加载", cancelButtonText: "取消" }
+    );
+    showAllPositions.value = true;
+    selectedSkills.value = [];
+    jobSearchKeyword.value = "";
+    focusNodeId.value = "";
+    await loadGraphData();
+  } catch (error) {
+    if (error !== "cancel" && error !== "close") ElMessage.error("加载全部岗位失败");
+  }
 };
 
 const loadNodeDetail = async (node) => {
@@ -503,12 +574,14 @@ onUnmounted(function() {
 .admin-card { background: white; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border: 1px solid #f3f4f6; overflow: hidden; }
 .admin-card-header { padding: 1rem 1.5rem; border-bottom: 1px solid #f3f4f6; display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
 .toolbar-primary, .toolbar-secondary { width: 100%; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.title-and-mode, .toolbar-actions, .search-group, .type-filter-group { display: flex; align-items: center; }
+.title-and-mode, .toolbar-actions, .search-group, .type-filter-group, .position-limit-group { display: flex; align-items: center; }
 .title-and-mode { gap: 14px; flex-shrink: 0; }
 .title-and-mode h3 { margin: 0; white-space: nowrap; }
 .toolbar-actions { justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .search-group { min-width: 0; gap: 8px; }
 .type-filter-group { justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+.position-limit-group { gap: 6px; padding-right: 10px; border-right: 1px solid #e5e7eb; color: #6b7280; font-size: 0.875rem; white-space: nowrap; }
+.position-limit-group :deep(.el-input-number) { width: 112px; }
 .type-filter-group :deep(.el-checkbox-group) { display: flex; align-items: center; gap: 8px; }
 .type-filter-group :deep(.el-checkbox) { margin-right: 0; }
 .view-switch { display: inline-grid; grid-template-columns: repeat(2, 42px); height: 34px; padding: 3px; border: 1px solid #dbe3ee; border-radius: 6px; background: #f4f7fb; }
@@ -558,6 +631,7 @@ onUnmounted(function() {
   .search-group { width: 100%; }
   .graph-search, .job-search { width: calc(50% - 4px); }
   .type-filter-group { align-items: flex-start; flex-wrap: wrap; }
+  .position-limit-group { width: 100%; padding-right: 0; padding-bottom: 8px; border-right: 0; border-bottom: 1px solid #e5e7eb; flex-wrap: wrap; }
   .type-filter-group :deep(.el-checkbox-group) { flex-wrap: wrap; }
   .relation-count { padding-left: 0; border-left: 0; }
   .graph-container { height: 520px; }

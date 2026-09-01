@@ -149,7 +149,23 @@ public class EnterpriseEvaluationController extends BaseController {
 
     @PostMapping("/job-match/latest-parsed")
     public AjaxResult evaluateLatestParsedJobMatch(@RequestParam(value = "threshold", required = false) Integer threshold) {
-        return AjaxResult.success(jobMatchEvaluationService.evaluateLatestParsed(threshold));
+        return AjaxResult.success(jobMatchEvaluationService.evaluateLatestParsed(threshold, currentUser()));
+    }
+
+    @GetMapping("/job-match/histories")
+    public AjaxResult listJobMatchHistories(@RequestParam(value = "limit", required = false) Integer limit) {
+        return AjaxResult.success(jobMatchEvaluationService.listLinkedEvaluationHistories(currentUser(), limit));
+    }
+
+    @GetMapping("/job-match/histories/{historyId}")
+    public AjaxResult getJobMatchHistory(@PathVariable Long historyId) {
+        return AjaxResult.success(jobMatchEvaluationService.linkedEvaluationHistory(historyId, currentUser()));
+    }
+
+    @DeleteMapping("/job-match/histories/{historyId}")
+    public AjaxResult deleteJobMatchHistory(@PathVariable Long historyId) {
+        jobMatchEvaluationService.deleteLinkedEvaluationHistory(historyId, currentUser());
+        return AjaxResult.success();
     }
 
     private String currentUser() {

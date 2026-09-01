@@ -76,6 +76,29 @@ public interface EvaluationMapper {
     @Select("SELECT file_name fileName,parse_status parseStatus,duration_ms durationMs,real_name realName,job_intent jobIntent,education_level educationLevel,school,major,education_experience educationExperience,work_years workYears,work_experience workExperience,project_experience projectExperience,skills,parsed_json parsedJson,gold_json goldJson,comparison_json comparisonJson,passed,field_accuracy fieldAccuracy,error_field_count errorCount,error_message errorMessage FROM evaluation_resume_parse_result WHERE task_id=#{taskId} ORDER BY id")
     List<Map<String, Object>> selectResumeParseResults(Long taskId);
 
+    @Insert("INSERT INTO evaluation_job_match_history(history_code,resume_task_id,jd_task_id,algorithm_version,threshold_value,total_count,resume_count,job_count,matched_count,average_score,match_rate,create_by) " +
+            "VALUES(#{historyCode},#{resumeTaskId},#{jdTaskId},#{algorithmVersion},#{threshold},#{total},#{resumeCount},#{jobCount},#{matchedCount},#{averageScore},#{matchRate},#{createBy})")
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    int insertJobMatchHistory(Map<String, Object> history);
+
+    @Insert("INSERT INTO evaluation_job_match_detail(history_id,sample_id,dataset_split,resume_name,resume_target_position,job_title,skill_match_score,role_match_score,predicted_match,matched_skill_count,required_skill_count,match_reason,role_match_reason,resume_skills,required_skills,matched_skills,missing_skills,job_description) " +
+            "VALUES(#{historyId},#{sampleId},#{datasetSplit},#{resumeName},#{resumeTargetPosition},#{jobTitle},#{skillMatchScore},#{roleMatchScore},#{predictedMatch},#{matchedSkillCount},#{requiredSkillCount},#{matchReason},#{roleMatchReason},#{resumeSkills},#{requiredSkills},#{matchedSkills},#{missingSkills},#{jobDescription})")
+    int insertJobMatchDetail(Map<String, Object> detail);
+
+    @Select("SELECT h.id,h.history_code historyCode,h.resume_task_id resumeTaskId,h.jd_task_id jdTaskId,h.algorithm_version algorithmVersion,h.threshold_value thresholdValue,h.total_count totalCount,h.resume_count resumeCount,h.job_count jobCount,h.matched_count matchedCount,h.average_score averageScore,h.match_rate matchRate,h.create_by createBy,h.create_time createTime,rt.task_name resumeTaskName,jt.task_name jdTaskName " +
+            "FROM evaluation_job_match_history h LEFT JOIN evaluation_task rt ON rt.id=h.resume_task_id LEFT JOIN evaluation_task jt ON jt.id=h.jd_task_id WHERE h.create_by=#{createBy} ORDER BY h.id DESC LIMIT #{limit}")
+    List<Map<String, Object>> selectJobMatchHistories(@Param("createBy") String createBy, @Param("limit") int limit);
+
+    @Select("SELECT h.id,h.history_code historyCode,h.resume_task_id resumeTaskId,h.jd_task_id jdTaskId,h.algorithm_version algorithmVersion,h.threshold_value thresholdValue,h.total_count totalCount,h.resume_count resumeCount,h.job_count jobCount,h.matched_count matchedCount,h.average_score averageScore,h.match_rate matchRate,h.create_by createBy,h.create_time createTime,rt.task_name resumeTaskName,jt.task_name jdTaskName " +
+            "FROM evaluation_job_match_history h LEFT JOIN evaluation_task rt ON rt.id=h.resume_task_id LEFT JOIN evaluation_task jt ON jt.id=h.jd_task_id WHERE h.id=#{id} AND h.create_by=#{createBy}")
+    Map<String, Object> selectJobMatchHistory(@Param("id") Long id, @Param("createBy") String createBy);
+
+    @Select("SELECT sample_id sampleId,dataset_split datasetSplit,resume_name resumeName,resume_target_position resumeTargetPosition,job_title jobTitle,skill_match_score score,skill_match_score skillMatchScore,role_match_score roleMatchScore,predicted_match predictedMatch,matched_skill_count matchedSkillCount,required_skill_count requiredSkillCount,match_reason matchReason,role_match_reason roleMatchReason,resume_skills resumeSkills,required_skills requiredSkills,matched_skills matchedSkills,missing_skills missingSkills,job_description jobDescription FROM evaluation_job_match_detail WHERE history_id=#{historyId} ORDER BY id")
+    List<Map<String, Object>> selectJobMatchDetails(Long historyId);
+
+    @Delete("DELETE FROM evaluation_job_match_history WHERE id=#{id} AND create_by=#{createBy}")
+    int deleteJobMatchHistory(@Param("id") Long id, @Param("createBy") String createBy);
+
     @Insert("INSERT INTO evaluation_metric(task_id,metric_scope,group_name,metric_name,metric_value,precision_value,recall_value,f1_value,correct_count,evaluated_count,tp_count,fp_count,fn_count,threshold_value,passed) " +
             "VALUES(#{taskId},#{scope},#{groupName},#{metricName},#{metricValue},#{precision},#{recall},#{f1},#{correct},#{evaluated},#{tp},#{fp},#{fn},#{threshold},#{passed})")
     int insertMetric(Map<String, Object> metric);

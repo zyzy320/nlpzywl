@@ -195,44 +195,69 @@ public class KnowledgeGraphQueryService {
     /**
      * 完整图谱数据（ECharts 格式：nodes + links + categories）
      */
-    public Map<String, Object> fullGraph(List<String> categories) {
+    public Map<String, Object> fullGraph(List<String> categories, int positionLimit, boolean showAll,
+            String focusJobId, List<String> filterSkills) {
         Set<String> catSet = categories != null && !categories.isEmpty()
                 ? new HashSet<>(categories) : Set.of("position", "skill", "company");
+        int safeLimit = showAll ? Integer.MAX_VALUE : Math.max(1, Math.min(positionLimit, 5000));
+        String focusedId = focusJobId == null ? "" : focusJobId.trim();
+        List<String> requiredSkills = filterSkills == null ? List.of() : filterSkills;
 
         Map<String, Object> result = new LinkedHashMap<>();
         List<Map<String, Object>> nodes = new ArrayList<>();
+        List<String> selectedJobIds = new ArrayList<>();
 
-        if (catSet.contains("position")) {
-            try (var session = neo4jDriver.session()) {
-                for (var r : session.run(
-                        "MATCH (j:Job)-[:REQUIRES]->(:Skill) WITH DISTINCT j "
-                                + "RETURN toString(j.id) AS key, j.title AS name, 'position' AS category, "
-                                + "coalesce(j.salary, '') AS description, 40 AS symbolSize").list()) {
-                    nodes.add(nodeMap(r, "job:" + r.get("key").asString()));
-                }
+        try (var session = neo4jDriver.session()) {
+            var jobs = session.run(
+                    "MATCH (j:Job)-[:REQUIRES]->(s:Skill) "
+                            + "WITH j, collect(DISTINCT s.name) AS jobSkills, count(DISTINCT s) AS skillCount "
+                            + "WHERE size($filterSkills) = 0 OR all(name IN $filterSkills WHERE name IN jobSkills) "
+                            + "ORDER BY CASE WHEN toString(j.id) = $focusJobId THEN 0 ELSE 1 END, "
+                            + "skillCount DESC, toString(j.id) "
+                            + "LIMIT $positionLimit "
+                            + "RETURN toString(j.id) AS key, j.title AS name, 'position' AS category, "
+                            + "coalesce(j.salary, '') AS description, 40 AS symbolSize",
+                    Map.of("focusJobId", focusedId, "positionLimit", safeLimit,
+                            "filterSkills", requiredSkills)).list();
+            for (var r : jobs) {
+                String key = r.get("key").asString();
+                selectedJobIds.add(key);
+                if (catSet.contains("position")) nodes.add(nodeMap(r, "job:" + key));
             }
         }
-        if (catSet.contains("skill")) {
+
+        if (catSet.contains("skill") && !selectedJobIds.isEmpty()) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (s:Skill) RETURN s.name AS key, s.name AS name, 'skill' AS category, coalesce(s.category, '') AS description, 25 AS symbolSize").list()) {
+                        "MATCH (j:Job)-[:REQUIRES]->(s:Skill) WHERE toString(j.id) IN $jobIds "
+                                + "RETURN DISTINCT s.name AS key, s.name AS name, 'skill' AS category, "
+                                + "coalesce(s.category, '') AS description, 25 AS symbolSize",
+                        Map.of("jobIds", selectedJobIds)).list()) {
                     nodes.add(nodeMap(r, "skill:" + r.get("key").asString()));
                 }
             }
         }
-        if (catSet.contains("company")) {
+        if (catSet.contains("company") && !selectedJobIds.isEmpty()) {
             try (var session = neo4jDriver.session()) {
                 for (var r : session.run(
-                        "MATCH (c:Company) RETURN c.name AS key, c.name AS name, 'company' AS category, '' AS description, 35 AS symbolSize").list()) {
+                        "MATCH (j:Job)-[:BELONGS_TO]->(c:Company) WHERE toString(j.id) IN $jobIds "
+                                + "RETURN DISTINCT c.name AS key, c.name AS name, 'company' AS category, "
+                                + "'' AS description, 35 AS symbolSize",
+                        Map.of("jobIds", selectedJobIds)).list()) {
                     nodes.add(nodeMap(r, "company:" + r.get("key").asString()));
                 }
             }
         }
         // 关系（岗位↔技能、岗位→公司）
         List<Map<String, Object>> links = new ArrayList<>();
-        try (var session = neo4jDriver.session()) {
+        if (!selectedJobIds.isEmpty()) try (var session = neo4jDriver.session()) {
             for (var r : session.run(
-                    "MATCH (j:Job)-[r]->(t) WHERE t:Skill OR t:Company RETURN toString(j.id) AS source, t.name AS target, type(r) AS label").list()) {
+                    "MATCH (j:Job)-[r]->(t) WHERE toString(j.id) IN $jobIds "
+                            + "AND ((t:Skill AND $includeSkill) OR (t:Company AND $includeCompany)) "
+                            + "RETURN toString(j.id) AS source, t.name AS target, type(r) AS label",
+                    Map.of("jobIds", selectedJobIds,
+                            "includeSkill", catSet.contains("skill"),
+                            "includeCompany", catSet.contains("company"))).list()) {
                 Map<String, Object> l = new LinkedHashMap<>();
                 l.put("source", "job:" + r.get("source").asString());
                 l.put("target", ("BELONGS_TO".equals(r.get("label").asString()) ? "company:" : "skill:") + r.get("target").asString());
@@ -250,6 +275,9 @@ public class KnowledgeGraphQueryService {
         result.put("nodes", nodes);
         result.put("links", links);
         result.put("categories", catDefs);
+        result.put("visiblePositionCount", selectedJobIds.size());
+        result.put("positionLimit", showAll ? null : safeLimit);
+        result.put("showAll", showAll);
         return result;
     }
 
