@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -56,6 +57,7 @@ public class JobOptimizationService
     {
         EntJob query = new EntJob();
         query.setIsOptimized(0);
+        query.setEnterpriseUserId(SecurityUtils.getUserId());
         List<EntJob> jobs = entJobMapper.selectEntJobList(query);
         List<Map<String, Object>> result = new ArrayList<>();
         for (EntJob j : jobs)
@@ -327,6 +329,15 @@ public class JobOptimizationService
         {
             String publishStatus = (req.getPublishStatus() != null && !req.getPublishStatus().isBlank())
                     ? req.getPublishStatus() : "draft";
+            Long enterpriseUserId = SecurityUtils.getUserId();
+            if (req.getJobId() != null)
+            {
+                EntJob existingJob = entJobMapper.selectEntJobById(req.getJobId());
+                if (existingJob == null || !Objects.equals(existingJob.getEnterpriseUserId(), enterpriseUserId))
+                {
+                    throw new IllegalArgumentException("岗位不存在或无权优化");
+                }
+            }
             String username;
             try
             {
@@ -354,6 +365,7 @@ public class JobOptimizationService
             {
                 v.setSources(objectMapper.writeValueAsString(content.get("sources")));
             }
+            v.setEnterpriseUserId(enterpriseUserId);
             v.setCreateBy(username);
             versionMapper.insertEntJobOptimizeVersion(v);
 
@@ -369,6 +381,7 @@ public class JobOptimizationService
             job.setCity(content.get("city") != null ? String.valueOf(content.get("city")) : null);
             job.setPublishStatus(publishStatus);
             job.setIsOptimized(1);
+            job.setEnterpriseUserId(enterpriseUserId);
             job.setCreateBy(username);
             if (req.getJobId() != null) {
                 job.setId(req.getJobId());

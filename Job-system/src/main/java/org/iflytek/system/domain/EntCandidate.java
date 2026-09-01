@@ -76,6 +76,8 @@ public class EntCandidate extends BaseEntity
 
     /** 关联的求职者用户ID */
     private Long candidateUserId;
+    /** 所属企业账号用户ID */
+    private Long enterpriseUserId;
 
     /** 关联的求职者简历版本ID */
     private Long candidateResumeId;
@@ -157,6 +159,9 @@ public class EntCandidate extends BaseEntity
 
     public Long getCandidateUserId() { return candidateUserId; }
     public void setCandidateUserId(Long v) { this.candidateUserId = v; }
+
+    public Long getEnterpriseUserId() { return enterpriseUserId; }
+    public void setEnterpriseUserId(Long v) { this.enterpriseUserId = v; }
 
     public Long getCandidateResumeId() { return candidateResumeId; }
     public void setCandidateResumeId(Long v) { this.candidateResumeId = v; }

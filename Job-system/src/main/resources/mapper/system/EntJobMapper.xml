@@ -19,6 +19,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="status"          column="status"          />
 		<result property="publishStatus"   column="publish_status"  />
 		<result property="isOptimized"     column="is_optimized"    />
+		<result property="enterpriseUserId" column="enterprise_user_id" />
 		<result property="createBy"        column="create_by"       />
 		<result property="createTime"      column="create_time"     />
 		<result property="updateBy"        column="update_by"       />
@@ -28,7 +29,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 	<sql id="selectEntJobVo">
 		select id, job_code, name, version, intro, responsibilities, requirements,
-		       required_skills, preferred_skills, department, city, status, publish_status, is_optimized,
+		       required_skills, preferred_skills, department, city, status, publish_status, is_optimized, enterprise_user_id,
 		       create_by, create_time, update_by, update_time, remark
 		from ent_job
 	</sql>
@@ -49,6 +50,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="name != null and name != ''">
 				and name like concat('%', #{name}, '%')
 			</if>
+			<if test="enterpriseUserId != null">
+				and enterprise_user_id = #{enterpriseUserId}
+			</if>
 		</where>
 		order by id desc
 	</select>
@@ -68,10 +72,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<insert id="insertEntJob" parameterType="EntJob" useGeneratedKeys="true" keyProperty="id">
 		insert into ent_job (
 			job_code, name, version, intro, responsibilities, requirements,
-			required_skills, preferred_skills, department, city, status, publish_status, is_optimized, create_by, remark
+			 required_skills, preferred_skills, department, city, status, publish_status, is_optimized, enterprise_user_id, create_by, remark
 		) values (
-					 #{jobCode}, #{name}, #{version}, #{intro}, #{responsibilities}, #{requirements},
-					 #{requiredSkills}, #{preferredSkills}, #{department}, #{city}, '0', #{publishStatus}, #{isOptimized}, #{createBy}, #{remark}
+			 #{jobCode}, #{name}, #{version}, #{intro}, #{responsibilities}, #{requirements},
+			 #{requiredSkills}, #{preferredSkills}, #{department}, #{city}, '0', #{publishStatus}, #{isOptimized}, #{enterpriseUserId}, #{createBy}, #{remark}
 		)
 	</insert>
 

@@ -71,7 +71,8 @@ const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 
-const userName = computed(() => userStore.nickName || userStore.name || "企业用户");
+// 企业端顶部优先显示当前绑定的手机号；userName 可能仍是历史账号。
+const userName = computed(() => userStore.phonenumber || userStore.nickName || userStore.name || "企业用户");
 
 const navItems = [
   { key: "dashboard", label: "工作台首页", icon: HomeFilled, path: "/enterprise" },

@@ -40,6 +40,8 @@ public class EntJobOptimizeVersion extends BaseEntity
 
     /** 参考来源(JSON数组) */
     private String sources;
+    /** 所属企业账号用户ID */
+    private Long enterpriseUserId;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -67,6 +69,9 @@ public class EntJobOptimizeVersion extends BaseEntity
 
     public String getSources() { return sources; }
     public void setSources(String sources) { this.sources = sources; }
+
+    public Long getEnterpriseUserId() { return enterpriseUserId; }
+    public void setEnterpriseUserId(Long enterpriseUserId) { this.enterpriseUserId = enterpriseUserId; }
 
     @Override
     public String toString() {

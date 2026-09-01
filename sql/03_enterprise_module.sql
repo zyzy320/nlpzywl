@@ -26,6 +26,7 @@ CREATE TABLE ent_job (
   status char(1) NOT NULL DEFAULT '0' COMMENT '记录状态: 0正常 1停用',
   publish_status varchar(20) NOT NULL DEFAULT 'draft' COMMENT '发布状态: draft草稿/published已发布/closed已关闭',
   is_optimized tinyint NOT NULL DEFAULT 0 COMMENT '是否经岗位智能优化: 0否 1是',
+  enterprise_user_id bigint DEFAULT NULL COMMENT '所属企业账号用户ID (关联sys_user.user_id)',
   create_by varchar(64) DEFAULT '' COMMENT '创建者',
   create_time datetime DEFAULT NULL COMMENT '创建时间',
   update_by varchar(64) DEFAULT '' COMMENT '更新者',
@@ -35,6 +36,7 @@ CREATE TABLE ent_job (
   KEY idx_ent_job_name (name),
   KEY idx_ent_job_status (status, publish_status),
   KEY idx_ent_job_optimized (is_optimized),
+  KEY idx_ent_job_enterprise_user (enterprise_user_id),
   KEY idx_ent_job_create_time (create_time DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='企业岗位(可优化岗位库)';
 
@@ -54,6 +56,7 @@ CREATE TABLE ent_job_optimize_version (
   origin_content longtext COMMENT '原岗位内容(JSON完整快照)',
   optimized_content longtext NOT NULL COMMENT '优化后内容(JSON: intro/responsibilities/requirements/skills等)',
   sources text COMMENT '参考来源(JSON数组字符串)',
+  enterprise_user_id bigint DEFAULT NULL COMMENT '所属企业账号用户ID (关联sys_user.user_id)',
   create_by varchar(64) DEFAULT '' COMMENT '创建者/操作人',
   create_time datetime DEFAULT NULL COMMENT '创建时间(优化时间)',
   update_by varchar(64) DEFAULT '' COMMENT '更新者',
@@ -93,6 +96,7 @@ CREATE TABLE ent_candidate (
   resume_path varchar(500) DEFAULT NULL COMMENT '简历文件访问路径(旧字段, 兼容用)',
   resume_name varchar(255) DEFAULT NULL COMMENT '简历文件名(下载时显示)',
   candidate_user_id bigint DEFAULT NULL COMMENT '关联的求职者用户ID (关联sys_user.user_id, 可空)',
+  enterprise_user_id bigint DEFAULT NULL COMMENT '所属企业账号用户ID (关联sys_user.user_id)',
   candidate_resume_id bigint DEFAULT NULL COMMENT '关联的求职者简历版本ID (关联candidate_resume.id, 可空)',
   resume_object_key varchar(255) DEFAULT NULL COMMENT 'MinIO 中的简历对象名',
   resume_source varchar(20) NOT NULL DEFAULT 'enterprise' COMMENT '简历来源: candidate求职者投递/enterprise企业录入/legacy历史数据',
@@ -111,6 +115,7 @@ CREATE TABLE ent_candidate (
   KEY idx_ent_candidate_conclusion (conclusion),
   KEY idx_ent_candidate_match_score (match_score DESC),
   KEY idx_ent_candidate_user (candidate_user_id),
+  KEY idx_ent_candidate_enterprise_user (enterprise_user_id),
   KEY idx_ent_candidate_name (name),
   KEY idx_ent_candidate_phone (phone),
   KEY idx_ent_candidate_create (create_time DESC)

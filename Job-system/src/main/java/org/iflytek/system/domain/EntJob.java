@@ -55,6 +55,8 @@ public class EntJob extends BaseEntity
 
     /** 是否经岗位智能优化（0否/1是） */
     private Integer isOptimized;
+    /** 所属企业账号用户ID */
+    private Long enterpriseUserId;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -97,6 +99,9 @@ public class EntJob extends BaseEntity
 
     public Integer getIsOptimized() { return isOptimized; }
     public void setIsOptimized(Integer isOptimized) { this.isOptimized = isOptimized; }
+
+    public Long getEnterpriseUserId() { return enterpriseUserId; }
+    public void setEnterpriseUserId(Long enterpriseUserId) { this.enterpriseUserId = enterpriseUserId; }
 
     @Override
     public String toString() {

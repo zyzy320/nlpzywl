@@ -17,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.commons.io.FilenameUtils;
@@ -113,7 +114,7 @@ public class TalentService
         if (StringUtils.isNotEmpty(stage)) query.setStage(stage);
         if (applyJobId != null) query.setApplyJobId(applyJobId);
         if (StringUtils.isNotEmpty(name)) query.setName(name);
-        query.setCreateBy(currentUsername());
+        query.setEnterpriseUserId(currentUserId());
 
         List<EntCandidate> rows = candidateMapper.selectEntCandidateList(query);
         List<Map<String, Object>> out = new ArrayList<>();
@@ -258,6 +259,7 @@ public class TalentService
         candidate.setResumeName(safeResumeName(firstNotEmpty(resume.getOriginalFileName(),
                 resume.getResumeName()), candidate.getName()));
         candidate.setCandidateUserId(userId);
+        candidate.setEnterpriseUserId(job.getEnterpriseUserId());
         candidate.setCandidateResumeId(resume.getId());
         candidate.setResumeObjectKey(defaultString(resume.getResumeObjectKey()));
         candidate.setResumeSource("candidate");
@@ -1003,7 +1005,7 @@ public class TalentService
             }
 
             CandidateResume parsedResume = buildParsedResume(file, uploaded, analysis);
-            EntJob job = resolveCandidateJob(applyJobId, applyJob, username);
+            EntJob job = resolveCandidateJob(applyJobId, applyJob);
             Map<String, Object> match = analysis.isEmpty() || job == null
                     ? new LinkedHashMap<>() : evaluateMatch(job, parsedResume);
             Map<String, Object> diagnosis = analysis.isEmpty()
@@ -1035,6 +1037,7 @@ public class TalentService
             c.setResumeObjectKey(uploaded.getObjectName());
             c.setResumeName(safeResumeName(file.getOriginalFilename(), c.getName()));
             c.setResumeSource("enterprise");
+            c.setEnterpriseUserId(currentUserId());
             c.setProfileJson(toJson(diagnosis.getOrDefault("profile", new LinkedHashMap<>())));
             if (!diagnosis.isEmpty()) c.setDiagnosisJson(toJson(diagnosis));
             if (StringUtils.isNotEmpty(parseError)) c.setRemark("简历解析失败：" + parseError);
@@ -1278,7 +1281,7 @@ public class TalentService
             return buildJobStandards(null);
         }
         EntJob job = resolveCandidateJob(
-                candidate.getApplyJobId(), candidate.getApplyJob(), candidate.getCreateBy());
+                candidate.getApplyJobId(), candidate.getApplyJob());
         Map<String, String> standards = buildJobStandards(job);
         if (job != null)
         {
@@ -1298,28 +1301,28 @@ public class TalentService
 
     /**
      * 历史上传记录可能只保存了岗位名称，没有 applyJobId；岗位被重新发布后旧 ID 也可能失效。
-     * 先按 ID 精确查询，失败后按岗位名称和所属企业回查，保证与“岗位信息”弹窗使用同一岗位。
+     * 先按 ID 精确查询，失败后按岗位名称和当前企业账号回查，保证与“岗位信息”弹窗使用同一岗位。
      */
-    private EntJob resolveCandidateJob(Long applyJobId, String applyJob, String owner)
+    private EntJob resolveCandidateJob(Long applyJobId, String applyJob)
     {
         if (entJobMapper == null) return null;
         if (applyJobId != null)
         {
             EntJob byId = entJobMapper.selectEntJobById(resolveEnterpriseJobId(applyJobId));
-            if (byId != null) return byId;
+            if (byId != null && Objects.equals(byId.getEnterpriseUserId(), currentUserId())) return byId;
         }
 
         String jobName = defaultString(applyJob).trim();
         if (StringUtils.isEmpty(jobName)) return null;
         EntJob query = new EntJob();
         query.setName(jobName);
+        query.setEnterpriseUserId(currentUserId());
         List<EntJob> jobs = entJobMapper.selectEntJobList(query);
         if (jobs == null || jobs.isEmpty()) return null;
 
         for (EntJob job : jobs)
         {
-            if (jobName.equals(defaultString(job.getName()).trim())
-                    && (StringUtils.isEmpty(owner) || owner.equals(job.getCreateBy())))
+            if (jobName.equals(defaultString(job.getName()).trim()))
             {
                 return job;
             }
@@ -1631,10 +1634,10 @@ public class TalentService
     {
         EntCandidate candidate = candidateMapper.selectEntCandidateById(id);
         if (candidate == null) throw new ServiceException("候选人不存在: " + id);
-        String owner = candidate.getCreateBy();
-        String username = currentUsername();
-        if (StringUtils.isNotEmpty(owner) && !owner.equals(username)
-                && !"seed".equals(owner) && !"enterprise".equals(owner))
+        Long ownerUserId = candidate.getEnterpriseUserId();
+        if (!Objects.equals(ownerUserId, currentUserId())
+                && !(ownerUserId == null && ("seed".equals(candidate.getCreateBy())
+                || "enterprise".equals(candidate.getCreateBy()))))
         {
             throw new ServiceException("无权访问该候选人的简历");
         }
@@ -1887,6 +1890,11 @@ public class TalentService
         {
             return "enterprise";
         }
+    }
+
+    private Long currentUserId()
+    {
+        return SecurityUtils.getUserId();
     }
 
     private String safePathSegment(String value)

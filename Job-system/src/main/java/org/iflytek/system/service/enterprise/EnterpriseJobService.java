@@ -36,7 +36,9 @@ public class EnterpriseJobService
 
     public List<Map<String, Object>> listJobs()
     {
-        return entJobMapper.selectEntJobList(new EntJob()).stream()
+        EntJob query = new EntJob();
+        query.setEnterpriseUserId(currentUserId());
+        return entJobMapper.selectEntJobList(query).stream()
                 .map(this::toJobCard)
                 .collect(Collectors.toList());
     }
@@ -71,7 +73,7 @@ public class EnterpriseJobService
     public Map<String, Object> getJobDetail(Long id)
     {
         EntJob job = entJobMapper.selectEntJobById(id);
-        if (job == null || "1".equals(job.getStatus()))
+        if (job == null || "1".equals(job.getStatus()) || !isAccessibleJob(job))
         {
             return null;
         }
@@ -83,7 +85,9 @@ public class EnterpriseJobService
 
     public List<Map<String, Object>> listJobOptions()
     {
-        return entJobMapper.selectEntJobList(new EntJob()).stream()
+        EntJob query = new EntJob();
+        query.setEnterpriseUserId(currentUserId());
+        return entJobMapper.selectEntJobList(query).stream()
                 .map(job -> {
                     Map<String, Object> option = new LinkedHashMap<>();
                     option.put("id", String.valueOf(job.getId()));
@@ -103,6 +107,7 @@ public class EnterpriseJobService
         job.setPublishStatus(normalizePublishStatus(value(
                 payload.get("publishStatus"), value(payload.get("status"), "draft"))));
         job.setIsOptimized(0);
+        job.setEnterpriseUserId(currentUserId());
         job.setCreateBy(currentUsername());
         entJobMapper.insertEntJob(job);
         return toJobCard(job);
@@ -110,7 +115,7 @@ public class EnterpriseJobService
 
     public Map<String, Object> updateJob(Long id, Map<String, Object> payload)
     {
-        EntJob existing = requireJob(id);
+        EntJob existing = requireOwnedJob(id);
         applyPayload(existing, payload);
         existing.setUpdateBy(currentUsername());
         entJobMapper.updateEntJob(existing);
@@ -119,6 +124,7 @@ public class EnterpriseJobService
 
     public Map<String, Object> updateStatus(Long id, String action)
     {
+        requireOwnedJob(id);
         String publishStatus = switch (action)
         {
             case "publish" -> "published";
@@ -142,6 +148,7 @@ public class EnterpriseJobService
 
     public void deleteJob(Long id)
     {
+        requireOwnedJob(id);
         if (entJobMapper.deleteEntJobById(id) == 0)
         {
             throw new IllegalArgumentException("岗位不存在或已删除");
@@ -162,14 +169,30 @@ public class EnterpriseJobService
         return preview;
     }
 
-    private EntJob requireJob(Long id)
+    private EntJob requireOwnedJob(Long id)
     {
         EntJob job = entJobMapper.selectEntJobById(id);
-        if (job == null || "1".equals(job.getStatus()))
+        if (job == null || "1".equals(job.getStatus()) || !isOwnedJob(job))
         {
-            throw new IllegalArgumentException("岗位不存在或已删除");
+            throw new IllegalArgumentException("岗位不存在、已删除或无权操作");
         }
         return job;
+    }
+
+    private Long currentUserId()
+    {
+        return SecurityUtils.getUserId();
+    }
+
+    private boolean isOwnedJob(EntJob job)
+    {
+        return Objects.equals(job.getEnterpriseUserId(), currentUserId());
+    }
+
+    private boolean isAccessibleJob(EntJob job)
+    {
+        // enterprise 是历史演示数据标识，不代表可变的用户账号。
+        return isOwnedJob(job) || (job.getEnterpriseUserId() == null && "enterprise".equals(job.getCreateBy()));
     }
 
     private void applyPayload(EntJob job, Map<String, Object> payload)

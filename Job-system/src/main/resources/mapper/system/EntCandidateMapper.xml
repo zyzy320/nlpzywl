@@ -26,6 +26,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="resumePath"     column="resume_path"     />
 		<result property="resumeName"     column="resume_name"     />
 		<result property="candidateUserId" column="candidate_user_id" />
+		<result property="enterpriseUserId" column="enterprise_user_id" />
 		<result property="candidateResumeId" column="candidate_resume_id" />
 		<result property="resumeObjectKey" column="resume_object_key" />
 		<result property="resumeSource" column="resume_source" />
@@ -43,7 +44,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		select id, candidate_code, name, phone, email, education, experience, location,
 		       expected_salary, current_title, apply_job, apply_job_id, parse_status,
 		       match_score, skill_coverage, gaps, stage, conclusion, resume_path,
-		       resume_name, candidate_user_id, candidate_resume_id, resume_object_key,
+		       resume_name, candidate_user_id, enterprise_user_id, candidate_resume_id, resume_object_key,
 		       resume_source, profile_json, diagnosis_json, status,
 		       create_by, create_time, update_by, update_time, remark
 		from ent_candidate
@@ -62,8 +63,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="name != null and name != ''">
 				and name like concat('%', #{name}, '%')
 			</if>
-			<if test="createBy != null and createBy != ''">
-				and (create_by = #{createBy} or create_by in ('seed', 'enterprise'))
+			<if test="enterpriseUserId != null">
+				and (enterprise_user_id = #{enterpriseUserId}
+				     or (enterprise_user_id is null and create_by in ('seed', 'enterprise')))
 			</if>
 		</where>
 		order by id asc
@@ -96,13 +98,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			candidate_code, name, phone, email, education, experience, location,
 			expected_salary, current_title, apply_job, apply_job_id, parse_status,
 			match_score, skill_coverage, gaps, stage, conclusion, resume_path,
-			resume_name, candidate_user_id, candidate_resume_id, resume_object_key,
+			resume_name, candidate_user_id, enterprise_user_id, candidate_resume_id, resume_object_key,
 			resume_source, profile_json, diagnosis_json, status, create_by
 		) values (
 			#{candidateCode}, #{name}, #{phone}, #{email}, #{education}, #{experience}, #{location},
 			#{expectedSalary}, #{currentTitle}, #{applyJob}, #{applyJobId}, #{parseStatus},
 			#{matchScore}, #{skillCoverage}, #{gaps}, #{stage}, #{conclusion}, #{resumePath},
-			#{resumeName}, #{candidateUserId}, #{candidateResumeId}, #{resumeObjectKey},
+			#{resumeName}, #{candidateUserId}, #{enterpriseUserId}, #{candidateResumeId}, #{resumeObjectKey},
 			COALESCE(#{resumeSource}, 'legacy'), #{profileJson}, #{diagnosisJson}, '0', #{createBy}
 		)
 	</insert>

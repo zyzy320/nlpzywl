@@ -14,6 +14,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<result property="originContent"    column="origin_content"    />
 		<result property="optimizedContent" column="optimized_content" />
 		<result property="sources"          column="sources"           />
+		<result property="enterpriseUserId" column="enterprise_user_id" />
 		<result property="createBy"         column="create_by"         />
 		<result property="createTime"       column="create_time"       />
 		<result property="updateTime"       column="update_time"       />
@@ -23,16 +24,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<insert id="insertEntJobOptimizeVersion" parameterType="EntJobOptimizeVersion" useGeneratedKeys="true" keyProperty="id">
 		insert into ent_job_optimize_version (
 			job_id, job_name, mode, publish_status, requirement,
-			origin_content, optimized_content, sources, create_by
+			origin_content, optimized_content, sources, enterprise_user_id, create_by
 		) values (
 			#{jobId}, #{jobName}, #{mode}, #{publishStatus}, #{requirement},
-			#{originContent}, #{optimizedContent}, #{sources}, #{createBy}
+			#{originContent}, #{optimizedContent}, #{sources}, #{enterpriseUserId}, #{createBy}
 		)
 	</insert>
 
 	<select id="selectByJobId" parameterType="Long" resultMap="EntJobOptimizeVersionResult">
 		select id, job_id, job_name, mode, publish_status, requirement, origin_content,
-		       optimized_content, sources, create_by, create_time, update_time
+		       optimized_content, sources, enterprise_user_id, create_by, create_time, update_time
 		from ent_job_optimize_version
 		where job_id = #{jobId}
 		order by create_time desc
