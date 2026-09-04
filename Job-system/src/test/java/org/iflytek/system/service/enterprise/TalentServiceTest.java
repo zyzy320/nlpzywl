@@ -3,11 +3,16 @@ package org.iflytek.system.service.enterprise;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.iflytek.common.exception.ServiceException;
+import org.iflytek.common.core.domain.model.LoginUser;
 import org.iflytek.common.utils.file.MinioStorageUtils;
 import org.iflytek.system.domain.CandidateResume;
 import org.iflytek.system.domain.EntCandidate;
@@ -19,15 +24,25 @@ import org.iflytek.system.mapper.EntJobMapper;
 import org.iflytek.system.service.candidate.CandidateResumeAnalysisService;
 import org.iflytek.system.service.candidate.CandidateResumeStorageService;
 import org.iflytek.system.domain.EntJob;
+import org.iflytek.system.service.matching.JobSkillResolver;
+import org.iflytek.system.service.matching.MatchJobAssembler;
+import org.iflytek.system.service.matching.MatchJobSource;
+import org.iflytek.system.service.matching.MatchVersions;
 import org.iflytek.system.service.matching.SkillNormalizer;
+import org.iflytek.system.service.matching.StubEmergingJobClusterMapper;
 import org.iflytek.system.service.matching.UnifiedMatchEngine;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class TalentServiceTest
 {
+    private static final long ENTERPRISE_OFFSET = 1_000_000_000L;
+
     private TalentService service;
     private StubCandidateMapper candidateMapper;
     private StubResumeMapper candidateResumeMapper;
@@ -51,9 +66,17 @@ class TalentServiceTest
         ReflectionTestUtils.setField(service, "remarkMapper", new EmptyRemarkMapper());
         ReflectionTestUtils.setField(service, "entJobMapper", entJobMapper);
         SkillNormalizer skillNormalizer = new SkillNormalizer();
-        ReflectionTestUtils.setField(service, "skillNormalizer", skillNormalizer);
-        ReflectionTestUtils.setField(service, "unifiedMatchEngine",
-                new UnifiedMatchEngine(skillNormalizer));
+        UnifiedMatchEngine engine = new UnifiedMatchEngine(skillNormalizer);
+        ReflectionTestUtils.setField(service, "matchJobAssembler", new MatchJobAssembler(
+                engine, skillNormalizer,
+                new JobSkillResolver(new StubEmergingJobClusterMapper()), new ObjectMapper()));
+        loginAs(3L);
+    }
+
+    @AfterEach
+    void clearLogin()
+    {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -138,13 +161,13 @@ class TalentServiceTest
         resume.setProjectExperience("使用 Redis 构建缓存，并通过 Docker 完成部署");
 
         Map<String, Object> match = ReflectionTestUtils.invokeMethod(service,
-                "evaluateMatch", job, resume);
+                "evaluateMatch", MatchJobSource.ofEntJob(job), resume);
 
         assertEquals(List.of("Redis"), match.get("fullMatch"));
-        assertEquals(List.of("Spring Boot"), match.get("partialMatch"));
-        assertEquals(List.of("Java"), match.get("missingSkills"));
+        assertEquals(List.of("Java", "Spring Boot"), match.get("partialMatch"));
+        assertEquals(List.of(), match.get("missingSkills"));
         assertEquals(List.of(), match.get("missingPreferredSkills"));
-        assertEquals("unified-match-v1", match.get("algorithmVersion"));
+        assertEquals(MatchVersions.ASSEMBLED, match.get("algorithmVersion"));
     }
 
     @Test
@@ -243,6 +266,129 @@ class TalentServiceTest
         assertEquals("5.7年", candidate.getExperience());
     }
 
+    @Test
+    void deliveredJobPreviewReadsTheStoredSnapshotInsteadOfRecomputing()
+    {
+        loginAs(3L);
+        seedResume(33L);
+        EntJob job = publishedJob(21L, "Java后端工程师", "[\"Python\",\"Rust\",\"Go\"]");
+        entJobMapper.job = job;
+        EntCandidate delivered = seedCandidate();
+        delivered.setCandidateUserId(3L);
+        delivered.setCandidateResumeId(33L);
+        delivered.setApplyJobId(21L);
+        delivered.setMatchScore(91);
+        delivered.setDiagnosisJson("{\"dataSource\":\"database_delivery\"}");
+        delivered.setCreateTime(new java.util.Date());
+        candidateMapper.candidate = delivered;
+
+        // 岗位必备技能与简历零重叠：重算必然远低于 91，读到 91 才证明用的是快照。
+        Map<String, Object> preview = service.previewCandidateDiagnosis(21L + ENTERPRISE_OFFSET, 33L);
+
+        assertEquals("enterprise_delivery_snapshot", preview.get("dataSource"));
+        assertEquals(91, preview.get("matchScore"));
+        assertEquals(91, preview.get("machineScore"));
+        assertEquals(Boolean.FALSE, preview.get("hrCalibrated"));
+        assertEquals(Boolean.FALSE, preview.get("stale"));
+    }
+
+    @Test
+    void hrCalibrationDoesNotFlowBackToCandidateScore()
+    {
+        loginAs(3L);
+        seedResume(33L);
+        entJobMapper.job = publishedJob(21L, "Java后端工程师", "[\"Java\"]");
+        EntCandidate delivered = seedCandidate();
+        delivered.setCandidateUserId(3L);
+        delivered.setCandidateResumeId(33L);
+        delivered.setApplyJobId(21L);
+        // HR 校准会把 match_score 列覆写成达标率平均分，机器分只留在 assessmentBaseline。
+        delivered.setMatchScore(40);
+        delivered.setDiagnosisJson("{\"matchScore\":40,"
+                + "\"assessmentMetrics\":[{\"label\":\"专业技能\",\"score\":40}],"
+                + "\"assessmentBaseline\":{\"matchScore\":88,\"radar\":{},\"dimensions\":[],"
+                + "\"conclusion\":\"良好\"}}");
+        candidateMapper.candidate = delivered;
+
+        Map<String, Object> preview = service.previewCandidateDiagnosis(21L + ENTERPRISE_OFFSET, 33L);
+        Map<?, ?> diagnosis = (Map<?, ?>) preview.get("diagnosis");
+
+        assertEquals(88, preview.get("machineScore"));
+        assertEquals(Boolean.TRUE, preview.get("hrCalibrated"));
+        assertEquals(88, diagnosis.get("matchScore"));
+        assertFalse(diagnosis.containsKey("assessmentMetrics"), "校准明细不回流求职者端");
+    }
+
+    @Test
+    void previewAndFreshDeliveryAgreeOnScore()
+    {
+        loginAs(3L);
+        seedResume(33L);
+        entJobMapper.job = publishedJob(21L, "Java后端工程师", "[\"Java\",\"Spring Boot\",\"Redis\"]");
+        candidateMapper.candidate = null;
+
+        Map<String, Object> before = service.previewCandidateDiagnosis(21L + ENTERPRISE_OFFSET, 33L);
+        assertEquals("enterprise_live", before.get("dataSource"));
+
+        service.createCandidateFromDelivery(21L + ENTERPRISE_OFFSET, 33L);
+        Map<String, Object> after = service.previewCandidateDiagnosis(21L + ENTERPRISE_OFFSET, 33L);
+
+        assertEquals(before.get("machineScore"), candidateMapper.candidate.getMatchScore());
+        assertEquals("enterprise_delivery_snapshot", after.get("dataSource"));
+        assertEquals(before.get("machineScore"), after.get("machineScore"));
+    }
+
+    @Test
+    void deliveryRejectsPlatformProfileId()
+    {
+        loginAs(3L);
+        seedResume(33L);
+        entJobMapper.job = publishedJob(21L, "Java后端工程师", "[\"Java\"]");
+
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> service.createCandidateFromDelivery(21L, 33L));
+
+        assertTrue(error.getMessage().contains("尚未由企业端发布"));
+    }
+
+    private void seedResume(Long id)
+    {
+        CandidateResume resume = new CandidateResume();
+        resume.setId(id);
+        resume.setUserId(3L);
+        resume.setRealName("张三");
+        resume.setEducation("本科");
+        resume.setWorkYears(new BigDecimal("4"));
+        resume.setSkills("[\"Java\",\"Spring Boot\",\"Redis\"]");
+        resume.setProjectExperience("使用 Spring Boot 与 Redis 完成订单异步化改造");
+        resume.setWorkExperience("某科技公司 · Java开发工程师（2020-07 至今）");
+        resume.setEducationExperience("[{\"school\":\"某大学\",\"major\":\"软件工程\"}]");
+        resume.setTargetPositions("[]");
+        candidateResumeMapper.resume = resume;
+    }
+
+    private EntJob publishedJob(Long id, String name, String requiredSkills)
+    {
+        EntJob job = new EntJob();
+        job.setId(id);
+        job.setName(name);
+        job.setRequiredSkills(requiredSkills);
+        job.setPreferredSkills("[]");
+        job.setRequirements("[]");
+        job.setPublishStatus("published");
+        job.setStatus("0");
+        job.setEnterpriseUserId(77L);
+        return job;
+    }
+
+    private void loginAs(Long userId)
+    {
+        LoginUser loginUser = new LoginUser();
+        loginUser.setUserId(userId);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(loginUser, null));
+    }
+
     private EntCandidate seedCandidate()
     {
         EntCandidate candidate = new EntCandidate();
@@ -315,6 +461,7 @@ class TalentServiceTest
         private EntJob job;
         public List<EntJob> selectEntJobList(EntJob query) { return job == null ? List.of() : List.of(job); }
         public List<EntJob> selectPublishedEntJobList() { return job == null ? List.of() : List.of(job); }
+        public List<String> selectPublishedEntJobNames() { return job == null ? List.of() : List.of(job.getName()); }
         public EntJob selectEntJobById(Long id) { return job; }
         public int insertEntJob(EntJob job) { this.job = job; return 1; }
         public int updateEntJob(EntJob job) { this.job = job; return 1; }

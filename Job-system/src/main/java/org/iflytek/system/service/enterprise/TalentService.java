@@ -13,12 +13,10 @@ import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.commons.io.FilenameUtils;
 import org.iflytek.common.config.RuoYiConfig;
@@ -39,12 +37,12 @@ import org.iflytek.system.mapper.EntJobMapper;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.service.candidate.CandidateResumeAnalysisService;
 import org.iflytek.system.service.candidate.CandidateResumeStorageService;
-import org.iflytek.system.service.matching.JobSkillResolver;
-import org.iflytek.system.service.matching.MatchInput;
+import org.iflytek.system.service.matching.MatchJobAssembler;
+import org.iflytek.system.service.matching.MatchJobSource;
+import org.iflytek.system.service.matching.MatchKeys;
 import org.iflytek.system.service.matching.MatchResult;
+import org.iflytek.system.service.matching.MatchVersions;
 import org.iflytek.system.service.matching.SkillEvidence;
-import org.iflytek.system.service.matching.SkillNormalizer;
-import org.iflytek.system.service.matching.UnifiedMatchEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,13 +96,7 @@ public class TalentService
     private MinioStorageUtils minioStorageUtils;
 
     @Autowired
-    private UnifiedMatchEngine unifiedMatchEngine;
-
-    @Autowired
-    private JobSkillResolver jobSkillResolver;
-
-    @Autowired
-    private SkillNormalizer skillNormalizer;
+    private MatchJobAssembler matchJobAssembler;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -165,15 +157,25 @@ public class TalentService
     {
         Long userId = SecurityUtils.getUserId();
         CandidateResume resume = resolveResumeForDelivery(userId, resumeId);
-        EntJob job;
+        MatchJobSource job;
+        Map<String, Object> jobMeta;
         Long jobId;
+        EntJob published = null;
         if (rawJobId != null && rawJobId >= ENTERPRISE_JOB_SYNTHETIC_OFFSET)
         {
             jobId = resolveEnterpriseJobId(rawJobId);
-            job = entJobMapper.selectEntJobById(jobId);
-            if (job == null || !"published".equalsIgnoreCase(job.getPublishStatus()))
+            published = entJobMapper.selectEntJobById(jobId);
+            if (published == null || !"published".equalsIgnoreCase(published.getPublishStatus()))
             {
                 throw new ServiceException("岗位不存在或尚未通过审核，暂不能生成人才诊断");
+            }
+            job = MatchJobSource.ofEntJob(published);
+            jobMeta = parseObject(published.getRemark());
+            // 已投递时回读投递快照：企业端看到的就是这一份数据，此处重算必然与它分叉。
+            EntCandidate delivered = candidateMapper.selectByCandidateDelivery(userId, resume.getId(), jobId);
+            if (delivered != null && StringUtils.isNotEmpty(delivered.getDiagnosisJson()))
+            {
+                return deliverySnapshot(delivered, published);
             }
         }
         else
@@ -185,34 +187,69 @@ public class TalentService
                 throw new ServiceException("岗位不存在或尚未通过审核，暂不能生成人才诊断");
             }
             jobId = clusterJob.getId();
-            job = adaptClusterJob(clusterJob);
+            job = MatchJobSource.ofJobPosition(clusterJob);
+            jobMeta = new LinkedHashMap<>();
         }
 
         Map<String, Object> match = evaluateMatch(job, resume);
-        Map<String, Object> diagnosis = buildDiagnosisFromResumeAndJob(
-                resume, job, parseObject(job.getRemark()), match);
+        Map<String, Object> diagnosis = buildDiagnosisFromResumeAndJob(resume, job, jobMeta, match);
+        int matchScore = number(match.get("matchScore"), 0);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("jobId", jobId);
         result.put("resumeId", resume.getId());
-        result.put("matchScore", number(match.get("matchScore"), 0));
+        result.put("matchScore", matchScore);
+        result.put("machineScore", matchScore);
+        result.put("hrCalibrated", false);
+        result.put("algorithmVersion", stringValue(match.get("algorithmVersion")));
+        result.put("dataSource", published == null ? "cluster_profile" : "enterprise_live");
         result.put("skillCoverage", number(match.get("skillCoverage"), 0));
         result.put("diagnosis", diagnosis);
         return result;
     }
 
-    /** 将 emerging_job_cluster 岗位适配为企业诊断引擎所需的岗位结构，评判口径保持一致。 */
-    private EntJob adaptClusterJob(JobPosition source)
+    /** 求职者端读取已投递岗位：企业端显示什么，这里就显示同一份快照。 */
+    private Map<String, Object> deliverySnapshot(EntCandidate candidate, EntJob job)
     {
-        EntJob job = new EntJob();
-        job.setId(source.getId());
-        job.setName(firstNonEmpty(source.getTitle(), "未命名岗位"));
-        job.setResponsibilities(firstNonEmpty(source.getJd(), source.getIntroduction()));
-        job.setRequirements(defaultString(source.getRequirements()));
-        job.setRequiredSkills(defaultString(source.getTags()));
-        job.setPreferredSkills("[]");
-        job.setCity(defaultString(source.getLocation()));
-        job.setPublishStatus("published");
-        return job;
+        Map<String, Object> stored = parseObject(candidate.getDiagnosisJson());
+        Map<String, Object> diagnosis = stored.isEmpty() ? buildFallbackDiagnosis(candidate) : stored;
+        boolean hrCalibrated = !metricList(diagnosis.get("assessmentMetrics")).isEmpty();
+        Map<String, Object> view = machineView(diagnosis);
+        int machineScore = number(view.get("matchScore"),
+                candidate.getMatchScore() == null ? 0 : candidate.getMatchScore());
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("jobId", job.getId() + ENTERPRISE_JOB_SYNTHETIC_OFFSET);
+        result.put("resumeId", candidate.getCandidateResumeId());
+        result.put("matchScore", machineScore);
+        result.put("machineScore", machineScore);
+        result.put("hrCalibrated", hrCalibrated);
+        result.put("algorithmVersion", stringValue(view.get("algorithmVersion")));
+        result.put("skillCoverage", number(candidate.getSkillCoverage(), 0));
+        result.put("dataSource", "enterprise_delivery_snapshot");
+        result.put("snapshotAt", candidate.getCreateTime() != null
+                ? new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(candidate.getCreateTime())
+                : "");
+        // 企业改过 JD 只标注不改分：投递当时的口径就是快照的含义。
+        result.put("stale", job.getUpdateTime() != null && candidate.getCreateTime() != null
+                && job.getUpdateTime().after(candidate.getCreateTime()));
+        result.put("diagnosis", view);
+        return result;
+    }
+
+    /**
+     * 求职者端只看机器分：HR 校准后的达标率与雷达不回流，剥离口径与
+     * {@link #updateCandidateMetrics} 的 reset 分支保持一致。
+     */
+    private Map<String, Object> machineView(Map<String, Object> diagnosis)
+    {
+        Map<String, Object> baseline = asMap(diagnosis.get("assessmentBaseline"));
+        if (baseline.isEmpty() || diagnosis.get("assessmentMetrics") == null) return diagnosis;
+        Map<String, Object> view = new LinkedHashMap<>(diagnosis);
+        view.remove("assessmentMetrics");
+        view.put("radar", baseline.get("radar"));
+        view.put("dimensions", baseline.get("dimensions"));
+        view.put("matchScore", baseline.get("matchScore"));
+        view.put("conclusion", baseline.get("conclusion"));
+        return view;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -220,7 +257,7 @@ public class TalentService
     {
         Long userId = SecurityUtils.getUserId();
         CandidateResume resume = resolveResumeForDelivery(userId, resumeId);
-        Long jobId = resolveEnterpriseJobId(rawJobId);
+        Long jobId = resolveEnterpriseJobId(requireEnterpriseJobId(rawJobId));
         EntJob job = entJobMapper.selectEntJobById(jobId);
         if (job == null || !"published".equalsIgnoreCase(job.getPublishStatus()))
         {
@@ -234,8 +271,9 @@ public class TalentService
         }
 
         Map<String, Object> jobMeta = parseObject(job.getRemark());
-        Map<String, Object> match = evaluateMatch(job, resume);
-        Map<String, Object> diagnosis = buildDiagnosisFromResumeAndJob(resume, job, jobMeta, match);
+        MatchJobSource jobView = MatchJobSource.ofEntJob(job);
+        Map<String, Object> match = evaluateMatch(jobView, resume);
+        Map<String, Object> diagnosis = buildDiagnosisFromResumeAndJob(resume, jobView, jobMeta, match);
 
         EntCandidate candidate = new EntCandidate();
         candidate.setCandidateCode(buildCandidateCode(userId, resume.getId(), jobId));
@@ -334,67 +372,36 @@ public class TalentService
                 : rawJobId;
     }
 
-    private List<String> mergeJobSkills(EntJob job)
+    /**
+     * 投递只允许落在企业发布岗位段。聚类画像 ID 本身就落在 ent_job 主键区间内，
+     * 直接当主键查询会静默投到同 ID 的无关企业岗位上，因此先拒绝。
+     */
+    private Long requireEnterpriseJobId(Long rawJobId)
     {
-        List<String> skills = new ArrayList<>();
-        skills.addAll(parseTextList(job.getRequiredSkills()));
-        if (skills.isEmpty()) skills.addAll(parseTextList(job.getPreferredSkills()));
-        if (skills.isEmpty()) skills.addAll(parseTextList(job.getRequirements()));
-        return distinctNonEmpty(skills);
+        if (rawJobId == null) throw new ServiceException("岗位不能为空");
+        if (rawJobId < ENTERPRISE_JOB_SYNTHETIC_OFFSET)
+        {
+            throw new ServiceException("该岗位尚未由企业端发布，暂不支持投递简历");
+        }
+        return rawJobId;
+    }
+
+    private List<String> mergeJobSkills(MatchJobSource job)
+    {
+        List<String> skills = new ArrayList<>(matchJobAssembler.textList(job.requiredSkills()));
+        if (skills.isEmpty()) skills.addAll(matchJobAssembler.textList(job.preferredSkills()));
+        if (skills.isEmpty()) skills.addAll(matchJobAssembler.textList(job.jobRequirements()));
+        return skills;
     }
 
     private List<String> parseResumeSkills(CandidateResume resume)
     {
-        List<String> skills = new ArrayList<>();
-        skills.addAll(parseTextList(resume.getSkills()));
-        skills.addAll(extractSkillsFromText(resume.getProfessionalSummary()));
-        skills.addAll(extractSkillsFromText(resume.getProjectExperience()));
-        skills.addAll(extractSkillsFromText(resume.getWorkExperience()));
-        skills.addAll(extractSkillsFromText(resume.getEducationExperience()));
-        return distinctNonEmpty(skills);
+        return matchJobAssembler.declaredSkills(resume);
     }
 
-    private Map<String, Object> evaluateMatch(EntJob job, CandidateResume resume)
+    private Map<String, Object> evaluateMatch(MatchJobSource job, CandidateResume resume)
     {
-        List<String> resumeTargetPositions = parseTextList(resume.getTargetPositions());
-
-        Set<String> mergedRequiredSkills = new LinkedHashSet<>(parseTextList(job.getRequiredSkills()));
-        Set<String> mergedPreferredSkills = new LinkedHashSet<>(parseTextList(job.getPreferredSkills()));
-
-        if (mergedRequiredSkills.isEmpty())
-        {
-            mergedRequiredSkills.addAll(mergedPreferredSkills);
-            mergedPreferredSkills.clear();
-        }
-        if (mergedRequiredSkills.isEmpty()) mergedRequiredSkills.addAll(parseTextList(job.getRequirements()));
-
-        if (!resumeTargetPositions.isEmpty())
-        {
-            JobSkillResolver.ResolvedSkills resolved = jobSkillResolver.resolveByTargetPositions(resumeTargetPositions);
-            if (resolved.hasMatchedJobs())
-            {
-                mergedRequiredSkills.addAll(resolved.getRequiredSkills());
-                mergedPreferredSkills.addAll(resolved.getPreferredSkills());
-            }
-        }
-
-        MatchInput input = new MatchInput();
-        input.setJobTitle(job.getName());
-        input.setRequiredSkills(new ArrayList<>(mergedRequiredSkills));
-        input.setPreferredSkills(new ArrayList<>(mergedPreferredSkills));
-        input.setJobRequirements(job.getRequirements());
-        input.setJobDescription(String.join(" ", defaultString(job.getIntro()),
-                defaultString(job.getResponsibilities())));
-        input.setDeclaredSkills(parseResumeSkills(resume));
-        input.setProfessionalSummary(resume.getProfessionalSummary());
-        input.setProjectExperience(resume.getProjectExperience());
-        input.setWorkExperience(resume.getWorkExperience());
-        input.setEducation(String.join(" ", defaultString(resume.getEducation()),
-                defaultString(resume.getEducationExperience())));
-        input.setWorkYears(resume.getWorkYears());
-        input.setTargetPositions(resumeTargetPositions);
-
-        MatchResult result = unifiedMatchEngine.match(input);
+        MatchResult result = matchJobAssembler.match(job, resume);
         int matchScore = result.getCompositeScore();
         String conclusion = matchScore >= 85 ? "strong"
                 : matchScore >= 70 ? "recommend"
@@ -419,12 +426,12 @@ public class TalentService
         evaluatedSkills.addAll(result.getPartialMatchedSkills());
         evaluatedSkills.addAll(result.getMissingSkills());
         match.put("evaluatedSkills", evaluatedSkills);
-        match.put("algorithmVersion", MatchResult.ALGORITHM_VERSION + "-intent");
+        match.put("algorithmVersion", MatchVersions.ASSEMBLED);
         return match;
     }
 
     private Map<String, Object> buildDiagnosisFromResumeAndJob(CandidateResume resume,
-                                                               EntJob job,
+                                                               MatchJobSource job,
                                                                Map<String, Object> jobMeta,
                                                                Map<String, Object> match)
     {
@@ -465,7 +472,7 @@ public class TalentService
         int skillScore = Math.max(40, Math.min(95, skillCoverage));
 
         Map<String, Object> profile = new LinkedHashMap<>();
-        profile.put("currentTitle", firstNonEmpty(firstTargetPosition(resume), job.getName()));
+        profile.put("currentTitle", firstNonEmpty(firstTargetPosition(resume), job.jobTitle()));
         profile.put("experience", formatWorkYears(effectiveWorkYears));
         profile.put("education", firstNonEmpty(resume.getEducationExperience(), resume.getEducation(), "学历待补充"));
         profile.put("location", firstNonEmpty(resume.getCity(), stringValue(jobMeta.get("city")), "地点待补充"));
@@ -554,7 +561,7 @@ public class TalentService
                 dimension("工作年限", experienceScore),
                 dimension("稳定性", stabilityScore),
                 dimension("专业技能", skillScore)));
-        diag.put("jobStandards", buildJobStandards(job));
+        diag.put("jobStandards", buildJobStandards(job.jobRequirements()));
         diag.put("fullMatch", fullMatch);
         diag.put("partialMatch", partialMatch);
         diag.put("noMatch", noMatch);
@@ -644,79 +651,9 @@ public class TalentService
         return Math.round((filled * 100F) / total);
     }
 
-    private String normalizeSkillKey(String value)
-    {
-        return defaultString(value)
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[()（）\\s：:·.\\-_/]", "");
-    }
-
     private List<String> parseTextList(String value)
     {
-        if (StringUtils.isEmpty(value)) return new ArrayList<>();
-        try
-        {
-            List<Object> parsed = objectMapper.readValue(value, new TypeReference<List<Object>>() {});
-            List<String> out = new ArrayList<>();
-            for (Object item : parsed)
-            {
-                if (item instanceof Map<?, ?> map)
-                {
-                    String name = stringValue(map.get("name"));
-                    if (StringUtils.isNotEmpty(name)) out.add(name);
-                }
-                else if (item != null)
-                {
-                    String text = String.valueOf(item).trim();
-                    if (StringUtils.isNotEmpty(text)) out.add(text);
-                }
-            }
-            return distinctNonEmpty(out);
-        }
-        catch (Exception ignored)
-        {
-            List<String> out = new ArrayList<>();
-            for (String part : value.split("[,，、|;；\\n]+"))
-            {
-                String cleaned = part.replaceFirst("^\\s*(?:[-*•·]|\\d+[.、)])\\s*", "").trim();
-                if (StringUtils.isNotEmpty(cleaned)) out.add(cleaned);
-            }
-            return distinctNonEmpty(out);
-        }
-    }
-
-    private List<String> extractSkillsFromText(String text)
-    {
-        if (StringUtils.isEmpty(text)) return new ArrayList<>();
-        List<SkillEvidence> evidenceList = skillNormalizer.extractEvidence(text, "resume", 80);
-        List<String> skills = new ArrayList<>();
-        for (SkillEvidence evidence : evidenceList)
-        {
-            skills.add(evidence.skill());
-        }
-        return skills;
-    }
-
-    private List<String> distinctNonEmpty(List<String> values)
-    {
-        List<String> out = new ArrayList<>();
-        for (String value : values)
-        {
-            String text = defaultString(value).trim();
-            if (StringUtils.isEmpty(text)) continue;
-            boolean exists = false;
-            String key = normalizeSkillKey(text);
-            for (String current : out)
-            {
-                if (normalizeSkillKey(current).equals(key))
-                {
-                    exists = true;
-                    break;
-                }
-            }
-            if (!exists) out.add(text);
-        }
-        return out;
+        return matchJobAssembler.textList(value);
     }
 
     private List<String> stringList(Object value)
@@ -1006,13 +943,14 @@ public class TalentService
 
             CandidateResume parsedResume = buildParsedResume(file, uploaded, analysis);
             EntJob job = resolveCandidateJob(applyJobId, applyJob);
-            Map<String, Object> match = analysis.isEmpty() || job == null
-                    ? new LinkedHashMap<>() : evaluateMatch(job, parsedResume);
+            MatchJobSource jobView = job == null ? null : MatchJobSource.ofEntJob(job);
+            Map<String, Object> match = analysis.isEmpty() || jobView == null
+                    ? new LinkedHashMap<>() : evaluateMatch(jobView, parsedResume);
             Map<String, Object> diagnosis = analysis.isEmpty()
                     ? new LinkedHashMap<>()
-                    : job == null
+                    : jobView == null
                         ? buildParsedOnlyDiagnosis(parsedResume)
-                        : buildDiagnosisFromResumeAndJob(parsedResume, job,
+                        : buildDiagnosisFromResumeAndJob(parsedResume, jobView,
                             parseObject(job.getRemark()), match);
 
             EntCandidate c = new EntCandidate();
@@ -1225,10 +1163,10 @@ public class TalentService
      * 岗位达标标准只取岗位发布中的任职要求原文，不在前端或诊断结果中维护静态文案。
      * 稳定性不是岗位任职要求，因此按产品口径固定显示反斜杠。
      */
-    private Map<String, String> buildJobStandards(EntJob job)
+    private Map<String, String> buildJobStandards(String jobRequirements)
     {
-        List<String> requirements = job == null
-                ? new ArrayList<>() : parseTextList(job.getRequirements());
+        List<String> requirements = jobRequirements == null
+                ? new ArrayList<>() : parseTextList(jobRequirements);
         List<String> education = new ArrayList<>();
         List<String> projects = new ArrayList<>();
         List<String> experience = new ArrayList<>();
@@ -1282,7 +1220,7 @@ public class TalentService
         }
         EntJob job = resolveCandidateJob(
                 candidate.getApplyJobId(), candidate.getApplyJob());
-        Map<String, String> standards = buildJobStandards(job);
+        Map<String, String> standards = buildJobStandards(job == null ? null : job.getRequirements());
         if (job != null)
         {
             // 岗位发布页的学历要求保存在 remark 元数据中，优先与岗位信息弹窗保持一致。
@@ -1332,11 +1270,10 @@ public class TalentService
             if (jobName.equals(defaultString(job.getName()).trim())) return job;
         }
 
-        String normalizedName = jobName.replaceAll("初级|中级|高级|资深|专家|技术", "");
+        String normalizedName = MatchKeys.titleCore(jobName);
         for (EntJob job : jobs)
         {
-            String candidateName = defaultString(job.getName()).trim()
-                    .replaceAll("初级|中级|高级|资深|专家|技术", "");
+            String candidateName = MatchKeys.titleCore(job.getName());
             if (StringUtils.isNotEmpty(candidateName)
                     && (normalizedName.contains(candidateName) || candidateName.contains(normalizedName)))
             {

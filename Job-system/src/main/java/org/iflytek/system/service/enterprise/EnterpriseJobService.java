@@ -288,6 +288,7 @@ public class EnterpriseJobService
         candidateJob.setJd(value(job.getResponsibilities(), ""));
         candidateJob.setRequirements(value(job.getRequirements(), ""));
         candidateJob.setTags(value(job.getRequiredSkills(), ""));
+        candidateJob.setPreferredSkills(value(job.getPreferredSkills(), ""));
         candidateJob.setIndustry(value(metadata.get("industry"), "企业招聘"));
         return candidateJob;
     }

@@ -8,7 +8,6 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -24,10 +23,11 @@ import org.iflytek.system.mapper.CandidateLearningPlanMapper;
 import org.iflytek.system.mapper.CandidateMatchMapper;
 import org.iflytek.system.mapper.CandidateResumeMapper;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
-import org.iflytek.system.service.matching.JobSkillResolver;
-import org.iflytek.system.service.matching.MatchInput;
+import org.iflytek.system.service.matching.MatchJobAssembler;
+import org.iflytek.system.service.matching.MatchJobSource;
+import org.iflytek.system.service.matching.MatchKeys;
 import org.iflytek.system.service.matching.MatchResult;
-import org.iflytek.system.service.matching.UnifiedMatchEngine;
+import org.iflytek.system.service.matching.MatchVersions;
 import org.iflytek.system.service.enterprise.EnterpriseJobService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -37,17 +37,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class CandidateMatchService
 {
     /** 同时标识 job_id 的含义为 emerging_job_cluster.id，隔离旧 job_position 匹配记录。 */
-    private static final String ALGORITHM_VERSION = MatchResult.ALGORITHM_VERSION + "-v2";
-    private static final String LEGACY_ALGORITHM_VERSION = "cluster-v1";
+    private static final String ALGORITHM_VERSION = MatchVersions.ASSEMBLED;
     @Autowired private CandidateResumeMapper resumeMapper;
     @Autowired private EmergingJobClusterMapper jobMapper;
     @Autowired private CandidateMatchMapper matchMapper;
     @Autowired private CandidateLearningPlanMapper planMapper;
     @Autowired private BilibiliResourceService bilibiliResourceService;
     @Autowired private ObjectMapper objectMapper;
-    @Autowired private UnifiedMatchEngine unifiedMatchEngine;
-    @Autowired private JobSkillResolver jobSkillResolver;
+    @Autowired private MatchJobAssembler matchJobAssembler;
     @Autowired private EnterpriseJobService enterpriseJobService;
+    @Autowired private CandidateJobCatalogService jobCatalogService;
 
     @Transactional(transactionManager = "jdbcTransactionManager")
     public Map<String, Object> compute(Long userId, Long resumeId, Long jobId, boolean regeneratePlan)
@@ -107,7 +106,7 @@ public class CandidateMatchService
         {
             throw new IllegalArgumentException("简历不存在或无权访问");
         }
-        return jobMapper.selectCurrentClusterList().stream()
+        return jobCatalogService.listStandaloneClusters().stream()
             .map(job -> {
                 MatchCalculation calculation = calculate(job, resume);
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -168,7 +167,7 @@ public class CandidateMatchService
         List<String> learnedSkills = readStrings(currentMatch.getMissingSkills()).stream()
             .filter(skill -> completedText.contains(normalize(skill))).collect(Collectors.toList());
 
-        List<String> enhancedSkills = new ArrayList<>(parseArray(resume.getSkills()));
+        List<String> enhancedSkills = new ArrayList<>(matchJobAssembler.textList(resume.getSkills()));
         enhancedSkills.addAll(learnedSkills);
         String originalSkills = resume.getSkills();
         resume.setSkills(writeJson(enhancedSkills.stream().distinct().collect(Collectors.toList())));
@@ -176,7 +175,7 @@ public class CandidateMatchService
             .getOrDefault("compositeScore", currentMatch.getCompositeScore())).intValue();
         try
         {
-            return jobMapper.selectCurrentClusterList().stream()
+            return jobCatalogService.listStandaloneClusters().stream()
                 .filter(job -> !job.getId().equals(currentMatch.getJobId()))
                 .map(job -> {
                     MatchCalculation calculation = calculate(job, resume);
@@ -234,38 +233,7 @@ public class CandidateMatchService
 
     private MatchCalculation calculate(JobPosition job, CandidateResume resume)
     {
-        List<String> resumeTargetPositions = parseArray(resume.getTargetPositions());
-
-        Set<String> mergedRequiredSkills = new LinkedHashSet<>(parseArray(job.getTags()));
-        Set<String> mergedPreferredSkills = new LinkedHashSet<>(parseArray(job.getRequirements()));
-
-        if (!resumeTargetPositions.isEmpty())
-        {
-            JobSkillResolver.ResolvedSkills resolved = jobSkillResolver.resolveByTargetPositions(resumeTargetPositions);
-            if (resolved.hasMatchedJobs())
-            {
-                mergedRequiredSkills.addAll(resolved.getRequiredSkills());
-                mergedPreferredSkills.addAll(resolved.getPreferredSkills());
-            }
-        }
-
-        MatchInput input = new MatchInput();
-        input.setJobTitle(job.getTitle());
-        input.setRequiredSkills(new ArrayList<>(mergedRequiredSkills));
-        input.setPreferredSkills(new ArrayList<>(mergedPreferredSkills));
-        input.setJobRequirements(job.getRequirements());
-        input.setJobDescription(String.join(" ", Arrays.asList(
-            safe(job.getIntroduction()), safe(job.getJd()))));
-        input.setDeclaredSkills(parseArray(resume.getSkills()));
-        input.setProfessionalSummary(resume.getProfessionalSummary());
-        input.setProjectExperience(resume.getProjectExperience());
-        input.setWorkExperience(resume.getWorkExperience());
-        input.setEducation(String.join(" ", Arrays.asList(
-            safe(resume.getEducation()), safe(resume.getEducationExperience()))));
-        input.setWorkYears(resume.getWorkYears());
-        input.setTargetPositions(resumeTargetPositions);
-
-        MatchResult result = unifiedMatchEngine.match(input);
+        MatchResult result = matchJobAssembler.match(MatchJobSource.ofJobPosition(job), resume);
         return new MatchCalculation(result.getCompositeScore(), result.getDimensionScores(),
             result.getMatchedSkills(), result.getMissingSkills(), result.getPartialMatchedSkills(),
             result.getTransferableSkills(), result.getSkillEvidence());
@@ -273,7 +241,7 @@ public class CandidateMatchService
 
     private boolean supportedVersion(String version)
     {
-        return ALGORITHM_VERSION.equals(version) || LEGACY_ALGORITHM_VERSION.equals(version);
+        return MatchVersions.supported(version);
     }
 
     private JobPosition resolveJob(Long jobId)
@@ -283,11 +251,6 @@ public class CandidateMatchService
             return enterpriseJobService.getPublishedCandidateJob(jobId);
         }
         return jobMapper.selectCurrentClusterById(jobId);
-    }
-
-    private String safe(String value)
-    {
-        return value == null ? "" : value;
     }
 
     private CandidateLearningPlan createPlan(Long userId, CandidateJobMatch match,
@@ -534,26 +497,9 @@ public class CandidateMatchService
         return (int) Math.round(Math.max(0, Math.min(100, value)));
     }
 
-    private List<String> parseArray(String value)
-    {
-        if (value == null || value.isBlank()) return new ArrayList<>();
-        try
-        {
-            List<Object> parsed = objectMapper.readValue(value, new TypeReference<List<Object>>() {});
-            return parsed.stream().map(String::valueOf).map(String::trim).filter(v -> !v.isEmpty())
-                .distinct().collect(Collectors.toList());
-        }
-        catch (Exception ignored)
-        {
-            return Arrays.stream(value.split("[,，、|\\n]")).map(String::trim)
-                .map(v -> v.replaceAll("^[\\s\\\"'\\[]+|[\\s\\\"'\\]]+$", ""))
-                .filter(v -> !v.isEmpty()).distinct().collect(Collectors.toList());
-        }
-    }
-
     private String normalize(String value)
     {
-        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[\\s._-]+", "");
+        return MatchKeys.text(value);
     }
 
     private String writeJson(Object value)

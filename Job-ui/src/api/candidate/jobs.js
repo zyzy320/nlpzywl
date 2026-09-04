@@ -8,6 +8,14 @@ export function listApprovedJobs() {
   })
 }
 
+export function getJobProfileByTitle(title) {
+  return request({
+    url: '/candidate/position/profile-by-title',
+    method: 'get',
+    params: { title }
+  })
+}
+
 export function getClusterJobEvidences(clusterId) {
   return request({
     url: `/candidate/position/${clusterId}/evidences`,

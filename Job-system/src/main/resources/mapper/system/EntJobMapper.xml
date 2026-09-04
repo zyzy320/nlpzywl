@@ -57,11 +57,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		order by id desc
 	</select>
 
-	<select id="selectPublishedEntJobList" resultMap="EntJobResult">
-		<include refid="selectEntJobVo"/>
+	<!-- 已发布口径唯一归属：岗位列表与消歧标题集合必须同源，否则抑制判定会漂移。 -->
+	<sql id="publishedJobWhere">
 		where status = '0'
 		  and publish_status = 'published'
+	</sql>
+
+	<select id="selectPublishedEntJobList" resultMap="EntJobResult">
+		<include refid="selectEntJobVo"/>
+		<include refid="publishedJobWhere"/>
 		order by coalesce(update_time, create_time) desc, id desc
+	</select>
+
+	<select id="selectPublishedEntJobNames" resultType="java.lang.String">
+		select name from ent_job
+		<include refid="publishedJobWhere"/>
 	</select>
 
 	<select id="selectEntJobById" parameterType="Long" resultMap="EntJobResult">

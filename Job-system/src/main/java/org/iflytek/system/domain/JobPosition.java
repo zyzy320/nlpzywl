@@ -70,6 +70,9 @@ public class JobPosition extends BaseEntity
     /** 技能标签(逗号分隔) */
     private String tags;
 
+    /** 优先要求技能，仅用于匹配装配，不对应独立数据表字段 */
+    private String preferredSkills;
+
     /** 发现日期 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date discoveryDate;
@@ -252,6 +255,16 @@ public class JobPosition extends BaseEntity
     public void setTags(String tags)
     {
         this.tags = tags;
+    }
+
+    public String getPreferredSkills()
+    {
+        return preferredSkills;
+    }
+
+    public void setPreferredSkills(String preferredSkills)
+    {
+        this.preferredSkills = preferredSkills;
     }
 
     public Date getCreatedAt()

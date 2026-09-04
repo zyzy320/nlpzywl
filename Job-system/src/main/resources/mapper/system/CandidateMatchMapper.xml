@@ -19,6 +19,11 @@
         matched_skills, missing_skills, algorithm_version, matched_at
     </sql>
 
+    <!-- 存量记录按当时口径继续可读：v3 为两端共享装配器口径。 -->
+    <sql id="supportedVersions">
+        algorithm_version in ('unified-match-v1-v3', 'unified-match-v1-v2', 'cluster-v1')
+    </sql>
+
     <insert id="insert" parameterType="org.iflytek.system.domain.CandidateJobMatch"
             useGeneratedKeys="true" keyProperty="id">
         insert into candidate_job_match(
@@ -39,14 +44,14 @@
     <select id="selectLatest" resultMap="MatchResult">
         select <include refid="columns"/> from candidate_job_match
         where resume_id = #{resumeId} and job_id = #{jobId} and user_id = #{userId}
-          and algorithm_version in ('unified-match-v1-v2', 'cluster-v1')
+          and <include refid="supportedVersions"/>
         order by matched_at desc, id desc limit 1
     </select>
 
     <select id="selectLatestByUserId" resultMap="MatchResult">
         select <include refid="columns"/> from candidate_job_match
         where user_id = #{userId}
-          and algorithm_version in ('unified-match-v1-v2', 'cluster-v1')
+          and <include refid="supportedVersions"/>
         order by matched_at desc, id desc limit 1
     </select>
 
@@ -57,7 +62,7 @@
             select job_id, max(id) id
             from candidate_job_match
             where resume_id = #{resumeId} and user_id = #{userId}
-              and algorithm_version in ('unified-match-v1-v2', 'cluster-v1')
+              and <include refid="supportedVersions"/>
             group by job_id
         ) latest on latest.id = m.id
         order by m.composite_score desc, m.id desc

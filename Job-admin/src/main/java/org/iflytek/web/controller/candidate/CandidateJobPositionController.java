@@ -12,12 +12,12 @@ import org.iflytek.common.core.domain.R;
 import org.iflytek.common.core.page.TableDataInfo;
 import org.iflytek.system.domain.JobPosition;
 import org.iflytek.system.domain.EmergingJobEvidence;
-import org.iflytek.system.service.enterprise.EnterpriseJobService;
+import org.iflytek.system.service.candidate.CandidateJobCatalogService;
 import org.iflytek.system.mapper.EmergingJobClusterMapper;
 import org.iflytek.system.mapper.EmergingJobEvidenceMapper;
 
 /**
- * 求职者端岗位查询，唯一主数据为 emerging_job_cluster。
+ * 求职者端岗位查询：企业已发布岗位优先，同名的平台聚合画像由目录服务抑制后不再重复出现。
  *
      * 审核状态由服务端固定限制，关键词直接返回管理员维护的 tags，
      * 不在接口层根据岗位描述推断或补充关键词。
@@ -33,16 +33,21 @@ public class CandidateJobPositionController extends BaseController
     private EmergingJobEvidenceMapper evidenceMapper;
 
     @Autowired
-    private EnterpriseJobService enterpriseJobService;
+    private CandidateJobCatalogService jobCatalogService;
 
     @GetMapping("/list")
     @Anonymous
     public TableDataInfo list()
     {
-        List<JobPosition> jobs = new java.util.ArrayList<>(enterpriseJobService.listPublishedCandidateJobs());
-        // 求职者端只需岗位选择与匹配所需字段，限制聚类岗位数量，避免全量关联证据查询拖慢匹配页。
-        jobs.addAll(clusterMapper.selectCurrentClusterSummaryList());
-        return getDataTable(jobs);
+        return getDataTable(jobCatalogService.listForCandidate());
+    }
+
+    /** 列表已抑制同名画像，详情页按标题精确回读平台标准画像。 */
+    @GetMapping("/profile-by-title")
+    @Anonymous
+    public R<JobPosition> profileByTitle(@RequestParam String title)
+    {
+        return R.ok(jobCatalogService.findProfileByTitle(title));
     }
 
     /** 返回当前聚类合并的原始岗位，供求职者查看来源而不重复铺满列表。 */

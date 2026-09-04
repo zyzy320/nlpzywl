@@ -188,6 +188,28 @@
           </ol>
         </section>
 
+        <section v-if="current.isEnterprisePublished" class="standard-profile">
+          <h2 class="standard-profile-head" @click="toggleStandardProfile">
+            <span>岗位标准画像（平台聚合）</span>
+            <small>{{ standardProfileOpen ? '收起' : '展开' }}</small>
+          </h2>
+          <template v-if="standardProfileOpen">
+            <p v-if="standardProfileLoading" class="standard-profile-state">正在读取平台聚合画像…</p>
+            <p v-else-if="!standardProfileView" class="standard-profile-state">暂无此岗位的平台标准画像</p>
+            <template v-else>
+              <div v-if="standardProfileView.required.length" class="skill-tags">
+                <span v-for="skill in standardProfileView.required" :key="skill">{{ skill }}</span>
+              </div>
+              <p v-if="standardProfileView.bonus.length" class="standard-profile-bonus">
+                加分项：{{ standardProfileView.bonus.join('、') }}
+              </p>
+              <ol v-if="standardProfileView.duties.length">
+                <li v-for="duty in standardProfileView.duties" :key="duty">{{ duty }}</li>
+              </ol>
+            </template>
+          </template>
+        </section>
+
         <section v-if="detailDisplay.company || detailDisplay.source">
           <h2>{{ current.isEnterprisePublished ? "发布企业" : "当前来源" }}：{{ detailDisplay.company || detailDisplay.source }}<span v-if="detailDisplay.location"> · {{ detailDisplay.location }}</span></h2>
         </section>
@@ -258,7 +280,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
-import { getClusterJobEvidences, listApprovedJobs } from '@/api/candidate/jobs';
+import { ENTERPRISE_JOB_ID_OFFSET, isEnterprisePublished as resolveEnterprisePublished } from '@/utils/matchDisplay';
+import { getClusterJobEvidences, getJobProfileByTitle, listApprovedJobs } from '@/api/candidate/jobs';
 import { listCandidateResumes } from '@/api/candidate/resume';
 import {
   listBackendResumeDeliveries,
@@ -281,6 +304,41 @@ const sourceJobs = ref([]);
 const sourceJobsLoading = ref(false);
 const selectedSourceJobId = ref(null);
 let sourceJobsRequestId = 0;
+
+const standardProfile = ref(null);
+const standardProfileLoading = ref(false);
+const standardProfileOpen = ref(false);
+let standardProfileRequestId = 0;
+
+const standardProfileView = computed(() => {
+  const job = standardProfile.value;
+  if (!job) return null;
+  return {
+    title: job.title || '',
+    required: parseArray(job.tags).map(String),
+    bonus: parseArray(job.preferredSkills || job.requirements).map(String),
+    duties: parseDuties(job.jd || job.introduction),
+    emergingScore: Number(job.emergingScore || 0),
+  };
+});
+
+/** 列表抑制了同名画像，展开时再按标题精确回读，避免每次切换岗位都多发一次请求。 */
+async function toggleStandardProfile() {
+  standardProfileOpen.value = !standardProfileOpen.value;
+  if (!standardProfileOpen.value || standardProfile.value || standardProfileLoading.value) return;
+  const requestId = ++standardProfileRequestId;
+  const title = current.value.title;
+  standardProfileLoading.value = true;
+  try {
+    const response = await getJobProfileByTitle(title);
+    if (requestId !== standardProfileRequestId) return;
+    standardProfile.value = response.data || null;
+  } catch {
+    if (requestId === standardProfileRequestId) standardProfile.value = null;
+  } finally {
+    if (requestId === standardProfileRequestId) standardProfileLoading.value = false;
+  }
+}
 
 function selectSourceJob(item) {
   selectedSourceJobId.value = item.id;
@@ -567,16 +625,17 @@ function visibleFilterItems(filter) {
 
 watch(() => [current.value.id, current.value.sourceType], () => {
   loadSourceJobs(current.value);
+  standardProfile.value = null;
+  standardProfileOpen.value = false;
+  standardProfileRequestId += 1;
 }, { immediate: true });
-
-const ENTERPRISE_JOB_SYNTHETIC_OFFSET = 1000000000;
 
 function jobDeliveryKeys(job) {
   const keys = new Set();
   const id = Number(job?.id);
   if (job?.id !== undefined && job?.id !== null && job?.id !== '') keys.add(String(job.id));
   if (job?.sourceId !== undefined && job?.sourceId !== null && job?.sourceId !== '') keys.add(String(job.sourceId));
-  if (Number.isFinite(id) && id >= ENTERPRISE_JOB_SYNTHETIC_OFFSET) keys.add(String(id - ENTERPRISE_JOB_SYNTHETIC_OFFSET));
+  if (Number.isFinite(id) && id >= ENTERPRISE_JOB_ID_OFFSET) keys.add(String(id - ENTERPRISE_JOB_ID_OFFSET));
   return keys;
 }
 
@@ -733,10 +792,8 @@ function normalizeJob(job) {
   const city = cityCandidates[0] || '';
   const district = '';
   const publishDate = job.publishDate || job.createTime || '';
-  // 只有后端明确标记的 ent_job 岗位允许投递，不能再用 sourceId 是否为空推断。
-  const isEnterprisePublished = job.sourceType === 'enterprise_published'
-    || job.enterprisePublished === true
-    || job.publishStatus === 'published';
+  // 只有后端明确标记的 ent_job 岗位允许投递，判定唯一归属在 utils/matchDisplay。
+  const isEnterprisePublished = resolveEnterprisePublished(job);
   const skills = resolveJobSkills(job);
   const industry = resolveIndustry(job, skills);
   return {
@@ -1756,6 +1813,33 @@ async function copyJobDetail() {
 
 .detail-panel h2 {
   font-size: 17px;
+}
+
+.standard-profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.standard-profile-head small {
+  color: #2b7a8f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.standard-profile-state {
+  margin: 8px 4px;
+  color: #7c8f98;
+  font-size: 13px;
+}
+
+.standard-profile-bonus {
+  margin: 10px 0;
+  color: #536b75;
+  font-size: 14px;
 }
 
 .detail-panel li {

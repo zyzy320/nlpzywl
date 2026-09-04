@@ -952,12 +952,16 @@ const jobOptions = computed(() => [
 // 注意：assessmentMetrics 依赖它，所以这里不能引用 currentScore，否则会形成循环依赖。
 const baseScore = computed(() => current.value?.matchScore || 0);
 
-// 综合匹配度按岗位基准的达标率计算；达到或超过基础分即为该项满分。
+// 综合匹配度直读后端诊断分数（与求职者端同源）；仅在存在未保存的本校准时临时重算保持乐观显示。
 const currentScore = computed(() => {
+  const cid = current.value?.id;
+  const pending = cid ? metricOverrides.value[cid] : null;
   const metrics = assessmentMetrics.value;
-  if (!metrics.length) return baseScore.value;
-  const total = metrics.reduce((sum, item) => sum + metricFitScore(item), 0);
-  return Math.round(total / metrics.length);
+  if (pending && metrics.length) {
+    const total = metrics.reduce((sum, item) => sum + metricFitScore(item), 0);
+    return Math.round(total / metrics.length);
+  }
+  return normalizeScore(diagnosis.value?.matchScore, baseScore.value);
 });
 const scoreConclusion = (score) =>
   score >= 85 ? "strong" : score >= 70 ? "recommend" : score >= 60 ? "pending" : "reject";

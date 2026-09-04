@@ -16,6 +16,7 @@
         <result property="jd" column="jd"/>
         <result property="requirements" column="requirements"/>
         <result property="tags" column="tags"/>
+        <result property="preferredSkills" column="preferred_skills"/>
         <result property="discoveryDate" column="discovery_date"/>
         <result property="sourceType" column="source_type"/>
         <result property="sourceUrl" column="source_url"/>
@@ -58,6 +59,7 @@
         c.core_responsibilities as introduction,
         c.core_responsibilities as jd,
         c.preferred_skills as requirements,
+        c.preferred_skills as preferred_skills,
         c.required_skills as tags,
         c.first_discovered_at as discovery_date,
         'emerging_cluster' as source_type,

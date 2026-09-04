@@ -22,6 +22,11 @@ public interface EntJobMapper
     public List<EntJob> selectPublishedEntJobList();
 
     /**
+     * 只取已发布企业岗位的标题，供岗位列表消歧使用，避免加载整行数据。
+     */
+    public List<String> selectPublishedEntJobNames();
+
+    /**
      * 根据ID查询岗位
      */
     public EntJob selectEntJobById(Long id);

@@ -44,7 +44,12 @@
                 :value="job.id"
               >
                 <div class="job-option">
-                  <span>{{ job.name }}</span>
+                  <span class="job-option__title">
+                    {{ job.name }}
+                    <em class="job-source-badge" :class="{ 'is-enterprise': isEnterprisePublished(job) }">
+                      {{ jobSourceLabel(job) }}
+                    </em>
+                  </span>
                   <small>{{ job.company }} · {{ job.city }}</small>
                 </div>
               </el-option>
@@ -190,7 +195,7 @@
           <div class="assessment-overview-card score-module-card">
             <div class="evaluation-card-head">
               <div><small>综合匹配概览</small><h3>匹配维度总览</h3></div>
-              <span>综合得分 <b>{{ profileMatch }}</b></span>
+              <span>综合得分 <b>{{ profileMatch }}</b><small v-if="hrCalibrated" class="score-source-note">企业 HR 已复核，不影响你的匹配分</small></span>
             </div>
             <div class="assessment-dimensions">
               <div v-for="item in assessmentMetrics" :key="`overview-${item.name}`" class="assessment-dimension">
@@ -400,6 +405,7 @@ import { ElMessage } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 
 import CandidateNavbar from '@/components/CandidateNavbar.vue';
+import { isEnterprisePublished, jobSourceLabel } from '@/utils/matchDisplay';
 import { listApprovedJobs } from '@/api/candidate/jobs';
 import { getCandidateTalentDiagnosis, listCandidateResumes } from '@/api/candidate/resume';
 import {
@@ -804,6 +810,7 @@ const goToProfile = () => router.push({
 });
 
 const profileMatch = ref(0);
+const hrCalibrated = ref(false);
 const matchDimensions = reactive([]);
 const matchedSkills = ref([]);
 const missingSkills = ref([]);
@@ -1158,7 +1165,7 @@ async function updateResumeMatch(forceRecompute = false) {
     matchDimensions.splice(0, matchDimensions.length, ...comparableDimensions);
     backendPlan.value = data.plan || null;
 
-    // 岗位固定来自 emerging_job_cluster，但评估复用企业人才管理的 TalentService 诊断口径；
+    // 诊断复用企业人才管理的 TalentService 口径（已投递岗位读同一份快照）；
     // CandidateMatchService 仍负责学习计划与成长进度，两者职责分开。
     try {
       const talentResponse = await getCandidateTalentDiagnosis({
@@ -1168,6 +1175,7 @@ async function updateResumeMatch(forceRecompute = false) {
       if (sequence !== matchRequestSequence) return;
       const talentData = talentResponse?.data || {};
       const diagnosis = talentData.diagnosis || null;
+      hrCalibrated.value = Boolean(diagnosis && talentData.hrCalibrated);
       if (diagnosis) {
         talentDiagnosis.value = diagnosis;
         talentSkillCoverage.value = Number(talentData.skillCoverage || 0);
@@ -1187,14 +1195,8 @@ async function updateResumeMatch(forceRecompute = false) {
         if (enterpriseDimensions.length) {
           matchDimensions.splice(0, matchDimensions.length, ...enterpriseDimensions);
         }
-        const metrics = assessmentMetrics.value;
-        if (metrics.length) {
-          profileMatch.value = Math.round(metrics.reduce((sum, item) => {
-            const target = normalizeAssessmentScore(item.target, 0);
-            const fit = target > 0 ? Math.min(100, Math.round(item.score / target * 100)) : item.score;
-            return sum + fit;
-          }, 0) / metrics.length);
-        }
+        const machineScore = Number(talentData.machineScore ?? diagnosis.matchScore);
+        if (Number.isFinite(machineScore)) profileMatch.value = Math.round(machineScore);
       }
     } catch {
       // 聚类岗位暂不可用时保留原求职者匹配结果。
@@ -1677,6 +1679,29 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   color: #173443;
   font-size: 15px;
   font-weight: 700;
+}
+
+.job-option__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.job-source-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: #6b7c85;
+  background: #eef3f5;
+}
+
+.job-source-badge.is-enterprise {
+  color: #0f6b5c;
+  background: #e2f4ef;
 }
 
 .job-option > small {
@@ -3139,6 +3164,15 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   font-size: 12px;
   background: #eef7f8;
   border-radius: 6px;
+}
+
+.evaluation-card-head > span .score-source-note {
+  display: block;
+  margin-top: 2px;
+  color: #7b95a0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .skill-matrix-table {

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -222,7 +221,7 @@ public class UnifiedMatchEngine
     private String safe(String value) { return value == null ? "" : value; }
     private String normalizeText(String value)
     {
-        return safe(value).toLowerCase(Locale.ROOT).replaceAll("[\\s._-]+", "");
+        return MatchKeys.text(value);
     }
 
     private static class SkillClassification
