@@ -421,6 +421,16 @@
                       >{{ skill }}</span
                     >
                     <em v-if="!stage.skills.length">{{ stage.emptyText }}</em>
+                    <button
+                      v-if="stage.hasMore"
+                      type="button"
+                      class="funnel-expand-button"
+                      :aria-expanded="stage.expanded"
+                      @click="toggleFunnelStage(stage.key)"
+                    >
+                      <template v-if="stage.expanded">收起</template>
+                      <template v-else>展开其余 {{ stage.moreCount }} 项</template>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -935,6 +945,7 @@ const metricOverrides = ref(readStore(METRIC_STORAGE_KEY));
 
 // 按指标口径算出的综合匹配度缓存：{ [candidateId]: score }
 const scoreCache = ref(readStore(SCORE_STORAGE_KEY));
+const expandedFunnelStages = ref([]);
 
 const jobFilter = ref("");
 const stageFilter = ref("");
@@ -1335,7 +1346,7 @@ const assessmentMetrics = computed(() => {
       override.target !== undefined ? normalizeScore(override.target, row.target) : row.target;
     return {
       ...row,
-      jobStandard: row.jobStandard,
+      jobStandard: override.jobStandard || row.jobStandard,
       candidateFact:
         row.label === "学历专业"
           ? normalizeEducationDisplay(override.candidateFact) || row.candidateFact
@@ -1546,12 +1557,25 @@ const skillFunnelStages = computed(() => {
       emptyText: "技能已全部覆盖",
       tone: "missing",
     },
-  ].map((stage) => ({
-    ...stage,
-    skills: stage.skills.slice(0, 5),
-    width: Math.max(14, Math.round((stage.count / maxCount) * 100)),
-  }));
+  ].map((stage) => {
+    const expanded = expandedFunnelStages.value.includes(stage.key);
+    const total = stage.skills.length;
+    return {
+      ...stage,
+      skills: expanded ? stage.skills : stage.skills.slice(0, 5),
+      expanded,
+      hasMore: total > 5,
+      moreCount: Math.max(0, total - 5),
+      width: Math.max(14, Math.round((stage.count / maxCount) * 100)),
+    };
+  });
 });
+
+function toggleFunnelStage(stageKey) {
+  expandedFunnelStages.value = expandedFunnelStages.value.includes(stageKey)
+    ? expandedFunnelStages.value.filter((key) => key !== stageKey)
+    : [...expandedFunnelStages.value, stageKey];
+}
 
 function normalizeSkillObjects(value) {
   if (!Array.isArray(value)) return [];
@@ -3260,6 +3284,22 @@ onBeforeUnmount(() => {
   color: #8a9aa1;
   font-style: normal;
   background: #fbfcfd;
+}
+.funnel-expand-button {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  color: #1684a0;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: #eef8fb;
+  border: 1px solid #c9e8ee;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.funnel-expand-button:hover {
+  color: #0e6176;
+  background: #e2f3f7;
 }
 .funnel-summary {
   display: grid;

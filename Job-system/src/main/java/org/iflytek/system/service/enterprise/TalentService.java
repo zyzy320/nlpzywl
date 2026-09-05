@@ -13,6 +13,7 @@ import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -549,8 +550,9 @@ public class TalentService
         diag.put("profile", profile);
         diag.put("stability", stability);
         List<String> candidateSkills = stringList(match.get("candidateSkills"));
-        diag.put("skillTags", skillTags(candidateSkills.isEmpty()
-                ? parseResumeSkills(resume) : candidateSkills));
+        List<Map<String, Object>> skillTagItems = skillTags(candidateSkills.isEmpty()
+                ? parseResumeSkills(resume) : candidateSkills);
+        diag.put("skillTags", skillTagItems);
         diag.put("projects", projects);
         diag.put("radar", radar);
         diag.put("coverage", coverage);
@@ -561,7 +563,11 @@ public class TalentService
                 dimension("工作年限", experienceScore),
                 dimension("稳定性", stabilityScore),
                 dimension("专业技能", skillScore)));
-        diag.put("jobStandards", buildJobStandards(job.jobRequirements()));
+        Map<String, String> jobStandards = buildJobStandards(job);
+        diag.put("jobStandards", jobStandards);
+        diag.put("assessmentMetrics", buildAssessmentMetrics(
+                radar, profile, stability, jobStandards, skillTagItems,
+                projects, skillCoverage));
         diag.put("fullMatch", fullMatch);
         diag.put("partialMatch", partialMatch);
         diag.put("noMatch", noMatch);
@@ -610,6 +616,52 @@ public class TalentService
         item.put("label", label);
         item.put("value", value);
         return item;
+    }
+
+    /** 诊断接口直接返回统一的五项指标，两个端只负责展示，不再各自拼装评分。 */
+    private List<Map<String, Object>> buildAssessmentMetrics(Map<String, Object> radar,
+                                                              Map<String, Object> profile,
+                                                              Map<String, Object> stability,
+                                                              Map<String, String> jobStandards,
+                                                              List<Map<String, Object>> skillTags,
+                                                              List<Map<String, Object>> projects,
+                                                              int skillCoverage)
+    {
+        List<String> labels = List.of("学历专业", "项目经历", "工作年限", "稳定性", "专业技能");
+        List<?> candidates = radar.get("candidate") instanceof List<?> values
+                ? values : List.of();
+        List<?> requirements = radar.get("requirement") instanceof List<?> values
+                ? values : List.of();
+        String education = firstNonEmpty(stringValue(profile.get("education")), "学历、专业信息待补充");
+        String projectFact = projects == null || projects.isEmpty()
+                ? "项目经历待补充"
+                : projects.size() + "段相关项目，最高匹配"
+                    + projects.stream().mapToInt(item -> number(item.get("match"), 0)).max().orElse(0) + "%";
+        String experience = firstNonEmpty(stringValue(profile.get("experience")), "工作年限待补充");
+        String stabilityFact = number(stability.get("jobChangeCount"), -1) >= 0
+                ? "跳槽公司数：" + number(stability.get("jobChangeCount"), 0) + "家"
+                : "跳槽公司数：待核验";
+        String skillFact = skillTags == null || skillTags.isEmpty()
+                ? "技能覆盖率" + skillCoverage + "%"
+                : "识别" + skillTags.size() + "项技能，覆盖率" + skillCoverage + "%";
+        List<String> facts = List.of(education, projectFact, experience, stabilityFact, skillFact);
+
+        List<Map<String, Object>> metrics = new ArrayList<>();
+        for (int i = 0; i < labels.size(); i++)
+        {
+            String label = labels.get(i);
+            int score = number(i < candidates.size() ? candidates.get(i) : null, 0);
+            int target = number(i < requirements.size() ? requirements.get(i) : null, 80);
+            Map<String, Object> metric = new LinkedHashMap<>();
+            metric.put("label", label);
+            metric.put("jobStandard", jobStandards.getOrDefault(label, EMPTY_JOB_STANDARD));
+            metric.put("candidateFact", facts.get(i));
+            metric.put("score", score);
+            metric.put("target", target);
+            metric.put("baseScore", target);
+            metrics.add(metric);
+        }
+        return metrics;
     }
 
     private List<Map<String, Object>> transferSkillItems(List<String> skills)
@@ -736,6 +788,7 @@ public class TalentService
             }
         }
 
+        diag = refreshLegacyDiagnosisWithUnifiedMatch(diag, c);
         backfillMissingWorkYears(diag, c);
         applyCurrentJobStandards(diag, c);
 
@@ -752,6 +805,39 @@ public class TalentService
         }
         diag.put("remarks", remarkList);
         return diag;
+    }
+
+    /**
+     * 兼容统一评分上线前已经入库的诊断：没有人工校准基线时按当前岗位重新计算，
+     * 避免岗位显示“本科”而旧的学历分仍停留在未识别岗位标准时的分数。
+     */
+    private Map<String, Object> refreshLegacyDiagnosisWithUnifiedMatch(Map<String, Object> diagnosis,
+                                                                         EntCandidate candidate)
+    {
+        if (candidate == null || diagnosis == null || diagnosis.isEmpty()
+                || diagnosis.containsKey("assessmentBaseline"))
+        {
+            return diagnosis;
+        }
+
+        EntJob job = resolveCandidateJob(candidate.getApplyJobId(), candidate.getApplyJob());
+        if (job == null) return diagnosis;
+
+        try
+        {
+            CandidateResume resume = resolveLinkedResume(candidate);
+            if (resume == null) resume = toGeneratedResume(candidate);
+            MatchJobSource jobView = MatchJobSource.ofEntJob(job);
+            Map<String, Object> refreshed = buildDiagnosisFromResumeAndJob(
+                    resume, jobView, parseObject(job.getRemark()), evaluateMatch(jobView, resume));
+            refreshed.put("id", candidate.getId());
+            return refreshed;
+        }
+        catch (Exception e)
+        {
+            log.warn("按统一岗位标准刷新历史人才诊断失败 candidateId={}", candidate.getId(), e);
+            return diagnosis;
+        }
     }
 
     /**
@@ -1163,10 +1249,27 @@ public class TalentService
      * 岗位达标标准只取岗位发布中的任职要求原文，不在前端或诊断结果中维护静态文案。
      * 稳定性不是岗位任职要求，因此按产品口径固定显示反斜杠。
      */
-    private Map<String, String> buildJobStandards(String jobRequirements)
+    private Map<String, String> buildJobStandards(MatchJobSource job)
     {
-        List<String> requirements = jobRequirements == null
-                ? new ArrayList<>() : parseTextList(jobRequirements);
+        if (job == null)
+        {
+            return buildJobStandards(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        }
+        return buildJobStandards(parseTextList(job.jobRequirements()),
+                parseTextList(job.requiredSkills()), parseTextList(job.preferredSkills()));
+    }
+
+    private Map<String, String> buildJobStandards(EntJob job)
+    {
+        if (job == null) return buildJobStandards((MatchJobSource) null);
+        return buildJobStandards(effectiveJobRequirementList(job),
+                parseTextList(job.getRequiredSkills()), parseTextList(job.getPreferredSkills()));
+    }
+
+    private Map<String, String> buildJobStandards(List<String> requirements,
+                                                    List<String> requiredSkills,
+                                                    List<String> preferredSkills)
+    {
         List<String> education = new ArrayList<>();
         List<String> projects = new ArrayList<>();
         List<String> experience = new ArrayList<>();
@@ -1198,6 +1301,10 @@ public class TalentService
             }
         }
 
+        // 必备/加分技能与任职要求同属岗位标准，不能只用于漏斗而不出现在指标明细。
+        skills.addAll(requiredSkills == null ? new ArrayList<>() : requiredSkills);
+        skills.addAll(preferredSkills == null ? new ArrayList<>() : preferredSkills);
+
         Map<String, String> standards = new LinkedHashMap<>();
         standards.put("学历专业", joinJobRequirements(education));
         standards.put("项目经历", joinJobRequirements(projects));
@@ -1209,32 +1316,52 @@ public class TalentService
 
     private String joinJobRequirements(List<String> requirements)
     {
-        return requirements.isEmpty() ? EMPTY_JOB_STANDARD : String.join("；", requirements);
+        if (requirements == null || requirements.isEmpty()) return EMPTY_JOB_STANDARD;
+        return String.join("；", new LinkedHashSet<>(requirements));
+    }
+
+    /**
+     * 岗位发布页的结构化标准可能在 requirements，也可能在 remark 元数据中。
+     * 这里统一成匹配引擎使用的岗位要求文本，求职者端预览和企业端入库共用。
+     */
+    private String effectiveJobRequirements(EntJob job)
+    {
+        return String.join("；", effectiveJobRequirementList(job));
+    }
+
+    private String jobEducationStandard(Map<String, Object> metadata)
+    {
+        if (metadata == null || metadata.isEmpty()) return "";
+        return firstNonEmpty(
+                stringValue(metadata.get("education")),
+                stringValue(metadata.get("学历")),
+                stringValue(metadata.get("educationLevel")));
+    }
+
+    private List<String> effectiveJobRequirementList(EntJob job)
+    {
+        if (job == null) return new ArrayList<>();
+        List<String> requirements = parseTextList(job.getRequirements());
+        Map<String, Object> metadata = parseObject(job.getRemark());
+        String education = jobEducationStandard(metadata);
+        boolean hasEducationRequirement = requirements.stream()
+                .anyMatch(item -> EDUCATION_REQUIREMENT_PATTERN.matcher(defaultString(item)).find());
+        if (StringUtils.isNotEmpty(education) && !hasEducationRequirement)
+        {
+            requirements.add(0, "学历要求：" + education);
+        }
+        return new ArrayList<>(new LinkedHashSet<>(requirements));
     }
 
     private Map<String, String> currentJobStandards(EntCandidate candidate)
     {
         if (candidate == null)
         {
-            return buildJobStandards(null);
+            return buildJobStandards((MatchJobSource) null);
         }
         EntJob job = resolveCandidateJob(
                 candidate.getApplyJobId(), candidate.getApplyJob());
-        Map<String, String> standards = buildJobStandards(job == null ? null : job.getRequirements());
-        if (job != null)
-        {
-            // 岗位发布页的学历要求保存在 remark 元数据中，优先与岗位信息弹窗保持一致。
-            Map<String, Object> metadata = parseObject(job.getRemark());
-            String education = firstNonEmpty(
-                    stringValue(metadata.get("education")),
-                    stringValue(metadata.get("学历")),
-                    stringValue(metadata.get("educationLevel")));
-            if (StringUtils.isNotEmpty(education))
-            {
-                standards.put("学历专业", education);
-            }
-        }
-        return standards;
+        return buildJobStandards(job);
     }
 
     /**

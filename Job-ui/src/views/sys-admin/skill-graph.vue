@@ -18,7 +18,7 @@
               重置筛选
             </button>
             <button v-if="viewMode === '3d'" class="btn-admin-outline" @click="resetThreeCamera">重置视角</button>
-            <button class="btn-admin-outline flex items-center gap-1" @click="handleSync" :disabled="syncing">
+            <button v-if="!props.readonly" class="btn-admin-outline flex items-center gap-1" @click="handleSync" :disabled="syncing">
               <svg class="w-4 h-4" :class="{ 'animate-spin': syncing }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
               </svg>
@@ -59,6 +59,15 @@
               class="job-search"
               @select="onJobSelect"
             />
+            <el-select
+              v-model="selectedJobLevel"
+              placeholder="岗位级别"
+              clearable
+              class="job-level-search"
+              @change="onJobLevelChange"
+            >
+              <el-option v-for="level in jobLevelOptions" :key="level" :label="level" :value="level" />
+            </el-select>
           </div>
           <div class="type-filter-group">
             <div class="position-limit-group">
@@ -96,7 +105,7 @@
         <div v-show="!loading && (!graphData || !graphData.nodes || graphData.nodes.length === 0)" class="flex flex-col items-center justify-center graph-container text-gray-400">
           <p class="text-lg mb-2">暂无图谱数据</p>
           <p class="text-sm mb-4">请先同步岗位与能力数据到 Neo4j 图谱</p>
-          <button class="btn-admin-outline" @click="handleSync" :disabled="syncing">立即同步</button>
+          <button v-if="!props.readonly" class="btn-admin-outline" @click="handleSync" :disabled="syncing">立即同步</button>
         </div>
         <div ref="chartRef" class="graph-container" v-show="viewMode === '2d' && !loading && viewGraphData.nodes.length > 0"></div>
         <ThreeForceGraph
@@ -128,6 +137,7 @@
             <div><span>薪资</span><strong>{{ nodeDetail.salary || '暂无' }}</strong></div>
             <div><span>公司</span><strong>{{ nodeDetail.company || '暂无' }}</strong></div>
             <div><span>城市</span><strong>{{ nodeDetail.city || '暂无' }}</strong></div>
+            <div><span>级别</span><strong>{{ nodeDetail.jobLevel || '暂无' }}</strong></div>
           </div>
           <h5 class="font-semibold text-gray-700 mb-2">职责摘要</h5>
           <p class="text-gray-600 text-sm whitespace-pre-line">{{ nodeDetail.summary || '暂无' }}</p>
@@ -163,6 +173,13 @@ import * as echarts from "echarts";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { getFullGraph, getGraphStatistics, triggerSync } from "@/api/system/graph";
 import request from "@/utils/request";
+
+const props = defineProps({
+  readonly: {
+    type: Boolean,
+    default: false
+  }
+});
 
 const ThreeForceGraph = defineAsyncComponent(() => import("@/components/ThreeForceGraph.vue"));
 
@@ -284,13 +301,21 @@ const onSkillFilter = async () => {
 
 // 岗位搜索
 const jobSearchKeyword = ref("");
+const selectedJobLevel = ref("");
+const jobLevelOptions = ["初级", "中级", "高级"];
 const searchJobOptions = async (queryString, cb) => {
   if (!queryString || queryString.trim().length === 0) { cb([]); return; }
   try {
-    const res = await request({ url: '/knowledge-graph/admin/search', method: 'get', params: { keyword: queryString, limit: 10 } });
+    const res = await request({ url: '/knowledge-graph/admin/search', method: 'get', params: { keyword: queryString, limit: 10, jobLevel: selectedJobLevel.value || undefined } });
     const list = ((res.data || res) || []).map(item => ({ id: item.id, value: item.name, skills: item.skills || [] }));
     cb(list);
   } catch (e) { cb([]); }
+};
+
+const onJobLevelChange = async () => {
+  jobSearchKeyword.value = "";
+  focusNodeId.value = "";
+  await loadGraphData("", selectedSkills.value);
 };
 
 // 选中岗位，过滤图谱只显示该岗位及技能
@@ -319,6 +344,7 @@ const resetFilter = async () => {
   selectedTypes.value = ["position", "skill", "company"];
   selectedSkills.value = [];
   jobSearchKeyword.value = "";
+  selectedJobLevel.value = "";
   focusNodeId.value = "";
   positionLimit.value = DEFAULT_POSITION_LIMIT;
   appliedPositionLimit.value = DEFAULT_POSITION_LIMIT;
@@ -366,7 +392,8 @@ const loadGraphData = async (focusJobId = "", skillNames = []) => {
         positionLimit: appliedPositionLimit.value,
         showAll: showAllPositions.value,
         focusJobId: focusJobId || undefined,
-        skills: skillNames.length ? skillNames.join(",") : undefined
+        skills: skillNames.length ? skillNames.join(",") : undefined,
+        jobLevel: selectedJobLevel.value || undefined
       }),
       getGraphStatistics()
     ]);
@@ -596,13 +623,14 @@ onUnmounted(function() {
 .graph-3d-fullscreen { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; border: 0; border-radius: 0; background: #ffffff; }
 .graph-3d-fullscreen .admin-card-header { position: relative; z-index: 3; flex-shrink: 0; background: #ffffff; }
 .graph-3d-fullscreen .admin-card-body { flex: 1; min-height: 0; background: #ffffff; }
-.graph-search { width: 280px; }
-.job-search { width: 180px; }
+.graph-search { width: 220px; flex: 0 0 220px; }
+.job-search { width: 370px; flex: 0 0 370px; }
+.job-level-search { width: 90px; flex: 0 0 90px; }
 .relation-count { padding-left: 0.75rem; border-left: 1px solid #e5e7eb; color: #6b7280; font-size: 0.875rem; white-space: nowrap; }
 .search-item { display: flex; flex-direction: column; gap: 2px; }
 .search-item strong { font-size: 14px; }
 .search-skills { font-size: 12px; color: #909399; }
-.detail-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.detail-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
 .detail-facts > div { min-width: 0; padding: 10px; border: 1px solid #ebeef5; border-radius: 6px; background: #fafafa; }
 .detail-facts span { display: block; color: #909399; font-size: 12px; }
 .detail-facts strong { display: block; margin-top: 5px; color: #303133; font-size: 13px; overflow-wrap: anywhere; }
@@ -629,11 +657,12 @@ onUnmounted(function() {
   .title-and-mode { width: 100%; justify-content: space-between; }
   .toolbar-actions { width: 100%; justify-content: flex-start; }
   .search-group { width: 100%; }
-  .graph-search, .job-search { width: calc(50% - 4px); }
+  .graph-search, .job-search, .job-level-search { flex: 1 1 0; width: calc(33.333% - 6px); }
   .type-filter-group { align-items: flex-start; flex-wrap: wrap; }
   .position-limit-group { width: 100%; padding-right: 0; padding-bottom: 8px; border-right: 0; border-bottom: 1px solid #e5e7eb; flex-wrap: wrap; }
   .type-filter-group :deep(.el-checkbox-group) { flex-wrap: wrap; }
   .relation-count { padding-left: 0; border-left: 0; }
+  .detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .graph-container { height: 520px; }
   .graph-3d-fullscreen .graph-container { height: 100%; }
 }

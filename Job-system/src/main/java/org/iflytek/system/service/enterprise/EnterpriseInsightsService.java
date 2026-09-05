@@ -242,6 +242,7 @@ public class EnterpriseInsightsService {
     private Map<String, Object> toEmergingJob(JobPosition j, boolean includeDetail) {
         Map<String, Object> m = new LinkedHashMap<>();
         // 🔴 最关键：过滤 tags，只保留真正的"短标签"，把"1.xxx 2.yyy"这种任职要求长文直接丢掉
+        // 企业端左侧技能标签严格取 emerging_job_cluster.required_skills。
         List<String> rawTags = parseTags(j.getTags());
         List<String> onlyRealTags = new ArrayList<>();
         for (String t : rawTags) {
@@ -502,7 +503,7 @@ public class EnterpriseInsightsService {
                     .collect(Collectors.toList());
         }
         // 逗号分隔格式
-        return Arrays.stream(tags.split("[,，;；]"))
+        return Arrays.stream(tags.split("[,，;；、]"))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());

@@ -515,7 +515,7 @@
                     </div>
                     <div class="ejob-item__techs">
                       <span
-                        v-for="t in (job.techs || [])"
+                        v-for="t in visibleJobSkills(job)"
                         :key="`${job.id}-${t}`"
                         class="ent-tag"
                         >{{ t }}</span
@@ -830,6 +830,13 @@ const opportunitySkills = (job) =>
     ...(job?.requiredSkills || []),
     ...(job?.preferredSkills || []),
   ].filter(Boolean))].slice(0, 5);
+
+const visibleJobSkills = (job) =>
+  [...new Set([
+    ...(Array.isArray(job?.techs) ? job.techs : []),
+    ...(Array.isArray(job?.requiredSkills) ? job.requiredSkills : []),
+    ...(Array.isArray(job?.tags) ? job.tags : []),
+  ].map((item) => String(item || "").trim()).filter(Boolean))].slice(0, 5);
 
 const medianValue = (values) => {
   const sorted = values.slice().sort((a, b) => a - b);

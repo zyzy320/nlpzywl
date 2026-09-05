@@ -2262,4 +2262,22 @@ onMounted(() => {
     gap: 0;
   }
 }
+
+/* 仅将左上角、左下角 Logo 对齐到左侧主文案 */
+@media (min-width: 768px) {
+  .nav-content,
+  .footer-content {
+    width: 100%;
+    max-width: 68rem;
+    padding: 0;
+    transform: translateX(-1.2rem) !important;
+  }
+}
+
+@media (min-width: 1400px) {
+  .nav-content,
+  .footer-content {
+    transform: translateX(-5.5rem) !important;
+  }
+}
 </style>

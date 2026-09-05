@@ -24,4 +24,6 @@ public interface EmergingJobClusterMapper
     List<JobPosition> selectByJobNameLike(@Param("jobName") String jobName);
 
     List<JobPosition> selectByJobNames(@Param("jobNames") List<String> jobNames);
+
+    List<Long> selectCurrentJobIdsByLevel(@Param("jobLevel") String jobLevel);
 }

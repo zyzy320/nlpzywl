@@ -189,7 +189,7 @@
 
       <section v-reveal id="match-results" class="match-result-section">
         <div class="match-section-title">
-          <div><span>01</span><div><h2>总体评估</h2><p>岗位与简历的综合匹配评估</p></div></div>
+          <div><span>02</span><div><h2>总体评估</h2><p>岗位与简历的综合匹配评估</p></div></div>
         </div>
         <div class="overall-score">
           <div class="assessment-overview-card score-module-card">
@@ -263,6 +263,16 @@
                 <div class="funnel-skills">
                   <span v-for="skill in stage.skills" :key="`${stage.key}-${skill}`">{{ skill }}</span>
                   <em v-if="!stage.skills.length">{{ stage.emptyText }}</em>
+                  <button
+                    v-if="stage.hasMore"
+                    type="button"
+                    class="funnel-expand-button"
+                    :aria-expanded="stage.expanded"
+                    @click="toggleFunnelStage(stage.key)"
+                  >
+                    <template v-if="stage.expanded">收起</template>
+                    <template v-else>展开其余 {{ stage.moreCount }} 项</template>
+                  </button>
                 </div>
               </div>
             </div>
@@ -300,7 +310,7 @@
 
       <section v-reveal id="ability-analysis" class="match-result-section">
         <div class="match-section-title">
-          <div><span>02</span><div><h2>能力诊断</h2><p>从匹配结果中提炼优势证据、提升顺序和下一步行动</p></div></div>
+          <div><span>03</span><div><h2>能力诊断</h2><p>从匹配结果中提炼优势证据、提升顺序和下一步行动</p></div></div>
         </div>
         <div class="diagnosis-board">
           <div class="diagnosis-summary">
@@ -325,7 +335,7 @@
 
       <section v-reveal id="learning-plan" class="match-result-section">
         <div class="match-section-title">
-          <div><span>03</span><div><h2>学习计划</h2><p>围绕能力差距安排阶段目标，完成后可适配更多岗位</p></div></div>
+          <div><span>04</span><div><h2>学习计划</h2><p>围绕能力差距安排阶段目标，完成后可适配更多岗位</p></div></div>
           <strong>预计周期：{{ learningPlanWeeks }} 周</strong>
         </div>
         <div class="learning-roadmap">
@@ -816,6 +826,7 @@ const matchedSkills = ref([]);
 const missingSkills = ref([]);
 const talentDiagnosis = ref(null);
 const talentSkillCoverage = ref(0);
+const expandedFunnelStages = ref([]);
 
 function normalizeAssessmentScore(value, fallback = 70) {
   const number = Number(value);
@@ -983,17 +994,21 @@ const skillMatrixRows = computed(() => {
       });
   };
 
-  // 与企业端人才诊断保持同一口径：不能只显示 topSkills，所有匹配层级和岗位缺口都进入矩阵。
+  // 与企业端人才诊断保持同一口径：优先使用统一诊断结果，缺口行使用相同的默认等级。
   enterpriseSkills.forEach((item, index) => appendRow(item?.name || item?.skill, index, item));
-  [
-    ...result.required,
-    ...result.bonus,
-    ...fullMatch,
-    ...partialMatch,
-    ...transferSkills,
-    ...noMatch,
-    ...missingSkills.value,
-  ].forEach((skill, index) => appendRow(typeof skill === 'string' ? skill : skill?.name, enterpriseSkills.length + index));
+  if (enterpriseSkills.length) {
+    [...noMatch, ...missingSkills.value].forEach((skill, index) => appendRow(
+      typeof skill === 'string' ? skill : skill?.name,
+      enterpriseSkills.length + index,
+      { requirement: 80, candidate: 40 },
+    ));
+  } else {
+    fullMatch.forEach((skill, index) => appendRow(skill, index, { requirement: 90, candidate: 90 }));
+    partialMatch.forEach((skill, index) => appendRow(skill, fullMatch.length + index, { requirement: 82, candidate: 68 }));
+    transferSkills.forEach((skill, index) => appendRow(skill, fullMatch.length + partialMatch.length + index, { requirement: 72, candidate: 65 }));
+    noMatch.forEach((skill, index) => appendRow(skill, fullMatch.length + partialMatch.length + transferSkills.length + index, { requirement: 80, candidate: 40 }));
+    missingSkills.value.forEach((skill, index) => appendRow(skill, fullMatch.length + partialMatch.length + transferSkills.length + noMatch.length + index, { requirement: 80, candidate: 40 }));
+  }
   return rows;
 });
 
@@ -1008,15 +1023,17 @@ const skillCoveragePercent = computed(() => {
   return total ? Math.round(coveredSkillCount.value / total * 100) : 0;
 });
 const projectEvidenceSkills = computed(() => {
-  const projectText = normalizeSkill(currentResume.value?.projectExperience || '');
-  if (!projectText) return [];
+  if (!talentDiagnosis.value?.projects?.length) return [];
   return skillMatrixRows.value
+    .filter((item) => item.candidateLevel >= 4)
     .map((item) => item.skill)
-    .filter((skill) => projectText.includes(normalizeSkill(skill)));
+    .slice(0, 3);
 });
 const skillFunnelStages = computed(() => {
   const requiredSkills = skillMatrixRows.value.map((item) => item.skill);
   if (!requiredSkills.length) return [];
+  const matched = skillMatrixRows.value.filter((item) => item.gap >= -1).map((item) => item.skill);
+  const missing = skillMatrixRows.value.filter((item) => item.gap < -1).map((item) => item.skill);
   const maxCount = Math.max(requiredSkills.length, 1);
   const stages = [
     {
@@ -1030,8 +1047,8 @@ const skillFunnelStages = computed(() => {
     {
       key: 'matched',
       label: '简历命中',
-      count: matchedSkills.value.length,
-      skills: matchedSkills.value,
+      count: matched.length,
+      skills: matched,
       emptyText: '简历暂未命中技能',
       tone: 'matched',
     },
@@ -1046,19 +1063,32 @@ const skillFunnelStages = computed(() => {
     {
       key: 'missing',
       label: '建议补齐',
-      count: missingSkills.value.length,
-      skills: missingSkills.value,
+      count: missing.length,
+      skills: missing,
       emptyText: '技能已全部覆盖',
       tone: 'missing',
     },
   ];
 
-  return stages.map((stage) => ({
-    ...stage,
-    skills: stage.skills.slice(0, 5),
-    width: Math.max(14, Math.round(stage.count / maxCount * 100)),
-  }));
+  return stages.map((stage) => {
+    const expanded = expandedFunnelStages.value.includes(stage.key);
+    const total = stage.skills.length;
+    return {
+      ...stage,
+      skills: expanded ? stage.skills : stage.skills.slice(0, 5),
+      expanded,
+      hasMore: total > 5,
+      moreCount: Math.max(0, total - 5),
+      width: Math.max(14, Math.round(stage.count / maxCount * 100)),
+    };
+  });
 });
+
+function toggleFunnelStage(stageKey) {
+  expandedFunnelStages.value = expandedFunnelStages.value.includes(stageKey)
+    ? expandedFunnelStages.value.filter((key) => key !== stageKey)
+    : [...expandedFunnelStages.value, stageKey];
+}
 const coverageHoverType = ref('');
 const coverageTooltipPosition = reactive({ x: 0, y: 0 });
 const coverageTooltipSkills = computed(() => (
@@ -2711,6 +2741,22 @@ async function enterCourse(stageIndex, resourceIndex, resource) {
   color: #8a9aa1;
   font-style: normal;
   background: #fbfcfd;
+}
+.funnel-expand-button {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  color: #1684a0;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: #eef8fb;
+  border: 1px solid #c9e8ee;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.funnel-expand-button:hover {
+  color: #0e6176;
+  background: #e2f3f7;
 }
 
 .funnel-summary {

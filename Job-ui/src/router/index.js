@@ -67,7 +67,8 @@ export const constantRoutes = [
     children: [
       {
         path: "/index",
-        component: () => import("@/views/index"),
+        // 关闭若依原生首页，保留旧地址兼容已有链接。
+        redirect: "/sys-admin/data-governance",
         name: "Index",
         meta: { title: "首页", icon: "dashboard", affix: true },
       },
@@ -102,6 +103,13 @@ export const constantRoutes = [
 
     hidden: true,
     meta: { roles: ["student"] },
+  },
+  {
+    path: "/candidate/skill-graph",
+    name: "CandidateSkillGraph",
+    component: () => import("@/views/candidate/skill-graph.vue"),
+    hidden: true,
+    meta: { roles: ["student", "candidate"], title: "技能图谱" },
   },
   {
     path: "/candidate/job-evolution",
@@ -231,6 +239,12 @@ export const constantRoutes = [
         component: () => import("@/views/enterprise/insights/index.vue"),
         name: "EnterpriseInsights",
         meta: { title: "岗位洞察", roles: ["teacher", "enterprise"] },
+      },
+      {
+        path: "job-evolution",
+        component: () => import("@/views/enterprise/job-evolution/index.vue"),
+        name: "EnterpriseJobEvolution",
+        meta: { title: "技能演变", roles: ["teacher", "enterprise"] },
       },
       {
         path: "agents",

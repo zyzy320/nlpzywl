@@ -22,7 +22,7 @@
         <div class="admin-card-body">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-gray-500 text-sm">已发布图谱</p>
+              <p class="text-gray-500 text-sm">已发布岗位</p>
               <p class="text-3xl font-bold text-green-500 mt-2">{{ publishedJobs }}</p>
             </div>
             <div class="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
@@ -625,7 +625,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { ElMessage, ElDialog, ElForm, ElFormItem, ElInput, ElDatePicker } from "element-plus";
 import {
   listEmergingPosition,
@@ -659,7 +659,7 @@ const dateRangeLabels = {
   "quarter": "近三个月"
 };
 
-const categories = [
+const categoryOptions = [
   "AI/机器学习",
   "前端开发",
   "后端开发",
@@ -670,13 +670,16 @@ const categories = [
   "运维/DevOps"
 ];
 
-const categoryMap = {
-  "AI算法工程师": "AI/机器学习",
-  "前端开发工程师": "前端开发",
-  "云计算架构师": "云计算/大数据",
-  "数据分析师": "数据分析",
-  "产品经理": "产品经理"
-};
+const categoryRules = [
+  { category: "AI/机器学习", keywords: ["人工智能", "AI", "算法", "机器学习", "深度学习", "大模型", "自然语言", "计算机视觉"] },
+  { category: "前端开发", keywords: ["前端", "web开发", "网页", "vue", "react", "javascript", "typescript"] },
+  { category: "后端开发", keywords: ["后端", "服务端", "java", "python开发", "go开发", "node.js", "接口开发"] },
+  { category: "云计算/大数据", keywords: ["云计算", "大数据", "数据工程", "数据仓库", "hadoop", "spark", "kubernetes", "k8s"] },
+  { category: "数据分析", keywords: ["数据分析", "商业分析", "经营分析", "数据挖掘", "数据可视化"] },
+  { category: "产品经理", keywords: ["产品经理", "产品设计", "产品运营"] },
+  { category: "测试开发", keywords: ["测试开发", "软件测试", "自动化测试", "质量保证", "qa"] },
+  { category: "运维/DevOps", keywords: ["运维", "devops", "开发运维", "系统管理员", "网络工程"] }
+];
 
 const formData = ref({
   id: null,
@@ -702,6 +705,14 @@ const statistics = ref({
   published: 0,
   rejected: 0,
   offline: 0
+});
+
+const categories = computed(() => {
+  const values = new Set(categoryOptions);
+  jobs.value.forEach((job) => {
+    if (job.category) values.add(job.category);
+  });
+  return Array.from(values);
 });
 
 const statusAliasMap = {
@@ -850,6 +861,31 @@ const parseTags = (tags, job) => {
   return [job.department, job.sourceType].map(cleanListItem).filter(Boolean);
 };
 
+const getJobCategory = (job) => {
+  const rawCategory = String(
+    job?.category || job?.industry || job?.categoryName || "",
+  ).trim();
+  const text = [
+    job?.title,
+    rawCategory,
+    job?.source,
+    Array.isArray(job?.tags) ? job.tags.join(" ") : job?.tags,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  const exact = categoryOptions.find((category) =>
+    rawCategory.toLowerCase() === category.toLowerCase(),
+  );
+  if (exact) return exact;
+
+  const matched = categoryRules.find((rule) =>
+    rule.keywords.some((keyword) => text.includes(keyword.toLowerCase())),
+  );
+  return matched?.category || rawCategory || "其他";
+};
+
 const buildSalary = (job) => {
   if (job.mergedJobCount || job.companyCount) {
     const confidence = Number(job.qualityScore);
@@ -887,6 +923,7 @@ const normalizeJob = (job) => {
       job.jobUrl ||
       job.url ||
       "",
+    category: getJobCategory(job),
     introduction: job.introduction || job.jd || "",
     companyIntro: job.companyIntro || "",
     requirements: parseRequirements(job.requirements),
@@ -959,7 +996,7 @@ const filteredJobs = computed(() => {
       job.title.toLowerCase().includes(searchKeyword.value.toLowerCase()) ||
       job.company.toLowerCase().includes(searchKeyword.value.toLowerCase());
     const matchStatus = !activeStatus.value || normalizeStatus(job.status) === activeStatus.value;
-    const matchCategory = !activeCategory.value || categoryMap[job.title] === activeCategory.value;
+    const matchCategory = !activeCategory.value || job.category === activeCategory.value;
     const matchDateRange = checkDateRange(job.discoveryDate);
     
     console.log(`岗位 ${job.title} 过滤结果:`, { matchKeyword, matchStatus, matchCategory, matchDateRange, status: job.status });
@@ -971,8 +1008,9 @@ const filteredJobs = computed(() => {
 
   if (sortOrder.value) {
     result.sort((a, b) => {
-      const dateA = new Date(a.discoveryDate);
-      const dateB = new Date(b.discoveryDate);
+      const dateA = getJobTimestamp(a);
+      const dateB = getJobTimestamp(b);
+      if (dateA === dateB) return Number(b.id || 0) - Number(a.id || 0);
       return sortOrder.value === 'desc' ? dateB - dateA : dateA - dateB;
     });
   }
@@ -984,6 +1022,7 @@ const checkDateRange = (dateStr) => {
   if (!dateRange.value) return true;
   
   const jobDate = new Date(dateStr);
+  if (Number.isNaN(jobDate.getTime())) return false;
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   
@@ -1007,6 +1046,20 @@ const checkDateRange = (dateStr) => {
     default:
       return true;
   }
+};
+
+const getJobTimestamp = (job) => {
+  const values = [
+    job?.discoveryDate,
+    job?.publishDate,
+    job?.createTime,
+    job?.updateTime,
+  ];
+  for (const value of values) {
+    const timestamp = value ? new Date(value).getTime() : NaN;
+    if (!Number.isNaN(timestamp)) return timestamp;
+  }
+  return 0;
 };
 
 const totalPages = computed(() => Math.ceil(filteredJobs.value.length / pageSize.value));
@@ -1087,6 +1140,10 @@ const setDateRange = (range) => {
   showDateMenu.value = false;
   currentPage.value = 1;
 };
+
+watch([searchKeyword, activeStatus, activeCategory], () => {
+  currentPage.value = 1;
+});
 
 const viewDetail = async (job) => {
   selectedJob.value = job;

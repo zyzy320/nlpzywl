@@ -4,6 +4,7 @@
     <resultMap id="ClusterJobResult" type="org.iflytek.system.domain.JobPosition">
         <id property="id" column="id"/>
         <result property="title" column="title"/>
+        <result property="jobLevel" column="job_level"/>
         <result property="company" column="company"/>
         <result property="location" column="location"/>
         <result property="salary" column="salary"/>
@@ -31,7 +32,7 @@
     </resultMap>
 
     <sql id="clusterJobColumns">
-        c.id, c.job_name as title,
+        c.id, c.job_name as title, c.job_level,
         (
             select nullif(e.company, '')
             from emerging_job_evidence e
@@ -207,5 +208,12 @@
           )
         order by c.emerging_score desc, c.last_discovered_at desc
         limit 30
+    </select>
+
+    <select id="selectCurrentJobIdsByLevel" resultType="Long">
+        select id
+        from emerging_job_cluster
+        where is_current = 1
+          and job_level = #{jobLevel}
     </select>
 </mapper>

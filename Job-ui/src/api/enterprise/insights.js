@@ -133,7 +133,7 @@ const parseListOnly = (value) => {
     if (Array.isArray(parsed)) return parsed.filter(Boolean);
   } catch (_) {}
   return value
-    .split(/[,，;；\r\n]+/)
+    .split(/[,，;；、\r\n]+/)
     .map((item) => item.trim())
     .filter(Boolean);
 };

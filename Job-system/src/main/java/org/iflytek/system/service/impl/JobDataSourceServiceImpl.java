@@ -1,15 +1,16 @@
 package org.iflytek.system.service.impl;
 
-import java.io.File;
-import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import java.util.stream.Collectors;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
@@ -32,22 +33,24 @@ import org.iflytek.system.service.IJobDataSourceService;
 public class JobDataSourceServiceImpl implements IJobDataSourceService
 {
     private static final Logger log = LoggerFactory.getLogger(JobDataSourceServiceImpl.class);
-    private static final String RESULT_MARKER = "JOB_SCRAPER_RESULT=";
+    private static final HttpClient CRAWLER_HTTP_CLIENT = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(10))
+        .build();
 
     @Autowired
     private JobDataSourceMapper jobDataSourceMapper;
 
-    @Value("${crawler.job-scraper.python:python}")
-    private String jobScraperPython;
+    @Value("${crawler.remote.base-url:http://127.0.0.1:3010}")
+    private String crawlerServiceBaseUrl;
 
-    @Value("${crawler.job-scraper.work-dir:D:/wqq/spider/firecrawl-main/job_scraper}")
-    private String jobScraperWorkDir;
+    @Value("${crawler.remote.run-path:/internal/job-scraper/run}")
+    private String crawlerServiceRunPath;
 
-    @Value("${crawler.job-scraper.config-file:config.yaml}")
-    private String jobScraperConfigFile;
+    @Value("${crawler.remote.token:}")
+    private String crawlerServiceToken;
 
-    @Value("${crawler.job-scraper.timeout-seconds:900}")
-    private int jobScraperTimeoutSeconds;
+    @Value("${crawler.remote.timeout-seconds:1800}")
+    private int crawlerServiceTimeoutSeconds;
 
     /**
      * 查询数据源列表
@@ -243,7 +246,7 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
         catch (Exception exception)
         {
             String error = friendlyProcessError(exception);
-            log.warn("Python岗位爬虫执行失败，targets={}，error={}",
+            log.warn("岗位爬虫执行失败，targets={}，error={}",
                 targets.stream().map(JobDataSource::getSourceName).collect(Collectors.toList()),
                 error);
             return failedResult(targets, error);
@@ -323,96 +326,68 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
 
     private JSONObject runJobScraper(List<JobDataSource> targets) throws Exception
     {
-        File workDirectory = new File(jobScraperWorkDir).getCanonicalFile();
-        if (!workDirectory.isDirectory())
-        {
-            throw new IllegalStateException("Python爬虫目录不存在：" + workDirectory);
-        }
-        File mainFile = new File(workDirectory, "main.py");
-        if (!mainFile.isFile())
-        {
-            throw new IllegalStateException("Python爬虫入口不存在：" + mainFile);
-        }
-
-        List<String> command = new ArrayList<>();
-        command.add(isBlank(jobScraperPython) ? "python" : jobScraperPython.trim());
-        command.add(mainFile.getName());
-        command.add("--mode");
-        command.add("once");
-        command.add("--config");
-        command.add(isBlank(jobScraperConfigFile) ? "config.yaml" : jobScraperConfigFile.trim());
+        JSONObject payload = new JSONObject();
+        JSONArray sourceNames = new JSONArray();
         for (JobDataSource target : targets)
         {
-            command.add("--source-name");
-            command.add(target.getSourceName());
+            sourceNames.add(target.getSourceName());
         }
+        payload.put("sourceNames", sourceNames);
 
-        ProcessBuilder processBuilder = new ProcessBuilder(command);
-        processBuilder.directory(workDirectory);
-        processBuilder.redirectErrorStream(true);
-        processBuilder.environment().put("PYTHONIOENCODING", "utf-8");
-        processBuilder.environment().put("PYTHONUTF8", "1");
-
-        Process process = processBuilder.start();
-        CompletableFuture<String> outputFuture = CompletableFuture.supplyAsync(
-            () -> readProcessOutput(process));
-        int timeoutSeconds = Math.max(30, jobScraperTimeoutSeconds);
-        boolean completed = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
-        if (!completed)
+        String baseUrl = trimTrailingSlash(crawlerServiceBaseUrl);
+        String runPath = crawlerServiceRunPath == null ? "" : crawlerServiceRunPath.trim();
+        if (!runPath.startsWith("/"))
         {
-            process.destroyForcibly();
-            throw new IllegalStateException("Python爬虫执行超时（" + timeoutSeconds + "秒）");
+            runPath = "/" + runPath;
+        }
+        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+            .uri(URI.create(baseUrl + runPath))
+            .timeout(Duration.ofSeconds(Math.max(30, crawlerServiceTimeoutSeconds)))
+            .header("Content-Type", "application/json");
+        if (!isBlank(crawlerServiceToken))
+        {
+            requestBuilder.header("X-Job-Scraper-Token", crawlerServiceToken.trim());
         }
 
-        String output = outputFuture.get(10, TimeUnit.SECONDS);
-        JSONObject summary = parseSummary(output);
-        if (summary == null)
-        {
-            throw new IllegalStateException("Python爬虫未返回执行汇总：" + outputTail(output));
-        }
-        if (process.exitValue() != 0)
-        {
-            String error = summary.getString("error");
-            throw new IllegalStateException(isBlank(error) ? outputTail(output) : error);
-        }
-        return summary;
-    }
-
-    private String readProcessOutput(Process process)
-    {
+        HttpResponse<String> response = CRAWLER_HTTP_CLIENT.send(
+            requestBuilder.POST(HttpRequest.BodyPublishers.ofString(
+                JSON.toJSONString(payload), StandardCharsets.UTF_8)).build(),
+            HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        JSONObject result;
         try
         {
-            return new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        }
-        catch (IOException exception)
-        {
-            throw new IllegalStateException("读取Python爬虫输出失败", exception);
-        }
-    }
-
-    private JSONObject parseSummary(String output)
-    {
-        if (isBlank(output))
-        {
-            return null;
-        }
-        int markerIndex = output.lastIndexOf(RESULT_MARKER);
-        if (markerIndex < 0)
-        {
-            return null;
-        }
-        int jsonStart = markerIndex + RESULT_MARKER.length();
-        int lineEnd = output.indexOf('\n', jsonStart);
-        String json = (lineEnd < 0 ? output.substring(jsonStart) : output.substring(jsonStart, lineEnd)).trim();
-        try
-        {
-            return JSON.parseObject(json);
+            result = JSON.parseObject(response.body());
         }
         catch (Exception exception)
         {
-            log.warn("无法解析Python爬虫汇总：{}", json);
-            return null;
+            throw new IllegalStateException("爬虫服务返回了无效响应（HTTP "
+                + response.statusCode() + "）");
         }
+        if (result == null)
+        {
+            throw new IllegalStateException("爬虫服务返回为空（HTTP " + response.statusCode() + "）");
+        }
+        if (response.statusCode() < 200 || response.statusCode() >= 300)
+        {
+            String error = result.getString("error");
+            throw new IllegalStateException(isBlank(error)
+                ? "爬虫服务调用失败（HTTP " + response.statusCode() + "）" : error);
+        }
+        if (Boolean.FALSE.equals(result.getBoolean("success")) && !result.containsKey("targetCount"))
+        {
+            throw new IllegalStateException(result.getString("error"));
+        }
+        return result;
+    }
+
+    private String trimTrailingSlash(String value)
+    {
+        String result = isBlank(value) ? "http://127.0.0.1:3010" : value.trim();
+        while (result.endsWith("/"))
+        {
+            result = result.substring(0, result.length() - 1);
+        }
+        return result;
     }
 
     private Map<String, Object> buildResult(List<JobDataSource> targets, JSONObject summary)
@@ -490,11 +465,7 @@ public class JobDataSourceServiceImpl implements IJobDataSourceService
     private String friendlyProcessError(Exception exception)
     {
         String message = exception.getMessage();
-        if (exception instanceof IOException)
-        {
-            return "无法启动Python爬虫，请确认Python已安装且爬虫路径配置正确";
-        }
-        return isBlank(message) ? "Python爬虫执行失败" : message;
+        return isBlank(message) ? "无法连接爬虫服务" : message;
     }
 
     private String outputTail(String output)

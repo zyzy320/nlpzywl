@@ -127,6 +127,11 @@ const navItems = [
     path: '/candidate/agents',
     match: ['/candidate/agents'],
   },
+  {
+    label: '技能图谱',
+    path: '/candidate/skill-graph',
+    match: ['/candidate/skill-graph'],
+  },
 ];
 
 watch(avatarSrc, () => {

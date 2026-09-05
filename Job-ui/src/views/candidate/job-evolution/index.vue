@@ -1,6 +1,6 @@
 <template>
   <div class="job-evolution-page">
-    <CandidateNavbar />
+    <CandidateNavbar v-if="props.showNavbar" />
 
     <main class="page-shell">
       <div v-if="loadingJobs" class="data-state">正在加载数据库岗位演化数据…</div>
@@ -70,6 +70,13 @@ import EvolutionCard from './components/EvolutionCard.vue';
 import { listEvolutionJobs, getEvolutionDetail } from '@/api/candidate/jobEvolution';
 import { buildJobsFromBackend } from './evolutionAdapter';
 import { createDemoEvolutionJobs } from './demoEvolutionData';
+
+const props = defineProps({
+  showNavbar: {
+    type: Boolean,
+    default: true,
+  },
+});
 
 const jobs = ref([]);
 const jobOptions = ref([]);

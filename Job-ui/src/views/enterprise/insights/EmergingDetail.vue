@@ -70,40 +70,6 @@
         </div>
       </section>
 
-      <section ref="candidateSectionRef" v-loading="candidateLoading" class="detail-section">
-        <h3 class="detail-section__heading"><el-icon><User /></el-icon>候选人</h3>
-        <p class="cand-hint">
-          <el-icon color="#13c2c2"><Promotion /></el-icon>
-          按综合匹配分排名，点击候选人查看人岗匹配诊断
-        </p>
-        <div class="cand-mini-list">
-          <div
-            v-for="(c, i) in rankedCandidates"
-            :key="c.id"
-            class="cand-mini ent-card"
-            @click="goCandidate(c)"
-          >
-            <span class="cand-mini__rank" :class="rankClass(i)">{{ i + 1 }}</span>
-            <div class="cand-mini__info">
-              <div class="cand-mini__top">
-                <strong class="cand-mini__name">{{ c.name }}</strong>
-                <span class="ent-tag" :class="stageTag(c.stage)">{{ stageText(c.stage) }}</span>
-              </div>
-              <p class="cand-mini__job">应聘：{{ c.applyJob }}</p>
-            </div>
-            <div class="cand-mini__score">
-              <span class="cand-mini__num" :style="{ color: matchColor(c.matchScore) }">{{ c.matchScore }}</span>
-              <small>匹配分</small>
-            </div>
-            <el-icon class="cand-mini__go"><ArrowRight /></el-icon>
-          </div>
-          <el-empty
-            v-if="candidatesLoaded && !rankedCandidates.length"
-            description="暂无与当前岗位匹配的候选人"
-          />
-        </div>
-      </section>
-
       <section class="detail-section">
         <h3 class="detail-section__heading"><el-icon><Connection /></el-icon>知识图谱</h3>
         <div class="ent-card graph-card">
@@ -153,24 +119,19 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
-import { useRouter } from "vue-router";
 import * as echarts from "echarts";
 import {
   TopRight,
   Plus,
   Link,
-  ArrowRight,
   TrendCharts,
-  Promotion,
   DataAnalysis,
   Document,
-  User,
   Connection,
   OfficeBuilding,
 } from "@element-plus/icons-vue";
 import { getEmergingJobGraph } from "@/api/enterprise/insights";
-import { getCandidates } from "@/api/enterprise/talent";
-import { candidates as mockCandidates, buildEmergingGraph } from "@/mock/enterpriseData";
+import { buildEmergingGraph } from "@/mock/enterpriseData";
 
 const props = defineProps({
   job: { type: Object, default: null },
@@ -304,49 +265,15 @@ const responsibilityItems = computed(() => {
   }).filter((item) => item.sentence && !isDecorationOnly(item.sentence));
 });
 
-const router = useRouter();
 const detailScrollRef = ref(null);
-const candidateSectionRef = ref(null);
 const graphRef = ref(null);
 const graphLoading = ref(false);
-const candidateLoading = ref(false);
-const candidatesLoaded = ref(false);
 let graphChart = null;
 let graphObserver = null;
 let graphResizeObserver = null;
-let candidateObserver = null;
 let graphRenderVersion = 0;
 let renderedGraphJobId = null;
 let graphVisible = false;
-
-// 仅展示投递当前岗位的候选人，避免把其他岗位的人才混入推荐。
-const candidates = ref([]);
-const rankedCandidates = computed(() => {
-  const jobId = String(props.job?.id || "");
-  const jobName = String(props.job?.name || "")
-    .replace(/\s+/g, "")
-    .toLowerCase();
-  return candidates.value
-    .filter((candidate) => {
-      if (jobId && String(candidate.applyJobId || "") === jobId) return true;
-      const applyJob = String(candidate.applyJob || "")
-        .replace(/\s+/g, "")
-        .toLowerCase();
-      return Boolean(
-        jobName && applyJob && (applyJob === jobName || applyJob.includes(jobName)),
-      );
-    })
-    .sort((a, b) => b.matchScore - a.matchScore);
-});
-const rankClass = (i) => (i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "");
-const matchColor = (v) => (v >= 85 ? "#67c23a" : v >= 70 ? "#409eff" : v >= 60 ? "#e6a23c" : "#f56c6c");
-const stageText = (s) => ({ screening: "待筛选", interview: "面试中", candidate: "备选", rejected: "淘汰" }[s] || s);
-const stageTag = (s) => ({ screening: "ent-tag--warning", interview: "ent-tag--primary", candidate: "ent-tag--accent", rejected: "ent-tag--danger" }[s] || "");
-
-// 点击候选人：跳转至人才管理右侧诊断详情
-const goCandidate = (c) => {
-  router.push(`/enterprise/talent/${c.id}`);
-};
 
 const renderGraph = async () => {
   if (!graphRef.value || !props.job) return;
@@ -365,9 +292,11 @@ const renderGraph = async () => {
     data = JSON.parse(JSON.stringify(buildEmergingGraph(props.job)));
   }
   if (renderVersion !== graphRenderVersion || props.job?.id !== jobId) return;
+  // 兼容接口直接返回图谱对象或 { data: 图谱对象 } 两种响应格式。
+  if (data?.data && !data.nodes && !data.categories) data = data.data;
   if (!data || !data.categories || !data.nodes) {
-    graphLoading.value = false;
-    return;
+    console.warn("知识图谱接口返回结构不完整，使用本地构建:", data);
+    data = JSON.parse(JSON.stringify(buildEmergingGraph(props.job)));
   }
   const dom = graphRef.value;
   if (!dom) { graphLoading.value = false; return; }
@@ -416,37 +345,6 @@ const observeGraph = () => {
   graphResizeObserver.observe(graphRef.value);
 };
 
-const loadCandidates = async () => {
-  if (candidateLoading.value || candidatesLoaded.value) return;
-  candidateLoading.value = true;
-  try {
-    candidates.value = await getCandidates();
-  } catch (err) {
-    console.warn("候选人列表加载失败，使用 mock 数据:", err);
-    candidates.value = JSON.parse(JSON.stringify(mockCandidates));
-  } finally {
-    candidateLoading.value = false;
-    candidatesLoaded.value = true;
-  }
-};
-
-const observeCandidates = () => {
-  if (!candidateSectionRef.value) return;
-  if (!("IntersectionObserver" in window)) {
-    void loadCandidates();
-    return;
-  }
-  candidateObserver = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting) return;
-      candidateObserver?.disconnect();
-      void loadCandidates();
-    },
-    { root: detailScrollRef.value, rootMargin: "160px 0px" },
-  );
-  candidateObserver.observe(candidateSectionRef.value);
-};
-
 const resize = () => graphChart && graphChart.resize();
 defineExpose({ resize });
 
@@ -464,6 +362,7 @@ watch(
     }
     nextTick(() => {
       detailScrollRef.value?.scrollTo({ top: 0 });
+      void renderGraph();
     });
   }
 );
@@ -471,7 +370,8 @@ watch(
 onMounted(() => {
   nextTick(() => {
     observeGraph();
-    observeCandidates();
+    // 首次进入详情时主动渲染，避免 IntersectionObserver 在内部滚动容器中未触发。
+    void renderGraph();
   });
 });
 
@@ -479,7 +379,6 @@ onBeforeUnmount(() => {
   graphRenderVersion += 1;
   graphObserver?.disconnect();
   graphResizeObserver?.disconnect();
-  candidateObserver?.disconnect();
   if (graphChart) graphChart.dispose();
 });
 </script>
@@ -767,65 +666,7 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-/* ===== 3. 候选人列表 ===== */
-.cand-hint {
-  display: inline-flex; align-items: center; gap: 6px;
-  color: #64748b; font-size: 14px; margin: 0 0 14px;
-}
-.cand-mini-list { display: flex; flex-direction: column; gap: 12px; }
-.cand-mini {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  border: 1px solid #e6ebf2;
-  border-radius: 12px;
-  cursor: pointer;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
-  transition: transform 0.22s, box-shadow 0.22s, border-color 0.22s, background 0.22s;
-}
-.cand-mini:hover {
-  transform: translateX(3px) translateY(-2px);
-  box-shadow: 0 14px 30px rgba(31, 45, 61, 0.1);
-  border-color: #bcd6f5;
-  background: linear-gradient(135deg, #ffffff 0%, #f6faff 100%);
-}
-.cand-mini__rank {
-  flex-shrink: 0;
-  width: 34px; height: 34px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 50%;
-  font-size: 14px; font-weight: 800;
-  background: linear-gradient(135deg, #eef2f7, #e2e8f0);
-  color: #64748b;
-  box-shadow: 0 3px 8px rgba(0,0,0,0.06);
-}
-.cand-mini__rank.rank-1 {
-  background: linear-gradient(135deg, #fde68a, #f59e0b);
-  color: #78350f;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
-}
-.cand-mini__rank.rank-2 {
-  background: linear-gradient(135deg, #e5e7eb, #9ca3af);
-  color: #1f2937;
-  box-shadow: 0 4px 12px rgba(156, 163, 175, 0.22);
-}
-.cand-mini__rank.rank-3 {
-  background: linear-gradient(135deg, #fed7aa, #ea580c);
-  color: #7c2d12;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22);
-}
-.cand-mini__info { flex: 1; min-width: 0; }
-.cand-mini__top { display: flex; align-items: center; gap: 10px; }
-.cand-mini__name { font-size: 16px; color: #1f2d3d; font-weight: 700; }
-.cand-mini__job { margin: 5px 0 0; font-size: 13px; color: #64748b; }
-.cand-mini__score { text-align: center; flex-shrink: 0; }
-.cand-mini__num { font-size: 26px; font-weight: 800; line-height: 1; letter-spacing: -0.5px; }
-.cand-mini__score small { display: block; font-size: 11px; color: #94a3b8; margin-top: 3px; letter-spacing: 0.5px; }
-.cand-mini__go { color: #94a3b8; flex-shrink: 0; transition: transform 0.2s, color 0.2s; }
-.cand-mini:hover .cand-mini__go { color: #409eff; transform: translateX(3px); }
-
-/* ===== 4. 知识图谱 ===== */
+/* ===== 3. 知识图谱 ===== */
 .graph-card {
   padding: 20px 22px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
@@ -837,7 +678,7 @@ onBeforeUnmount(() => {
 .graph-canvas-wrap { min-height: 360px; }
 .chart-graph { height: 360px; width: 100%; }
 
-/* ===== 5. 招聘企业表格 ===== */
+/* ===== 4. 招聘企业表格 ===== */
 .company-count {
   display: inline-flex;
   align-items: center;
@@ -890,8 +731,6 @@ onBeforeUnmount(() => {
   .detail-hero__title { font-size: 22px; }
   .detail-hero__btn { width: 100%; }
   .detail-block { padding: 18px; }
-  .cand-mini { padding: 14px; gap: 12px; flex-wrap: wrap; }
-  .cand-mini__score { margin-left: auto; }
   .graph-canvas-wrap { min-height: 300px; }
   .chart-graph { height: 300px; }
 }

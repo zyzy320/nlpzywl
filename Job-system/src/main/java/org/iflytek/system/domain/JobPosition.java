@@ -22,6 +22,10 @@ public class JobPosition extends BaseEntity
     @Excel(name = "岗位名称")
     private String title;
 
+    /** 岗位级别 */
+    @Excel(name = "岗位级别")
+    private String jobLevel;
+
     /** 公司名称 */
     @Excel(name = "公司名称")
     private String company;
@@ -125,6 +129,16 @@ public class JobPosition extends BaseEntity
     public void setTitle(String title)
     {
         this.title = title;
+    }
+
+    public String getJobLevel()
+    {
+        return jobLevel;
+    }
+
+    public void setJobLevel(String jobLevel)
+    {
+        this.jobLevel = jobLevel;
     }
 
     public String getCompany()

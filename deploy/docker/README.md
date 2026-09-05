@@ -81,6 +81,51 @@ cp .env.example .env
 - `BACKEND_UPLOAD_DIR`
 - `BACKEND_LOG_DIR`
 
+job_scraper 与 Java 后端独立部署。爬虫目录位于爬虫服务器的
+`/opt/firecrawl-main/job_scraper`，由其中的 `service.py` 提供内部 HTTP 服务，
+Java 后端无论本地运行还是部署运行，都调用服务器上的 `/internal/job-scraper/run`。
+本地爬虫目录仅用于单独调试，不参与前端按钮的正式调用链。
+
+job_scraper 自己的 `config.yaml` 中仍然配置 Firecrawl 地址：
+
+`http://47.111.69.201:3002/v2/scrape`
+
+具体配置键名以 `job_scraper` 项目实际支持的配置格式为准。
+
+启动内部爬虫服务：
+
+```bash
+cd /opt/firecrawl-main/job_scraper
+python3 service.py
+```
+
+默认监听 `3010` 端口，可通过 `JOB_SCRAPER_SERVICE_PORT` 修改；建议防火墙只允许
+Java 后端服务器访问该端口，并设置 `JOB_SCRAPER_SERVICE_TOKEN`。
+
+Firecrawl 的请求格式是每次抓取一个 URL：
+
+```json
+{
+  "url": "https://example.com",
+  "formats": ["markdown"]
+}
+```
+
+Firecrawl 接口返回页面内容；`job_scraper` 负责继续解析、去重和入库，并向 Java 标准输出打印原有汇总标记：
+
+```json
+{
+  "targetCount": 2,
+  "successSourceCount": 2,
+  "failedSourceCount": 0,
+  "jobSuccessCount": 10,
+  "jobFailedCount": 0,
+  "details": []
+}
+```
+
+也支持把上述 JSON 放在 `data`、`summary` 或 `result` 字段中返回。
+
 ## 覆盖升级命令
 
 先备份旧 compose：

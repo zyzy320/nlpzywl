@@ -160,14 +160,13 @@ llm:
   api-key: 175a02fd309134fdf77e03e735ee2503:Y2YwMmRmNDc3N2NhMTE0NmYzODA1NGM0
   model: xop3qwen1b7
 
-# Python岗位爬虫（管理端只负责启动，爬虫负责抓取、解析、去重和入库）
+# 岗位爬虫服务：Java 后端通过 HTTP 调用独立部署的 job_scraper 服务。
 crawler:
-  job-scraper:
-    python: ${JOB_SCRAPER_PYTHON:python}
-    work-dir: ${JOB_SCRAPER_WORK_DIR:D:/wqq/spider/firecrawl-main/job_scraper}
-    config-file: ${JOB_SCRAPER_CONFIG_FILE:config.yaml}
-    timeout-seconds: ${JOB_SCRAPER_TIMEOUT_SECONDS:900}
-
+  remote:
+    base-url: ${CRAWLER_SERVICE_BASE_URL:http://127.0.0.1:3010}
+    run-path: ${CRAWLER_SERVICE_RUN_PATH:/internal/job-scraper/run}
+    token: ${CRAWLER_SERVICE_TOKEN:}
+    timeout-seconds: ${CRAWLER_SERVICE_TIMEOUT_SECONDS:1800}
 # MinIO 对象存储配置
 # 说明：9001/browser/zywl 是 MinIO 控制台桶页面；程序上传使用 S3 API 端口 9000。
 zywl:

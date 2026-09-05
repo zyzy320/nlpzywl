@@ -77,6 +77,7 @@ const userName = computed(() => userStore.phonenumber || userStore.nickName || u
 const navItems = [
   { key: "dashboard", label: "工作台首页", icon: HomeFilled, path: "/enterprise" },
   { key: "emerging", label: "新兴岗位", icon: TrendCharts, path: "/enterprise/insights?tab=trends" },
+  { key: "evolution", label: "技能演变", icon: TrendCharts, path: "/enterprise/job-evolution" },
   { key: "agents", label: "智能招聘助手", icon: MagicStick, path: "/enterprise/agents" },
   { key: "jobs", label: "岗位管理与AI优化", icon: Briefcase, path: "/enterprise/jobs" },
   { key: "talent", label: "人才管理", icon: UserFilled, path: "/enterprise/talent" },
@@ -90,6 +91,7 @@ const matchGroup = () => {
   if (path.startsWith("/enterprise/insights")) {
     return "emerging";
   }
+  if (path.startsWith("/enterprise/job-evolution")) return "evolution";
   if (path.startsWith("/enterprise/agents")) return "agents";
   if (path.startsWith("/enterprise/jobs")) return "jobs";
   if (path.startsWith("/enterprise/talent")) return "talent";

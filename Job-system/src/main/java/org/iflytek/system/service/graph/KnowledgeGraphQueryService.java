@@ -196,12 +196,13 @@ public class KnowledgeGraphQueryService {
      * 完整图谱数据（ECharts 格式：nodes + links + categories）
      */
     public Map<String, Object> fullGraph(List<String> categories, int positionLimit, boolean showAll,
-            String focusJobId, List<String> filterSkills) {
+            String focusJobId, List<String> filterSkills, String jobLevel) {
         Set<String> catSet = categories != null && !categories.isEmpty()
                 ? new HashSet<>(categories) : Set.of("position", "skill", "company");
         int safeLimit = showAll ? Integer.MAX_VALUE : Math.max(1, Math.min(positionLimit, 5000));
         String focusedId = focusJobId == null ? "" : focusJobId.trim();
         List<String> requiredSkills = filterSkills == null ? List.of() : filterSkills;
+        List<String> levelJobIds = jobIdsForLevel(jobLevel);
 
         Map<String, Object> result = new LinkedHashMap<>();
         List<Map<String, Object>> nodes = new ArrayList<>();
@@ -211,14 +212,15 @@ public class KnowledgeGraphQueryService {
             var jobs = session.run(
                     "MATCH (j:Job)-[:REQUIRES]->(s:Skill) "
                             + "WITH j, collect(DISTINCT s.name) AS jobSkills, count(DISTINCT s) AS skillCount "
-                            + "WHERE size($filterSkills) = 0 OR all(name IN $filterSkills WHERE name IN jobSkills) "
+                            + "WHERE (size($filterSkills) = 0 OR all(name IN $filterSkills WHERE name IN jobSkills)) "
+                            + "AND (size($levelJobIds) = 0 OR toString(j.id) IN $levelJobIds) "
                             + "ORDER BY CASE WHEN toString(j.id) = $focusJobId THEN 0 ELSE 1 END, "
                             + "skillCount DESC, toString(j.id) "
                             + "LIMIT $positionLimit "
                             + "RETURN toString(j.id) AS key, j.title AS name, 'position' AS category, "
                             + "coalesce(j.salary, '') AS description, 40 AS symbolSize",
                     Map.of("focusJobId", focusedId, "positionLimit", safeLimit,
-                            "filterSkills", requiredSkills)).list();
+                            "filterSkills", requiredSkills, "levelJobIds", levelJobIds)).list();
             for (var r : jobs) {
                 String key = r.get("key").asString();
                 selectedJobIds.add(key);
@@ -286,19 +288,21 @@ public class KnowledgeGraphQueryService {
     /**
      * 按关键词搜索岗位，返回岗位及关联技能
      */
-    public List<Map<String, Object>> searchJobs(String keyword, int limit) {
+    public List<Map<String, Object>> searchJobs(String keyword, int limit, String jobLevel) {
         List<Map<String, Object>> results = new ArrayList<>();
+        List<String> levelJobIds = jobIdsForLevel(jobLevel);
         try (var session = neo4jDriver.session()) {
             var records = session.run(
                 """
                 MATCH (j:Job)-[:REQUIRES]->(s:Skill)
                 WHERE toLower(j.title) CONTAINS toLower($keyword)
+                  AND (size($levelJobIds) = 0 OR toString(j.id) IN $levelJobIds)
                 WITH j, COLLECT(s.name) AS skills
                 RETURN toString(j.id) AS id, j.title AS name, j.salary AS salary, skills
                 ORDER BY j.title
                 LIMIT $limit
                 """,
-                Map.of("keyword", keyword, "limit", limit)
+                Map.of("keyword", keyword, "limit", limit, "levelJobIds", levelJobIds)
             ).list();
             for (var r : records) {
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -361,6 +365,7 @@ public class KnowledgeGraphQueryService {
                 detail.put("salary", valueOrEmpty(position.getSalary()));
                 detail.put("company", valueOrEmpty(position.getCompany()));
                 detail.put("city", valueOrEmpty(position.getLocation()));
+                detail.put("jobLevel", valueOrEmpty(position.getJobLevel()));
                 detail.put("summary", firstNonEmpty(position.getJd(), position.getIntroduction()));
                 detail.put("requiredSkills", parseStringList(position.getTags()));
                 detail.put("preferredSkills", parseStringList(position.getRequirements()));
@@ -431,6 +436,15 @@ public class KnowledgeGraphQueryService {
     }
 
     // ==================== 工具方法 ====================
+
+    private List<String> jobIdsForLevel(String jobLevel) {
+        if (jobLevel == null || jobLevel.isBlank()) return List.of();
+        String normalizedLevel = jobLevel.trim();
+        if (!Set.of("初级", "中级", "高级").contains(normalizedLevel)) return List.of();
+        return emergingJobClusterMapper.selectCurrentJobIdsByLevel(normalizedLevel).stream()
+                .map(String::valueOf)
+                .toList();
+    }
 
     private Map<String, Object> nodeMap(Record r) {
         Map<String, Object> m = new LinkedHashMap<>();
