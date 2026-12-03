@@ -5,7 +5,7 @@
       <div class="nav-container">
         <div class="logo-section">
           <i class="fas fa-trophy"></i>
-          <span class="logo-text">职引未来</span>
+          <span class="logo-text">开源智学</span>
         </div>
         <nav class="main-nav">
           <router-link :to="{ path: '/enterprise', query: { menu: 'competition' } }" class="nav-item" :class="{ active: route.path === '/enterprise' && (route.query.menu === 'competition' || !route.query.menu) }">岗位管理</router-link>

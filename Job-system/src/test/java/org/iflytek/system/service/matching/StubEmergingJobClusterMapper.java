@@ -34,4 +34,5 @@ public class StubEmergingJobClusterMapper implements EmergingJobClusterMapper
     public List<JobPosition> selectAllForEvaluation() { return currentClusters; }
     public List<JobPosition> selectByJobNameLike(String jobName) { return namedJobs; }
     public List<JobPosition> selectByJobNames(List<String> jobNames) { return namedJobs; }
+    public List<Long> selectCurrentJobIdsByLevel(String jobLevel) { return List.of(); }
 }

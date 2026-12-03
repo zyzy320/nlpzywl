@@ -1,0 +1,13 @@
+{
+  "position": "人工智能应用工程师",
+  "skills": [
+    {"name":"Python","category":"编程能力","level":"核心"},
+    {"name":"机器学习","category":"算法能力","level":"核心"},
+    {"name":"RAG","category":"大模型应用","level":"核心"},
+    {"name":"向量数据库","category":"数据工程","level":"核心"},
+    {"name":"LangChain","category":"大模型应用","level":"进阶"},
+    {"name":"Neo4j","category":"知识图谱","level":"进阶"}
+  ],
+  "tasks": ["企业知识库问答","模型效果评估"],
+  "confidence": "中"
+}

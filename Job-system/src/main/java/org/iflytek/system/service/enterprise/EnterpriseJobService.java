@@ -226,7 +226,7 @@ public class EnterpriseJobService
         copyMetadata(payload, metadata, "education", "本科");
         copyMetadata(payload, metadata, "experience", "不限");
         copyMetadata(payload, metadata, "sourceId", "");
-        copyMetadata(payload, metadata, "company", "职引未来科技有限公司");
+        copyMetadata(payload, metadata, "company", "开源智学科技有限公司");
         String sourceType = value(payload.get("sourceType"), value(payload.get("source"), "manual"));
         if ("scratch".equals(sourceType)) sourceType = "manual";
         metadata.put("sourceType", sourceType);
@@ -276,7 +276,7 @@ public class EnterpriseJobService
         JobPosition candidateJob = new JobPosition();
         candidateJob.setId(job.getId() + CANDIDATE_JOB_ID_OFFSET);
         candidateJob.setTitle(value(job.getName(), "未命名岗位"));
-        candidateJob.setCompany(value(metadata.get("company"), "职引未来科技有限公司"));
+        candidateJob.setCompany(value(metadata.get("company"), "开源智学科技有限公司"));
         candidateJob.setLocation(value(job.getCity(), String.valueOf(metadata.getOrDefault("city", "地点面议"))));
         candidateJob.setSalary(String.valueOf(metadata.getOrDefault("salary", "薪资面议")));
         candidateJob.setStatus("published");

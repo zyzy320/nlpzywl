@@ -7,7 +7,7 @@
         </button>
         <div class="brand">
           <i class="fa fa-database"></i>
-          <span>职引未来 · 管理员端</span>
+          <span>开源智学 · 管理员端</span>
 
         </div>
         <el-dropdown trigger="hover" @command="handleCommand">

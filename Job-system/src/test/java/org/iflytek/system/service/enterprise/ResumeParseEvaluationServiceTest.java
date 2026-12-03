@@ -15,6 +15,23 @@ import org.junit.jupiter.api.Test;
 
 class ResumeParseEvaluationServiceTest {
     @Test
+    void comparesWorkYearsAfterConvertingMonthAnnotations() throws Exception {
+        java.lang.reflect.Field definitions = ResumeParseEvaluationService.class.getDeclaredField("FIELDS");
+        definitions.setAccessible(true);
+        Object workYears = ((List<?>) definitions.get(null)).get(2);
+        java.lang.reflect.Method matches = workYears.getClass().getDeclaredMethod(
+                "matches", Object.class, com.fasterxml.jackson.databind.JsonNode.class);
+        matches.setAccessible(true);
+        ObjectMapper json = new ObjectMapper();
+        assertEquals(true, matches.invoke(workYears, "0.5", json.valueToTree("6个月")));
+        assertEquals(true, matches.invoke(workYears, "0.5", json.valueToTree("7个月")));
+        assertEquals(false, matches.invoke(workYears, "1", json.valueToTree("6个月")));
+        assertEquals(true, matches.invoke(workYears, "1.5", json.valueToTree("1年6个月")));
+        assertEquals(true, matches.invoke(workYears, "4.17", json.valueToTree(4.17)));
+        assertEquals(false, matches.invoke(workYears, "4.17", json.valueToTree("4年")));
+    }
+
+    @Test
     void exportsResumeEvaluationAsTemplateWorkbook() throws Exception {
         ResumeParseEvaluationService service = new ResumeParseEvaluationService(null, new ObjectMapper(), null) {
             @Override
@@ -38,7 +55,7 @@ class ResumeParseEvaluationServiceTest {
             assertEquals("张三简历.pdf", sheet.getRow(2).getCell(0).getStringCellValue());
             assertEquals("本科", sheet.getRow(2).getCell(1).getStringCellValue());
             assertEquals("硕士", sheet.getRow(2).getCell(2).getStringCellValue());
-            assertEquals("3年", sheet.getRow(2).getCell(5).getStringCellValue());
+            assertEquals("0.5年", sheet.getRow(2).getCell(5).getStringCellValue());
             assertEquals("2家", sheet.getRow(2).getCell(7).getStringCellValue());
             assertTrue(sheet.getRow(2).getCell(9).getStringCellValue().contains("Java"));
             assertTrue(sheet.getRow(2).getCell(10).getStringCellValue().contains("Python"));
@@ -50,7 +67,7 @@ class ResumeParseEvaluationServiceTest {
         fields.put("name", "张三");
         fields.put("educationLevel", "本科");
         fields.put("major", "计算机");
-        fields.put("workYears", 3);
+        fields.put("workYears", "0.5");
         fields.put("workExperienceCount", 2);
         fields.put("skills", List.of("Java", "Spring Boot"));
         Map<String, Object> row = new LinkedHashMap<>();

@@ -32,7 +32,7 @@
 
     <template v-if="summary">
       <div class="summary accuracy-summary">
-        <article :class="scoreTone(summary.overall?.scalarAccuracy)"><span>简历解析准确率</span><strong>{{ percent(summary.overall?.scalarAccuracy) }}</strong><small>正确字段/有效标注字段</small></article>
+        <article :class="scoreTone(summary.overall?.metricValue)"><span>简历解析准确率</span><strong>{{ percent(summary.overall?.metricValue) }}</strong><small>基础字段75% + 专业技能25%</small></article>
         <article><span>技能Precision / Recall</span><strong class="double">{{ percent(summary.overall?.skillPrecision) }} / {{ percent(summary.overall?.skillRecall) }}</strong><small>技能集合匹配</small></article>
         <article :class="scoreTone(summary.overall?.skillF1)"><span>技能F1</span><strong>{{ percent(summary.overall?.skillF1) }}</strong><small>Precision与Recall调和平均</small></article>
         <article><span>评测样本</span><strong>{{ summary.evaluated }}/{{ summary.total }}</strong><small>失败解析{{ summary.failed }}份</small></article>
@@ -41,7 +41,7 @@
       <div class="detail-toggle"><div><b>详细评测结果</b><span>字段指标、逐份简历对比与完整解析内容</span></div><el-button type="primary" plain @click="detailsExpanded = !detailsExpanded">{{ detailsExpanded ? '收起详细结果' : '展开详细结果' }}</el-button></div>
       <div v-show="detailsExpanded" class="detail-results">
       <div class="metrics-panel">
-        <header class="result-toolbar"><div><h3>字段级准确率</h3><p>基础字段归一化匹配，工作年限允许±0.1年；技能按集合计算。</p></div><el-tag type="info">{{ summary.algorithmVersion }}</el-tag></header>
+        <header class="result-toolbar"><div><h3>字段级准确率</h3><p>工作年限按年月差累计，最多保留两位小数；人工月份换算为年后比较，允许±0.11年；技能按集合计算。</p></div><el-tag type="info">{{ summary.algorithmVersion }}</el-tag></header>
         <el-table :data="summary.fieldMetrics || []" size="small" stripe>
           <el-table-column label="字段" min-width="135"><template #default="{ row }"><b>{{ row.label }}</b><small class="field-key">{{ row.field }}</small></template></el-table-column>
           <el-table-column label="准确率 / F1" width="130"><template #default="{ row }"><b :class="row.passed ? 'good' : 'bad'">{{ percent(row.metricValue) }}</b></template></el-table-column>

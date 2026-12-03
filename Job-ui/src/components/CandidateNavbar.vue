@@ -3,7 +3,7 @@
     <div class="navbar-row">
       <router-link to="/candidate" class="brand">
         <i class="fas fa-briefcase"></i>
-        <b>职引未来 · 求职者端</b>
+        <b>开源智学 · 求职者端</b>
       </router-link>
 
       <nav>

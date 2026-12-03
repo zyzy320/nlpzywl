@@ -4,7 +4,7 @@
       <div class="enterprise-topbar__inner">
         <router-link to="/enterprise" class="brand">
           <i class="fa fa-building-o"></i>
-          <span>职引未来 · 企业端</span>
+          <span>开源智学 · 企业端</span>
         </router-link>
         <nav class="top-nav">
           <button

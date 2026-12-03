@@ -1,0 +1,9 @@
+source_id,positionName,skill,skill_category,level_score,extract_method,review_status
+test-ai-001,人工智能应用工程师,Python,编程能力,0.90,规则词典+人工复核,已复核
+test-ai-001,人工智能应用工程师,RAG,大模型应用,0.88,规则词典+人工复核,已复核
+test-ai-001,人工智能应用工程师,向量数据库,数据工程,0.80,规则词典+人工复核,已复核
+test-ai-002,大模型应用工程师,机器学习,算法能力,0.76,规则词典+人工复核,已复核
+test-ai-003,AI应用开发工程师,Neo4j,知识图谱,0.65,规则词典+人工复核,已复核
+test-java-001,Java开发工程师,Java,编程能力,0.95,规则词典+人工复核,已复核
+test-java-002,Java后端开发工程师,Docker,工程与运维,0.72,规则词典+人工复核,已复核
+test-java-003,Java开发工程师,AI辅助开发,智能开发,0.55,规则词典+人工复核,已复核

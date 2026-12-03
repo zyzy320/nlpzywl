@@ -60,3 +60,7 @@ __pycache__/
 !*/build/*.java
 !*/build/*.html
 !*/build/*.xml
+.codex_*/
+.codex-finalizer/
+.workbuddy/
+/outputs/

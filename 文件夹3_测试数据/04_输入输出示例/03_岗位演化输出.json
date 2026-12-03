@@ -1,0 +1,9 @@
+{
+  "position": "Java开发工程师",
+  "periods": ["2024","2025","2026"],
+  "stable_core_skills": ["Java","MySQL"],
+  "enhanced_skills": ["Spring Boot","Redis","Docker","微服务"],
+  "new_or_rapidly_enhanced_skills": ["AI辅助开发"],
+  "weakened_skills": ["JSP"],
+  "confidence": "高"
+}

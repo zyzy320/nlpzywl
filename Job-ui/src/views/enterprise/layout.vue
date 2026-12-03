@@ -5,7 +5,7 @@
       <div class="ent-topbar__inner">
         <router-link to="/enterprise" class="ent-brand">
           <el-icon><OfficeBuilding /></el-icon>
-          <span class="ent-brand__sys">职引未来 · 企业端</span>
+          <span class="ent-brand__sys">开源智学 · 企业端</span>
         </router-link>
 
         <nav class="ent-nav">

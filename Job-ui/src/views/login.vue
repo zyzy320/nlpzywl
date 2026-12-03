@@ -9,7 +9,7 @@
         <div class="nav-content">
           <div class="logo-container">
             <img :src="brandMark" class="brand-mark" alt="" />
-            <span class="logo-text">职引未来</span>
+            <span class="logo-text">开源智学</span>
           </div>
         </div>
       </nav>
@@ -37,7 +37,7 @@
                 </div>
               </div>
 
-              <section class="hero-core-showcase" aria-label="职引未来岗位能力智能引擎">
+              <section class="hero-core-showcase" aria-label="开源智学岗位能力智能引擎">
                 <div class="hero-core-copy">
                   <span>JOB &amp; SKILL INTELLIGENCE</span>
                   <strong>岗位能力智能平台</strong>
@@ -276,7 +276,7 @@
         <div class="footer-content">
           <div class="logo-container">
             <img :src="brandMark" class="footer-mark" alt="" />
-            <span class="footer-text">职引未来</span>
+            <span class="footer-text">开源智学</span>
           </div>
         </div>
       </footer>

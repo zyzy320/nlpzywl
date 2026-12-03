@@ -1,0 +1,16 @@
+{
+  "position": "人工智能应用工程师",
+  "position_type": "新岗位",
+  "period": "2026上半年",
+  "confidence": "中",
+  "nodes": [
+    {"id":"S-AI-001","name":"Python","category":"编程能力","level":"核心","requirement_rate":0.86},
+    {"id":"S-AI-002","name":"机器学习","category":"算法能力","level":"核心","requirement_rate":0.72},
+    {"id":"S-AI-003","name":"深度学习","category":"算法能力","level":"进阶","requirement_rate":0.58},
+    {"id":"S-AI-004","name":"RAG","category":"大模型应用","level":"核心","requirement_rate":0.81},
+    {"id":"S-AI-005","name":"向量数据库","category":"数据工程","level":"核心","requirement_rate":0.64},
+    {"id":"S-AI-006","name":"智能体开发","category":"大模型应用","level":"核心","requirement_rate":0.61},
+    {"id":"S-AI-007","name":"Neo4j","category":"知识图谱","level":"进阶","requirement_rate":0.47}
+  ],
+  "tasks": ["企业知识库问答","模型效果评估"]
+}

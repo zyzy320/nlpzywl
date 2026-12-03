@@ -1,0 +1,7 @@
+id,positionName,positionDetail,company,city,create_at,source,extracted_skills
+test-ai-001,人工智能应用工程师,负责企业知识库问答和RAG应用开发，要求熟悉Python、向量数据库和智能体开发,示例科技公司,合肥,2026-01-15,公开招聘信息整理,Python|RAG|向量数据库|智能体开发
+test-ai-002,大模型应用工程师,负责大模型应用接入、知识库构建和效果评估,示例软件公司,合肥,2026-02-20,公开招聘信息整理,Python|机器学习|RAG|LangChain
+test-ai-003,AI应用开发工程师,负责智能问答系统和知识图谱应用开发,示例数字公司,南京,2026-03-11,公开招聘信息整理,Python|Neo4j|知识图谱|RAG
+test-java-001,Java开发工程师,负责后端服务、REST API和数据库模块开发，熟悉Java、Spring Boot、MySQL,示例科技公司,合肥,2024-04-12,公开招聘信息整理,Java|Spring Boot|MySQL
+test-java-002,Java后端开发工程师,负责微服务系统开发和接口维护，熟悉Redis和Docker,示例软件公司,南京,2025-05-08,公开招聘信息整理,Java|Spring Boot|Redis|Docker|微服务
+test-java-003,Java开发工程师,负责企业应用开发、部署和系统监控,示例数字公司,杭州,2026-06-18,公开招聘信息整理,Java|Spring Boot|Docker|AI辅助开发

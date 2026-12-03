@@ -1,0 +1,9 @@
+{
+  "target_position": "人工智能应用工程师",
+  "matched_skills": ["Docker"],
+  "transferable_skills": ["MySQL"],
+  "missing_core_skills": ["Python","RAG","向量数据库","智能体开发"],
+  "missing_advanced_skills": ["机器学习","Neo4j"],
+  "match_score": 0.32,
+  "learning_path": ["Python基础","机器学习基础","RAG应用开发","向量数据库","智能体开发"]
+}

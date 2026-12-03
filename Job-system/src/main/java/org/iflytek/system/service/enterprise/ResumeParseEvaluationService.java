@@ -198,8 +198,10 @@ public class ResumeParseEvaluationService {
         double skillRecall = recall(skillCounter);
         double skillF1 = f1(skillCounter);
         double skillAccuracy = recall(skillCounter);
+        // The acceptance score gives professional skills 25% weight and the four
+        // scalar fields the remaining 75%.
         double overallScore = skillCounter.evaluated == 0 ? scalarAccuracy
-                : scalarAccuracy * 0.60D + skillAccuracy * 0.40D;
+                : scalarAccuracy * 0.75D + skillAccuracy * 0.25D;
         Counter micro = new Counter();
         micro.tp = scalarTp + skillCounter.tp;
         micro.fp = scalarFp + skillCounter.fp;
@@ -215,8 +217,8 @@ public class ResumeParseEvaluationService {
         overall.put("skillRecall", skillRecall);
         overall.put("skillF1", skillF1);
         overall.put("skillAccuracy", skillAccuracy);
-        overall.put("scalarWeight", 0.60D);
-        overall.put("skillWeight", 0.40D);
+        overall.put("scalarWeight", 0.75D);
+        overall.put("skillWeight", 0.25D);
         overall.put("threshold", THRESHOLD);
         overall.put("passed", overallScore >= THRESHOLD);
 
@@ -1003,6 +1005,18 @@ public class ResumeParseEvaluationService {
         }
         private Double number(Object value) {
             if (value == null) return null;
+            if ("workYears".equals(key)) {
+                String duration = Normalizer.normalize(String.valueOf(value), Normalizer.Form.NFKC).replaceAll("\\s+", "");
+                Matcher units = Pattern.compile("(\\d+(?:\\.\\d+)?)(年|个月|月)").matcher(duration);
+                double years = 0D;
+                boolean found = false;
+                while (units.find()) {
+                    found = true;
+                    double amount = Double.parseDouble(units.group(1));
+                    years += "年".equals(units.group(2)) ? amount : amount / 12D;
+                }
+                if (found) return years;
+            }
             Matcher matcher = Pattern.compile("-?\\d+(?:\\.\\d+)?").matcher(String.valueOf(value));
             return matcher.find() ? Double.valueOf(matcher.group()) : null;
         }

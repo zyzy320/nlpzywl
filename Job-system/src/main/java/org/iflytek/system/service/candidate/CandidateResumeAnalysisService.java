@@ -342,7 +342,7 @@ public class CandidateResumeAnalysisService
             YearMonth start = parseYearMonth(item.getStartDate());
             YearMonth end = isCurrent(item.getEndDate()) ? YearMonth.now() : parseYearMonth(item.getEndDate());
             if (start == null || end == null || end.isBefore(start)) continue;
-            long months = ChronoUnit.MONTHS.between(start, end) + 1;
+            long months = ChronoUnit.MONTHS.between(start, end);
             if (months < 12) shortJobs++;
             periods.add(new WorkPeriod(start, end, item.getCompany()));
         }
@@ -359,23 +359,24 @@ public class CandidateResumeAnalysisService
         for (int i = 1; i < periods.size(); i++)
         {
             WorkPeriod next = periods.get(i);
-            long gap = ChronoUnit.MONTHS.between(mergedEnd, next.start) - 1;
+            long gap = ChronoUnit.MONTHS.between(mergedEnd, next.start);
             if (gap > 6) longGaps++;
-            if (!next.start.isAfter(mergedEnd.plusMonths(1)))
+            if (!next.start.isAfter(mergedEnd))
             {
                 if (next.end.isAfter(mergedEnd)) mergedEnd = next.end;
             }
             else
             {
-                totalMonths += ChronoUnit.MONTHS.between(mergedStart, mergedEnd) + 1;
+                totalMonths += ChronoUnit.MONTHS.between(mergedStart, mergedEnd);
                 mergedStart = next.start;
                 mergedEnd = next.end;
             }
         }
-        totalMonths += ChronoUnit.MONTHS.between(mergedStart, mergedEnd) + 1;
+        // Dates have month precision: count elapsed months, without adding an inclusive end month.
+        totalMonths += ChronoUnit.MONTHS.between(mergedStart, mergedEnd);
         double years = totalMonths / 12D;
         double averageMonths = periods.stream().mapToLong(period ->
-                ChronoUnit.MONTHS.between(period.start, period.end) + 1).average().orElse(0D);
+                ChronoUnit.MONTHS.between(period.start, period.end)).average().orElse(0D);
         int score = 75;
         if (averageMonths >= 36) score += 15;
         else if (averageMonths >= 24) score += 8;
@@ -441,7 +442,8 @@ public class CandidateResumeAnalysisService
     private String formatYears(double years)
     {
         if (years <= 0) return "0";
-        return String.valueOf(Math.round(years));
+        return java.math.BigDecimal.valueOf(years)
+                .setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     private int countEntries(String value)

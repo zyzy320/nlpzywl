@@ -277,6 +277,46 @@ class CandidateResumeAnalysisServiceTest
         assertEquals("1", facts.get("jobChangeCount"));
     }
 
+    @Test
+    void countsElapsedMonthsWithoutInclusiveEndMonth()
+    {
+        Map<String, String> facts = new CandidateResumeAnalysisService().analyzeWorkFacts(
+                "2022.07-2026.09 星河科技有限公司 · Java开发工程师");
+
+        assertEquals("4.17", facts.get("workYears"));
+        assertTrue(facts.get("stabilityEvidence").contains("平均任职50个月"));
+
+        Map<String, String> boundary = new CandidateResumeAnalysisService().analyzeWorkFacts(
+                "2022.01-2024.06 星河科技有限公司 · Java开发工程师");
+        assertEquals("2.42", boundary.get("workYears"));
+        assertTrue(boundary.get("stabilityEvidence").contains("平均任职29个月"));
+    }
+
+    @Test
+    void preservesShortInternshipDuration()
+    {
+        CandidateResumeAnalysisService service = new CandidateResumeAnalysisService();
+        assertEquals("0.5", service.analyzeWorkFacts(
+                "2026.01-2026.07 某医疗AI实验室 · 算法实习生").get("workYears"));
+        assertEquals("0.33", service.analyzeWorkFacts(
+                "2026.01-2026.05 星河科技有限公司 · Java开发工程师").get("workYears"));
+    }
+
+    @Test
+    void mergesOverlapsButDoesNotCountMonthsBetweenJobs()
+    {
+        CandidateResumeAnalysisService service = new CandidateResumeAnalysisService();
+        Map<String, String> overlapping = service.analyzeWorkFacts(
+                "2022.01-2023.01 星河科技有限公司 · Java开发工程师\n"
+                        + "2022.06-2023.06 云杉网络有限公司 · Java开发工程师");
+        assertEquals("1.42", overlapping.get("workYears"));
+
+        Map<String, String> separated = service.analyzeWorkFacts(
+                "2022.01-2023.01 星河科技有限公司 · Java开发工程师\n"
+                        + "2023.02-2024.07 云杉网络有限公司 · Java开发工程师");
+        assertEquals("2.42", separated.get("workYears"));
+    }
+
     private void addParagraph(XWPFDocument document, String text)
     {
         document.createParagraph().createRun().setText(text);
